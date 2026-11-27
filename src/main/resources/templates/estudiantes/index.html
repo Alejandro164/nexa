@@ -652,6 +652,43 @@
                 padding: 6px 12px;
                 font-size: 0.8rem;
             }
+            .est-mode-row {
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                gap: 0.75rem;
+                flex-wrap: wrap;
+                padding-bottom: 0.9rem;
+                margin-bottom: 0.9rem;
+                border-bottom: 1px solid #f1f5f9;
+            }
+            .est-mode-switch {
+                display: inline-flex;
+                background: #f1f5f9;
+                border: 1px solid #e2e8f0;
+                border-radius: 8px;
+                padding: 3px;
+                gap: 3px;
+            }
+            .est-mode-btn {
+                border: none;
+                background: transparent;
+                color: #64748b;
+                font-family: inherit;
+                font-size: 0.8rem;
+                font-weight: 600;
+                padding: 6px 12px;
+                border-radius: 6px;
+                cursor: pointer;
+                transition: background-color 0.15s, color 0.15s;
+            }
+            .est-mode-btn:hover {
+                color: #0f172a;
+            }
+            .est-mode-btn.is-active {
+                background: var(--primary);
+                color: #ffffff;
+            }
             .est-min-footer {
                 display: flex;
                 justify-content: flex-end;
@@ -734,7 +771,7 @@
         <div th:data-tab-inicial="${tabInicial != null ? tabInicial : 'expedientes'}"
              x-data="{
                  activeTab: $el.dataset.tabInicial || 'expedientes',
-                 tabsValidas: ['expedientes', 'prematricula', 'matricula', 'consolidar', 'familiares', 'adecuaciones'],
+                 tabsValidas: ['expedientes', 'matricula', 'consolidar', 'familiares', 'adecuaciones'],
                  _onPopState: null,
                  init() {
                      const params = new URLSearchParams(window.location.search);
@@ -743,7 +780,8 @@
                      }
                      this._onPopState = () => {
                          if (window.location.pathname !== '/estudiantes') return;
-                         const tab = new URLSearchParams(window.location.search).get('tab') || 'expedientes';
+                         let tab = new URLSearchParams(window.location.search).get('tab') || 'expedientes';
+                         if (tab === 'prematricula') tab = 'matricula';
                          this.activeTab = this.tabsValidas.includes(tab) ? tab : 'expedientes';
                      };
                      window.addEventListener('popstate', this._onPopState);
@@ -769,12 +807,6 @@
                        :class="{ 'active': activeTab === 'expedientes' }"
                        @click.prevent="cambiarTab('expedientes')">
                         📁 Expedientes
-                    </a>
-                    <a href="/estudiantes?tab=prematricula" class="config-tab-btn" role="tab"
-                       :aria-selected="activeTab === 'prematricula'"
-                       :class="{ 'active': activeTab === 'prematricula' }"
-                       @click.prevent="cambiarTab('prematricula')">
-                        📝 Prematrícula
                     </a>
                     <a href="/estudiantes?tab=matricula" class="config-tab-btn" role="tab"
                        :aria-selected="activeTab === 'matricula'"
@@ -808,12 +840,7 @@
                 <div hx-get="/estudiantes/expedientes" hx-trigger="load" hx-swap="innerHTML"></div>
             </div>
 
-            <!-- Prematrícula -->
-            <div x-show="activeTab === 'prematricula'" class="tab-pane" x-cloak>
-                <div hx-get="/estudiantes/prematricula" hx-trigger="load" hx-swap="innerHTML"></div>
-            </div>
-
-            <!-- Matrícula -->
+            <!-- Matrícula (unificada: Prematrícula + Matrícula en borrador) -->
             <div x-show="activeTab === 'matricula'" class="tab-pane" x-cloak>
                 <div hx-get="/estudiantes/matricula" hx-trigger="load" hx-swap="innerHTML"></div>
             </div>
@@ -1155,18 +1182,29 @@
                 const base = crearEstadoFormularioEstudiantes();
                 const ds = el ? el.dataset : {};
                 return Object.assign(base, {
+                    tipoRegistro: ds.tipoRegistro || 'MATRICULA',
                     cedulaConsulta: ds.cedula || '',
                     buscando: false,
                     mensajeConsulta: '',
                     prematriculaId: ds.prematriculaId || '',
                     tienePassword: false,
-                    nombre: ds.nombre || '',
+                    primerNombre: ds.primerNombre || '',
+                    segundoNombre: ds.segundoNombre || '',
+                    primerApellido: ds.primerApellido || '',
+                    segundoApellido: ds.segundoApellido || '',
                     cedula: ds.cedula || '',
                     email: ds.email || '',
                     usuario: ds.usuario || '',
                     nivelId: ds.nivelId || '',
                     anioMatricula: ds.anioMatricula || ds.anioActual || '',
                     anioActual: ds.anioActual || '',
+                    cambiarTipoRegistro(nuevoTipo) {
+                        if (this.tipoRegistro === nuevoTipo) return;
+                        this.tipoRegistro = nuevoTipo;
+                        if (nuevoTipo === 'PREMATRICULA') {
+                            this.mensajeConsulta = '';
+                        }
+                    },
                     consultarPrematricula() {
                         const ced = this.cedulaConsulta.trim();
                         if (!ced) {
@@ -1180,7 +1218,10 @@
                             .then(data => {
                                 if (data.encontrado) {
                                     this.prematriculaId = String(data.id);
-                                    this.nombre = data.nombre || '';
+                                    this.primerNombre = data.primerNombre || '';
+                                    this.segundoNombre = data.segundoNombre || '';
+                                    this.primerApellido = data.primerApellido || '';
+                                    this.segundoApellido = data.segundoApellido || '';
                                     this.cedula = data.cedula || ced;
                                     this.email = data.email || '';
                                     this.usuario = data.usuario || '';

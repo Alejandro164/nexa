@@ -1,7 +1,7 @@
 <div th:fragment="form-content" xmlns:th="http://www.thymeleaf.org">
     <div class="modal-backdrop" @click.self="$dispatch('close-modal')"
          x-data="crearEstadoFormularioEstudiantes()">
-        <div class="modal-dialog est-min-dialog" style="max-width:560px;">
+        <div class="modal-dialog est-min-dialog" style="max-width:580px;">
             <div class="est-min-header">
                 <h3 class="est-min-title" th:text="${usuario.id == null ? 'Agregar estudiante' : 'Editar estudiante'}">Estudiante</h3>
                 <button type="button" class="est-min-close" @click="$dispatch('close-modal')" aria-label="Cerrar">&times;</button>
@@ -40,10 +40,25 @@
                         <p th:if="${error}" class="est-min-error" th:text="${error}"></p>
 
                         <div class="est-min-form-grid">
-                            <div class="est-min-field est-detail-span-2">
-                                <label class="est-min-label">Nombre completo *</label>
-                                <input class="est-min-input" type="text" name="nombre" required maxlength="100"
-                                       th:value="${usuario.nombre}" placeholder="Ej. Sofía Alpízar Soto">
+                            <div class="est-min-field">
+                                <label class="est-min-label">Primer nombre *</label>
+                                <input class="est-min-input" type="text" name="primerNombre" required maxlength="50"
+                                       th:value="${usuario.primerNombre}" placeholder="Ej. Sofía">
+                            </div>
+                            <div class="est-min-field">
+                                <label class="est-min-label">Segundo nombre</label>
+                                <input class="est-min-input" type="text" name="segundoNombre" maxlength="50"
+                                       th:value="${usuario.segundoNombre}" placeholder="Opcional">
+                            </div>
+                            <div class="est-min-field">
+                                <label class="est-min-label">Primer apellido *</label>
+                                <input class="est-min-input" type="text" name="primerApellido" required maxlength="50"
+                                       th:value="${usuario.primerApellido}" placeholder="Ej. Alpízar">
+                            </div>
+                            <div class="est-min-field">
+                                <label class="est-min-label">Segundo apellido</label>
+                                <input class="est-min-input" type="text" name="segundoApellido" maxlength="50"
+                                       th:value="${usuario.segundoApellido}" placeholder="Opcional">
                             </div>
                             <div class="est-min-field">
                                 <label class="est-min-label">Cédula</label>
@@ -77,10 +92,10 @@
                             <div class="est-min-field est-detail-span-2">
                                 <label class="est-min-label">Sección *</label>
                                 <select class="est-min-input" name="nivelId" required>
-                                    <option value="" disabled th:selected="${usuario.nivelAcademico == null}">Seleccione una sección</option>
+                                    <option value="" disabled th:selected="${usuario.nivelAcademico == null and nivelIdSeleccionado == null}">Seleccione una sección</option>
                                     <option th:each="nivel : ${niveles}" th:value="${nivel.id}"
                                             th:text="${nivel.nombreCompleto}"
-                                            th:selected="${usuario.nivelAcademico != null and usuario.nivelAcademico.id == nivel.id}"></option>
+                                            th:selected="${(usuario.nivelAcademico != null and usuario.nivelAcademico.id == nivel.id) or (nivelIdSeleccionado != null and nivelIdSeleccionado == nivel.id)}"></option>
                                 </select>
                                 <p th:if="${niveles == null or niveles.empty}" class="est-min-hint" style="margin-top:4px;">
                                     No hay secciones activas configuradas. Créalas en Configuración Académica.

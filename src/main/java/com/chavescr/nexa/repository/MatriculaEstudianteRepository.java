@@ -27,7 +27,8 @@ public interface MatriculaEstudianteRepository extends JpaRepository<MatriculaEs
             @Param("direccionId") Long direccionId);
 
     @Query("SELECT m FROM MatriculaEstudiante m LEFT JOIN FETCH m.nivelAcademico "
-            + "WHERE m.direccion.id = :direccionId AND m.estado IN :estados")
+            + "WHERE m.direccion.id = :direccionId AND m.estado IN :estados "
+            + "ORDER BY m.nombre ASC")
     List<MatriculaEstudiante> findAllByDireccionIdAndEstadoIn(@Param("direccionId") Long direccionId,
             @Param("estados") Collection<EstadoMatricula> estados);
 

@@ -1,10 +1,12 @@
 <div th:fragment="modal" xmlns:th="http://www.thymeleaf.org">
     <div class="modal-backdrop"
          th:data-puede-editar="${puedeEditar != null and puedeEditar}"
-         th:data-close-event="${closeEvent}"
          th:data-campo-error="${campoError != null ? campoError : ''}"
          th:data-valor-error="${valorError != null ? valorError : ''}"
-         th:data-nombre="${registro != null and registro.nombre != null ? registro.nombre : ''}"
+         th:data-primer-nombre="${primerNombre != null ? primerNombre : ''}"
+         th:data-segundo-nombre="${segundoNombre != null ? segundoNombre : ''}"
+         th:data-primer-apellido="${primerApellido != null ? primerApellido : ''}"
+         th:data-segundo-apellido="${segundoApellido != null ? segundoApellido : ''}"
          th:data-cedula="${registro != null and registro.cedula != null ? registro.cedula : ''}"
          th:data-email="${registro != null and registro.email != null ? registro.email : ''}"
          th:data-usuario="${registro != null and registro.usuario != null ? registro.usuario : ''}"
@@ -14,11 +16,13 @@
          x-data="{
              tab: 'general',
              puedeEditar: $el.dataset.puedeEditar === 'true',
-             closeEvent: $el.dataset.closeEvent || 'close-prematricula-ficha',
              campoEditando: $el.dataset.campoError || null,
              valorEditado: $el.dataset.campoError ? ($el.dataset.valorError || '') : '',
              originales: {
-                 nombre: $el.dataset.nombre || '',
+                 primerNombre: $el.dataset.primerNombre || '',
+                 segundoNombre: $el.dataset.segundoNombre || '',
+                 primerApellido: $el.dataset.primerApellido || '',
+                 segundoApellido: $el.dataset.segundoApellido || '',
                  cedula: $el.dataset.cedula || '',
                  email: $el.dataset.email || '',
                  usuario: $el.dataset.usuario || '',
@@ -54,7 +58,7 @@
                  this.valorEditado = '';
              },
              cerrar() {
-                 window.dispatchEvent(new CustomEvent(this.closeEvent));
+                 window.dispatchEvent(new CustomEvent('close-matricula-ficha'));
              }
          }"
          @click.self="cerrar()">
@@ -64,7 +68,7 @@
                 <div>
                     <h3 class="est-min-title" th:text="${registro != null ? registro.nombre : 'Registro no encontrado'}">Detalle</h3>
                     <p th:if="${registro != null}" class="est-min-subtitle"
-                       th:text="${esBorrador ? 'Matrícula en borrador' : 'Prematrícula'} + ' · ' + ${registro.activo == true ? 'Activo' : 'Inactivo'}">
+                       th:text="${esPrematricula ? 'Prematrícula' : 'Matrícula en borrador'} + ' · ' + ${registro.activo == true ? 'Activo' : 'Inactivo'}">
                         Prematrícula
                     </p>
                 </div>
@@ -82,8 +86,8 @@
                         <button type="button" class="est-min-tab"
                                 th:if="${puedeEditar}"
                                 :class="{ active: tab === 'padres' }"
-                                th:attr="hx-get='/estudiantes/' + ${etapaRuta} + '/' + ${registro.id} + '/padres', hx-target='#' + ${padresPanelId}"
-                                hx-swap="innerHTML"
+                                th:attr="hx-get='/estudiantes/matricula/' + ${registro.id} + '/padres'"
+                                hx-target="#matricula-padres-panel" hx-swap="innerHTML"
                                 @click="cancelarEdicion(); tab = 'padres'">
                             Padres / Encargados (<span th:text="${padres != null ? #lists.size(padres) : 0}">0</span>)
                         </button>
@@ -96,191 +100,263 @@
                     </div>
 
                     <div x-show="tab === 'general'">
-                    <p class="est-min-hint" th:if="${puedeEditar}">
-                        Haz clic en cualquier campo para editarlo.
-                    </p>
+                        <p class="est-min-hint" th:if="${puedeEditar}">
+                            Haz clic en cualquier campo para editarlo.
+                        </p>
 
-                    <p th:if="${errorFicha}" class="est-min-error" th:text="${errorFicha}"></p>
+                        <p th:if="${errorFicha}" class="est-min-error" th:text="${errorFicha}"></p>
 
-                    <form th:attr="hx-post='/estudiantes/' + ${etapaRuta} + '/ficha/' + ${registro.id}, hx-target=${fichaContainerId}"
-                          hx-swap="innerHTML">
-                        <input type="hidden" name="campoEditar" :value="campoEditando || ''">
+                        <form th:attr="hx-post='/estudiantes/matricula/ficha/' + ${registro.id}"
+                              hx-target="#matricula-ficha-container"
+                              hx-swap="innerHTML">
+                            <input type="hidden" name="campoEditar" :value="campoEditando || ''">
 
-                        <div class="est-detail-grid">
-                            <!-- Nombre completo -->
-                            <div class="est-detail-field est-detail-span-2"
-                                 :class="{ 'is-editable': puedeEditar && campoEditando !== 'nombre', 'is-editing': campoEditando === 'nombre' }"
-                                 @click="editarCampo('nombre')">
-                                <span class="est-detail-label">Nombre completo</span>
-                                <div x-show="campoEditando !== 'nombre'" class="est-detail-value"
-                                     th:text="${registro.nombre}">Nombre</div>
-                                <template x-if="campoEditando === 'nombre'">
-                                    <input id="mat-ficha-input-nombre" type="text" name="valorEditar"
-                                           class="est-min-input" required maxlength="100"
-                                           x-model="valorEditado"
-                                           @click.stop
-                                           @keydown.escape.stop.prevent="cancelarEdicion()">
-                                </template>
+                            <div class="est-detail-grid">
+                                <!-- Primer nombre -->
+                                <div class="est-detail-field"
+                                     :class="{ 'is-editable': puedeEditar && campoEditando !== 'primerNombre', 'is-editing': campoEditando === 'primerNombre' }"
+                                     @click="editarCampo('primerNombre')">
+                                    <span class="est-detail-label">Primer nombre</span>
+                                    <div x-show="campoEditando !== 'primerNombre'" class="est-detail-value"
+                                         th:classappend="${primerNombre == null or #strings.isEmpty(primerNombre)} ? 'is-muted'"
+                                         th:text="${primerNombre != null and !#strings.isEmpty(primerNombre) ? primerNombre : '—'}">—</div>
+                                    <template x-if="campoEditando === 'primerNombre'">
+                                        <input id="mat-ficha-input-primerNombre" type="text" name="valorEditar"
+                                               class="est-min-input" required maxlength="50"
+                                               x-model="valorEditado"
+                                               @click.stop
+                                               @keydown.escape.stop.prevent="cancelarEdicion()">
+                                    </template>
+                                </div>
+
+                                <!-- Segundo nombre -->
+                                <div class="est-detail-field"
+                                     :class="{ 'is-editable': puedeEditar && campoEditando !== 'segundoNombre', 'is-editing': campoEditando === 'segundoNombre' }"
+                                     @click="editarCampo('segundoNombre')">
+                                    <span class="est-detail-label">Segundo nombre</span>
+                                    <div x-show="campoEditando !== 'segundoNombre'" class="est-detail-value"
+                                         th:classappend="${segundoNombre == null or #strings.isEmpty(segundoNombre)} ? 'is-muted'"
+                                         th:text="${segundoNombre != null and !#strings.isEmpty(segundoNombre) ? segundoNombre : '—'}">—</div>
+                                    <template x-if="campoEditando === 'segundoNombre'">
+                                        <input id="mat-ficha-input-segundoNombre" type="text" name="valorEditar"
+                                               class="est-min-input" maxlength="50" placeholder="Opcional"
+                                               x-model="valorEditado"
+                                               @click.stop
+                                               @keydown.escape.stop.prevent="cancelarEdicion()">
+                                    </template>
+                                </div>
+
+                                <!-- Primer apellido -->
+                                <div class="est-detail-field"
+                                     :class="{ 'is-editable': puedeEditar && campoEditando !== 'primerApellido', 'is-editing': campoEditando === 'primerApellido' }"
+                                     @click="editarCampo('primerApellido')">
+                                    <span class="est-detail-label">Primer apellido</span>
+                                    <div x-show="campoEditando !== 'primerApellido'" class="est-detail-value"
+                                         th:classappend="${primerApellido == null or #strings.isEmpty(primerApellido)} ? 'is-muted'"
+                                         th:text="${primerApellido != null and !#strings.isEmpty(primerApellido) ? primerApellido : '—'}">—</div>
+                                    <template x-if="campoEditando === 'primerApellido'">
+                                        <input id="mat-ficha-input-primerApellido" type="text" name="valorEditar"
+                                               class="est-min-input" required maxlength="50"
+                                               x-model="valorEditado"
+                                               @click.stop
+                                               @keydown.escape.stop.prevent="cancelarEdicion()">
+                                    </template>
+                                </div>
+
+                                <!-- Segundo apellido -->
+                                <div class="est-detail-field"
+                                     :class="{ 'is-editable': puedeEditar && campoEditando !== 'segundoApellido', 'is-editing': campoEditando === 'segundoApellido' }"
+                                     @click="editarCampo('segundoApellido')">
+                                    <span class="est-detail-label">Segundo apellido</span>
+                                    <div x-show="campoEditando !== 'segundoApellido'" class="est-detail-value"
+                                         th:classappend="${segundoApellido == null or #strings.isEmpty(segundoApellido)} ? 'is-muted'"
+                                         th:text="${segundoApellido != null and !#strings.isEmpty(segundoApellido) ? segundoApellido : '—'}">—</div>
+                                    <template x-if="campoEditando === 'segundoApellido'">
+                                        <input id="mat-ficha-input-segundoApellido" type="text" name="valorEditar"
+                                               class="est-min-input" maxlength="50" placeholder="Opcional"
+                                               x-model="valorEditado"
+                                               @click.stop
+                                               @keydown.escape.stop.prevent="cancelarEdicion()">
+                                    </template>
+                                </div>
+
+                                <!-- Cédula -->
+                                <div class="est-detail-field"
+                                     :class="{ 'is-editable': puedeEditar && campoEditando !== 'cedula', 'is-editing': campoEditando === 'cedula' }"
+                                     @click="editarCampo('cedula')">
+                                    <span class="est-detail-label">Cédula</span>
+                                    <div x-show="campoEditando !== 'cedula'" class="est-detail-value"
+                                         th:classappend="${registro.cedula == null} ? 'is-muted'"
+                                         th:text="${registro.cedula != null ? registro.cedula : '—'}">—</div>
+                                    <template x-if="campoEditando === 'cedula'">
+                                        <input id="mat-ficha-input-cedula" type="text" name="valorEditar"
+                                               class="est-min-input" maxlength="30" placeholder="1-2345-6789"
+                                               x-model="valorEditado"
+                                               @click.stop
+                                               @keydown.escape.stop.prevent="cancelarEdicion()">
+                                    </template>
+                                </div>
+
+                                <!-- Usuario -->
+                                <div class="est-detail-field"
+                                     :class="{ 'is-editable': puedeEditar && campoEditando !== 'usuario', 'is-editing': campoEditando === 'usuario' }"
+                                     @click="editarCampo('usuario')">
+                                    <span class="est-detail-label">Usuario</span>
+                                    <div x-show="campoEditando !== 'usuario'" class="est-detail-value"
+                                         th:classappend="${registro.usuario == null} ? 'is-muted'"
+                                         th:text="${registro.usuario != null ? registro.usuario : '—'}">—</div>
+                                    <template x-if="campoEditando === 'usuario'">
+                                        <input id="mat-ficha-input-usuario" type="text" name="valorEditar"
+                                               class="est-min-input" maxlength="60" placeholder="nombre.apellido"
+                                               x-model="valorEditado"
+                                               @click.stop
+                                               @keydown.escape.stop.prevent="cancelarEdicion()">
+                                    </template>
+                                </div>
+
+                                <!-- Sección -->
+                                <div class="est-detail-field"
+                                     :class="{ 'is-editable': puedeEditar && campoEditando !== 'nivelId', 'is-editing': campoEditando === 'nivelId' }"
+                                     @click="editarCampo('nivelId')">
+                                    <span class="est-detail-label">Sección</span>
+                                    <div x-show="campoEditando !== 'nivelId'" class="est-detail-value"
+                                         th:classappend="${registro.nivelAcademico == null} ? 'is-muted'"
+                                         th:text="${registro.nivelAcademico != null ? registro.nivelAcademico.nombreCompleto : '—'}">—</div>
+                                    <template x-if="campoEditando === 'nivelId'">
+                                        <select id="mat-ficha-input-nivelId" name="valorEditar"
+                                                class="est-min-input"
+                                                x-model="valorEditado"
+                                                @click.stop
+                                                @keydown.escape.stop.prevent="cancelarEdicion()">
+                                            <option value="">Sin sección</option>
+                                            <option th:each="nivel : ${niveles}"
+                                                    th:value="${nivel.id}"
+                                                    th:text="${nivel.nombreCompleto}">7 - A</option>
+                                        </select>
+                                    </template>
+                                </div>
+
+                                <!-- Período -->
+                                <div class="est-detail-field"
+                                     :class="{ 'is-editable': puedeEditar && campoEditando !== 'anioMatricula', 'is-editing': campoEditando === 'anioMatricula' }"
+                                     @click="editarCampo('anioMatricula')">
+                                    <span class="est-detail-label">Período (Año)</span>
+                                    <div x-show="campoEditando !== 'anioMatricula'" class="est-detail-value"
+                                         th:text="${registro.anioMatricula}">2026</div>
+                                    <template x-if="campoEditando === 'anioMatricula'">
+                                        <input id="mat-ficha-input-anioMatricula" type="number" name="valorEditar"
+                                               class="est-min-input" required min="1990" max="2100" step="1"
+                                               x-model="valorEditado"
+                                               @click.stop
+                                               @keydown.escape.stop.prevent="cancelarEdicion()">
+                                    </template>
+                                </div>
+
+                                <!-- Correo electrónico -->
+                                <div class="est-detail-field est-detail-span-2"
+                                     :class="{ 'is-editable': puedeEditar && campoEditando !== 'email', 'is-editing': campoEditando === 'email' }"
+                                     @click="editarCampo('email')">
+                                    <span class="est-detail-label">Correo electrónico</span>
+                                    <div x-show="campoEditando !== 'email'" class="est-detail-value"
+                                         th:classappend="${registro.email == null} ? 'is-muted'"
+                                         th:text="${registro.email != null ? registro.email : '—'}">—</div>
+                                    <template x-if="campoEditando === 'email'">
+                                        <input id="mat-ficha-input-email" type="email" name="valorEditar"
+                                               class="est-min-input" maxlength="150" placeholder="correo@ejemplo.com"
+                                               x-model="valorEditado"
+                                               @click.stop
+                                               @keydown.escape.stop.prevent="cancelarEdicion()">
+                                    </template>
+                                </div>
+
+                                <!-- Estado -->
+                                <div class="est-detail-field"
+                                     :class="{ 'is-editable': puedeEditar && campoEditando !== 'activo', 'is-editing': campoEditando === 'activo' }"
+                                     @click="editarCampo('activo')">
+                                    <span class="est-detail-label">Estado</span>
+                                    <div x-show="campoEditando !== 'activo'" class="est-detail-value"
+                                         th:text="${registro.activo == true ? 'Activo' : 'Inactivo'}">Activo</div>
+                                    <template x-if="campoEditando === 'activo'">
+                                        <select id="mat-ficha-input-activo" name="valorEditar"
+                                                class="est-min-input"
+                                                x-model="valorEditado"
+                                                @click.stop
+                                                @keydown.escape.stop.prevent="cancelarEdicion()">
+                                            <option value="true">Activo</option>
+                                            <option value="false">Inactivo</option>
+                                        </select>
+                                    </template>
+                                </div>
+
+                                <!-- Contraseña -->
+                                <div class="est-detail-field" th:if="${puedeEditar}"
+                                     :class="{ 'is-editable': puedeEditar && campoEditando !== 'password', 'is-editing': campoEditando === 'password' }"
+                                     @click="editarCampo('password')">
+                                    <span class="est-detail-label">Contraseña</span>
+                                    <div x-show="campoEditando !== 'password'" class="est-detail-value is-muted"
+                                         th:text="${registro.tienePassword() ? '••••••••' : 'Sin definir'}">Sin definir</div>
+                                    <template x-if="campoEditando === 'password'">
+                                        <input id="mat-ficha-input-password" type="password" name="valorEditar"
+                                               class="est-min-input" required placeholder="Definir contraseña"
+                                               x-model="valorEditado"
+                                               @click.stop
+                                               @keydown.escape.stop.prevent="cancelarEdicion()">
+                                    </template>
+                                </div>
                             </div>
 
-                            <!-- Cédula -->
-                            <div class="est-detail-field"
-                                 :class="{ 'is-editable': puedeEditar && campoEditando !== 'cedula', 'is-editing': campoEditando === 'cedula' }"
-                                 @click="editarCampo('cedula')">
-                                <span class="est-detail-label">Cédula</span>
-                                <div x-show="campoEditando !== 'cedula'" class="est-detail-value"
-                                     th:classappend="${registro.cedula == null} ? 'is-muted'"
-                                     th:text="${registro.cedula != null ? registro.cedula : '—'}">—</div>
-                                <template x-if="campoEditando === 'cedula'">
-                                    <input id="mat-ficha-input-cedula" type="text" name="valorEditar"
-                                           class="est-min-input" maxlength="30" placeholder="1-2345-6789"
-                                           x-model="valorEditado"
-                                           @click.stop
-                                           @keydown.escape.stop.prevent="cancelarEdicion()">
-                                </template>
+                            <div class="est-min-footer est-min-footer-inline" x-show="campoEditando !== null" x-cloak>
+                                <button type="button" class="est-btn-outline" @click="cancelarEdicion()">Cancelar</button>
+                                <button type="submit" class="est-btn-solid">Guardar cambio</button>
                             </div>
+                        </form>
 
-                            <!-- Usuario -->
-                            <div class="est-detail-field"
-                                 :class="{ 'is-editable': puedeEditar && campoEditando !== 'usuario', 'is-editing': campoEditando === 'usuario' }"
-                                 @click="editarCampo('usuario')">
-                                <span class="est-detail-label">Usuario</span>
-                                <div x-show="campoEditando !== 'usuario'" class="est-detail-value"
-                                     th:classappend="${registro.usuario == null} ? 'is-muted'"
-                                     th:text="${registro.usuario != null ? registro.usuario : '—'}">—</div>
-                                <template x-if="campoEditando === 'usuario'">
-                                    <input id="mat-ficha-input-usuario" type="text" name="valorEditar"
-                                           class="est-min-input" maxlength="60" placeholder="nombre.apellido"
-                                           x-model="valorEditado"
-                                           @click.stop
-                                           @keydown.escape.stop.prevent="cancelarEdicion()">
-                                </template>
-                            </div>
-
-                            <!-- Sección -->
-                            <div class="est-detail-field"
-                                 :class="{ 'is-editable': puedeEditar && campoEditando !== 'nivelId', 'is-editing': campoEditando === 'nivelId' }"
-                                 @click="editarCampo('nivelId')">
-                                <span class="est-detail-label">Sección</span>
-                                <div x-show="campoEditando !== 'nivelId'" class="est-detail-value"
-                                     th:classappend="${registro.nivelAcademico == null} ? 'is-muted'"
-                                     th:text="${registro.nivelAcademico != null ? registro.nivelAcademico.nombreCompleto : '—'}">—</div>
-                                <template x-if="campoEditando === 'nivelId'">
-                                    <select id="mat-ficha-input-nivelId" name="valorEditar"
-                                            class="est-min-input"
-                                            x-model="valorEditado"
-                                            @click.stop
-                                            @keydown.escape.stop.prevent="cancelarEdicion()">
-                                        <option value="">Sin sección</option>
-                                        <option th:each="nivel : ${niveles}"
-                                                th:value="${nivel.id}"
-                                                th:text="${nivel.nombreCompleto}">7 - A</option>
-                                    </select>
-                                </template>
-                            </div>
-
-                            <!-- Período -->
-                            <div class="est-detail-field"
-                                 :class="{ 'is-editable': puedeEditar && campoEditando !== 'anioMatricula', 'is-editing': campoEditando === 'anioMatricula' }"
-                                 @click="editarCampo('anioMatricula')">
-                                <span class="est-detail-label">Período (Año)</span>
-                                <div x-show="campoEditando !== 'anioMatricula'" class="est-detail-value"
-                                     th:text="${registro.anioMatricula}">2026</div>
-                                <template x-if="campoEditando === 'anioMatricula'">
-                                    <input id="mat-ficha-input-anioMatricula" type="number" name="valorEditar"
-                                           class="est-min-input" required min="1990" max="2100" step="1"
-                                           x-model="valorEditado"
-                                           @click.stop
-                                           @keydown.escape.stop.prevent="cancelarEdicion()">
-                                </template>
-                            </div>
-
-                            <!-- Correo electrónico -->
-                            <div class="est-detail-field est-detail-span-2"
-                                 :class="{ 'is-editable': puedeEditar && campoEditando !== 'email', 'is-editing': campoEditando === 'email' }"
-                                 @click="editarCampo('email')">
-                                <span class="est-detail-label">Correo electrónico</span>
-                                <div x-show="campoEditando !== 'email'" class="est-detail-value"
-                                     th:classappend="${registro.email == null} ? 'is-muted'"
-                                     th:text="${registro.email != null ? registro.email : '—'}">—</div>
-                                <template x-if="campoEditando === 'email'">
-                                    <input id="mat-ficha-input-email" type="email" name="valorEditar"
-                                           class="est-min-input" maxlength="150" placeholder="correo@ejemplo.com"
-                                           x-model="valorEditado"
-                                           @click.stop
-                                           @keydown.escape.stop.prevent="cancelarEdicion()">
-                                </template>
-                            </div>
-
-                            <!-- Estado -->
-                            <div class="est-detail-field"
-                                 :class="{ 'is-editable': puedeEditar && campoEditando !== 'activo', 'is-editing': campoEditando === 'activo' }"
-                                 @click="editarCampo('activo')">
-                                <span class="est-detail-label">Estado</span>
-                                <div x-show="campoEditando !== 'activo'" class="est-detail-value"
-                                     th:text="${registro.activo == true ? 'Activo' : 'Inactivo'}">Activo</div>
-                                <template x-if="campoEditando === 'activo'">
-                                    <select id="mat-ficha-input-activo" name="valorEditar"
-                                            class="est-min-input"
-                                            x-model="valorEditado"
-                                            @click.stop
-                                            @keydown.escape.stop.prevent="cancelarEdicion()">
-                                        <option value="true">Activo</option>
-                                        <option value="false">Inactivo</option>
-                                    </select>
-                                </template>
-                            </div>
-
-                            <!-- Contraseña -->
-                            <div class="est-detail-field" th:if="${puedeEditar}"
-                                 :class="{ 'is-editable': puedeEditar && campoEditando !== 'password', 'is-editing': campoEditando === 'password' }"
-                                 @click="editarCampo('password')">
-                                <span class="est-detail-label">Contraseña</span>
-                                <div x-show="campoEditando !== 'password'" class="est-detail-value is-muted"
-                                     th:text="${registro.tienePassword() ? '••••••••' : 'Sin definir'}">Sin definir</div>
-                                <template x-if="campoEditando === 'password'">
-                                    <input id="mat-ficha-input-password" type="password" name="valorEditar"
-                                           class="est-min-input" required placeholder="Definir contraseña"
-                                           x-model="valorEditado"
-                                           @click.stop
-                                           @keydown.escape.stop.prevent="cancelarEdicion()">
-                                </template>
-                            </div>
+                        <!-- Acciones de transición (cuando no se está editando un campo) -->
+                        <div class="est-min-footer est-min-footer-inline"
+                             th:if="${puedeEditar and registro.activo == true}"
+                             x-show="campoEditando === null" x-cloak>
+                            <button th:if="${esPrematricula}"
+                                    type="button" class="est-btn-outline"
+                                    th:attr="hx-post='/estudiantes/matricula/' + ${registro.id} + '/borrador'"
+                                    hx-target="#matricula-ficha-container"
+                                    hx-swap="innerHTML">
+                                Guardar como borrador
+                            </button>
+                            <button type="button" class="est-btn-solid"
+                                    th:attr="hx-post='/estudiantes/matricula/' + ${registro.id} + '/completar'"
+                                    hx-target="#matricula-ficha-container"
+                                    hx-swap="innerHTML"
+                                    th:text="${esPrematricula ? 'Completar prematrícula' : 'Completar matrícula'}">
+                                Completar matrícula
+                            </button>
                         </div>
-
-                        <div class="est-min-footer est-min-footer-inline" x-show="campoEditando !== null" x-cloak>
-                            <button type="button" class="est-btn-outline" @click="cancelarEdicion()">Cancelar</button>
-                            <button type="submit" class="est-btn-solid">Guardar cambio</button>
-                        </div>
-                    </form>
-
-                    <!-- Acción para completar matrícula directamente desde el detalle de un borrador -->
-                    <div class="est-min-footer est-min-footer-inline"
-                         th:if="${esBorrador and puedeEditar and registro.activo == true}"
-                         x-show="campoEditando === null" x-cloak>
-                        <button type="button" class="est-btn-solid"
-                                th:attr="hx-post='/estudiantes/matricula/' + ${registro.id} + '/completar'"
-                                hx-target="#matricula-ficha-container"
-                                hx-swap="innerHTML">
-                            Completar matrícula
-                        </button>
-                    </div>
                     </div>
 
                     <div x-show="tab === 'padres'" x-cloak>
-                        <div th:if="${puedeEditar}" th:id="${padresPanelId}">
+                        <div th:if="${puedeEditar}" id="matricula-padres-panel">
                             <p class="est-min-hint">Cargando encargados...</p>
                         </div>
                         <th:block th:if="${!puedeEditar}">
-                            <p th:if="${padres == null or padres.empty}" class="est-min-hint">
-                                No hay padres o encargados vinculados.
-                            </p>
-                            <div th:each="p : ${padres}" class="est-parent-row">
-                                <div>
-                                    <div class="est-detail-value" th:text="${p.nombre}">Nombre</div>
-                                    <div class="est-min-subtitle" th:text="${p.email}">correo</div>
-                                </div>
-                                <span class="est-min-subtitle" th:text="${p.activo == true ? 'Activo' : 'Inactivo'}">Activo</span>
+                            <div class="est-mini-table-wrap">
+                                <table class="est-mini-table">
+                                    <thead>
+                                        <tr>
+                                            <th>Nombre</th>
+                                            <th>Cédula</th>
+                                            <th>Correo</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr th:if="${padres == null or padres.empty}">
+                                            <td colspan="3" class="est-mini-table-empty">No hay padres o encargados vinculados.</td>
+                                        </tr>
+                                        <tr th:each="p : ${padres}">
+                                            <td><strong th:text="${p.nombre}" style="color:#0f172a;font-weight:500;">Nombre</strong></td>
+                                            <td th:text="${p.cedula != null ? p.cedula : '—'}" style="color:#64748b;">—</td>
+                                            <td th:text="${p.email}" style="color:#64748b;">correo</td>
+                                        </tr>
+                                    </tbody>
+                                </table>
                             </div>
                         </th:block>
                     </div>

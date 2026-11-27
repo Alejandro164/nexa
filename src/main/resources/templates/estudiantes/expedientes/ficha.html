@@ -3,7 +3,10 @@
          th:data-puede-editar="${puedeEditar != null and puedeEditar}"
          th:data-campo-error="${campoError != null ? campoError : ''}"
          th:data-valor-error="${valorError != null ? valorError : ''}"
-         th:data-nombre="${estudiante != null and estudiante.nombre != null ? estudiante.nombre : ''}"
+         th:data-primer-nombre="${primerNombre != null ? primerNombre : ''}"
+         th:data-segundo-nombre="${segundoNombre != null ? segundoNombre : ''}"
+         th:data-primer-apellido="${primerApellido != null ? primerApellido : ''}"
+         th:data-segundo-apellido="${segundoApellido != null ? segundoApellido : ''}"
          th:data-cedula="${estudiante != null and estudiante.cedula != null ? estudiante.cedula : ''}"
          th:data-email="${estudiante != null and estudiante.email != null ? estudiante.email : ''}"
          th:data-usuario="${estudiante != null and estudiante.usuario != null ? estudiante.usuario : ''}"
@@ -16,7 +19,10 @@
              campoEditando: $el.dataset.campoError || null,
              valorEditado: $el.dataset.campoError ? ($el.dataset.valorError || '') : '',
              originales: {
-                 nombre: $el.dataset.nombre || '',
+                 primerNombre: $el.dataset.primerNombre || '',
+                 segundoNombre: $el.dataset.segundoNombre || '',
+                 primerApellido: $el.dataset.primerApellido || '',
+                 segundoApellido: $el.dataset.segundoApellido || '',
                  cedula: $el.dataset.cedula || '',
                  email: $el.dataset.email || '',
                  usuario: $el.dataset.usuario || '',
@@ -79,13 +85,13 @@
                                 th:attr="hx-get='/estudiantes/expedientes/' + ${estudiante.id} + '/padres'"
                                 hx-target="#estudiante-padres-panel" hx-swap="innerHTML"
                                 @click="cancelarEdicion(); tab = 'padres'">
-                            Encargados (<span th:text="${padres != null ? #lists.size(padres) : 0}">0</span>)
+                            Padres / Encargados (<span th:text="${padres != null ? #lists.size(padres) : 0}">0</span>)
                         </button>
                         <button type="button" class="est-min-tab"
                                 th:if="${!puedeEditar}"
                                 :class="{ active: tab === 'padres' }"
                                 @click="tab = 'padres'">
-                            Encargados (<span th:text="${padres != null ? #lists.size(padres) : 0}">0</span>)
+                            Padres / Encargados (<span th:text="${padres != null ? #lists.size(padres) : 0}">0</span>)
                         </button>
                     </div>
 
@@ -102,16 +108,68 @@
                             <input type="hidden" name="campoEditar" :value="campoEditando || ''">
 
                             <div class="est-detail-grid">
-                                <!-- Nombre completo -->
-                                <div class="est-detail-field est-detail-span-2"
-                                     :class="{ 'is-editable': puedeEditar && campoEditando !== 'nombre', 'is-editing': campoEditando === 'nombre' }"
-                                     @click="editarCampo('nombre')">
-                                    <span class="est-detail-label">Nombre completo</span>
-                                    <div x-show="campoEditando !== 'nombre'" class="est-detail-value"
-                                         th:text="${estudiante.nombre}">Nombre</div>
-                                    <template x-if="campoEditando === 'nombre'">
-                                        <input id="ficha-input-nombre" type="text" name="valorEditar"
-                                               class="est-min-input" required maxlength="100"
+                                <!-- Primer nombre -->
+                                <div class="est-detail-field"
+                                     :class="{ 'is-editable': puedeEditar && campoEditando !== 'primerNombre', 'is-editing': campoEditando === 'primerNombre' }"
+                                     @click="editarCampo('primerNombre')">
+                                    <span class="est-detail-label">Primer nombre</span>
+                                    <div x-show="campoEditando !== 'primerNombre'" class="est-detail-value"
+                                         th:classappend="${primerNombre == null or #strings.isEmpty(primerNombre)} ? 'is-muted'"
+                                         th:text="${primerNombre != null and !#strings.isEmpty(primerNombre) ? primerNombre : '—'}">—</div>
+                                    <template x-if="campoEditando === 'primerNombre'">
+                                        <input id="ficha-input-primerNombre" type="text" name="valorEditar"
+                                               class="est-min-input" required maxlength="50"
+                                               x-model="valorEditado"
+                                               @click.stop
+                                               @keydown.escape.stop.prevent="cancelarEdicion()">
+                                    </template>
+                                </div>
+
+                                <!-- Segundo nombre -->
+                                <div class="est-detail-field"
+                                     :class="{ 'is-editable': puedeEditar && campoEditando !== 'segundoNombre', 'is-editing': campoEditando === 'segundoNombre' }"
+                                     @click="editarCampo('segundoNombre')">
+                                    <span class="est-detail-label">Segundo nombre</span>
+                                    <div x-show="campoEditando !== 'segundoNombre'" class="est-detail-value"
+                                         th:classappend="${segundoNombre == null or #strings.isEmpty(segundoNombre)} ? 'is-muted'"
+                                         th:text="${segundoNombre != null and !#strings.isEmpty(segundoNombre) ? segundoNombre : '—'}">—</div>
+                                    <template x-if="campoEditando === 'segundoNombre'">
+                                        <input id="ficha-input-segundoNombre" type="text" name="valorEditar"
+                                               class="est-min-input" maxlength="50" placeholder="Opcional"
+                                               x-model="valorEditado"
+                                               @click.stop
+                                               @keydown.escape.stop.prevent="cancelarEdicion()">
+                                    </template>
+                                </div>
+
+                                <!-- Primer apellido -->
+                                <div class="est-detail-field"
+                                     :class="{ 'is-editable': puedeEditar && campoEditando !== 'primerApellido', 'is-editing': campoEditando === 'primerApellido' }"
+                                     @click="editarCampo('primerApellido')">
+                                    <span class="est-detail-label">Primer apellido</span>
+                                    <div x-show="campoEditando !== 'primerApellido'" class="est-detail-value"
+                                         th:classappend="${primerApellido == null or #strings.isEmpty(primerApellido)} ? 'is-muted'"
+                                         th:text="${primerApellido != null and !#strings.isEmpty(primerApellido) ? primerApellido : '—'}">—</div>
+                                    <template x-if="campoEditando === 'primerApellido'">
+                                        <input id="ficha-input-primerApellido" type="text" name="valorEditar"
+                                               class="est-min-input" required maxlength="50"
+                                               x-model="valorEditado"
+                                               @click.stop
+                                               @keydown.escape.stop.prevent="cancelarEdicion()">
+                                    </template>
+                                </div>
+
+                                <!-- Segundo apellido -->
+                                <div class="est-detail-field"
+                                     :class="{ 'is-editable': puedeEditar && campoEditando !== 'segundoApellido', 'is-editing': campoEditando === 'segundoApellido' }"
+                                     @click="editarCampo('segundoApellido')">
+                                    <span class="est-detail-label">Segundo apellido</span>
+                                    <div x-show="campoEditando !== 'segundoApellido'" class="est-detail-value"
+                                         th:classappend="${segundoApellido == null or #strings.isEmpty(segundoApellido)} ? 'is-muted'"
+                                         th:text="${segundoApellido != null and !#strings.isEmpty(segundoApellido) ? segundoApellido : '—'}">—</div>
+                                    <template x-if="campoEditando === 'segundoApellido'">
+                                        <input id="ficha-input-segundoApellido" type="text" name="valorEditar"
+                                               class="est-min-input" maxlength="50" placeholder="Opcional"
                                                x-model="valorEditado"
                                                @click.stop
                                                @keydown.escape.stop.prevent="cancelarEdicion()">
@@ -253,15 +311,26 @@
                             <p class="est-min-hint">Cargando encargados...</p>
                         </div>
                         <th:block th:if="${!puedeEditar}">
-                            <p th:if="${padres == null or padres.empty}" class="est-min-hint">
-                                No hay padres o encargados vinculados a este estudiante.
-                            </p>
-                            <div th:each="p : ${padres}" class="est-parent-row">
-                                <div>
-                                    <div class="est-detail-value" th:text="${p.nombre}">Nombre</div>
-                                    <div class="est-min-subtitle" th:text="${p.email}">correo</div>
-                                </div>
-                                <span class="est-min-subtitle" th:text="${p.activo == true ? 'Activo' : 'Inactivo'}">Activo</span>
+                            <div class="est-mini-table-wrap">
+                                <table class="est-mini-table">
+                                    <thead>
+                                        <tr>
+                                            <th>Nombre</th>
+                                            <th>Cédula</th>
+                                            <th>Correo</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr th:if="${padres == null or padres.empty}">
+                                            <td colspan="3" class="est-mini-table-empty">No hay padres o encargados vinculados.</td>
+                                        </tr>
+                                        <tr th:each="p : ${padres}">
+                                            <td><strong th:text="${p.nombre}" style="color:#0f172a;font-weight:500;">Nombre</strong></td>
+                                            <td th:text="${p.cedula != null ? p.cedula : '—'}" style="color:#64748b;">—</td>
+                                            <td th:text="${p.email}" style="color:#64748b;">correo</td>
+                                        </tr>
+                                    </tbody>
+                                </table>
                             </div>
                         </th:block>
                     </div>

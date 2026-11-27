@@ -1,21 +1,24 @@
 <div th:fragment="content" class="tab-pane" xmlns:th="http://www.thymeleaf.org"
      th:data-q-inicial="${q != null ? q : ''}"
      th:data-campo-inicial="${campo != null ? campo : 'todas'}"
+     th:data-tipo-inicial="${tipo != null ? tipo : ''}"
      th:data-periodo-inicial="${periodo != null ? periodo : ''}"
      x-data="{
          q: $el.dataset.qInicial || '',
          campo: $el.dataset.campoInicial || 'todas',
+         tipo: $el.dataset.tipoInicial || '',
          periodo: $el.dataset.periodoInicial || '',
          _onGuardado: null,
          _onActualizado: null,
          _onCerrarFicha: null,
          placeholders: {
-             todas: 'Buscar por nombre, correo, cédula, sección...',
-             nombre: 'Buscar por nombre...',
+             todas: 'Buscar por nombre, correo, cédula, sección, tipo...',
+             nombre: 'Buscar por nombre o apellidos...',
              email: 'Buscar por correo electrónico...',
              cedula: 'Buscar por número de cédula...',
              seccion: 'Buscar por sección (ej. 7 - A)...',
              periodo: 'Buscar por año de matrícula (ej. 2026)...',
+             tipo: 'Buscar por tipo (Prematrícula / Matrícula)...',
              estado: 'Buscar por estado (Activo / Inactivo)...'
          },
          init() {
@@ -43,7 +46,7 @@
              return this.placeholders[this.campo] || this.placeholders.todas;
          },
          hayFiltrosActivos() {
-             return this.q.trim() !== '' || this.campo !== 'todas' || this.periodo !== '';
+             return this.q.trim() !== '' || this.campo !== 'todas' || this.tipo !== '' || this.periodo !== '';
          },
          buscar() {
              this.$nextTick(() => {
@@ -64,6 +67,7 @@
          limpiarFiltros() {
              this.q = '';
              this.campo = 'todas';
+             this.tipo = '';
              this.periodo = '';
              this.buscar();
          }
@@ -99,6 +103,7 @@
                         <option value="cedula" th:selected="${campo == 'cedula'}">Cédula</option>
                         <option value="seccion" th:selected="${campo == 'seccion'}">Sección</option>
                         <option value="periodo" th:selected="${campo == 'periodo'}">Período</option>
+                        <option value="tipo" th:selected="${campo == 'tipo'}">Tipo</option>
                         <option value="estado" th:selected="${campo == 'estado'}">Estado</option>
                     </select>
                     <svg class="est-select-chevron" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
@@ -121,7 +126,7 @@
                            @input.debounce.350ms="buscar()"
                            @keydown.enter.prevent="buscar()"
                            autocomplete="off"
-                           aria-label="Buscar borradores de matrícula">
+                           aria-label="Buscar matrículas y prematrículas">
                     <button type="button"
                             class="est-clear-btn"
                             x-show="q.length > 0"
@@ -131,6 +136,28 @@
                 </div>
             </div>
 
+            <!-- Filtro de Tipo (Prematrícula vs Matrícula) -->
+            <div class="est-periodo-group" :class="{ 'is-active': tipo !== '' }">
+                <label for="mat-filtro-tipo" class="est-filter-label">
+                    Tipo
+                </label>
+                <select id="mat-filtro-tipo"
+                        name="tipo"
+                        class="est-periodo-select"
+                        style="min-width: 112px;"
+                        x-model="tipo"
+                        @change="buscar()"
+                        aria-label="Filtrar por tipo">
+                    <option value="">Todos</option>
+                    <option value="PREMATRICULA" th:selected="${tipo == 'PREMATRICULA'}">Prematrícula</option>
+                    <option value="BORRADOR" th:selected="${tipo == 'BORRADOR'}">Matrícula</option>
+                </select>
+                <svg class="est-select-chevron" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M6 8l4 4 4-4"/>
+                </svg>
+            </div>
+
+            <!-- Filtro de Período -->
             <div class="est-periodo-group" :class="{ 'is-active': periodo !== '' }">
                 <label for="mat-filtro-periodo" class="est-filter-label">
                     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
@@ -170,7 +197,7 @@
             <button type="button" class="btn-primary est-add-btn"
                     hx-get="/estudiantes/matricula/form"
                     hx-target="#matricula-modal-container" hx-swap="innerHTML"
-                    hx-on:htmx:after-request="if(event.detail.successful) window.dispatchEvent(new CustomEvent('open-matricula-modal'))">+ Nueva matrícula</button>
+                    hx-on:htmx:after-request="if(event.detail.successful) window.dispatchEvent(new CustomEvent('open-matricula-modal'))">+ Nuevo registro</button>
         </form>
 
         <div id="matricula-dir-content" class="est-table-wrap" th:insert="~{estudiantes/matricula/lista :: content}"></div>

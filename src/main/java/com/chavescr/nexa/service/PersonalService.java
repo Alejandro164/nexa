@@ -110,12 +110,77 @@ public class PersonalService {
         return new ArrayList<>(anios);
     }
 
+    public static String[] descomponerNombre(String nombreCompleto) {
+        if (nombreCompleto == null || nombreCompleto.isBlank()) {
+            return new String[] { "", null, "", null };
+        }
+        String[] tokens = nombreCompleto.trim().split("\\s+");
+        if (tokens.length == 1) {
+            return new String[] { truncar(tokens[0], 50), null, null, null };
+        }
+        if (tokens.length == 2) {
+            return new String[] { truncar(tokens[0], 50), null, truncar(tokens[1], 50), null };
+        }
+        if (tokens.length == 3) {
+            return new String[] { truncar(tokens[0], 50), null, truncar(tokens[1], 50), truncar(tokens[2], 50) };
+        }
+        StringBuilder segundoNombre = new StringBuilder();
+        for (int i = 1; i < tokens.length - 2; i++) {
+            if (i > 1) segundoNombre.append(' ');
+            segundoNombre.append(tokens[i]);
+        }
+        return new String[] {
+                truncar(tokens[0], 50),
+                truncar(segundoNombre.toString(), 50),
+                truncar(tokens[tokens.length - 2], 50),
+                truncar(tokens[tokens.length - 1], 50)
+        };
+    }
+
+    public static String construirNombreCompleto(String primerNombre, String segundoNombre,
+            String primerApellido, String segundoApellido) {
+        StringBuilder sb = new StringBuilder();
+        for (String parte : new String[] { primerNombre, segundoNombre, primerApellido, segundoApellido }) {
+            if (parte != null && !parte.isBlank()) {
+                if (sb.length() > 0) sb.append(' ');
+                sb.append(parte.trim());
+            }
+        }
+        String completo = sb.toString().trim();
+        if (completo.isEmpty()) {
+            throw new IllegalArgumentException("El primer nombre y el primer apellido son obligatorios.");
+        }
+        if (completo.length() > 100) {
+            throw new IllegalArgumentException("El nombre completo no puede superar los 100 caracteres.");
+        }
+        return completo;
+    }
+
+    private static String truncar(String valor, int max) {
+        if (valor == null) return null;
+        return valor.length() > max ? valor.substring(0, max) : valor;
+    }
+
+    private static String limpiarParteNombre(String valor, boolean obligatoria, String etiqueta) {
+        if (valor == null || valor.isBlank()) {
+            if (obligatoria) {
+                throw new IllegalArgumentException("El campo " + etiqueta + " es obligatorio.");
+            }
+            return null;
+        }
+        String limpio = valor.trim();
+        if (limpio.length() > 50) {
+            throw new IllegalArgumentException("El campo " + etiqueta + " no puede superar los 50 caracteres.");
+        }
+        return limpio;
+    }
+
     public static String normalizarCampoEstudiante(String campo) {
         if (campo == null || campo.isBlank()) {
             return "todas";
         }
         return switch (campo.trim().toLowerCase()) {
-            case "nombre", "email", "cedula", "seccion", "periodo", "estado" -> campo.trim().toLowerCase();
+            case "nombre", "email", "cedula", "seccion", "periodo", "estado", "tipo" -> campo.trim().toLowerCase();
             default -> "todas";
         };
     }
@@ -329,6 +394,27 @@ public class PersonalService {
     }
 
     @Transactional(rollbackFor = Exception.class)
+    public Usuario guardarEstudiante(Long direccionId, Long id,
+            String primerNombre, String segundoNombre, String primerApellido, String segundoApellido,
+            String email, String usuario, String cedula, String rawPassword,
+            boolean activo, Long nivelId, Integer anioMatricula) {
+        String pNombre = limpiarParteNombre(primerNombre, true, "Primer nombre");
+        String sNombre = limpiarParteNombre(segundoNombre, false, "Segundo nombre");
+        String pApellido = limpiarParteNombre(primerApellido, true, "Primer apellido");
+        String sApellido = limpiarParteNombre(segundoApellido, false, "Segundo apellido");
+        String nombreCompleto = construirNombreCompleto(pNombre, sNombre, pApellido, sApellido);
+
+        List<Long> rolIds = List.of(obtenerRolPorNombre("ROLE_ESTUDIANTE").getId());
+        Usuario guardado = guardar(direccionId, id, nombreCompleto, email, usuario, cedula,
+                rawPassword, activo, rolIds, nivelId, anioMatricula);
+        guardado.setPrimerNombre(pNombre);
+        guardado.setSegundoNombre(sNombre);
+        guardado.setPrimerApellido(pApellido);
+        guardado.setSegundoApellido(sApellido);
+        return usuarioRepository.save(guardado);
+    }
+
+    @Transactional(rollbackFor = Exception.class)
     public Usuario actualizarCampoEstudiante(Long direccionId, Long id, String campo, String valor) {
         Usuario u = obtenerPorId(direccionId, id);
         if (!esEstudiante(u.getRoles())) {
@@ -336,6 +422,23 @@ public class PersonalService {
         }
         String clave = campo == null ? "" : campo.trim();
         switch (clave) {
+            case "primerNombre", "segundoNombre", "primerApellido", "segundoApellido" -> {
+                if (u.getPrimerNombre() == null && u.getNombre() != null && !u.getNombre().isBlank()) {
+                    String[] partes = descomponerNombre(u.getNombre());
+                    u.setPrimerNombre(partes[0]);
+                    u.setSegundoNombre(partes[1]);
+                    u.setPrimerApellido(partes[2]);
+                    u.setSegundoApellido(partes[3]);
+                }
+                switch (clave) {
+                    case "primerNombre" -> u.setPrimerNombre(limpiarParteNombre(valor, true, "Primer nombre"));
+                    case "segundoNombre" -> u.setSegundoNombre(limpiarParteNombre(valor, false, "Segundo nombre"));
+                    case "primerApellido" -> u.setPrimerApellido(limpiarParteNombre(valor, true, "Primer apellido"));
+                    case "segundoApellido" -> u.setSegundoApellido(limpiarParteNombre(valor, false, "Segundo apellido"));
+                }
+                u.setNombre(construirNombreCompleto(
+                        u.getPrimerNombre(), u.getSegundoNombre(), u.getPrimerApellido(), u.getSegundoApellido()));
+            }
             case "nombre" -> {
                 String limpio = valor == null ? "" : valor.trim();
                 if (limpio.isEmpty()) {
@@ -345,6 +448,11 @@ public class PersonalService {
                     throw new IllegalArgumentException("El nombre completo no puede superar los 100 caracteres.");
                 }
                 u.setNombre(limpio);
+                String[] partes = descomponerNombre(limpio);
+                u.setPrimerNombre(partes[0]);
+                u.setSegundoNombre(partes[1]);
+                u.setPrimerApellido(partes[2]);
+                u.setSegundoApellido(partes[3]);
             }
             case "cedula" -> {
                 String cedula = valor == null || valor.isBlank() ? null : valor.trim();

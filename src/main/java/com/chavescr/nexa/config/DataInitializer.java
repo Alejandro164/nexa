@@ -261,11 +261,26 @@ public class DataInitializer implements ApplicationRunner {
         List<Usuario> todosLosEstudiantes = new ArrayList<>(List.of(sofia, diego, valeria, kevin, fernanda, andres));
         todosLosEstudiantes.addAll(estudiantesGenerados);
         asignarPadresFaltantes(todosLosEstudiantes, todosLosPadres);
+        asignarNombresSeparadosEstudiantes(todosLosEstudiantes);
 
         // ── 8. Prematrículas y borradores de matrícula de ejemplo ────────────
         sembrarPrematriculasYBorradores(instAlpha, nivelesAlpha);
 
         log.info("=== [DataInitializer] Datos iniciales listos ===");
+    }
+
+    private void asignarNombresSeparadosEstudiantes(List<Usuario> estudiantes) {
+        for (Usuario e : estudiantes) {
+            if (e.getPrimerNombre() != null || e.getNombre() == null || e.getNombre().isBlank()) {
+                continue;
+            }
+            String[] partes = com.chavescr.nexa.service.PersonalService.descomponerNombre(e.getNombre());
+            e.setPrimerNombre(partes[0]);
+            e.setSegundoNombre(partes[1]);
+            e.setPrimerApellido(partes[2]);
+            e.setSegundoApellido(partes[3]);
+            usuarioRepository.save(e);
+        }
     }
 
     private void sembrarPrematriculasYBorradores(Direccion direccion, List<NivelAcademico> niveles) {
@@ -299,6 +314,11 @@ public class DataInitializer implements ApplicationRunner {
         MatriculaEstudiante m = new MatriculaEstudiante();
         m.setDireccion(direccion);
         m.setEstado(estado);
+        String[] partes = com.chavescr.nexa.service.PersonalService.descomponerNombre(nombre);
+        m.setPrimerNombre(partes[0]);
+        m.setSegundoNombre(partes[1]);
+        m.setPrimerApellido(partes[2]);
+        m.setSegundoApellido(partes[3]);
         m.setNombre(nombre);
         m.setCedula(cedula);
         m.setEmail(email);

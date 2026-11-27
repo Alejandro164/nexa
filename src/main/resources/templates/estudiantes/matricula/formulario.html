@@ -1,7 +1,11 @@
 <div th:fragment="form-content" xmlns:th="http://www.thymeleaf.org">
     <div class="modal-backdrop"
+         th:data-tipo-registro="${tipoRegistro != null ? tipoRegistro : 'MATRICULA'}"
          th:data-prematricula-id="${prematriculaId != null ? prematriculaId : ''}"
-         th:data-nombre="${registro.nombre != null ? registro.nombre : ''}"
+         th:data-primer-nombre="${registro.primerNombre != null ? registro.primerNombre : ''}"
+         th:data-segundo-nombre="${registro.segundoNombre != null ? registro.segundoNombre : ''}"
+         th:data-primer-apellido="${registro.primerApellido != null ? registro.primerApellido : ''}"
+         th:data-segundo-apellido="${registro.segundoApellido != null ? registro.segundoApellido : ''}"
          th:data-cedula="${registro.cedula != null ? registro.cedula : ''}"
          th:data-email="${registro.email != null ? registro.email : ''}"
          th:data-usuario="${registro.usuario != null ? registro.usuario : ''}"
@@ -11,17 +15,41 @@
          x-data="crearEstadoFormularioMatricula($el)"
          @click.self="window.dispatchEvent(new CustomEvent('close-matricula-modal'))">
 
-        <div class="modal-dialog est-min-dialog" style="max-width:580px;">
+        <div class="modal-dialog est-min-dialog" style="max-width:600px;">
             <div class="est-min-header">
                 <div>
-                    <h3 class="est-min-title">Nueva matrícula</h3>
-                    <p class="est-min-subtitle">Consulta una prematrícula por cédula para precargar sus datos o llena el formulario.</p>
+                    <h3 class="est-min-title" x-text="tipoRegistro === 'PREMATRICULA' ? 'Nueva prematrícula' : 'Nueva matrícula'">Nuevo registro</h3>
+                    <p class="est-min-subtitle"
+                       x-text="tipoRegistro === 'PREMATRICULA'
+                           ? 'Solo primer nombre, primer apellido y período son obligatorios; podrás completarla luego.'
+                           : 'Consulta una prematrícula por cédula, guarda en borrador o completa para pasar a Expedientes.'"></p>
                 </div>
                 <button type="button" class="est-min-close"
                         onclick="window.dispatchEvent(new CustomEvent('close-matricula-modal'))" aria-label="Cerrar">&times;</button>
             </div>
 
             <div class="est-min-body">
+                <!-- Indicador de modo separado de los botones de guardado (mantiene los datos escritos al cambiar) -->
+                <div class="est-mode-row">
+                    <span class="est-min-label" style="margin:0;">Tipo de registro</span>
+                    <div class="est-mode-switch" role="radiogroup" aria-label="Seleccionar tipo de registro">
+                        <button type="button" class="est-mode-btn"
+                                :class="{ 'is-active': tipoRegistro === 'PREMATRICULA' }"
+                                :aria-checked="tipoRegistro === 'PREMATRICULA'"
+                                role="radio"
+                                @click="cambiarTipoRegistro('PREMATRICULA')">
+                            Prematrícula
+                        </button>
+                        <button type="button" class="est-mode-btn"
+                                :class="{ 'is-active': tipoRegistro === 'MATRICULA' }"
+                                :aria-checked="tipoRegistro === 'MATRICULA'"
+                                role="radio"
+                                @click="cambiarTipoRegistro('MATRICULA')">
+                            Matrícula
+                        </button>
+                    </div>
+                </div>
+
                 <div class="est-min-tabs">
                     <button type="button" class="est-min-tab" :class="{active: tab === 'general'}" @click="tab = 'general'">
                         Información general
@@ -38,14 +66,15 @@
                       @invalid.capture="tab = 'general'"
                       hx-on:htmx:after-request="if(event.detail.successful && !event.detail.xhr.getResponseHeader('HX-Retarget')) window.dispatchEvent(new CustomEvent('close-matricula-modal'))">
 
-                    <input type="hidden" name="prematriculaId" :value="prematriculaId">
+                    <input type="hidden" name="tipoRegistro" :value="tipoRegistro">
+                    <input type="hidden" name="prematriculaId" :value="tipoRegistro === 'MATRICULA' ? prematriculaId : ''">
                     <template x-for="p in padresSeleccionados" :key="'mat-hid-' + p.id">
                         <input type="hidden" name="padreIds" :value="p.id">
                     </template>
 
                     <div x-show="tab === 'general'">
-                        <!-- Consulta de prematrícula por cédula -->
-                        <div class="est-lookup-section">
+                        <!-- Consulta de prematrícula por cédula (solo en modo Matrícula) -->
+                        <div class="est-lookup-section" x-show="tipoRegistro === 'MATRICULA'" x-cloak>
                             <label class="est-min-label" for="mat-consulta-cedula">Consultar prematrícula por cédula</label>
                             <div class="est-lookup-row">
                                 <input id="mat-consulta-cedula" type="text" class="est-min-input"
@@ -64,10 +93,25 @@
                         <p th:if="${error}" class="est-min-error" th:text="${error}"></p>
 
                         <div class="est-min-form-grid">
-                            <div class="est-min-field est-detail-span-2">
-                                <label class="est-min-label">Nombre completo *</label>
-                                <input class="est-min-input" type="text" name="nombre" required maxlength="100"
-                                       x-model="nombre" placeholder="Ej. Camila Herrera Vindas">
+                            <div class="est-min-field">
+                                <label class="est-min-label">Primer nombre *</label>
+                                <input class="est-min-input" type="text" name="primerNombre" required maxlength="50"
+                                       x-model="primerNombre" placeholder="Ej. Camila">
+                            </div>
+                            <div class="est-min-field">
+                                <label class="est-min-label">Segundo nombre</label>
+                                <input class="est-min-input" type="text" name="segundoNombre" maxlength="50"
+                                       x-model="segundoNombre" placeholder="Opcional">
+                            </div>
+                            <div class="est-min-field">
+                                <label class="est-min-label">Primer apellido *</label>
+                                <input class="est-min-input" type="text" name="primerApellido" required maxlength="50"
+                                       x-model="primerApellido" placeholder="Ej. Herrera">
+                            </div>
+                            <div class="est-min-field">
+                                <label class="est-min-label">Segundo apellido</label>
+                                <input class="est-min-input" type="text" name="segundoApellido" maxlength="50"
+                                       x-model="segundoApellido" placeholder="Opcional">
                             </div>
                             <div class="est-min-field">
                                 <label class="est-min-label">Cédula</label>
@@ -81,7 +125,9 @@
                                        x-model="anioMatricula" placeholder="2026">
                             </div>
                             <div class="est-min-field est-detail-span-2">
-                                <label class="est-min-label">Correo electrónico</label>
+                                <label class="est-min-label">
+                                    Correo electrónico <span x-show="tipoRegistro === 'MATRICULA'" style="color:#94a3b8;font-weight:400;">(requerido al completar)</span>
+                                </label>
                                 <input class="est-min-input" type="email" name="email" maxlength="150"
                                        x-model="email" placeholder="correo@ejemplo.com">
                             </div>
@@ -93,12 +139,12 @@
                             <div class="est-min-field">
                                 <label class="est-min-label">Contraseña</label>
                                 <input class="est-min-input" type="password" name="password"
-                                       :placeholder="tienePassword ? 'Registrada en prematrícula (opcional)' : 'Contraseña de acceso'">
+                                       :placeholder="tienePassword ? 'Registrada en prematrícula (opcional)' : (tipoRegistro === 'PREMATRICULA' ? 'Opcional' : 'Contraseña de acceso')">
                             </div>
                             <div class="est-min-field est-detail-span-2">
                                 <label class="est-min-label">Sección</label>
                                 <select class="est-min-input" name="nivelId" x-model="nivelId">
-                                    <option value="">Seleccione una sección</option>
+                                    <option value="">Sin asignar todavía</option>
                                     <option th:each="nivel : ${niveles}" th:value="${nivel.id}"
                                             th:text="${nivel.nombreCompleto}"></option>
                                 </select>
@@ -113,8 +159,20 @@
                     <div class="est-min-footer est-min-footer-inline">
                         <button type="button" class="est-btn-outline" style="margin-right:auto;"
                                 onclick="window.dispatchEvent(new CustomEvent('close-matricula-modal'))">Cancelar</button>
-                        <button type="submit" name="accion" value="borrador" class="est-btn-outline">Guardar en borrador</button>
-                        <button type="submit" name="accion" value="completar" class="est-btn-solid">Completar matrícula</button>
+
+                        <button x-show="tipoRegistro === 'PREMATRICULA'" x-cloak
+                                type="submit" name="accion" value="prematricula" class="est-btn-solid">
+                            Guardar prematrícula
+                        </button>
+
+                        <button x-show="tipoRegistro === 'MATRICULA'" x-cloak
+                                type="submit" name="accion" value="borrador" class="est-btn-outline">
+                            Guardar en borrador
+                        </button>
+                        <button x-show="tipoRegistro === 'MATRICULA'" x-cloak
+                                type="submit" name="accion" value="completar" class="est-btn-solid">
+                            Completar matrícula
+                        </button>
                     </div>
                 </form>
             </div>

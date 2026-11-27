@@ -105,7 +105,8 @@ public class EstudiantesController {
         try {
             Usuario actualizado = personalService.actualizarCampoEstudiante(direccionId, id, campoEditar, valorEditar);
             cargarModeloFicha(model, direccionId, id, request);
-            StringBuilder trigger = new StringBuilder("{\"estudianteActualizado\":true,\"notify\":{\"type\":\"success\",\"message\":\"Cambio guardado correctamente\"}");
+            StringBuilder trigger = new StringBuilder(
+                    "{\"estudianteActualizado\":true,\"notify\":{\"type\":\"success\",\"message\":\"Cambio guardado correctamente\"}");
             if (actualizado.getAnioMatricula() != null) {
                 trigger.append(",\"estudianteGuardado\":{\"periodo\":").append(actualizado.getAnioMatricula()).append("}");
             }
@@ -123,8 +124,13 @@ public class EstudiantesController {
 
     private void cargarModeloFicha(Model model, Long direccionId, Long id, HttpServletRequest request) {
         Usuario estudiante = personalService.obtenerPorId(direccionId, id);
+        String[] partes = partesNombreUsuario(estudiante);
         boolean puedeEditar = request.isUserInRole("ROLE_ADMIN") || request.isUserInRole("ROLE_DIRECTOR");
         model.addAttribute("estudiante", estudiante);
+        model.addAttribute("primerNombre", partes[0]);
+        model.addAttribute("segundoNombre", partes[1]);
+        model.addAttribute("primerApellido", partes[2]);
+        model.addAttribute("segundoApellido", partes[3]);
         model.addAttribute("padres", usuarioRepository.findPadresByEstudianteId(id));
         model.addAttribute("niveles", nivelAcademicoRepository.findByDireccionIdAndActivoTrueOrderByGradoAscSeccionAsc(direccionId));
         model.addAttribute("puedeEditar", puedeEditar);
@@ -146,7 +152,9 @@ public class EstudiantesController {
     @GetMapping("/expedientes/form/{id}")
     public String expedientesFormEditar(@PathVariable Long id, Model model, HttpSession session) {
         Long direccionId = requerirDireccion(session);
-        model.addAttribute("usuario", personalService.obtenerPorId(direccionId, id));
+        Usuario existente = personalService.obtenerPorId(direccionId, id);
+        hidratarUsuarioParaVista(existente);
+        model.addAttribute("usuario", existente);
         model.addAttribute("anioActual", Year.now().getValue());
         model.addAttribute("niveles", nivelAcademicoRepository.findByDireccionIdAndActivoTrueOrderByGradoAscSeccionAsc(direccionId));
         return "estudiantes/expedientes/formulario :: form-content";
@@ -155,7 +163,10 @@ public class EstudiantesController {
     @PostMapping("/expedientes")
     public String expedientesGuardar(
             @RequestParam(required = false) Long id,
-            @RequestParam String nombre,
+            @RequestParam String primerNombre,
+            @RequestParam(required = false) String segundoNombre,
+            @RequestParam String primerApellido,
+            @RequestParam(required = false) String segundoApellido,
             @RequestParam String email,
             @RequestParam String usuario,
             @RequestParam(required = false) String cedula,
@@ -172,11 +183,9 @@ public class EstudiantesController {
             Model model, HttpSession session, HttpServletResponse response) {
         Long direccionId = requerirDireccion(session);
         try {
-            // El rol de una cuenta creada desde este módulo siempre es Estudiante — no lo elige el admin
-            // (a diferencia de Personal, que sí permite cualquier combinación de roles).
-            List<Long> rolIds = List.of(personalService.obtenerRolPorNombre(ROL_ESTUDIANTE).getId());
-            Usuario guardado = personalService.guardar(direccionId, id, nombre, email, usuario, cedula, password,
-                    activo, rolIds, nivelId, anioMatricula);
+            Usuario guardado = personalService.guardarEstudiante(
+                    direccionId, id, primerNombre, segundoNombre, primerApellido, segundoApellido,
+                    email, usuario, cedula, password, activo, nivelId, anioMatricula);
             if (padreIds != null) {
                 for (Long padreId : padreIds) {
                     if (padreId != null) {
@@ -193,9 +202,20 @@ public class EstudiantesController {
         } catch (Exception e) {
             response.setHeader("HX-Retarget", "#estudiantes-modal-container");
             response.setHeader("HX-Reswap", "innerHTML");
+            Usuario intento = id == null ? new Usuario() : personalService.obtenerPorId(direccionId, id);
+            intento.setPrimerNombre(primerNombre);
+            intento.setSegundoNombre(segundoNombre);
+            intento.setPrimerApellido(primerApellido);
+            intento.setSegundoApellido(segundoApellido);
+            intento.setEmail(email);
+            intento.setUsuario(usuario);
+            intento.setCedula(cedula);
+            intento.setAnioMatricula(anioMatricula != null ? anioMatricula : Year.now().getValue());
+            intento.setActivo(activo);
             model.addAttribute("error", e.getMessage());
             model.addAttribute("anioActual", Year.now().getValue());
-            model.addAttribute("usuario", id == null ? new Usuario() : personalService.obtenerPorId(direccionId, id));
+            model.addAttribute("usuario", intento);
+            model.addAttribute("nivelIdSeleccionado", nivelId);
             model.addAttribute("niveles", nivelAcademicoRepository.findByDireccionIdAndActivoTrueOrderByGradoAscSeccionAsc(direccionId));
             return "estudiantes/expedientes/formulario :: form-content";
         }
@@ -261,41 +281,7 @@ public class EstudiantesController {
         model.addAttribute("hayFiltros", hayFiltros);
     }
 
-    private static int normalizarTamanoPagina(Integer tamano) {
-        if (tamano == null) {
-            return TAMANO_PAGINA_DEFECTO;
-        }
-        return switch (tamano) {
-            case 10, 25, 50 -> tamano;
-            default -> TAMANO_PAGINA_DEFECTO;
-        };
-    }
-
-    private static List<Integer> construirPaginasVisibles(int actual, int totalPaginas) {
-        List<Integer> paginas = new ArrayList<>();
-        if (totalPaginas <= 7) {
-            for (int i = 1; i <= totalPaginas; i++) {
-                paginas.add(i);
-            }
-            return paginas;
-        }
-        paginas.add(1);
-        if (actual > 3) {
-            paginas.add(-1);
-        }
-        int rangoInicio = Math.max(2, actual - 1);
-        int rangoFin = Math.min(totalPaginas - 1, actual + 1);
-        for (int i = rangoInicio; i <= rangoFin; i++) {
-            paginas.add(i);
-        }
-        if (actual < totalPaginas - 2) {
-            paginas.add(-1);
-        }
-        paginas.add(totalPaginas);
-        return paginas;
-    }
-
-    // ─── PESTAÑA PADRES (dentro del modal de crear/editar estudiante) ──
+    // ─── PADRES / ENCARGADOS (COMPARTIDO) ──────────────────────
 
     @GetMapping("/expedientes/{id}/padres")
     public String padresTab(@PathVariable Long id, Model model, HttpSession session) {
@@ -405,162 +391,20 @@ public class EstudiantesController {
         return padresTab(id, model, session);
     }
 
-    // ─── PREMATRÍCULA ──────────────────────────────────────────
-
-    @GetMapping("/prematricula")
-    public String prematricula(
-            @RequestParam(required = false) String q,
-            @RequestParam(required = false) String campo,
-            @RequestParam(required = false) Integer periodo,
-            @RequestParam(required = false) Integer pagina,
-            @RequestParam(required = false) Integer tamano,
-            Model model, HttpSession session) {
-        Long direccionId = requerirDireccion(session);
-        cargarListaEtapa(model, direccionId, EstadoMatricula.PREMATRICULA, q, campo, periodo, pagina, tamano);
-        model.addAttribute("periodos", matriculaEstudianteService.listarPeriodos(direccionId, EstadoMatricula.PREMATRICULA));
-        return "estudiantes/prematricula/directorio :: content";
-    }
-
-    @GetMapping("/prematricula/lista")
-    public String prematriculaLista(
-            @RequestParam(required = false) String q,
-            @RequestParam(required = false) String campo,
-            @RequestParam(required = false) Integer periodo,
-            @RequestParam(required = false) Integer pagina,
-            @RequestParam(required = false) Integer tamano,
-            Model model, HttpSession session) {
-        Long direccionId = requerirDireccion(session);
-        cargarListaEtapa(model, direccionId, EstadoMatricula.PREMATRICULA, q, campo, periodo, pagina, tamano);
-        return "estudiantes/prematricula/lista :: content";
-    }
-
-    @GetMapping("/prematricula/form")
-    public String prematriculaFormCrear(Model model, HttpSession session) {
-        Long direccionId = requerirDireccion(session);
-        MatriculaEstudiante nuevo = new MatriculaEstudiante();
-        nuevo.setAnioMatricula(Year.now().getValue());
-        model.addAttribute("registro", nuevo);
-        model.addAttribute("anioActual", Year.now().getValue());
-        model.addAttribute("niveles", nivelAcademicoRepository.findByDireccionIdAndActivoTrueOrderByGradoAscSeccionAsc(direccionId));
-        return "estudiantes/prematricula/formulario :: form-content";
-    }
-
-    @PostMapping("/prematricula")
-    public String prematriculaGuardar(
-            @RequestParam String nombre,
-            @RequestParam(required = false) String cedula,
-            @RequestParam(required = false) String email,
-            @RequestParam(required = false) String usuario,
-            @RequestParam(required = false) String password,
-            @RequestParam(required = false) Long nivelId,
-            @RequestParam(required = false) Integer anioMatricula,
-            @RequestParam(defaultValue = "true") boolean activo,
-            @RequestParam(required = false) List<Long> padreIds,
-            @RequestParam(required = false) String q,
-            @RequestParam(required = false) String campo,
-            @RequestParam(required = false) Integer periodo,
-            @RequestParam(required = false) Integer pagina,
-            @RequestParam(required = false) Integer tamano,
-            Model model, HttpSession session, HttpServletResponse response) {
-        Long direccionId = requerirDireccion(session);
-        try {
-            MatriculaEstudiante guardado = matriculaEstudianteService.crearPrematricula(
-                    direccionId, nombre, cedula, email, usuario, password, nivelId, anioMatricula, activo, padreIds);
-            cargarListaEtapa(model, direccionId, EstadoMatricula.PREMATRICULA, q, campo, periodo, pagina, tamano);
-            response.setHeader("HX-Trigger",
-                    "{\"prematriculaGuardada\":{\"periodo\":" + guardado.getAnioMatricula()
-                            + "},\"notify\":{\"type\":\"success\",\"message\":\"Prematrícula registrada\"}}");
-            return "estudiantes/prematricula/lista :: content";
-        } catch (Exception e) {
-            response.setHeader("HX-Retarget", "#prematricula-modal-container");
-            response.setHeader("HX-Reswap", "innerHTML");
-            MatriculaEstudiante intento = construirIntento(nombre, cedula, email, usuario, anioMatricula, activo);
-            model.addAttribute("error", e.getMessage());
-            model.addAttribute("registro", intento);
-            model.addAttribute("nivelIdSeleccionado", nivelId);
-            model.addAttribute("anioActual", Year.now().getValue());
-            model.addAttribute("niveles", nivelAcademicoRepository.findByDireccionIdAndActivoTrueOrderByGradoAscSeccionAsc(direccionId));
-            return "estudiantes/prematricula/formulario :: form-content";
-        }
-    }
-
-    @GetMapping("/prematricula/ficha/{id}")
-    public String prematriculaFicha(@PathVariable Long id, Model model, HttpSession session, HttpServletRequest request) {
-        Long direccionId = requerirDireccion(session);
-        cargarModeloFichaEtapa(model, direccionId, id, EstadoMatricula.PREMATRICULA, request);
-        return "estudiantes/matricula/ficha :: modal";
-    }
-
-    @PostMapping("/prematricula/ficha/{id}")
-    public String prematriculaFichaActualizar(
-            @PathVariable Long id,
-            @RequestParam String campoEditar,
-            @RequestParam(required = false) String valorEditar,
-            Model model, HttpSession session, HttpServletRequest request, HttpServletResponse response) {
-        Long direccionId = requerirDireccion(session);
-        try {
-            MatriculaEstudiante actualizado = matriculaEstudianteService.actualizarCampo(
-                    direccionId, id, EstadoMatricula.PREMATRICULA, campoEditar, valorEditar);
-            cargarModeloFichaEtapa(model, direccionId, id, EstadoMatricula.PREMATRICULA, request);
-            response.setHeader("HX-Trigger",
-                    "{\"prematriculaActualizada\":true,\"prematriculaGuardada\":{\"periodo\":"
-                            + actualizado.getAnioMatricula()
-                            + "},\"notify\":{\"type\":\"success\",\"message\":\"Cambio guardado\"}}");
-            return "estudiantes/matricula/ficha :: modal";
-        } catch (Exception e) {
-            cargarModeloFichaEtapa(model, direccionId, id, EstadoMatricula.PREMATRICULA, request);
-            model.addAttribute("errorFicha", e.getMessage());
-            model.addAttribute("campoError", campoEditar);
-            model.addAttribute("valorError", valorEditar != null ? valorEditar : "");
-            return "estudiantes/matricula/ficha :: modal";
-        }
-    }
-
-    @PutMapping("/prematricula/{id}/activo")
-    public String prematriculaToggleActivo(
-            @PathVariable Long id,
-            @RequestParam(required = false) String q,
-            @RequestParam(required = false) String campo,
-            @RequestParam(required = false) Integer periodo,
-            @RequestParam(required = false) Integer pagina,
-            @RequestParam(required = false) Integer tamano,
-            Model model, HttpSession session) {
-        Long direccionId = requerirDireccion(session);
-        matriculaEstudianteService.toggleActivo(direccionId, id, EstadoMatricula.PREMATRICULA);
-        cargarListaEtapa(model, direccionId, EstadoMatricula.PREMATRICULA, q, campo, periodo, pagina, tamano);
-        return "estudiantes/prematricula/lista :: content";
-    }
-
-    @DeleteMapping("/prematricula/{id}")
-    public String prematriculaDesactivar(
-            @PathVariable Long id,
-            @RequestParam(required = false) String q,
-            @RequestParam(required = false) String campo,
-            @RequestParam(required = false) Integer periodo,
-            @RequestParam(required = false) Integer pagina,
-            @RequestParam(required = false) Integer tamano,
-            Model model, HttpSession session, HttpServletResponse response) {
-        Long direccionId = requerirDireccion(session);
-        matriculaEstudianteService.desactivar(direccionId, id, EstadoMatricula.PREMATRICULA);
-        cargarListaEtapa(model, direccionId, EstadoMatricula.PREMATRICULA, q, campo, periodo, pagina, tamano);
-        response.setHeader("HX-Trigger",
-                "{\"notify\":{\"type\":\"success\",\"message\":\"Prematrícula desactivada\"}}");
-        return "estudiantes/prematricula/lista :: content";
-    }
-
-    // ─── MATRÍCULA (BORRADORES Y COMPLETADO) ───────────────────
+    // ─── MATRÍCULA UNIFICADA (PREMATRÍCULA + MATRÍCULA BORRADOR) ─
 
     @GetMapping("/matricula")
     public String matricula(
             @RequestParam(required = false) String q,
             @RequestParam(required = false) String campo,
+            @RequestParam(required = false) String tipo,
             @RequestParam(required = false) Integer periodo,
             @RequestParam(required = false) Integer pagina,
             @RequestParam(required = false) Integer tamano,
             Model model, HttpSession session) {
         Long direccionId = requerirDireccion(session);
-        cargarListaEtapa(model, direccionId, EstadoMatricula.BORRADOR, q, campo, periodo, pagina, tamano);
-        model.addAttribute("periodos", matriculaEstudianteService.listarPeriodos(direccionId, EstadoMatricula.BORRADOR));
+        cargarListaMatricula(model, direccionId, tipo, q, campo, periodo, pagina, tamano);
+        model.addAttribute("periodos", matriculaEstudianteService.listarPeriodosAbiertos(direccionId));
         return "estudiantes/matricula/directorio :: content";
     }
 
@@ -568,21 +412,26 @@ public class EstudiantesController {
     public String matriculaLista(
             @RequestParam(required = false) String q,
             @RequestParam(required = false) String campo,
+            @RequestParam(required = false) String tipo,
             @RequestParam(required = false) Integer periodo,
             @RequestParam(required = false) Integer pagina,
             @RequestParam(required = false) Integer tamano,
             Model model, HttpSession session) {
         Long direccionId = requerirDireccion(session);
-        cargarListaEtapa(model, direccionId, EstadoMatricula.BORRADOR, q, campo, periodo, pagina, tamano);
+        cargarListaMatricula(model, direccionId, tipo, q, campo, periodo, pagina, tamano);
         return "estudiantes/matricula/lista :: content";
     }
 
     @GetMapping("/matricula/form")
-    public String matriculaFormCrear(Model model, HttpSession session) {
+    public String matriculaFormCrear(
+            @RequestParam(required = false) String tipoInicial,
+            Model model, HttpSession session) {
         Long direccionId = requerirDireccion(session);
         MatriculaEstudiante nuevo = new MatriculaEstudiante();
         nuevo.setAnioMatricula(Year.now().getValue());
+        String modo = "PREMATRICULA".equalsIgnoreCase(tipoInicial) ? "PREMATRICULA" : "MATRICULA";
         model.addAttribute("registro", nuevo);
+        model.addAttribute("tipoRegistro", modo);
         model.addAttribute("anioActual", Year.now().getValue());
         model.addAttribute("niveles", nivelAcademicoRepository.findByDireccionIdAndActivoTrueOrderByGradoAscSeccionAsc(direccionId));
         return "estudiantes/matricula/formulario :: form-content";
@@ -598,8 +447,13 @@ public class EstudiantesController {
                 : matriculaEstudianteService.buscarPrematriculaPorCedula(direccionId, cedula);
         if (opt.isPresent()) {
             MatriculaEstudiante m = opt.get();
+            String[] partes = partesNombreMatricula(m);
             resultado.put("encontrado", true);
             resultado.put("id", m.getId());
+            resultado.put("primerNombre", partes[0] != null ? partes[0] : "");
+            resultado.put("segundoNombre", partes[1] != null ? partes[1] : "");
+            resultado.put("primerApellido", partes[2] != null ? partes[2] : "");
+            resultado.put("segundoApellido", partes[3] != null ? partes[3] : "");
             resultado.put("nombre", m.getNombre() != null ? m.getNombre() : "");
             resultado.put("cedula", m.getCedula() != null ? m.getCedula() : "");
             resultado.put("email", m.getEmail() != null ? m.getEmail() : "");
@@ -608,7 +462,7 @@ public class EstudiantesController {
             resultado.put("anioMatricula", m.getAnioMatricula() != null ? m.getAnioMatricula() : Year.now().getValue());
             resultado.put("tienePassword", m.tienePassword());
             List<Map<String, Object>> padresLista = matriculaEstudianteService
-                    .listarPadresDe(direccionId, m.getId(), EstadoMatricula.PREMATRICULA)
+                    .listarPadresDe(direccionId, m.getId())
                     .stream()
                     .map(p -> {
                         Map<String, Object> pm = new HashMap<>();
@@ -629,8 +483,12 @@ public class EstudiantesController {
     @PostMapping("/matricula")
     public String matriculaGuardar(
             @RequestParam(required = false) Long prematriculaId,
+            @RequestParam(defaultValue = "MATRICULA") String tipoRegistro,
             @RequestParam(defaultValue = "borrador") String accion,
-            @RequestParam String nombre,
+            @RequestParam String primerNombre,
+            @RequestParam(required = false) String segundoNombre,
+            @RequestParam String primerApellido,
+            @RequestParam(required = false) String segundoApellido,
             @RequestParam(required = false) String cedula,
             @RequestParam(required = false) String email,
             @RequestParam(required = false) String usuario,
@@ -641,39 +499,51 @@ public class EstudiantesController {
             @RequestParam(required = false) List<Long> padreIds,
             @RequestParam(required = false) String q,
             @RequestParam(required = false) String campo,
+            @RequestParam(required = false) String tipo,
             @RequestParam(required = false) Integer periodo,
             @RequestParam(required = false) Integer pagina,
             @RequestParam(required = false) Integer tamano,
             Model model, HttpSession session, HttpServletResponse response) {
         Long direccionId = requerirDireccion(session);
         try {
-            if ("completar".equalsIgnoreCase(accion)) {
+            if ("prematricula".equalsIgnoreCase(accion) || "PREMATRICULA".equalsIgnoreCase(tipoRegistro) && !"completar".equalsIgnoreCase(accion) && !"borrador".equalsIgnoreCase(accion)) {
+                MatriculaEstudiante pre = matriculaEstudianteService.crearPrematricula(
+                        direccionId, primerNombre, segundoNombre, primerApellido, segundoApellido,
+                        cedula, email, usuario, password, nivelId, anioMatricula, activo, padreIds);
+                cargarListaMatricula(model, direccionId, tipo, q, campo, periodo, pagina, tamano);
+                response.setHeader("HX-Trigger",
+                        "{\"matriculaGuardada\":{\"periodo\":" + pre.getAnioMatricula()
+                                + "},\"notify\":{\"type\":\"success\",\"message\":\"Prematrícula guardada correctamente\"}}");
+            } else if ("completar".equalsIgnoreCase(accion)) {
                 Usuario estudiante = matriculaEstudianteService.completarDesdeFormulario(
-                        direccionId, prematriculaId, nombre, cedula, email, usuario, password, nivelId, anioMatricula, activo, padreIds);
-                cargarListaEtapa(model, direccionId, EstadoMatricula.BORRADOR, q, campo, periodo, pagina, tamano);
-                StringBuilder trigger = new StringBuilder("{\"estudianteActualizado\":true,\"prematriculaActualizada\":true,\"notify\":{\"type\":\"success\",\"message\":\"Matrícula completada. El estudiante pasó a Expedientes\"}}");
+                        direccionId, prematriculaId, primerNombre, segundoNombre, primerApellido, segundoApellido,
+                        cedula, email, usuario, password, nivelId, anioMatricula, activo, padreIds);
+                cargarListaMatricula(model, direccionId, tipo, q, campo, periodo, pagina, tamano);
+                StringBuilder trigger = new StringBuilder("{\"estudianteActualizado\":true");
                 if (estudiante.getAnioMatricula() != null) {
-                    trigger = new StringBuilder("{\"estudianteActualizado\":true,\"prematriculaActualizada\":true,\"estudianteGuardado\":{\"periodo\":")
-                            .append(estudiante.getAnioMatricula())
-                            .append("},\"notify\":{\"type\":\"success\",\"message\":\"Matrícula completada. El estudiante pasó a Expedientes\"}}");
+                    trigger.append(",\"estudianteGuardado\":{\"periodo\":").append(estudiante.getAnioMatricula()).append("}");
                 }
+                trigger.append(",\"notify\":{\"type\":\"success\",\"message\":\"Matrícula completada. El estudiante pasó a Expedientes\"}}");
                 response.setHeader("HX-Trigger", trigger.toString());
             } else {
                 MatriculaEstudiante borrador = matriculaEstudianteService.guardarBorrador(
-                        direccionId, prematriculaId, nombre, cedula, email, usuario, password, nivelId, anioMatricula, activo, padreIds);
-                cargarListaEtapa(model, direccionId, EstadoMatricula.BORRADOR, q, campo, periodo, pagina, tamano);
+                        direccionId, prematriculaId, primerNombre, segundoNombre, primerApellido, segundoApellido,
+                        cedula, email, usuario, password, nivelId, anioMatricula, activo, padreIds);
+                cargarListaMatricula(model, direccionId, tipo, q, campo, periodo, pagina, tamano);
                 response.setHeader("HX-Trigger",
-                        "{\"prematriculaActualizada\":true,\"matriculaGuardada\":{\"periodo\":"
-                                + borrador.getAnioMatricula()
+                        "{\"matriculaGuardada\":{\"periodo\":" + borrador.getAnioMatricula()
                                 + "},\"notify\":{\"type\":\"success\",\"message\":\"Matrícula guardada en borrador\"}}");
             }
             return "estudiantes/matricula/lista :: content";
         } catch (Exception e) {
             response.setHeader("HX-Retarget", "#matricula-modal-container");
             response.setHeader("HX-Reswap", "innerHTML");
-            MatriculaEstudiante intento = construirIntento(nombre, cedula, email, usuario, anioMatricula, activo);
+            MatriculaEstudiante intento = construirIntento(
+                    primerNombre, segundoNombre, primerApellido, segundoApellido,
+                    cedula, email, usuario, anioMatricula, activo);
             model.addAttribute("error", e.getMessage());
             model.addAttribute("registro", intento);
+            model.addAttribute("tipoRegistro", "PREMATRICULA".equalsIgnoreCase(tipoRegistro) ? "PREMATRICULA" : "MATRICULA");
             model.addAttribute("prematriculaId", prematriculaId);
             model.addAttribute("nivelIdSeleccionado", nivelId);
             model.addAttribute("anioActual", Year.now().getValue());
@@ -685,7 +555,7 @@ public class EstudiantesController {
     @GetMapping("/matricula/ficha/{id}")
     public String matriculaFicha(@PathVariable Long id, Model model, HttpSession session, HttpServletRequest request) {
         Long direccionId = requerirDireccion(session);
-        cargarModeloFichaEtapa(model, direccionId, id, EstadoMatricula.BORRADOR, request);
+        cargarModeloFichaMatricula(model, direccionId, id, request);
         return "estudiantes/matricula/ficha :: modal";
     }
 
@@ -698,15 +568,15 @@ public class EstudiantesController {
         Long direccionId = requerirDireccion(session);
         try {
             MatriculaEstudiante actualizado = matriculaEstudianteService.actualizarCampo(
-                    direccionId, id, EstadoMatricula.BORRADOR, campoEditar, valorEditar);
-            cargarModeloFichaEtapa(model, direccionId, id, EstadoMatricula.BORRADOR, request);
+                    direccionId, id, campoEditar, valorEditar);
+            cargarModeloFichaMatricula(model, direccionId, id, request);
             response.setHeader("HX-Trigger",
                     "{\"matriculaActualizada\":true,\"matriculaGuardada\":{\"periodo\":"
                             + actualizado.getAnioMatricula()
                             + "},\"notify\":{\"type\":\"success\",\"message\":\"Cambio guardado\"}}");
             return "estudiantes/matricula/ficha :: modal";
         } catch (Exception e) {
-            cargarModeloFichaEtapa(model, direccionId, id, EstadoMatricula.BORRADOR, request);
+            cargarModeloFichaMatricula(model, direccionId, id, request);
             model.addAttribute("errorFicha", e.getMessage());
             model.addAttribute("campoError", campoEditar);
             model.addAttribute("valorError", valorEditar != null ? valorEditar : "");
@@ -720,17 +590,40 @@ public class EstudiantesController {
             Model model, HttpSession session, HttpServletRequest request, HttpServletResponse response) {
         Long direccionId = requerirDireccion(session);
         try {
-            Usuario estudiante = matriculaEstudianteService.completarBorrador(direccionId, id);
+            MatriculaEstudiante antes = matriculaEstudianteService.obtenerAbierto(direccionId, id);
+            boolean eraPrematricula = antes.getEstado() == EstadoMatricula.PREMATRICULA;
+            Usuario estudiante = matriculaEstudianteService.completarRegistro(direccionId, id);
+            String msg = eraPrematricula
+                    ? "Prematrícula completada. El estudiante pasó a Expedientes"
+                    : "Matrícula completada. El estudiante pasó a Expedientes";
             StringBuilder trigger = new StringBuilder(
                     "{\"matriculaActualizada\":true,\"estudianteActualizado\":true,\"cerrarFichaMatricula\":true");
             if (estudiante.getAnioMatricula() != null) {
                 trigger.append(",\"estudianteGuardado\":{\"periodo\":").append(estudiante.getAnioMatricula()).append("}");
             }
-            trigger.append(",\"notify\":{\"type\":\"success\",\"message\":\"Matrícula completada. El estudiante pasó a Expedientes\"}}");
+            trigger.append(",\"notify\":{\"type\":\"success\",\"message\":\"").append(msg).append("\"}}");
             response.setHeader("HX-Trigger", trigger.toString());
             return "estudiantes/matricula/ficha :: vacio";
         } catch (Exception e) {
-            cargarModeloFichaEtapa(model, direccionId, id, EstadoMatricula.BORRADOR, request);
+            cargarModeloFichaMatricula(model, direccionId, id, request);
+            model.addAttribute("errorFicha", e.getMessage());
+            return "estudiantes/matricula/ficha :: modal";
+        }
+    }
+
+    @PostMapping("/matricula/{id}/borrador")
+    public String matriculaPasarABorrador(
+            @PathVariable Long id,
+            Model model, HttpSession session, HttpServletRequest request, HttpServletResponse response) {
+        Long direccionId = requerirDireccion(session);
+        try {
+            matriculaEstudianteService.pasarABorrador(direccionId, id);
+            cargarModeloFichaMatricula(model, direccionId, id, request);
+            response.setHeader("HX-Trigger",
+                    "{\"matriculaActualizada\":true,\"notify\":{\"type\":\"success\",\"message\":\"Movido a matrícula en borrador\"}}");
+            return "estudiantes/matricula/ficha :: modal";
+        } catch (Exception e) {
+            cargarModeloFichaMatricula(model, direccionId, id, request);
             model.addAttribute("errorFicha", e.getMessage());
             return "estudiantes/matricula/ficha :: modal";
         }
@@ -741,13 +634,14 @@ public class EstudiantesController {
             @PathVariable Long id,
             @RequestParam(required = false) String q,
             @RequestParam(required = false) String campo,
+            @RequestParam(required = false) String tipo,
             @RequestParam(required = false) Integer periodo,
             @RequestParam(required = false) Integer pagina,
             @RequestParam(required = false) Integer tamano,
             Model model, HttpSession session) {
         Long direccionId = requerirDireccion(session);
-        matriculaEstudianteService.toggleActivo(direccionId, id, EstadoMatricula.BORRADOR);
-        cargarListaEtapa(model, direccionId, EstadoMatricula.BORRADOR, q, campo, periodo, pagina, tamano);
+        matriculaEstudianteService.toggleActivo(direccionId, id);
+        cargarListaMatricula(model, direccionId, tipo, q, campo, periodo, pagina, tamano);
         return "estudiantes/matricula/lista :: content";
     }
 
@@ -756,23 +650,72 @@ public class EstudiantesController {
             @PathVariable Long id,
             @RequestParam(required = false) String q,
             @RequestParam(required = false) String campo,
+            @RequestParam(required = false) String tipo,
             @RequestParam(required = false) Integer periodo,
             @RequestParam(required = false) Integer pagina,
             @RequestParam(required = false) Integer tamano,
             Model model, HttpSession session, HttpServletResponse response) {
         Long direccionId = requerirDireccion(session);
-        matriculaEstudianteService.desactivar(direccionId, id, EstadoMatricula.BORRADOR);
-        cargarListaEtapa(model, direccionId, EstadoMatricula.BORRADOR, q, campo, periodo, pagina, tamano);
+        matriculaEstudianteService.desactivar(direccionId, id);
+        cargarListaMatricula(model, direccionId, tipo, q, campo, periodo, pagina, tamano);
         response.setHeader("HX-Trigger",
-                "{\"notify\":{\"type\":\"success\",\"message\":\"Borrador desactivado\"}}");
+                "{\"notify\":{\"type\":\"success\",\"message\":\"Registro desactivado\"}}");
         return "estudiantes/matricula/lista :: content";
     }
 
-    private void cargarListaEtapa(Model model, Long direccionId, EstadoMatricula estado, String q, String campo,
+    // ─── PADRES EN DETALLE DE MATRÍCULA / PREMATRÍCULA ─────────
+
+    @GetMapping("/matricula/{id}/padres")
+    public String matriculaPadresTab(@PathVariable Long id, Model model, HttpSession session) {
+        Long direccionId = requerirDireccion(session);
+        model.addAttribute("padresVinculados", matriculaEstudianteService.listarPadresDe(direccionId, id));
+        model.addAttribute("padresBaseUrl", "/estudiantes/matricula/" + id + "/padres");
+        model.addAttribute("padresPanelId", "#matricula-padres-panel");
+        return "estudiantes/expedientes/padres-tab :: content";
+    }
+
+    @PostMapping("/matricula/{id}/padres/vincular")
+    public String matriculaVincularPadre(@PathVariable Long id, @RequestParam Long padreId,
+            Model model, HttpSession session) {
+        Long direccionId = requerirDireccion(session);
+        matriculaEstudianteService.vincularPadre(direccionId, id, padreId);
+        return matriculaPadresTab(id, model, session);
+    }
+
+    @PostMapping("/matricula/{id}/padres/crear")
+    public String matriculaCrearYVincularPadre(@PathVariable Long id,
+            @RequestParam String nombre, @RequestParam String email, @RequestParam String usuario,
+            @RequestParam(required = false) String cedula, @RequestParam String password,
+            Model model, HttpSession session) {
+        Long direccionId = requerirDireccion(session);
+        try {
+            Long rolPadreId = personalService.obtenerRolPorNombre(ROL_PADRE).getId();
+            Usuario nuevoPadre = personalService.guardar(direccionId, null, nombre, email, usuario, cedula,
+                    password, true, List.of(rolPadreId));
+            matriculaEstudianteService.vincularPadre(direccionId, id, nuevoPadre.getId());
+            return matriculaPadresTab(id, model, session);
+        } catch (Exception e) {
+            model.addAttribute("errorPadre", e.getMessage());
+            return matriculaPadresTab(id, model, session);
+        }
+    }
+
+    @DeleteMapping("/matricula/{id}/padres/{padreId}")
+    public String matriculaDesvincularPadre(@PathVariable Long id, @PathVariable Long padreId,
+            Model model, HttpSession session) {
+        Long direccionId = requerirDireccion(session);
+        matriculaEstudianteService.desvincularPadre(direccionId, id, padreId);
+        return matriculaPadresTab(id, model, session);
+    }
+
+    // ─── HELPERS ───────────────────────────────────────────────
+
+    private void cargarListaMatricula(Model model, Long direccionId, String tipo, String q, String campo,
             Integer periodo, Integer paginaSolicitada, Integer tamanoSolicitado) {
         String campoNormalizado = PersonalService.normalizarCampoEstudiante(campo);
-        List<MatriculaEstudiante> filtrados = matriculaEstudianteService.listar(
-                direccionId, estado, q, campoNormalizado, periodo);
+        String tipoNormalizado = MatriculaEstudianteService.normalizarFiltroTipo(tipo);
+        List<MatriculaEstudiante> filtrados = matriculaEstudianteService.listarUnificado(
+                direccionId, tipoNormalizado, q, campoNormalizado, periodo);
         int total = filtrados.size();
         int tamano = normalizarTamanoPagina(tamanoSolicitado);
         int totalPaginas = Math.max(1, (int) Math.ceil((double) total / tamano));
@@ -782,7 +725,7 @@ public class EstudiantesController {
         int fin = Math.min(inicio + tamano, total);
         List<MatriculaEstudiante> paginaRegistros = inicio >= total ? List.of() : filtrados.subList(inicio, fin);
 
-        boolean hayFiltros = (q != null && !q.isBlank()) || periodo != null;
+        boolean hayFiltros = (q != null && !q.isBlank()) || !tipoNormalizado.isEmpty() || periodo != null;
         model.addAttribute("registros", paginaRegistros);
         model.addAttribute("totalRegistros", total);
         model.addAttribute("pagina", pagina);
@@ -793,117 +736,67 @@ public class EstudiantesController {
         model.addAttribute("paginasVisibles", construirPaginasVisibles(pagina, totalPaginas));
         model.addAttribute("q", q != null ? q : "");
         model.addAttribute("campo", campoNormalizado);
+        model.addAttribute("tipo", tipoNormalizado);
         model.addAttribute("periodo", periodo);
         model.addAttribute("hayFiltros", hayFiltros);
     }
 
-    // ─── PADRES / ENCARGADOS EN PREMATRÍCULA Y MATRÍCULA ───────
-
-    @GetMapping("/prematricula/{id}/padres")
-    public String prematriculaPadresTab(@PathVariable Long id, Model model, HttpSession session) {
-        return cargarPadresTabEtapa(id, EstadoMatricula.PREMATRICULA, model, session);
-    }
-
-    @PostMapping("/prematricula/{id}/padres/vincular")
-    public String prematriculaVincularPadre(@PathVariable Long id, @RequestParam Long padreId,
-            Model model, HttpSession session) {
-        Long direccionId = requerirDireccion(session);
-        matriculaEstudianteService.vincularPadre(direccionId, id, EstadoMatricula.PREMATRICULA, padreId);
-        return cargarPadresTabEtapa(id, EstadoMatricula.PREMATRICULA, model, session);
-    }
-
-    @PostMapping("/prematricula/{id}/padres/crear")
-    public String prematriculaCrearYVincularPadre(@PathVariable Long id,
-            @RequestParam String nombre, @RequestParam String email, @RequestParam String usuario,
-            @RequestParam(required = false) String cedula, @RequestParam String password,
-            Model model, HttpSession session) {
-        return crearYVincularPadreEtapa(id, EstadoMatricula.PREMATRICULA, nombre, email, usuario, cedula, password, model, session);
-    }
-
-    @DeleteMapping("/prematricula/{id}/padres/{padreId}")
-    public String prematriculaDesvincularPadre(@PathVariable Long id, @PathVariable Long padreId,
-            Model model, HttpSession session) {
-        Long direccionId = requerirDireccion(session);
-        matriculaEstudianteService.desvincularPadre(direccionId, id, EstadoMatricula.PREMATRICULA, padreId);
-        return cargarPadresTabEtapa(id, EstadoMatricula.PREMATRICULA, model, session);
-    }
-
-    @GetMapping("/matricula/{id}/padres")
-    public String matriculaPadresTab(@PathVariable Long id, Model model, HttpSession session) {
-        return cargarPadresTabEtapa(id, EstadoMatricula.BORRADOR, model, session);
-    }
-
-    @PostMapping("/matricula/{id}/padres/vincular")
-    public String matriculaVincularPadre(@PathVariable Long id, @RequestParam Long padreId,
-            Model model, HttpSession session) {
-        Long direccionId = requerirDireccion(session);
-        matriculaEstudianteService.vincularPadre(direccionId, id, EstadoMatricula.BORRADOR, padreId);
-        return cargarPadresTabEtapa(id, EstadoMatricula.BORRADOR, model, session);
-    }
-
-    @PostMapping("/matricula/{id}/padres/crear")
-    public String matriculaCrearYVincularPadre(@PathVariable Long id,
-            @RequestParam String nombre, @RequestParam String email, @RequestParam String usuario,
-            @RequestParam(required = false) String cedula, @RequestParam String password,
-            Model model, HttpSession session) {
-        return crearYVincularPadreEtapa(id, EstadoMatricula.BORRADOR, nombre, email, usuario, cedula, password, model, session);
-    }
-
-    @DeleteMapping("/matricula/{id}/padres/{padreId}")
-    public String matriculaDesvincularPadre(@PathVariable Long id, @PathVariable Long padreId,
-            Model model, HttpSession session) {
-        Long direccionId = requerirDireccion(session);
-        matriculaEstudianteService.desvincularPadre(direccionId, id, EstadoMatricula.BORRADOR, padreId);
-        return cargarPadresTabEtapa(id, EstadoMatricula.BORRADOR, model, session);
-    }
-
-    private String cargarPadresTabEtapa(Long id, EstadoMatricula estado, Model model, HttpSession session) {
-        Long direccionId = requerirDireccion(session);
-        String ruta = estado == EstadoMatricula.BORRADOR ? "matricula" : "prematricula";
-        model.addAttribute("padresVinculados", matriculaEstudianteService.listarPadresDe(direccionId, id, estado));
-        model.addAttribute("padresBaseUrl", "/estudiantes/" + ruta + "/" + id + "/padres");
-        model.addAttribute("padresPanelId", "#" + ruta + "-padres-panel");
-        return "estudiantes/expedientes/padres-tab :: content";
-    }
-
-    private String crearYVincularPadreEtapa(Long id, EstadoMatricula estado,
-            String nombre, String email, String usuario, String cedula, String password,
-            Model model, HttpSession session) {
-        Long direccionId = requerirDireccion(session);
-        try {
-            Long rolPadreId = personalService.obtenerRolPorNombre(ROL_PADRE).getId();
-            Usuario nuevoPadre = personalService.guardar(direccionId, null, nombre, email, usuario, cedula,
-                    password, true, List.of(rolPadreId));
-            matriculaEstudianteService.vincularPadre(direccionId, id, estado, nuevoPadre.getId());
-            return cargarPadresTabEtapa(id, estado, model, session);
-        } catch (Exception e) {
-            model.addAttribute("errorPadre", e.getMessage());
-            return cargarPadresTabEtapa(id, estado, model, session);
-        }
-    }
-
-    private void cargarModeloFichaEtapa(Model model, Long direccionId, Long id, EstadoMatricula estado,
-            HttpServletRequest request) {
-        MatriculaEstudiante registro = matriculaEstudianteService.obtener(direccionId, id, estado);
+    private void cargarModeloFichaMatricula(Model model, Long direccionId, Long id, HttpServletRequest request) {
+        MatriculaEstudiante registro = matriculaEstudianteService.obtenerAbierto(direccionId, id);
+        String[] partes = partesNombreMatricula(registro);
         boolean puedeEditar = request.isUserInRole("ROLE_ADMIN") || request.isUserInRole("ROLE_DIRECTOR");
-        boolean esBorrador = estado == EstadoMatricula.BORRADOR;
-        String ruta = esBorrador ? "matricula" : "prematricula";
+        boolean esPrematricula = registro.getEstado() == EstadoMatricula.PREMATRICULA;
         model.addAttribute("registro", registro);
-        model.addAttribute("padres", matriculaEstudianteService.listarPadresDe(direccionId, id, estado));
-        model.addAttribute("esBorrador", esBorrador);
-        model.addAttribute("etapaRuta", ruta);
-        model.addAttribute("padresPanelId", ruta + "-padres-panel");
-        model.addAttribute("fichaContainerId", esBorrador ? "#matricula-ficha-container" : "#prematricula-ficha-container");
-        model.addAttribute("closeEvent", esBorrador ? "close-matricula-ficha" : "close-prematricula-ficha");
+        model.addAttribute("primerNombre", partes[0]);
+        model.addAttribute("segundoNombre", partes[1]);
+        model.addAttribute("primerApellido", partes[2]);
+        model.addAttribute("segundoApellido", partes[3]);
+        model.addAttribute("padres", matriculaEstudianteService.listarPadresDe(direccionId, id));
+        model.addAttribute("esPrematricula", esPrematricula);
+        model.addAttribute("esBorrador", !esPrematricula);
         model.addAttribute("niveles", nivelAcademicoRepository.findByDireccionIdAndActivoTrueOrderByGradoAscSeccionAsc(direccionId));
         model.addAttribute("puedeEditar", puedeEditar);
         model.addAttribute("anioActual", Year.now().getValue());
     }
 
-    private static MatriculaEstudiante construirIntento(String nombre, String cedula, String email, String usuario,
+    private static String[] partesNombreUsuario(Usuario u) {
+        if (u == null) {
+            return new String[] { "", null, "", null };
+        }
+        if (u.getPrimerNombre() != null && !u.getPrimerNombre().isBlank()) {
+            return new String[] { u.getPrimerNombre(), u.getSegundoNombre(), u.getPrimerApellido(), u.getSegundoApellido() };
+        }
+        return PersonalService.descomponerNombre(u.getNombre());
+    }
+
+    private static String[] partesNombreMatricula(MatriculaEstudiante m) {
+        if (m == null) {
+            return new String[] { "", null, "", null };
+        }
+        if (m.getPrimerNombre() != null && !m.getPrimerNombre().isBlank()) {
+            return new String[] { m.getPrimerNombre(), m.getSegundoNombre(), m.getPrimerApellido(), m.getSegundoApellido() };
+        }
+        return PersonalService.descomponerNombre(m.getNombre());
+    }
+
+    private static void hidratarUsuarioParaVista(Usuario u) {
+        if (u.getPrimerNombre() == null && u.getNombre() != null && !u.getNombre().isBlank()) {
+            String[] p = PersonalService.descomponerNombre(u.getNombre());
+            u.setPrimerNombre(p[0]);
+            u.setSegundoNombre(p[1]);
+            u.setPrimerApellido(p[2]);
+            u.setSegundoApellido(p[3]);
+        }
+    }
+
+    private static MatriculaEstudiante construirIntento(String primerNombre, String segundoNombre,
+            String primerApellido, String segundoApellido, String cedula, String email, String usuario,
             Integer anioMatricula, boolean activo) {
         MatriculaEstudiante m = new MatriculaEstudiante();
-        m.setNombre(nombre);
+        m.setPrimerNombre(primerNombre);
+        m.setSegundoNombre(segundoNombre);
+        m.setPrimerApellido(primerApellido);
+        m.setSegundoApellido(segundoApellido);
         m.setCedula(cedula);
         m.setEmail(email);
         m.setUsuario(usuario);
@@ -912,7 +805,39 @@ public class EstudiantesController {
         return m;
     }
 
-    // ─── HELPERS ───────────────────────────────────────────────
+    private static int normalizarTamanoPagina(Integer tamano) {
+        if (tamano == null) {
+            return TAMANO_PAGINA_DEFECTO;
+        }
+        return switch (tamano) {
+            case 10, 25, 50 -> tamano;
+            default -> TAMANO_PAGINA_DEFECTO;
+        };
+    }
+
+    private static List<Integer> construirPaginasVisibles(int actual, int totalPaginas) {
+        List<Integer> paginas = new ArrayList<>();
+        if (totalPaginas <= 7) {
+            for (int i = 1; i <= totalPaginas; i++) {
+                paginas.add(i);
+            }
+            return paginas;
+        }
+        paginas.add(1);
+        if (actual > 3) {
+            paginas.add(-1);
+        }
+        int rangoInicio = Math.max(2, actual - 1);
+        int rangoFin = Math.min(totalPaginas - 1, actual + 1);
+        for (int i = rangoInicio; i <= rangoFin; i++) {
+            paginas.add(i);
+        }
+        if (actual < totalPaginas - 2) {
+            paginas.add(-1);
+        }
+        paginas.add(totalPaginas);
+        return paginas;
+    }
 
     private Long direccionId(HttpSession session) {
         return (Long) session.getAttribute("SESSION_DIRECCION_ID");

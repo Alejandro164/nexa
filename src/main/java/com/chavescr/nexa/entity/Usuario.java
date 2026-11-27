@@ -34,6 +34,18 @@ public class Usuario implements UserDetails {
     @Column(nullable = false, length = 100)
     private String nombre;
 
+    @Column(name = "primer_nombre", length = 50)
+    private String primerNombre;
+
+    @Column(name = "segundo_nombre", length = 50)
+    private String segundoNombre;
+
+    @Column(name = "primer_apellido", length = 50)
+    private String primerApellido;
+
+    @Column(name = "segundo_apellido", length = 50)
+    private String segundoApellido;
+
     @Column(nullable = false, unique = true, length = 150)
     private String email;
 
@@ -144,6 +156,38 @@ public class Usuario implements UserDetails {
 
     public void setNombre(String nombre) {
         this.nombre = nombre;
+    }
+
+    public String getPrimerNombre() {
+        return primerNombre;
+    }
+
+    public void setPrimerNombre(String primerNombre) {
+        this.primerNombre = primerNombre;
+    }
+
+    public String getSegundoNombre() {
+        return segundoNombre;
+    }
+
+    public void setSegundoNombre(String segundoNombre) {
+        this.segundoNombre = segundoNombre;
+    }
+
+    public String getPrimerApellido() {
+        return primerApellido;
+    }
+
+    public void setPrimerApellido(String primerApellido) {
+        this.primerApellido = primerApellido;
+    }
+
+    public String getSegundoApellido() {
+        return segundoApellido;
+    }
+
+    public void setSegundoApellido(String segundoApellido) {
+        this.segundoApellido = segundoApellido;
     }
 
     public String getEmail() {

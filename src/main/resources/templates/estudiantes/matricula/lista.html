@@ -9,7 +9,7 @@
                     <th>Cédula</th>
                     <th>Sección</th>
                     <th>Período</th>
-                    <th>Etapa</th>
+                    <th>Tipo</th>
                     <th>Estado</th>
                     <th style="text-align:right;">Acciones</th>
                 </tr>
@@ -17,8 +17,8 @@
             <tbody>
                 <tr th:if="${registros == null or registros.empty}">
                     <td colspan="8" class="table-empty"
-                        th:text="${hayFiltros ? 'No se encontraron borradores de matrícula con los filtros aplicados.' : 'No hay matrículas en borrador.'}">
-                        No hay matrículas en borrador.
+                        th:text="${hayFiltros ? 'No se encontraron registros con los filtros aplicados.' : 'No hay prematrículas ni borradores de matrícula.'}">
+                        No hay registros.
                     </td>
                 </tr>
                 <tr th:each="r : ${registros}">
@@ -30,7 +30,10 @@
                         <span th:if="${r.anioMatricula != null}" class="est-periodo-badge" th:text="${r.anioMatricula}">2026</span>
                         <span th:if="${r.anioMatricula == null}" style="color:#94a3b8;">—</span>
                     </td>
-                    <td><span class="est-periodo-badge">BORRADOR</span></td>
+                    <td>
+                        <span th:if="${r.estado.name() == 'PREMATRICULA'}" class="badge-xs badge-estudiante">PREMATRÍCULA</span>
+                        <span th:if="${r.estado.name() != 'PREMATRICULA'}" class="est-periodo-badge">MATRÍCULA · BORRADOR</span>
+                    </td>
                     <td>
                         <button class="badge-xs" style="border:none;cursor:pointer;"
                                 th:classappend="${r.activo == true ? 'badge-activo' : 'badge-inactivo'}"
@@ -54,12 +57,12 @@
                                 </button>
                             </span>
                             <span class="est-tooltip-wrap"
-                                  th:attr="data-tooltip=${r.activo == true ? 'Desactivar' : 'Borrador ya desactivado'}">
+                                  th:attr="data-tooltip=${r.activo == true ? 'Desactivar' : 'Registro ya desactivado'}">
                                 <button type="button" class="btn-xs btn-danger-ghost est-action-btn est-deactivate-btn"
                                         th:disabled="${r.activo != true}"
                                         aria-label="Desactivar"
                                         onclick="abrirConfirmacionDesactivar(this)"
-                                        th:attr="data-delete-url=@{/estudiantes/matricula/{id}(id=${r.id}, q=${!#strings.isEmpty(q) ? q : null}, campo=${campo != null and campo != 'todas' ? campo : null}, periodo=${periodo}, pagina=${pagina}, tamano=${tamano})},data-delete-target='#matricula-dir-content',data-delete-title='Desactivar borrador',data-delete-confirm-label='Desactivar',data-delete-message='¿Deseas desactivar el borrador de matrícula de ' + ${r.nombre} + '? El registro pasará a estado inactivo.'">🗑️</button>
+                                        th:attr="data-delete-url=@{/estudiantes/matricula/{id}(id=${r.id}, q=${!#strings.isEmpty(q) ? q : null}, campo=${campo != null and campo != 'todas' ? campo : null}, tipo=${!#strings.isEmpty(tipo) ? tipo : null}, periodo=${periodo}, pagina=${pagina}, tamano=${tamano})},data-delete-target='#matricula-dir-content',data-delete-title=${r.estado.name() == 'PREMATRICULA' ? 'Desactivar prematrícula' : 'Desactivar borrador'},data-delete-confirm-label='Desactivar',data-delete-message='¿Deseas desactivar el registro de ' + ${r.nombre} + '? Pasará a estado inactivo.'">🗑️</button>
                             </span>
                         </div>
                     </td>
@@ -72,7 +75,7 @@
         <div class="est-pagination-info">
             Mostrando <strong th:text="${desde}">1</strong>–<strong th:text="${hasta}">10</strong>
             de <strong th:text="${totalRegistros}">0</strong>
-            <span th:text="${totalRegistros == 1 ? 'borrador' : 'borradores'}">borradores</span>
+            <span th:text="${totalRegistros == 1 ? 'registro' : 'registros'}">registros</span>
         </div>
 
         <div class="est-pagination-controls">
@@ -80,10 +83,10 @@
                 <span>Filas</span>
                 <select class="est-page-size-select"
                         name="tamano"
-                        aria-label="Borradores por página"
+                        aria-label="Registros por página"
                         onchange="const h = document.getElementById('mat-tamano-input'); if (h) h.value = this.value;"
                         hx-get="/estudiantes/matricula/lista"
-                        hx-include="#matricula-filtros-form [name='campo'], #matricula-filtros-form [name='q'], #matricula-filtros-form [name='periodo']"
+                        hx-include="#matricula-filtros-form [name='campo'], #matricula-filtros-form [name='q'], #matricula-filtros-form [name='tipo'], #matricula-filtros-form [name='periodo']"
                         hx-target="#matricula-dir-content"
                         hx-swap="innerHTML"
                         hx-indicator="#matricula-dir-content">
