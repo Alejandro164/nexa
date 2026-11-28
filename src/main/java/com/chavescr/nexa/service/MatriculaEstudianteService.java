@@ -47,6 +47,7 @@ public class MatriculaEstudianteService {
     private final UsuarioRepository usuarioRepository;
     private final RolRepository rolRepository;
     private final PasswordEncoder passwordEncoder;
+    private final DocumentoEstudianteService documentoEstudianteService;
 
     public MatriculaEstudianteService(
             MatriculaEstudianteRepository matriculaRepository,
@@ -54,13 +55,15 @@ public class MatriculaEstudianteService {
             NivelAcademicoRepository nivelAcademicoRepository,
             UsuarioRepository usuarioRepository,
             RolRepository rolRepository,
-            PasswordEncoder passwordEncoder) {
+            PasswordEncoder passwordEncoder,
+            DocumentoEstudianteService documentoEstudianteService) {
         this.matriculaRepository = matriculaRepository;
         this.direccionRepository = direccionRepository;
         this.nivelAcademicoRepository = nivelAcademicoRepository;
         this.usuarioRepository = usuarioRepository;
         this.rolRepository = rolRepository;
         this.passwordEncoder = passwordEncoder;
+        this.documentoEstudianteService = documentoEstudianteService;
     }
 
     @Transactional(readOnly = true, rollbackFor = Exception.class)
@@ -527,6 +530,7 @@ public class MatriculaEstudianteService {
         m.setEstudiante(guardado);
         m.setEstado(EstadoMatricula.COMPLETADA);
         matriculaRepository.save(m);
+        documentoEstudianteService.transferirDeMatriculaAEstudiante(direccion.getId(), m.getId(), guardado);
 
         log.info("Registro completado hacia Expedientes: matriculaId={}, estudianteId={}, nombre={}",
                 m.getId(), guardado.getId(), guardado.getNombre());

@@ -50,6 +50,18 @@
                             @click="tab = 'padres'">
                         Padres / Encargados
                     </button>
+                    <button type="button" class="est-min-tab" :class="{active: tab === 'documentos'}"
+                            th:if="${usuario.id == null}"
+                            @click="tab = 'documentos'">
+                        Documentos (<span x-text="documentosSeleccionados.length">0</span>)
+                    </button>
+                    <button type="button" class="est-min-tab" :class="{active: tab === 'documentos'}"
+                            th:if="${usuario.id != null}"
+                            th:attr="hx-get='/estudiantes/expedientes/' + ${usuario.id} + '/documentos'"
+                            hx-target="#estudiante-documentos-panel" hx-swap="innerHTML"
+                            @click="tab = 'documentos'">
+                        Documentos
+                    </button>
                 </div>
 
                 <form th:action="@{/estudiantes/expedientes}" method="post"
@@ -61,6 +73,9 @@
                     <input type="hidden" name="id" th:value="${usuario.id}">
                     <template x-for="p in padresSeleccionados" :key="'hid-' + p.id">
                         <input type="hidden" name="padreIds" :value="p.id">
+                    </template>
+                    <template x-for="d in documentosSeleccionados" :key="'est-doc-hid-' + d.id">
+                        <input type="hidden" name="documentoIds" :value="d.id">
                     </template>
 
                     <p th:if="${error}" class="est-min-error" th:text="${error}"></p>
@@ -309,7 +324,11 @@
                         <div th:replace="~{estudiantes/components/padres-selector :: selector}"></div>
                     </div>
 
-                    <div class="est-min-footer est-min-footer-inline" th:if="${usuario.id == null}" x-show="tab === 'general' || tab === 'academica' || tab === 'padres'">
+                    <div x-show="tab === 'documentos'" x-cloak th:if="${usuario.id == null}" data-form-tab="documentos">
+                        <div th:replace="~{estudiantes/components/documentos-selector :: selector}"></div>
+                    </div>
+
+                    <div class="est-min-footer est-min-footer-inline" th:if="${usuario.id == null}" x-show="tab === 'general' || tab === 'academica' || tab === 'padres' || tab === 'documentos'">
                         <button type="button" class="est-btn-outline" @click="$dispatch('close-modal')">Cancelar</button>
                         <button type="submit" class="est-btn-solid">Guardar</button>
                     </div>
@@ -320,6 +339,7 @@
                 </form>
 
                 <div x-show="tab === 'padres'" x-cloak th:if="${usuario.id != null}" id="estudiante-padres-panel"></div>
+                <div x-show="tab === 'documentos'" x-cloak th:if="${usuario.id != null}" id="estudiante-documentos-panel"></div>
             </div>
         </div>
     </div>

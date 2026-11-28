@@ -91,6 +91,20 @@
                                 @click="tab = 'padres'">
                             Padres / Encargados (<span th:text="${padres != null ? #lists.size(padres) : 0}">0</span>)
                         </button>
+                        <button type="button" class="est-min-tab"
+                                th:if="${puedeEditar}"
+                                :class="{ active: tab === 'documentos' }"
+                                th:attr="hx-get='/estudiantes/expedientes/' + ${estudiante.id} + '/documentos'"
+                                hx-target="#estudiante-documentos-panel" hx-swap="innerHTML"
+                                @click="cancelarEdicion(); tab = 'documentos'">
+                            Documentos (<span th:id="'estudiante-doc-count-' + ${estudiante.id}" th:text="${documentos != null ? #lists.size(documentos) : 0}">0</span>)
+                        </button>
+                        <button type="button" class="est-min-tab"
+                                th:if="${!puedeEditar}"
+                                :class="{ active: tab === 'documentos' }"
+                                @click="tab = 'documentos'">
+                            Documentos (<span th:text="${documentos != null ? #lists.size(documentos) : 0}">0</span>)
+                        </button>
                     </div>
 
                     <form th:attr="hx-post='/estudiantes/expedientes/ficha/' + ${estudiante.id}"
@@ -619,6 +633,39 @@
                                             <td><strong th:text="${p.nombre}" style="color:#0f172a;font-weight:500;">Nombre</strong></td>
                                             <td th:text="${p.cedula != null ? p.cedula : '—'}" style="color:#64748b;">—</td>
                                             <td th:text="${p.email}" style="color:#64748b;">correo</td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </th:block>
+                    </div>
+
+                    <div x-show="tab === 'documentos'" x-cloak>
+                        <div th:if="${puedeEditar}" id="estudiante-documentos-panel">
+                            <p class="est-min-hint">Cargando documentos...</p>
+                        </div>
+                        <th:block th:if="${!puedeEditar}">
+                            <div class="est-mini-table-wrap">
+                                <table class="est-mini-table">
+                                    <thead>
+                                        <tr>
+                                            <th>Documento</th>
+                                            <th>Archivo</th>
+                                            <th style="text-align:right;">Acción</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr th:if="${documentos == null or documentos.empty}">
+                                            <td colspan="3" class="est-mini-table-empty">No hay documentos cargados.</td>
+                                        </tr>
+                                        <tr th:each="d : ${documentos}">
+                                            <td><strong th:text="${d.nombre}" style="color:#0f172a;font-weight:500;">Documento</strong></td>
+                                            <td th:text="${d.nombreArchivo}" style="color:#64748b;">archivo</td>
+                                            <td style="text-align:right;">
+                                                <a class="btn-xs btn-ghost est-action-btn"
+                                                   th:href="@{/estudiantes/documentos/{docId}/descargar(docId=${d.id})}"
+                                                   aria-label="Descargar">Descargar</a>
+                                            </td>
                                         </tr>
                                     </tbody>
                                 </table>

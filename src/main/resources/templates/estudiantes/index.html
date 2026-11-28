@@ -485,6 +485,7 @@
                 gap: 1rem;
                 border-bottom: 1px solid #e2e8f0;
                 margin-bottom: 1rem;
+                overflow-x: auto;
             }
             .est-min-tab {
                 background: none;
@@ -497,6 +498,7 @@
                 color: #64748b;
                 cursor: pointer;
                 margin-bottom: -1px;
+                white-space: nowrap;
                 transition: color 0.15s, border-color 0.15s;
             }
             .est-min-tab.active {
@@ -1026,35 +1028,59 @@
                 });
             }
 
-            function abrirConfirmacionDesactivar(trigger) {
+            function abrirConfirmacionAccion(opts) {
                 window.estDeactivateRequest = {
-                    url: trigger.dataset.deleteUrl,
-                    target: trigger.dataset.deleteTarget,
-                    swap: trigger.dataset.deleteSwap || 'innerHTML'
+                    url: opts.url || null,
+                    target: opts.target || null,
+                    swap: opts.swap || 'innerHTML',
+                    onConfirm: typeof opts.onConfirm === 'function' ? opts.onConfirm : null
                 };
                 const titleEl = document.getElementById('est-deactivate-title');
                 const msgEl = document.getElementById('est-deactivate-message');
                 const btnEl = document.getElementById('est-deactivate-confirm-btn');
-                if (titleEl) titleEl.textContent = trigger.dataset.deleteTitle || 'Desactivar registro';
-                if (msgEl) msgEl.textContent = trigger.dataset.deleteMessage || '¿Deseas desactivar este registro?';
-                if (btnEl) btnEl.textContent = trigger.dataset.deleteConfirmLabel || 'Desactivar';
+                if (titleEl) titleEl.textContent = opts.title || 'Confirmar acción';
+                if (msgEl) msgEl.textContent = opts.message || '¿Deseas continuar?';
+                if (btnEl) btnEl.textContent = opts.confirmLabel || 'Confirmar';
                 const modal = document.getElementById('est-deactivate-modal');
                 if (modal) {
+                    modal.classList.add('est-submodal-open');
                     modal.style.display = 'flex';
                 }
+            }
+
+            function abrirConfirmacionDesactivar(trigger) {
+                abrirConfirmacionAccion({
+                    url: trigger.dataset.deleteUrl,
+                    target: trigger.dataset.deleteTarget,
+                    swap: trigger.dataset.deleteSwap || 'innerHTML',
+                    title: trigger.dataset.deleteTitle || 'Desactivar registro',
+                    message: trigger.dataset.deleteMessage || '¿Deseas desactivar este registro?',
+                    confirmLabel: trigger.dataset.deleteConfirmLabel || 'Desactivar'
+                });
             }
 
             function cerrarConfirmacionDesactivar() {
                 const modal = document.getElementById('est-deactivate-modal');
                 if (modal) {
                     modal.style.display = 'none';
+                    modal.classList.remove('est-submodal-open');
                 }
                 window.estDeactivateRequest = null;
             }
 
             function confirmarDesactivacion() {
                 const req = window.estDeactivateRequest;
-                if (!req || !req.url || !req.target) {
+                if (!req) {
+                    cerrarConfirmacionDesactivar();
+                    return;
+                }
+                if (typeof req.onConfirm === 'function') {
+                    const cb = req.onConfirm;
+                    cerrarConfirmacionDesactivar();
+                    cb();
+                    return;
+                }
+                if (!req.url || !req.target) {
                     cerrarConfirmacionDesactivar();
                     return;
                 }
@@ -1128,6 +1154,13 @@
                     padreAviso: '',
                     creandoPadre: false,
                     nuevoPadre: { nombre: '', cedula: '', email: '', usuario: '', password: '' },
+                    documentosSeleccionados: [],
+                    modalDocSubirAbierto: false,
+                    modalDocEditarAbierto: false,
+                    subiendoDoc: false,
+                    docError: '',
+                    nuevoDocNombre: '',
+                    docEditando: { id: null, nombre: '', nombreArchivo: '', tamanoLegible: '' },
                     init() {
                         if (!this.gradoIngreso && this.nivelId) {
                             const match = this.nivelesCatalogo.find(n => n.id === String(this.nivelId));
@@ -1335,6 +1368,170 @@
                     },
                     quitarPadre(id) {
                         this.padresSeleccionados = this.padresSeleccionados.filter(p => String(p.id) !== String(id));
+                    },
+                    csrfHeaders() {
+                        const headers = {};
+                        const tokenMeta = document.querySelector('meta[name="_csrf"]');
+                        const headerMeta = document.querySelector('meta[name="_csrf_header"]');
+                        if (tokenMeta && headerMeta) {
+                            headers[headerMeta.getAttribute('content')] = tokenMeta.getAttribute('content');
+                        }
+                        return headers;
+                    },
+                    abrirModalSubirDoc() {
+                        this.docError = '';
+                        this.nuevoDocNombre = '';
+                        this.subiendoDoc = false;
+                        this.modalDocSubirAbierto = true;
+                        this.$nextTick(() => {
+                            if (this.$refs && this.$refs.nuevoDocArchivo) {
+                                this.$refs.nuevoDocArchivo.value = '';
+                            }
+                        });
+                    },
+                    cerrarModalSubirDoc() {
+                        this.modalDocSubirAbierto = false;
+                        this.docError = '';
+                        this.subiendoDoc = false;
+                    },
+                    subirDocRapido(fileInput) {
+                        this.docError = '';
+                        const nombre = (this.nuevoDocNombre || '').trim();
+                        if (!nombre) {
+                            this.docError = 'Debes indicar el nombre del documento antes de subirlo.';
+                            return;
+                        }
+                        const archivo = fileInput && fileInput.files && fileInput.files[0];
+                        if (!archivo) {
+                            this.docError = 'Debes seleccionar un archivo para subir.';
+                            return;
+                        }
+                        this.subiendoDoc = true;
+                        const fd = new FormData();
+                        fd.append('nombre', nombre);
+                        fd.append('archivo', archivo);
+                        fetch('/estudiantes/documentos/subir-rapido', {
+                            method: 'POST',
+                            headers: this.csrfHeaders(),
+                            body: fd
+                        })
+                            .then(r => r.json())
+                            .then(data => {
+                                if (!data.ok) {
+                                    this.docError = data.error || 'No se pudo subir el documento.';
+                                    return;
+                                }
+                                this.documentosSeleccionados.unshift({
+                                    id: data.id,
+                                    nombre: data.nombre || nombre,
+                                    nombreArchivo: data.nombreArchivo || archivo.name,
+                                    extension: data.extension || '',
+                                    tamanoLegible: data.tamanoLegible || ''
+                                });
+                                this.cerrarModalSubirDoc();
+                                window.dispatchEvent(new CustomEvent('notify', {
+                                    detail: { type: 'success', message: 'Documento subido correctamente' }
+                                }));
+                            })
+                            .catch(() => {
+                                this.docError = 'Error al subir el documento. Intenta de nuevo.';
+                            })
+                            .finally(() => {
+                                this.subiendoDoc = false;
+                            });
+                    },
+                    abrirModalEditarDoc(doc) {
+                        this.docError = '';
+                        this.subiendoDoc = false;
+                        this.docEditando = {
+                            id: doc.id,
+                            nombre: doc.nombre || '',
+                            nombreArchivo: doc.nombreArchivo || '',
+                            tamanoLegible: doc.tamanoLegible || ''
+                        };
+                        this.modalDocEditarAbierto = true;
+                        this.$nextTick(() => {
+                            if (this.$refs && this.$refs.editarDocArchivo) {
+                                this.$refs.editarDocArchivo.value = '';
+                            }
+                        });
+                    },
+                    cerrarModalEditarDoc() {
+                        this.modalDocEditarAbierto = false;
+                        this.docError = '';
+                        this.subiendoDoc = false;
+                    },
+                    guardarEdicionDocRapido(fileInput) {
+                        this.docError = '';
+                        const nombre = (this.docEditando.nombre || '').trim();
+                        if (!nombre) {
+                            this.docError = 'El nombre del documento es obligatorio.';
+                            return;
+                        }
+                        this.subiendoDoc = true;
+                        const fd = new FormData();
+                        fd.append('nombre', nombre);
+                        const archivo = fileInput && fileInput.files && fileInput.files[0];
+                        if (archivo) {
+                            fd.append('archivo', archivo);
+                        }
+                        fetch('/estudiantes/documentos/' + encodeURIComponent(this.docEditando.id) + '/editar-rapido', {
+                            method: 'POST',
+                            headers: this.csrfHeaders(),
+                            body: fd
+                        })
+                            .then(r => r.json())
+                            .then(data => {
+                                if (!data.ok) {
+                                    this.docError = data.error || 'No se pudo actualizar el documento.';
+                                    return;
+                                }
+                                this.documentosSeleccionados = this.documentosSeleccionados.map(item =>
+                                    String(item.id) === String(data.id)
+                                        ? {
+                                            id: data.id,
+                                            nombre: data.nombre || nombre,
+                                            nombreArchivo: data.nombreArchivo || item.nombreArchivo,
+                                            extension: data.extension || '',
+                                            tamanoLegible: data.tamanoLegible || ''
+                                        }
+                                        : item
+                                );
+                                this.cerrarModalEditarDoc();
+                                window.dispatchEvent(new CustomEvent('notify', {
+                                    detail: { type: 'success', message: 'Documento actualizado correctamente' }
+                                }));
+                            })
+                            .catch(() => {
+                                this.docError = 'Error al actualizar el documento. Intenta de nuevo.';
+                            })
+                            .finally(() => {
+                                this.subiendoDoc = false;
+                            });
+                    },
+                    solicitarEliminarDoc(doc) {
+                        abrirConfirmacionAccion({
+                            title: 'Eliminar documento',
+                            message: '¿Deseas eliminar el documento «' + (doc.nombre || doc.nombreArchivo) + '»? El archivo se borrará de forma permanente.',
+                            confirmLabel: 'Eliminar',
+                            onConfirm: () => {
+                                fetch('/estudiantes/documentos/' + encodeURIComponent(doc.id) + '/rapido', {
+                                    method: 'DELETE',
+                                    headers: this.csrfHeaders()
+                                })
+                                    .then(r => r.json())
+                                    .then(data => {
+                                        if (data.ok) {
+                                            this.documentosSeleccionados = this.documentosSeleccionados.filter(
+                                                item => String(item.id) !== String(doc.id)
+                                            );
+                                            window.dispatchEvent(new CustomEvent('notify', {
+                                                detail: { type: 'success', message: 'Documento eliminado' }
+                                            }));
+                                        }
+                                    });
+                            }
+                        });
                     }
                 };
             }
@@ -1426,6 +1623,7 @@
                                     this.polizaVence = data.polizaVence || '';
                                     this.sincronizarNombresUbicacion();
                                     this.padresSeleccionados = Array.isArray(data.padres) ? data.padres : [];
+                                    this.documentosSeleccionados = Array.isArray(data.documentos) ? data.documentos : [];
                                     this.mensajeConsulta = 'Datos cargados desde prematrícula.';
                                 } else {
                                     this.prematriculaId = '';

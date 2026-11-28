@@ -1,0 +1,224 @@
+<div th:fragment="content" xmlns:th="http://www.thymeleaf.org"
+     th:data-base-url="${docsBaseUrl}"
+     x-data="{
+         baseUrl: $el.dataset.baseUrl || '',
+         modalSubirAbierto: false,
+         modalEditarAbierto: false,
+         subiendo: false,
+         editando: false,
+         nuevoNombre: '',
+         editId: null,
+         editNombre: '',
+         editArchivoActual: '',
+         editTamanoActual: '',
+         abrirSubir() {
+             this.nuevoNombre = '';
+             this.subiendo = false;
+             this.modalSubirAbierto = true;
+         },
+         cerrarSubir() {
+             this.modalSubirAbierto = false;
+             this.subiendo = false;
+         },
+         abrirEditar(btn) {
+             this.editId = btn.dataset.docId;
+             this.editNombre = btn.dataset.docNombre || '';
+             this.editArchivoActual = btn.dataset.docArchivo || '';
+             this.editTamanoActual = btn.dataset.docTamano || '';
+             this.editando = false;
+             this.modalEditarAbierto = true;
+         },
+         cerrarEditar() {
+             this.modalEditarAbierto = false;
+             this.editando = false;
+             this.editId = null;
+         }
+     }">
+
+    <!-- Actualiza en vivo el contador de la pestaña Documentos (N) -->
+    <span th:if="${docsCountOobId != null}" th:id="${docsCountOobId}" hx-swap-oob="true"
+          th:text="${documentosLista != null ? #lists.size(documentosLista) : 0}">0</span>
+
+    <datalist id="est-docs-sugeridos-tab">
+        <option value="Cédula de identidad"></option>
+        <option value="Constancia de nacimiento"></option>
+        <option value="Boleta de calificaciones"></option>
+        <option value="Certificado de traslado"></option>
+        <option value="Póliza estudiantil"></option>
+        <option value="Dictamen médico"></option>
+        <option value="Autorización de uso de imagen"></option>
+        <option value="Comprobante de domicilio"></option>
+    </datalist>
+
+    <p th:if="${errorDocumento}" class="est-min-error" th:text="${errorDocumento}"></p>
+
+    <div class="est-padres-bar">
+        <span class="est-min-subtitle" style="margin:0;">Documentos adjuntos</span>
+        <button type="button" class="est-btn-solid est-btn-sm" @click="abrirSubir()">+ Subir documento</button>
+    </div>
+
+    <div class="est-mini-table-wrap">
+        <table class="est-mini-table">
+            <thead>
+                <tr>
+                    <th>Documento</th>
+                    <th>Archivo</th>
+                    <th style="text-align:right;">Acciones</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr th:if="${documentosLista == null or documentosLista.empty}">
+                    <td colspan="3" class="est-mini-table-empty">Todavía no hay documentos cargados.</td>
+                </tr>
+                <tr th:each="d : ${documentosLista}">
+                    <td>
+                        <strong th:text="${d.nombre}" style="color:#0f172a;font-weight:500;">Documento</strong>
+                    </td>
+                    <td>
+                        <div style="color:#475569;font-size:0.82rem;word-break:break-word;" th:text="${d.nombreArchivo}">archivo.pdf</div>
+                        <div style="color:#94a3b8;font-size:0.74rem;"
+                             th:text="${(d.extension != null ? d.extension.toUpperCase() + ' · ' : '') + d.tamanoLegible}">PDF · 120 KB</div>
+                    </td>
+                    <td style="text-align:right;white-space:nowrap;">
+                        <div class="table-actions" style="justify-content:flex-end;">
+                            <span class="est-tooltip-wrap" data-tooltip="Descargar">
+                                <a class="btn-xs btn-ghost est-action-btn"
+                                   th:href="@{/estudiantes/documentos/{docId}/descargar(docId=${d.id})}"
+                                   aria-label="Descargar">
+                                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                                        <polyline stroke-linecap="round" stroke-linejoin="round" points="7 10 12 15 17 10"/>
+                                        <line stroke-linecap="round" stroke-linejoin="round" x1="12" y1="15" x2="12" y2="3"/>
+                                    </svg>
+                                </a>
+                            </span>
+                            <span class="est-tooltip-wrap" data-tooltip="Modificar">
+                                <button type="button" class="btn-xs btn-ghost est-action-btn"
+                                        aria-label="Modificar"
+                                        th:attr="data-doc-id=${d.id},data-doc-nombre=${d.nombre},data-doc-archivo=${d.nombreArchivo},data-doc-tamano=${d.tamanoLegible}"
+                                        @click="abrirEditar($el)">
+                                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 20h9"/>
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4 12.5-12.5z"/>
+                                    </svg>
+                                </button>
+                            </span>
+                            <span class="est-tooltip-wrap" data-tooltip="Eliminar">
+                                <button type="button" class="btn-xs btn-danger-ghost est-action-btn"
+                                        aria-label="Eliminar"
+                                        onclick="abrirConfirmacionDesactivar(this)"
+                                        th:attr="data-delete-url=${docsBaseUrl} + '/' + ${d.id},data-delete-target=${docsPanelId},data-delete-title='Eliminar documento',data-delete-confirm-label='Eliminar',data-delete-message='¿Deseas eliminar el documento «' + ${d.nombre} + '»? El archivo se borrará de forma permanente.'">🗑️</button>
+                            </span>
+                        </div>
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+
+    <!-- Modal secundario minimalista: Subir documento -->
+    <template x-teleport="body">
+        <div class="modal-backdrop"
+             style="z-index: 10050;"
+             :class="{ 'est-submodal-open': modalSubirAbierto }"
+             x-show="modalSubirAbierto"
+             x-cloak
+             @click.self="cerrarSubir()"
+             @keydown.escape.window="if (modalSubirAbierto) cerrarSubir()">
+            <template x-if="modalSubirAbierto">
+                <div class="modal-dialog est-min-dialog" style="max-width:480px;"
+                     x-init="$nextTick(() => { if (window.htmx) window.htmx.process($el); })">
+                    <div class="est-min-header">
+                        <div>
+                            <h3 class="est-min-title">Subir documento</h3>
+                            <p class="est-min-subtitle">Indica el nombre del documento antes de subir el archivo.</p>
+                        </div>
+                        <button type="button" class="est-min-close" @click="cerrarSubir()" aria-label="Cerrar">&times;</button>
+                    </div>
+                    <div class="est-min-body">
+                        <form th:attr="hx-post=${docsBaseUrl}, hx-target=${docsPanelId}"
+                              hx-encoding="multipart/form-data"
+                              hx-swap="innerHTML"
+                              @submit="subiendo = true"
+                              hx-on:htmx:after-request="cerrarSubir()">
+                            <div class="est-min-form-grid">
+                                <div class="est-min-field est-detail-span-2">
+                                    <label class="est-min-label">Nombre del documento *</label>
+                                    <input class="est-min-input" type="text" name="nombre" required maxlength="150"
+                                           list="est-docs-sugeridos-tab"
+                                           x-model="nuevoNombre"
+                                           placeholder="Ej. Cédula de identidad, Boleta de notas...">
+                                </div>
+                                <div class="est-min-field est-detail-span-2">
+                                    <label class="est-min-label">Archivo *</label>
+                                    <input class="est-min-input" type="file" name="archivo" required>
+                                </div>
+                            </div>
+                            <div class="est-min-footer est-min-footer-inline">
+                                <button type="button" class="est-btn-outline" @click="cerrarSubir()">Cancelar</button>
+                                <button type="submit" class="est-btn-solid" :disabled="subiendo"
+                                        x-text="subiendo ? 'Subiendo...' : 'Subir documento'">Subir documento</button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </template>
+        </div>
+    </template>
+
+    <!-- Modal secundario minimalista: Modificar documento -->
+    <template x-teleport="body">
+        <div class="modal-backdrop"
+             style="z-index: 10050;"
+             :class="{ 'est-submodal-open': modalEditarAbierto }"
+             x-show="modalEditarAbierto"
+             x-cloak
+             @click.self="cerrarEditar()"
+             @keydown.escape.window="if (modalEditarAbierto) cerrarEditar()">
+            <template x-if="modalEditarAbierto && editId">
+                <div class="modal-dialog est-min-dialog" style="max-width:480px;"
+                     x-init="$nextTick(() => { if (window.htmx) window.htmx.process($el); })">
+                    <div class="est-min-header">
+                        <div>
+                            <h3 class="est-min-title">Modificar documento</h3>
+                            <p class="est-min-subtitle">Cambia el nombre o reemplaza el archivo subido.</p>
+                        </div>
+                        <button type="button" class="est-min-close" @click="cerrarEditar()" aria-label="Cerrar">&times;</button>
+                    </div>
+                    <div class="est-min-body">
+                        <form :hx-post="baseUrl + '/' + editId"
+                              th:attr="hx-target=${docsPanelId}"
+                              hx-encoding="multipart/form-data"
+                              hx-swap="innerHTML"
+                              @submit="editando = true"
+                              hx-on:htmx:after-request="cerrarEditar()">
+                            <div class="est-min-form-grid">
+                                <div class="est-min-field est-detail-span-2">
+                                    <label class="est-min-label">Nombre del documento *</label>
+                                    <input class="est-min-input" type="text" name="nombre" required maxlength="150"
+                                           list="est-docs-sugeridos-tab"
+                                           x-model="editNombre">
+                                </div>
+                                <div class="est-min-field est-detail-span-2">
+                                    <label class="est-min-label">Reemplazar archivo (opcional)</label>
+                                    <input class="est-min-input" type="file" name="archivo">
+                                    <p class="est-min-hint" style="margin:6px 0 0;">
+                                        Archivo actual: <strong x-text="editArchivoActual"></strong>
+                                        <span x-show="editTamanoActual" x-text="' (' + editTamanoActual + ')'"></span>.
+                                        Déjalo vacío si solo deseas cambiar el nombre.
+                                    </p>
+                                </div>
+                            </div>
+                            <div class="est-min-footer est-min-footer-inline">
+                                <button type="button" class="est-btn-outline" @click="cerrarEditar()">Cancelar</button>
+                                <button type="submit" class="est-btn-solid" :disabled="editando"
+                                        x-text="editando ? 'Guardando...' : 'Guardar cambios'">Guardar cambios</button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </template>
+        </div>
+    </template>
+
+</div>

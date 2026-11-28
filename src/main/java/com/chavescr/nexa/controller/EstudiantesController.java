@@ -2,6 +2,7 @@ package com.chavescr.nexa.controller;
 
 import com.chavescr.nexa.exception.DireccionNoSeleccionadaException;
 
+import java.nio.charset.StandardCharsets;
 import java.time.Year;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -16,6 +17,12 @@ import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.core.io.FileSystemResource;
+import org.springframework.core.io.Resource;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -27,15 +34,18 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseBody;
+import org.springframework.web.multipart.MultipartFile;
 
 import com.chavescr.nexa.dto.DatosComplementariosEstudianteDTO;
 import com.chavescr.nexa.dto.HaciendaContribuyenteDTO;
+import com.chavescr.nexa.entity.DocumentoEstudiante;
 import com.chavescr.nexa.entity.EstadoMatricula;
 import com.chavescr.nexa.entity.MatriculaEstudiante;
 import com.chavescr.nexa.entity.NivelAcademico;
 import com.chavescr.nexa.entity.Usuario;
 import com.chavescr.nexa.repository.NivelAcademicoRepository;
 import com.chavescr.nexa.repository.UsuarioRepository;
+import com.chavescr.nexa.service.DocumentoEstudianteService;
 import com.chavescr.nexa.service.HaciendaService;
 import com.chavescr.nexa.service.MatriculaEstudianteService;
 import com.chavescr.nexa.service.PersonalService;
@@ -62,6 +72,9 @@ public class EstudiantesController {
 
     @Autowired
     private MatriculaEstudianteService matriculaEstudianteService;
+
+    @Autowired
+    private DocumentoEstudianteService documentoEstudianteService;
 
     // ─── EXPEDIENTES ─────────────────────────────────────────────
 
@@ -144,6 +157,7 @@ public class EstudiantesController {
         model.addAttribute("primerApellido", partes[2]);
         model.addAttribute("segundoApellido", partes[3]);
         model.addAttribute("padres", usuarioRepository.findPadresByEstudianteId(id));
+        model.addAttribute("documentos", documentoEstudianteService.listarDeEstudiante(direccionId, id));
         model.addAttribute("niveles", niveles);
         model.addAttribute("gradosDisponibles", extraerGradosDisponibles(niveles, gradoEfectivo));
         model.addAttribute("gradoEfectivo", gradoEfectivo);
@@ -203,6 +217,7 @@ public class EstudiantesController {
             @RequestParam(required = false) Long nivelId,
             @RequestParam(required = false) Integer anioMatricula,
             @RequestParam(required = false) List<Long> padreIds,
+            @RequestParam(required = false) List<Long> documentoIds,
             @ModelAttribute DatosComplementariosEstudianteDTO datos,
             @RequestParam(required = false) String q,
             @RequestParam(required = false) String campo,
@@ -221,6 +236,9 @@ public class EstudiantesController {
                         personalService.vincularPadre(direccionId, guardado.getId(), padreId);
                     }
                 }
+            }
+            if (documentoIds != null && !documentoIds.isEmpty()) {
+                documentoEstudianteService.vincularAEstudiante(direccionId, guardado.getId(), documentoIds);
             }
             cargarListaExpedientes(model, direccionId, q, campo, periodo, pagina, tamano);
             if (guardado.getAnioMatricula() != null) {
@@ -534,6 +552,12 @@ public class EstudiantesController {
                     })
                     .toList();
             resultado.put("padres", padresLista);
+            List<Map<String, Object>> docsLista = documentoEstudianteService
+                    .listarDeMatricula(direccionId, m.getId())
+                    .stream()
+                    .map(EstudiantesController::mapearDocumentoJson)
+                    .toList();
+            resultado.put("documentos", docsLista);
         } else {
             resultado.put("encontrado", false);
         }
@@ -557,6 +581,7 @@ public class EstudiantesController {
             @RequestParam(required = false) Integer anioMatricula,
             @RequestParam(defaultValue = "true") boolean activo,
             @RequestParam(required = false) List<Long> padreIds,
+            @RequestParam(required = false) List<Long> documentoIds,
             @ModelAttribute DatosComplementariosEstudianteDTO datos,
             @RequestParam(required = false) String q,
             @RequestParam(required = false) String campo,
@@ -571,6 +596,7 @@ public class EstudiantesController {
                 MatriculaEstudiante pre = matriculaEstudianteService.crearPrematricula(
                         direccionId, primerNombre, segundoNombre, primerApellido, segundoApellido,
                         cedula, email, usuario, password, nivelId, anioMatricula, activo, padreIds, datos);
+                documentoEstudianteService.vincularAMatricula(direccionId, pre.getId(), documentoIds);
                 cargarListaMatricula(model, direccionId, tipo, q, campo, periodo, pagina, tamano);
                 response.setHeader("HX-Trigger",
                         "{\"matriculaGuardada\":{\"periodo\":" + pre.getAnioMatricula()
@@ -579,6 +605,7 @@ public class EstudiantesController {
                 Usuario estudiante = matriculaEstudianteService.completarDesdeFormulario(
                         direccionId, prematriculaId, primerNombre, segundoNombre, primerApellido, segundoApellido,
                         cedula, email, usuario, password, nivelId, anioMatricula, activo, padreIds, datos);
+                documentoEstudianteService.vincularAEstudiante(direccionId, estudiante.getId(), documentoIds);
                 cargarListaMatricula(model, direccionId, tipo, q, campo, periodo, pagina, tamano);
                 StringBuilder trigger = new StringBuilder("{\"estudianteActualizado\":true");
                 if (estudiante.getAnioMatricula() != null) {
@@ -590,6 +617,7 @@ public class EstudiantesController {
                 MatriculaEstudiante borrador = matriculaEstudianteService.guardarBorrador(
                         direccionId, prematriculaId, primerNombre, segundoNombre, primerApellido, segundoApellido,
                         cedula, email, usuario, password, nivelId, anioMatricula, activo, padreIds, datos);
+                documentoEstudianteService.vincularAMatricula(direccionId, borrador.getId(), documentoIds);
                 cargarListaMatricula(model, direccionId, tipo, q, campo, periodo, pagina, tamano);
                 response.setHeader("HX-Trigger",
                         "{\"matriculaGuardada\":{\"periodo\":" + borrador.getAnioMatricula()
@@ -775,6 +803,223 @@ public class EstudiantesController {
         return matriculaPadresTab(id, model, session);
     }
 
+    // ─── DOCUMENTOS (COMPARTIDO: CREACIÓN, MATRÍCULA Y EXPEDIENTES) ─
+
+    @GetMapping("/documentos/{docId}/descargar")
+    public ResponseEntity<Resource> descargarDocumento(@PathVariable Long docId, HttpSession session) {
+        Long direccionId = requerirDireccion(session);
+        DocumentoEstudianteService.ArchivoDescarga descarga = documentoEstudianteService.prepararDescarga(direccionId, docId);
+        MediaType mediaType;
+        try {
+            mediaType = MediaType.parseMediaType(descarga.contentType());
+        } catch (Exception e) {
+            mediaType = MediaType.APPLICATION_OCTET_STREAM;
+        }
+        ContentDisposition disposition = ContentDisposition.attachment()
+                .filename(descarga.documento().getNombreDescarga(), StandardCharsets.UTF_8)
+                .build();
+        return ResponseEntity.ok()
+                .header(HttpHeaders.CONTENT_DISPOSITION, disposition.toString())
+                .contentType(mediaType)
+                .body(new FileSystemResource(descarga.rutaFisica()));
+    }
+
+    @PostMapping("/documentos/subir-rapido")
+    @ResponseBody
+    public Map<String, Object> subirDocumentoRapido(
+            @RequestParam String nombre,
+            @RequestParam MultipartFile archivo,
+            HttpSession session) {
+        Map<String, Object> res = new HashMap<>();
+        Long direccionId = requerirDireccion(session);
+        try {
+            DocumentoEstudiante doc = documentoEstudianteService.subirTemporal(direccionId, nombre, archivo);
+            res.put("ok", true);
+            res.putAll(mapearDocumentoJson(doc));
+        } catch (Exception e) {
+            res.put("ok", false);
+            res.put("error", e.getMessage());
+        }
+        return res;
+    }
+
+    @PostMapping("/documentos/{docId}/editar-rapido")
+    @ResponseBody
+    public Map<String, Object> editarDocumentoRapido(
+            @PathVariable Long docId,
+            @RequestParam String nombre,
+            @RequestParam(required = false) MultipartFile archivo,
+            HttpSession session) {
+        Map<String, Object> res = new HashMap<>();
+        Long direccionId = requerirDireccion(session);
+        try {
+            DocumentoEstudiante doc = documentoEstudianteService.modificar(direccionId, docId, nombre, archivo);
+            res.put("ok", true);
+            res.putAll(mapearDocumentoJson(doc));
+        } catch (Exception e) {
+            res.put("ok", false);
+            res.put("error", e.getMessage());
+        }
+        return res;
+    }
+
+    @DeleteMapping("/documentos/{docId}/rapido")
+    @ResponseBody
+    public Map<String, Object> eliminarDocumentoRapido(@PathVariable Long docId, HttpSession session) {
+        Map<String, Object> res = new HashMap<>();
+        Long direccionId = requerirDireccion(session);
+        try {
+            documentoEstudianteService.eliminar(direccionId, docId);
+            res.put("ok", true);
+        } catch (Exception e) {
+            res.put("ok", false);
+            res.put("error", e.getMessage());
+        }
+        return res;
+    }
+
+    @GetMapping("/matricula/{id}/documentos")
+    public String matriculaDocumentosTab(@PathVariable Long id, Model model, HttpSession session) {
+        Long direccionId = requerirDireccion(session);
+        cargarModeloDocumentosTab(model,
+                documentoEstudianteService.listarDeMatricula(direccionId, id),
+                "/estudiantes/matricula/" + id + "/documentos",
+                "#matricula-documentos-panel",
+                "matricula-doc-count-" + id);
+        return "estudiantes/components/documentos-tab :: content";
+    }
+
+    @PostMapping("/matricula/{id}/documentos")
+    public String matriculaSubirDocumento(
+            @PathVariable Long id,
+            @RequestParam String nombre,
+            @RequestParam MultipartFile archivo,
+            Model model, HttpSession session, HttpServletResponse response) {
+        Long direccionId = requerirDireccion(session);
+        try {
+            documentoEstudianteService.subirParaMatricula(direccionId, id, nombre, archivo);
+            response.setHeader("HX-Trigger",
+                    "{\"notify\":{\"type\":\"success\",\"message\":\"Documento subido correctamente\"}}");
+        } catch (Exception e) {
+            model.addAttribute("errorDocumento", e.getMessage());
+        }
+        return matriculaDocumentosTab(id, model, session);
+    }
+
+    @PostMapping("/matricula/{id}/documentos/{docId}")
+    public String matriculaModificarDocumento(
+            @PathVariable Long id,
+            @PathVariable Long docId,
+            @RequestParam String nombre,
+            @RequestParam(required = false) MultipartFile archivo,
+            Model model, HttpSession session, HttpServletResponse response) {
+        Long direccionId = requerirDireccion(session);
+        try {
+            documentoEstudianteService.modificar(direccionId, docId, nombre, archivo);
+            response.setHeader("HX-Trigger",
+                    "{\"notify\":{\"type\":\"success\",\"message\":\"Documento actualizado correctamente\"}}");
+        } catch (Exception e) {
+            model.addAttribute("errorDocumento", e.getMessage());
+        }
+        return matriculaDocumentosTab(id, model, session);
+    }
+
+    @DeleteMapping("/matricula/{id}/documentos/{docId}")
+    public String matriculaEliminarDocumento(
+            @PathVariable Long id,
+            @PathVariable Long docId,
+            Model model, HttpSession session, HttpServletResponse response) {
+        Long direccionId = requerirDireccion(session);
+        try {
+            documentoEstudianteService.eliminar(direccionId, docId);
+            response.setHeader("HX-Trigger",
+                    "{\"notify\":{\"type\":\"success\",\"message\":\"Documento eliminado\"}}");
+        } catch (Exception e) {
+            model.addAttribute("errorDocumento", e.getMessage());
+        }
+        return matriculaDocumentosTab(id, model, session);
+    }
+
+    @GetMapping("/expedientes/{id}/documentos")
+    public String expedientesDocumentosTab(@PathVariable Long id, Model model, HttpSession session) {
+        Long direccionId = requerirDireccion(session);
+        cargarModeloDocumentosTab(model,
+                documentoEstudianteService.listarDeEstudiante(direccionId, id),
+                "/estudiantes/expedientes/" + id + "/documentos",
+                "#estudiante-documentos-panel",
+                "estudiante-doc-count-" + id);
+        return "estudiantes/components/documentos-tab :: content";
+    }
+
+    @PostMapping("/expedientes/{id}/documentos")
+    public String expedientesSubirDocumento(
+            @PathVariable Long id,
+            @RequestParam String nombre,
+            @RequestParam MultipartFile archivo,
+            Model model, HttpSession session, HttpServletResponse response) {
+        Long direccionId = requerirDireccion(session);
+        try {
+            documentoEstudianteService.subirParaEstudiante(direccionId, id, nombre, archivo);
+            response.setHeader("HX-Trigger",
+                    "{\"notify\":{\"type\":\"success\",\"message\":\"Documento subido correctamente\"}}");
+        } catch (Exception e) {
+            model.addAttribute("errorDocumento", e.getMessage());
+        }
+        return expedientesDocumentosTab(id, model, session);
+    }
+
+    @PostMapping("/expedientes/{id}/documentos/{docId}")
+    public String expedientesModificarDocumento(
+            @PathVariable Long id,
+            @PathVariable Long docId,
+            @RequestParam String nombre,
+            @RequestParam(required = false) MultipartFile archivo,
+            Model model, HttpSession session, HttpServletResponse response) {
+        Long direccionId = requerirDireccion(session);
+        try {
+            documentoEstudianteService.modificar(direccionId, docId, nombre, archivo);
+            response.setHeader("HX-Trigger",
+                    "{\"notify\":{\"type\":\"success\",\"message\":\"Documento actualizado correctamente\"}}");
+        } catch (Exception e) {
+            model.addAttribute("errorDocumento", e.getMessage());
+        }
+        return expedientesDocumentosTab(id, model, session);
+    }
+
+    @DeleteMapping("/expedientes/{id}/documentos/{docId}")
+    public String expedientesEliminarDocumento(
+            @PathVariable Long id,
+            @PathVariable Long docId,
+            Model model, HttpSession session, HttpServletResponse response) {
+        Long direccionId = requerirDireccion(session);
+        try {
+            documentoEstudianteService.eliminar(direccionId, docId);
+            response.setHeader("HX-Trigger",
+                    "{\"notify\":{\"type\":\"success\",\"message\":\"Documento eliminado\"}}");
+        } catch (Exception e) {
+            model.addAttribute("errorDocumento", e.getMessage());
+        }
+        return expedientesDocumentosTab(id, model, session);
+    }
+
+    private static void cargarModeloDocumentosTab(Model model, List<DocumentoEstudiante> documentos,
+            String baseUrl, String panelId, String countOobId) {
+        model.addAttribute("documentosLista", documentos);
+        model.addAttribute("docsBaseUrl", baseUrl);
+        model.addAttribute("docsPanelId", panelId);
+        model.addAttribute("docsCountOobId", countOobId);
+    }
+
+    private static Map<String, Object> mapearDocumentoJson(DocumentoEstudiante doc) {
+        Map<String, Object> m = new HashMap<>();
+        m.put("id", doc.getId());
+        m.put("nombre", doc.getNombre() != null ? doc.getNombre() : "");
+        m.put("nombreArchivo", doc.getNombreArchivo() != null ? doc.getNombreArchivo() : "");
+        m.put("extension", doc.getExtension() != null ? doc.getExtension().toUpperCase() : "");
+        m.put("tamanoLegible", doc.getTamanoLegible());
+        return m;
+    }
+
     // ─── HELPERS ───────────────────────────────────────────────
 
     private void cargarListaMatricula(Model model, Long direccionId, String tipo, String q, String campo,
@@ -824,6 +1069,7 @@ public class EstudiantesController {
         model.addAttribute("primerApellido", partes[2]);
         model.addAttribute("segundoApellido", partes[3]);
         model.addAttribute("padres", matriculaEstudianteService.listarPadresDe(direccionId, id));
+        model.addAttribute("documentos", documentoEstudianteService.listarDeMatricula(direccionId, id));
         model.addAttribute("esPrematricula", esPrematricula);
         model.addAttribute("esBorrador", !esPrematricula);
         model.addAttribute("niveles", niveles);

@@ -97,6 +97,9 @@
                     <button type="button" class="est-min-tab" :class="{active: tab === 'padres'}" @click="tab = 'padres'">
                         Padres / Encargados (<span x-text="padresSeleccionados.length">0</span>)
                     </button>
+                    <button type="button" class="est-min-tab" :class="{active: tab === 'documentos'}" @click="tab = 'documentos'">
+                        Documentos (<span x-text="documentosSeleccionados.length">0</span>)
+                    </button>
                 </div>
 
                 <form hx-post="/estudiantes/matricula"
@@ -110,6 +113,9 @@
                     <input type="hidden" name="prematriculaId" :value="tipoRegistro === 'MATRICULA' ? prematriculaId : ''">
                     <template x-for="p in padresSeleccionados" :key="'mat-hid-' + p.id">
                         <input type="hidden" name="padreIds" :value="p.id">
+                    </template>
+                    <template x-for="d in documentosSeleccionados" :key="'mat-doc-hid-' + d.id">
+                        <input type="hidden" name="documentoIds" :value="d.id">
                     </template>
 
                     <p th:if="${error}" class="est-min-error" th:text="${error}"></p>
@@ -364,6 +370,11 @@
                     <!-- Tab 3: Padres / Encargados -->
                     <div x-show="tab === 'padres'" x-cloak data-form-tab="padres">
                         <div th:replace="~{estudiantes/components/padres-selector :: selector}"></div>
+                    </div>
+
+                    <!-- Tab 4: Documentos -->
+                    <div x-show="tab === 'documentos'" x-cloak data-form-tab="documentos">
+                        <div th:replace="~{estudiantes/components/documentos-selector :: selector}"></div>
                     </div>
 
                     <div class="est-min-footer est-min-footer-inline">
