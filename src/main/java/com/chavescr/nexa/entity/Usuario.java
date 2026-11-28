@@ -1,5 +1,6 @@
 package com.chavescr.nexa.entity;
 
+import java.time.LocalDate;
 import java.util.Collection;
 import java.util.HashSet;
 import java.util.Set;
@@ -91,6 +92,63 @@ public class Usuario implements UserDetails {
     // Año lectivo de matrícula del estudiante (período), si aplica
     @Column(name = "anio_matricula")
     private Integer anioMatricula;
+
+    @Column(name = "fecha_nacimiento")
+    private LocalDate fechaNacimiento;
+
+    @Column(length = 30)
+    private String genero;
+
+    @Column(length = 80)
+    private String nacionalidad;
+
+    @Column(length = 60)
+    private String provincia;
+
+    @Column(length = 80)
+    private String canton;
+
+    @Column(length = 80)
+    private String distrito;
+
+    @Column(name = "direccion_exacta", length = 300)
+    private String direccionExacta;
+
+    @Column(name = "grado_ingreso")
+    private Integer gradoIngreso;
+
+    @Column(name = "aprobo_prueba_estandarizada", length = 20)
+    private String aproboPruebaEstandarizada;
+
+    @Column(name = "es_plan_nacional")
+    private Boolean esPlanNacional;
+
+    @Column(name = "centro_procedencia", length = 150)
+    private String centroProcedencia;
+
+    @Column(name = "autoriza_uso_imagen")
+    private Boolean autorizaUsoImagen;
+
+    @Column(name = "posee_apoyo_curricular")
+    private Boolean poseeApoyoCurricular;
+
+    @Column
+    private Boolean becado;
+
+    @Column(length = 300)
+    private String enfermedad;
+
+    @Column(length = 300)
+    private String medicamentos;
+
+    @Column(name = "numero_poliza", length = 60)
+    private String numeroPoliza;
+
+    @Column(name = "poliza_rige")
+    private LocalDate polizaRige;
+
+    @Column(name = "poliza_vence")
+    private LocalDate polizaVence;
 
     // Última dirección con la que trabajó, para auto-seleccionarla en el próximo login
     @ManyToOne(fetch = FetchType.LAZY)
@@ -291,6 +349,158 @@ public class Usuario implements UserDetails {
 
     public void setUltimaDireccion(Direccion ultimaDireccion) {
         this.ultimaDireccion = ultimaDireccion;
+    }
+
+    public LocalDate getFechaNacimiento() {
+        return fechaNacimiento;
+    }
+
+    public void setFechaNacimiento(LocalDate fechaNacimiento) {
+        this.fechaNacimiento = fechaNacimiento;
+    }
+
+    public String getGenero() {
+        return genero;
+    }
+
+    public void setGenero(String genero) {
+        this.genero = genero;
+    }
+
+    public String getNacionalidad() {
+        return nacionalidad;
+    }
+
+    public void setNacionalidad(String nacionalidad) {
+        this.nacionalidad = nacionalidad;
+    }
+
+    public String getProvincia() {
+        return provincia;
+    }
+
+    public void setProvincia(String provincia) {
+        this.provincia = provincia;
+    }
+
+    public String getCanton() {
+        return canton;
+    }
+
+    public void setCanton(String canton) {
+        this.canton = canton;
+    }
+
+    public String getDistrito() {
+        return distrito;
+    }
+
+    public void setDistrito(String distrito) {
+        this.distrito = distrito;
+    }
+
+    public String getDireccionExacta() {
+        return direccionExacta;
+    }
+
+    public void setDireccionExacta(String direccionExacta) {
+        this.direccionExacta = direccionExacta;
+    }
+
+    public Integer getGradoIngreso() {
+        return gradoIngreso;
+    }
+
+    public void setGradoIngreso(Integer gradoIngreso) {
+        this.gradoIngreso = gradoIngreso;
+    }
+
+    public String getAproboPruebaEstandarizada() {
+        return aproboPruebaEstandarizada;
+    }
+
+    public void setAproboPruebaEstandarizada(String aproboPruebaEstandarizada) {
+        this.aproboPruebaEstandarizada = aproboPruebaEstandarizada;
+    }
+
+    public Boolean getEsPlanNacional() {
+        return esPlanNacional;
+    }
+
+    public void setEsPlanNacional(Boolean esPlanNacional) {
+        this.esPlanNacional = esPlanNacional;
+    }
+
+    public String getCentroProcedencia() {
+        return centroProcedencia;
+    }
+
+    public void setCentroProcedencia(String centroProcedencia) {
+        this.centroProcedencia = centroProcedencia;
+    }
+
+    public Boolean getAutorizaUsoImagen() {
+        return autorizaUsoImagen;
+    }
+
+    public void setAutorizaUsoImagen(Boolean autorizaUsoImagen) {
+        this.autorizaUsoImagen = autorizaUsoImagen;
+    }
+
+    public Boolean getPoseeApoyoCurricular() {
+        return poseeApoyoCurricular;
+    }
+
+    public void setPoseeApoyoCurricular(Boolean poseeApoyoCurricular) {
+        this.poseeApoyoCurricular = poseeApoyoCurricular;
+    }
+
+    public Boolean getBecado() {
+        return becado;
+    }
+
+    public void setBecado(Boolean becado) {
+        this.becado = becado;
+    }
+
+    public String getEnfermedad() {
+        return enfermedad;
+    }
+
+    public void setEnfermedad(String enfermedad) {
+        this.enfermedad = enfermedad;
+    }
+
+    public String getMedicamentos() {
+        return medicamentos;
+    }
+
+    public void setMedicamentos(String medicamentos) {
+        this.medicamentos = medicamentos;
+    }
+
+    public String getNumeroPoliza() {
+        return numeroPoliza;
+    }
+
+    public void setNumeroPoliza(String numeroPoliza) {
+        this.numeroPoliza = numeroPoliza;
+    }
+
+    public LocalDate getPolizaRige() {
+        return polizaRige;
+    }
+
+    public void setPolizaRige(LocalDate polizaRige) {
+        this.polizaRige = polizaRige;
+    }
+
+    public LocalDate getPolizaVence() {
+        return polizaVence;
+    }
+
+    public void setPolizaVence(LocalDate polizaVence) {
+        this.polizaVence = polizaVence;
     }
 
     @Override

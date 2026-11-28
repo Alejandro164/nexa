@@ -8,6 +8,8 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+import java.util.TreeSet;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -18,6 +20,7 @@ import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -25,9 +28,11 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseBody;
 
+import com.chavescr.nexa.dto.DatosComplementariosEstudianteDTO;
 import com.chavescr.nexa.dto.HaciendaContribuyenteDTO;
 import com.chavescr.nexa.entity.EstadoMatricula;
 import com.chavescr.nexa.entity.MatriculaEstudiante;
+import com.chavescr.nexa.entity.NivelAcademico;
 import com.chavescr.nexa.entity.Usuario;
 import com.chavescr.nexa.repository.NivelAcademicoRepository;
 import com.chavescr.nexa.repository.UsuarioRepository;
@@ -105,6 +110,7 @@ public class EstudiantesController {
         try {
             Usuario actualizado = personalService.actualizarCampoEstudiante(direccionId, id, campoEditar, valorEditar);
             cargarModeloFicha(model, direccionId, id, request);
+            model.addAttribute("tabActiva", resolverTabFicha(campoEditar));
             StringBuilder trigger = new StringBuilder(
                     "{\"estudianteActualizado\":true,\"notify\":{\"type\":\"success\",\"message\":\"Cambio guardado correctamente\"}");
             if (actualizado.getAnioMatricula() != null) {
@@ -115,6 +121,7 @@ public class EstudiantesController {
             return "estudiantes/expedientes/ficha :: modal";
         } catch (Exception e) {
             cargarModeloFicha(model, direccionId, id, request);
+            model.addAttribute("tabActiva", resolverTabFicha(campoEditar));
             model.addAttribute("errorFicha", e.getMessage());
             model.addAttribute("campoError", campoEditar);
             model.addAttribute("valorError", valorEditar != null ? valorEditar : "");
@@ -126,15 +133,23 @@ public class EstudiantesController {
         Usuario estudiante = personalService.obtenerPorId(direccionId, id);
         String[] partes = partesNombreUsuario(estudiante);
         boolean puedeEditar = request.isUserInRole("ROLE_ADMIN") || request.isUserInRole("ROLE_DIRECTOR");
+        List<NivelAcademico> niveles = nivelAcademicoRepository
+                .findByDireccionIdAndActivoTrueOrderByGradoAscSeccionAsc(direccionId);
+        Integer gradoEfectivo = estudiante.getGradoIngreso() != null
+                ? estudiante.getGradoIngreso()
+                : (estudiante.getNivelAcademico() != null ? estudiante.getNivelAcademico().getGrado() : null);
         model.addAttribute("estudiante", estudiante);
         model.addAttribute("primerNombre", partes[0]);
         model.addAttribute("segundoNombre", partes[1]);
         model.addAttribute("primerApellido", partes[2]);
         model.addAttribute("segundoApellido", partes[3]);
         model.addAttribute("padres", usuarioRepository.findPadresByEstudianteId(id));
-        model.addAttribute("niveles", nivelAcademicoRepository.findByDireccionIdAndActivoTrueOrderByGradoAscSeccionAsc(direccionId));
+        model.addAttribute("niveles", niveles);
+        model.addAttribute("gradosDisponibles", extraerGradosDisponibles(niveles, gradoEfectivo));
+        model.addAttribute("gradoEfectivo", gradoEfectivo);
         model.addAttribute("puedeEditar", puedeEditar);
         model.addAttribute("anioActual", Year.now().getValue());
+        model.addAttribute("tabActiva", "general");
     }
 
     @GetMapping("/expedientes/form")
@@ -143,9 +158,13 @@ public class EstudiantesController {
         Usuario nuevo = new Usuario();
         nuevo.setRoles(java.util.Set.of(personalService.obtenerRolPorNombre(ROL_ESTUDIANTE)));
         nuevo.setAnioMatricula(Year.now().getValue());
+        nuevo.setNacionalidad("Costa Rica");
+        List<NivelAcademico> niveles = nivelAcademicoRepository
+                .findByDireccionIdAndActivoTrueOrderByGradoAscSeccionAsc(direccionId);
         model.addAttribute("usuario", nuevo);
         model.addAttribute("anioActual", Year.now().getValue());
-        model.addAttribute("niveles", nivelAcademicoRepository.findByDireccionIdAndActivoTrueOrderByGradoAscSeccionAsc(direccionId));
+        model.addAttribute("niveles", niveles);
+        model.addAttribute("gradosDisponibles", extraerGradosDisponibles(niveles, null));
         return "estudiantes/expedientes/formulario :: form-content";
     }
 
@@ -154,9 +173,18 @@ public class EstudiantesController {
         Long direccionId = requerirDireccion(session);
         Usuario existente = personalService.obtenerPorId(direccionId, id);
         hidratarUsuarioParaVista(existente);
+        List<NivelAcademico> niveles = nivelAcademicoRepository
+                .findByDireccionIdAndActivoTrueOrderByGradoAscSeccionAsc(direccionId);
+        Integer gradoActual = existente.getGradoIngreso() != null
+                ? existente.getGradoIngreso()
+                : (existente.getNivelAcademico() != null ? existente.getNivelAcademico().getGrado() : null);
+        if (existente.getGradoIngreso() == null && gradoActual != null) {
+            existente.setGradoIngreso(gradoActual);
+        }
         model.addAttribute("usuario", existente);
         model.addAttribute("anioActual", Year.now().getValue());
-        model.addAttribute("niveles", nivelAcademicoRepository.findByDireccionIdAndActivoTrueOrderByGradoAscSeccionAsc(direccionId));
+        model.addAttribute("niveles", niveles);
+        model.addAttribute("gradosDisponibles", extraerGradosDisponibles(niveles, gradoActual));
         return "estudiantes/expedientes/formulario :: form-content";
     }
 
@@ -175,6 +203,7 @@ public class EstudiantesController {
             @RequestParam(required = false) Long nivelId,
             @RequestParam(required = false) Integer anioMatricula,
             @RequestParam(required = false) List<Long> padreIds,
+            @ModelAttribute DatosComplementariosEstudianteDTO datos,
             @RequestParam(required = false) String q,
             @RequestParam(required = false) String campo,
             @RequestParam(required = false) Integer periodo,
@@ -185,7 +214,7 @@ public class EstudiantesController {
         try {
             Usuario guardado = personalService.guardarEstudiante(
                     direccionId, id, primerNombre, segundoNombre, primerApellido, segundoApellido,
-                    email, usuario, cedula, password, activo, nivelId, anioMatricula);
+                    email, usuario, cedula, password, activo, nivelId, anioMatricula, datos);
             if (padreIds != null) {
                 for (Long padreId : padreIds) {
                     if (padreId != null) {
@@ -212,11 +241,15 @@ public class EstudiantesController {
             intento.setCedula(cedula);
             intento.setAnioMatricula(anioMatricula != null ? anioMatricula : Year.now().getValue());
             intento.setActivo(activo);
+            aplicarIntentoComplementario(intento, datos);
+            List<NivelAcademico> niveles = nivelAcademicoRepository
+                    .findByDireccionIdAndActivoTrueOrderByGradoAscSeccionAsc(direccionId);
             model.addAttribute("error", e.getMessage());
             model.addAttribute("anioActual", Year.now().getValue());
             model.addAttribute("usuario", intento);
             model.addAttribute("nivelIdSeleccionado", nivelId);
-            model.addAttribute("niveles", nivelAcademicoRepository.findByDireccionIdAndActivoTrueOrderByGradoAscSeccionAsc(direccionId));
+            model.addAttribute("niveles", niveles);
+            model.addAttribute("gradosDisponibles", extraerGradosDisponibles(niveles, intento.getGradoIngreso()));
             return "estudiantes/expedientes/formulario :: form-content";
         }
     }
@@ -429,11 +462,15 @@ public class EstudiantesController {
         Long direccionId = requerirDireccion(session);
         MatriculaEstudiante nuevo = new MatriculaEstudiante();
         nuevo.setAnioMatricula(Year.now().getValue());
+        nuevo.setNacionalidad("Costa Rica");
         String modo = "PREMATRICULA".equalsIgnoreCase(tipoInicial) ? "PREMATRICULA" : "MATRICULA";
+        List<NivelAcademico> niveles = nivelAcademicoRepository
+                .findByDireccionIdAndActivoTrueOrderByGradoAscSeccionAsc(direccionId);
         model.addAttribute("registro", nuevo);
         model.addAttribute("tipoRegistro", modo);
         model.addAttribute("anioActual", Year.now().getValue());
-        model.addAttribute("niveles", nivelAcademicoRepository.findByDireccionIdAndActivoTrueOrderByGradoAscSeccionAsc(direccionId));
+        model.addAttribute("niveles", niveles);
+        model.addAttribute("gradosDisponibles", extraerGradosDisponibles(niveles, null));
         return "estudiantes/matricula/formulario :: form-content";
     }
 
@@ -448,6 +485,9 @@ public class EstudiantesController {
         if (opt.isPresent()) {
             MatriculaEstudiante m = opt.get();
             String[] partes = partesNombreMatricula(m);
+            Integer gradoEfectivo = m.getGradoIngreso() != null
+                    ? m.getGradoIngreso()
+                    : (m.getNivelAcademico() != null ? m.getNivelAcademico().getGrado() : null);
             resultado.put("encontrado", true);
             resultado.put("id", m.getId());
             resultado.put("primerNombre", partes[0] != null ? partes[0] : "");
@@ -461,6 +501,26 @@ public class EstudiantesController {
             resultado.put("nivelId", m.getNivelAcademico() != null ? m.getNivelAcademico().getId() : "");
             resultado.put("anioMatricula", m.getAnioMatricula() != null ? m.getAnioMatricula() : Year.now().getValue());
             resultado.put("tienePassword", m.tienePassword());
+            resultado.put("fechaNacimiento", m.getFechaNacimiento() != null ? m.getFechaNacimiento().toString() : "");
+            resultado.put("genero", m.getGenero() != null ? m.getGenero() : "");
+            resultado.put("nacionalidad", m.getNacionalidad() != null ? m.getNacionalidad() : "");
+            resultado.put("telefono", m.getTelefono() != null ? m.getTelefono() : "");
+            resultado.put("provincia", m.getProvincia() != null ? m.getProvincia() : "");
+            resultado.put("canton", m.getCanton() != null ? m.getCanton() : "");
+            resultado.put("distrito", m.getDistrito() != null ? m.getDistrito() : "");
+            resultado.put("direccionExacta", m.getDireccionExacta() != null ? m.getDireccionExacta() : "");
+            resultado.put("gradoIngreso", gradoEfectivo != null ? String.valueOf(gradoEfectivo) : "");
+            resultado.put("aproboPruebaEstandarizada", m.getAproboPruebaEstandarizada() != null ? m.getAproboPruebaEstandarizada() : "");
+            resultado.put("esPlanNacional", m.getEsPlanNacional() != null ? String.valueOf(m.getEsPlanNacional()) : "");
+            resultado.put("centroProcedencia", m.getCentroProcedencia() != null ? m.getCentroProcedencia() : "");
+            resultado.put("autorizaUsoImagen", m.getAutorizaUsoImagen() != null ? String.valueOf(m.getAutorizaUsoImagen()) : "");
+            resultado.put("poseeApoyoCurricular", m.getPoseeApoyoCurricular() != null ? String.valueOf(m.getPoseeApoyoCurricular()) : "");
+            resultado.put("becado", m.getBecado() != null ? String.valueOf(m.getBecado()) : "");
+            resultado.put("enfermedad", m.getEnfermedad() != null ? m.getEnfermedad() : "");
+            resultado.put("medicamentos", m.getMedicamentos() != null ? m.getMedicamentos() : "");
+            resultado.put("numeroPoliza", m.getNumeroPoliza() != null ? m.getNumeroPoliza() : "");
+            resultado.put("polizaRige", m.getPolizaRige() != null ? m.getPolizaRige().toString() : "");
+            resultado.put("polizaVence", m.getPolizaVence() != null ? m.getPolizaVence().toString() : "");
             List<Map<String, Object>> padresLista = matriculaEstudianteService
                     .listarPadresDe(direccionId, m.getId())
                     .stream()
@@ -497,6 +557,7 @@ public class EstudiantesController {
             @RequestParam(required = false) Integer anioMatricula,
             @RequestParam(defaultValue = "true") boolean activo,
             @RequestParam(required = false) List<Long> padreIds,
+            @ModelAttribute DatosComplementariosEstudianteDTO datos,
             @RequestParam(required = false) String q,
             @RequestParam(required = false) String campo,
             @RequestParam(required = false) String tipo,
@@ -509,7 +570,7 @@ public class EstudiantesController {
             if ("prematricula".equalsIgnoreCase(accion) || "PREMATRICULA".equalsIgnoreCase(tipoRegistro) && !"completar".equalsIgnoreCase(accion) && !"borrador".equalsIgnoreCase(accion)) {
                 MatriculaEstudiante pre = matriculaEstudianteService.crearPrematricula(
                         direccionId, primerNombre, segundoNombre, primerApellido, segundoApellido,
-                        cedula, email, usuario, password, nivelId, anioMatricula, activo, padreIds);
+                        cedula, email, usuario, password, nivelId, anioMatricula, activo, padreIds, datos);
                 cargarListaMatricula(model, direccionId, tipo, q, campo, periodo, pagina, tamano);
                 response.setHeader("HX-Trigger",
                         "{\"matriculaGuardada\":{\"periodo\":" + pre.getAnioMatricula()
@@ -517,7 +578,7 @@ public class EstudiantesController {
             } else if ("completar".equalsIgnoreCase(accion)) {
                 Usuario estudiante = matriculaEstudianteService.completarDesdeFormulario(
                         direccionId, prematriculaId, primerNombre, segundoNombre, primerApellido, segundoApellido,
-                        cedula, email, usuario, password, nivelId, anioMatricula, activo, padreIds);
+                        cedula, email, usuario, password, nivelId, anioMatricula, activo, padreIds, datos);
                 cargarListaMatricula(model, direccionId, tipo, q, campo, periodo, pagina, tamano);
                 StringBuilder trigger = new StringBuilder("{\"estudianteActualizado\":true");
                 if (estudiante.getAnioMatricula() != null) {
@@ -528,7 +589,7 @@ public class EstudiantesController {
             } else {
                 MatriculaEstudiante borrador = matriculaEstudianteService.guardarBorrador(
                         direccionId, prematriculaId, primerNombre, segundoNombre, primerApellido, segundoApellido,
-                        cedula, email, usuario, password, nivelId, anioMatricula, activo, padreIds);
+                        cedula, email, usuario, password, nivelId, anioMatricula, activo, padreIds, datos);
                 cargarListaMatricula(model, direccionId, tipo, q, campo, periodo, pagina, tamano);
                 response.setHeader("HX-Trigger",
                         "{\"matriculaGuardada\":{\"periodo\":" + borrador.getAnioMatricula()
@@ -541,13 +602,17 @@ public class EstudiantesController {
             MatriculaEstudiante intento = construirIntento(
                     primerNombre, segundoNombre, primerApellido, segundoApellido,
                     cedula, email, usuario, anioMatricula, activo);
+            aplicarIntentoComplementario(intento, datos);
+            List<NivelAcademico> niveles = nivelAcademicoRepository
+                    .findByDireccionIdAndActivoTrueOrderByGradoAscSeccionAsc(direccionId);
             model.addAttribute("error", e.getMessage());
             model.addAttribute("registro", intento);
             model.addAttribute("tipoRegistro", "PREMATRICULA".equalsIgnoreCase(tipoRegistro) ? "PREMATRICULA" : "MATRICULA");
             model.addAttribute("prematriculaId", prematriculaId);
             model.addAttribute("nivelIdSeleccionado", nivelId);
             model.addAttribute("anioActual", Year.now().getValue());
-            model.addAttribute("niveles", nivelAcademicoRepository.findByDireccionIdAndActivoTrueOrderByGradoAscSeccionAsc(direccionId));
+            model.addAttribute("niveles", niveles);
+            model.addAttribute("gradosDisponibles", extraerGradosDisponibles(niveles, intento.getGradoIngreso()));
             return "estudiantes/matricula/formulario :: form-content";
         }
     }
@@ -570,6 +635,7 @@ public class EstudiantesController {
             MatriculaEstudiante actualizado = matriculaEstudianteService.actualizarCampo(
                     direccionId, id, campoEditar, valorEditar);
             cargarModeloFichaMatricula(model, direccionId, id, request);
+            model.addAttribute("tabActiva", resolverTabFicha(campoEditar));
             response.setHeader("HX-Trigger",
                     "{\"matriculaActualizada\":true,\"matriculaGuardada\":{\"periodo\":"
                             + actualizado.getAnioMatricula()
@@ -577,6 +643,7 @@ public class EstudiantesController {
             return "estudiantes/matricula/ficha :: modal";
         } catch (Exception e) {
             cargarModeloFichaMatricula(model, direccionId, id, request);
+            model.addAttribute("tabActiva", resolverTabFicha(campoEditar));
             model.addAttribute("errorFicha", e.getMessage());
             model.addAttribute("campoError", campoEditar);
             model.addAttribute("valorError", valorEditar != null ? valorEditar : "");
@@ -746,6 +813,11 @@ public class EstudiantesController {
         String[] partes = partesNombreMatricula(registro);
         boolean puedeEditar = request.isUserInRole("ROLE_ADMIN") || request.isUserInRole("ROLE_DIRECTOR");
         boolean esPrematricula = registro.getEstado() == EstadoMatricula.PREMATRICULA;
+        List<NivelAcademico> niveles = nivelAcademicoRepository
+                .findByDireccionIdAndActivoTrueOrderByGradoAscSeccionAsc(direccionId);
+        Integer gradoEfectivo = registro.getGradoIngreso() != null
+                ? registro.getGradoIngreso()
+                : (registro.getNivelAcademico() != null ? registro.getNivelAcademico().getGrado() : null);
         model.addAttribute("registro", registro);
         model.addAttribute("primerNombre", partes[0]);
         model.addAttribute("segundoNombre", partes[1]);
@@ -754,9 +826,93 @@ public class EstudiantesController {
         model.addAttribute("padres", matriculaEstudianteService.listarPadresDe(direccionId, id));
         model.addAttribute("esPrematricula", esPrematricula);
         model.addAttribute("esBorrador", !esPrematricula);
-        model.addAttribute("niveles", nivelAcademicoRepository.findByDireccionIdAndActivoTrueOrderByGradoAscSeccionAsc(direccionId));
+        model.addAttribute("niveles", niveles);
+        model.addAttribute("gradosDisponibles", extraerGradosDisponibles(niveles, gradoEfectivo));
+        model.addAttribute("gradoEfectivo", gradoEfectivo);
         model.addAttribute("puedeEditar", puedeEditar);
         model.addAttribute("anioActual", Year.now().getValue());
+        model.addAttribute("tabActiva", "general");
+    }
+
+    private static List<Integer> extraerGradosDisponibles(List<NivelAcademico> niveles, Integer gradoActual) {
+        TreeSet<Integer> grados = new TreeSet<>();
+        if (niveles != null) {
+            for (NivelAcademico n : niveles) {
+                if (n.getGrado() != null) {
+                    grados.add(n.getGrado());
+                }
+            }
+        }
+        if (grados.isEmpty()) {
+            for (int g = 1; g <= 12; g++) {
+                grados.add(g);
+            }
+        }
+        if (gradoActual != null) {
+            grados.add(gradoActual);
+        }
+        return new ArrayList<>(grados);
+    }
+
+    private static final Set<String> CAMPOS_TAB_ACADEMICA = Set.of(
+            "gradoIngreso", "nivelId", "aproboPruebaEstandarizada", "esPlanNacional", "centroProcedencia",
+            "autorizaUsoImagen", "poseeApoyoCurricular", "becado", "enfermedad", "medicamentos",
+            "numeroPoliza", "polizaRige", "polizaVence");
+
+    private static String resolverTabFicha(String campoEditar) {
+        return campoEditar != null && CAMPOS_TAB_ACADEMICA.contains(campoEditar.trim()) ? "academica" : "general";
+    }
+
+    private static void aplicarIntentoComplementario(Usuario u, DatosComplementariosEstudianteDTO d) {
+        if (d == null) {
+            return;
+        }
+        u.setFechaNacimiento(d.getFechaNacimiento());
+        u.setGenero(d.getGenero());
+        u.setNacionalidad(d.getNacionalidad());
+        u.setTelefono(d.getTelefono());
+        u.setProvincia(d.getProvincia());
+        u.setCanton(d.getCanton());
+        u.setDistrito(d.getDistrito());
+        u.setDireccionExacta(d.getDireccionExacta());
+        u.setGradoIngreso(d.getGradoIngreso());
+        u.setAproboPruebaEstandarizada(d.getAproboPruebaEstandarizada());
+        u.setEsPlanNacional(d.getEsPlanNacional());
+        u.setCentroProcedencia(d.getCentroProcedencia());
+        u.setAutorizaUsoImagen(d.getAutorizaUsoImagen());
+        u.setPoseeApoyoCurricular(d.getPoseeApoyoCurricular());
+        u.setBecado(d.getBecado());
+        u.setEnfermedad(d.getEnfermedad());
+        u.setMedicamentos(d.getMedicamentos());
+        u.setNumeroPoliza(d.getNumeroPoliza());
+        u.setPolizaRige(d.getPolizaRige());
+        u.setPolizaVence(d.getPolizaVence());
+    }
+
+    private static void aplicarIntentoComplementario(MatriculaEstudiante m, DatosComplementariosEstudianteDTO d) {
+        if (d == null) {
+            return;
+        }
+        m.setFechaNacimiento(d.getFechaNacimiento());
+        m.setGenero(d.getGenero());
+        m.setNacionalidad(d.getNacionalidad());
+        m.setTelefono(d.getTelefono());
+        m.setProvincia(d.getProvincia());
+        m.setCanton(d.getCanton());
+        m.setDistrito(d.getDistrito());
+        m.setDireccionExacta(d.getDireccionExacta());
+        m.setGradoIngreso(d.getGradoIngreso());
+        m.setAproboPruebaEstandarizada(d.getAproboPruebaEstandarizada());
+        m.setEsPlanNacional(d.getEsPlanNacional());
+        m.setCentroProcedencia(d.getCentroProcedencia());
+        m.setAutorizaUsoImagen(d.getAutorizaUsoImagen());
+        m.setPoseeApoyoCurricular(d.getPoseeApoyoCurricular());
+        m.setBecado(d.getBecado());
+        m.setEnfermedad(d.getEnfermedad());
+        m.setMedicamentos(d.getMedicamentos());
+        m.setNumeroPoliza(d.getNumeroPoliza());
+        m.setPolizaRige(d.getPolizaRige());
+        m.setPolizaVence(d.getPolizaVence());
     }
 
     private static String[] partesNombreUsuario(Usuario u) {

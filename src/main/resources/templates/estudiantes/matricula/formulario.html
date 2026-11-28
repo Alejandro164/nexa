@@ -10,12 +10,49 @@
          th:data-email="${registro.email != null ? registro.email : ''}"
          th:data-usuario="${registro.usuario != null ? registro.usuario : ''}"
          th:data-nivel-id="${nivelIdSeleccionado != null ? nivelIdSeleccionado : ''}"
+         th:data-grado-ingreso="${registro.gradoIngreso != null ? registro.gradoIngreso : ''}"
          th:data-anio-matricula="${registro.anioMatricula != null ? registro.anioMatricula : anioActual}"
          th:data-anio-actual="${anioActual}"
+         th:data-fecha-nacimiento="${registro.fechaNacimiento != null ? registro.fechaNacimiento : ''}"
+         th:data-genero="${registro.genero != null ? registro.genero : ''}"
+         th:data-nacionalidad="${registro.nacionalidad != null ? registro.nacionalidad : 'Costa Rica'}"
+         th:data-telefono="${registro.telefono != null ? registro.telefono : ''}"
+         th:data-provincia="${registro.provincia != null ? registro.provincia : ''}"
+         th:data-canton="${registro.canton != null ? registro.canton : ''}"
+         th:data-distrito="${registro.distrito != null ? registro.distrito : ''}"
+         th:data-direccion-exacta="${registro.direccionExacta != null ? registro.direccionExacta : ''}"
+         th:data-aprobo-prueba-estandarizada="${registro.aproboPruebaEstandarizada != null ? registro.aproboPruebaEstandarizada : ''}"
+         th:data-es-plan-nacional="${registro.esPlanNacional != null ? registro.esPlanNacional : ''}"
+         th:data-centro-procedencia="${registro.centroProcedencia != null ? registro.centroProcedencia : ''}"
+         th:data-autoriza-uso-imagen="${registro.autorizaUsoImagen != null ? registro.autorizaUsoImagen : ''}"
+         th:data-posee-apoyo-curricular="${registro.poseeApoyoCurricular != null ? registro.poseeApoyoCurricular : ''}"
+         th:data-becado="${registro.becado != null ? registro.becado : ''}"
+         th:data-enfermedad="${registro.enfermedad != null ? registro.enfermedad : ''}"
+         th:data-medicamentos="${registro.medicamentos != null ? registro.medicamentos : ''}"
+         th:data-numero-poliza="${registro.numeroPoliza != null ? registro.numeroPoliza : ''}"
+         th:data-poliza-rige="${registro.polizaRige != null ? registro.polizaRige : ''}"
+         th:data-poliza-vence="${registro.polizaVence != null ? registro.polizaVence : ''}"
          x-data="crearEstadoFormularioMatricula($el)"
          @click.self="window.dispatchEvent(new CustomEvent('close-matricula-modal'))">
 
-        <div class="modal-dialog est-min-dialog" style="max-width:600px;">
+        <span class="est-nivel-item" th:each="n : ${niveles}"
+              th:data-id="${n.id}" th:data-grado="${n.grado}" th:data-label="${n.nombreCompleto}" hidden></span>
+
+        <datalist id="mat-nacionalidades-list">
+            <option value="Costa Rica"></option>
+            <option value="Nicaragua"></option>
+            <option value="Colombia"></option>
+            <option value="Venezuela"></option>
+            <option value="Panamá"></option>
+            <option value="Estados Unidos"></option>
+            <option value="El Salvador"></option>
+            <option value="Honduras"></option>
+            <option value="Guatemala"></option>
+            <option value="México"></option>
+            <option value="España"></option>
+        </datalist>
+
+        <div class="modal-dialog est-min-dialog" style="max-width:660px;">
             <div class="est-min-header">
                 <div>
                     <h3 class="est-min-title" x-text="tipoRegistro === 'PREMATRICULA' ? 'Nueva prematrícula' : 'Nueva matrícula'">Nuevo registro</h3>
@@ -52,7 +89,10 @@
 
                 <div class="est-min-tabs">
                     <button type="button" class="est-min-tab" :class="{active: tab === 'general'}" @click="tab = 'general'">
-                        Información general
+                        Personal y ubicación
+                    </button>
+                    <button type="button" class="est-min-tab" :class="{active: tab === 'academica'}" @click="tab = 'academica'">
+                        Académica y salud
                     </button>
                     <button type="button" class="est-min-tab" :class="{active: tab === 'padres'}" @click="tab = 'padres'">
                         Padres / Encargados (<span x-text="padresSeleccionados.length">0</span>)
@@ -63,7 +103,7 @@
                       hx-include="#matricula-filtros-form, #mat-pagina-actual"
                       hx-target="#matricula-dir-content"
                       hx-swap="innerHTML"
-                      @invalid.capture="tab = 'general'"
+                      @invalid.capture="enfocarTabInvalido($event)"
                       hx-on:htmx:after-request="if(event.detail.successful && !event.detail.xhr.getResponseHeader('HX-Retarget')) window.dispatchEvent(new CustomEvent('close-matricula-modal'))">
 
                     <input type="hidden" name="tipoRegistro" :value="tipoRegistro">
@@ -72,7 +112,10 @@
                         <input type="hidden" name="padreIds" :value="p.id">
                     </template>
 
-                    <div x-show="tab === 'general'">
+                    <p th:if="${error}" class="est-min-error" th:text="${error}"></p>
+
+                    <!-- Tab 1: Personal y ubicación -->
+                    <div x-show="tab === 'general'" data-form-tab="general">
                         <!-- Consulta de prematrícula por cédula (solo en modo Matrícula) -->
                         <div class="est-lookup-section" x-show="tipoRegistro === 'MATRICULA'" x-cloak>
                             <label class="est-min-label" for="mat-consulta-cedula">Consultar prematrícula por cédula</label>
@@ -90,9 +133,9 @@
                                x-text="mensajeConsulta"></p>
                         </div>
 
-                        <p th:if="${error}" class="est-min-error" th:text="${error}"></p>
-
                         <div class="est-min-form-grid">
+                            <div class="est-section-divider is-first">Datos personales y cuenta</div>
+
                             <div class="est-min-field">
                                 <label class="est-min-label">Primer nombre *</label>
                                 <input class="est-min-input" type="text" name="primerNombre" required maxlength="50"
@@ -124,12 +167,37 @@
                                        min="1990" max="2100" step="1"
                                        x-model="anioMatricula" placeholder="2026">
                             </div>
+                            <div class="est-min-field">
+                                <label class="est-min-label">Fecha de nacimiento</label>
+                                <input class="est-min-input" type="date" name="fechaNacimiento"
+                                       x-model="fechaNacimiento">
+                            </div>
+                            <div class="est-min-field">
+                                <label class="est-min-label">Género</label>
+                                <select class="est-min-input" name="genero" x-model="genero">
+                                    <option value="">Seleccione</option>
+                                    <option value="Hombre">Hombre</option>
+                                    <option value="Mujer">Mujer</option>
+                                    <option value="Otro">Otro</option>
+                                </select>
+                            </div>
+                            <div class="est-min-field">
+                                <label class="est-min-label">Nacionalidad</label>
+                                <input class="est-min-input" type="text" name="nacionalidad" maxlength="80"
+                                       list="mat-nacionalidades-list"
+                                       x-model="nacionalidad" placeholder="Costa Rica">
+                            </div>
+                            <div class="est-min-field">
+                                <label class="est-min-label">Número celular del estudiante</label>
+                                <input class="est-min-input" type="text" name="telefono" maxlength="30"
+                                       x-model="telefono" placeholder="Ej. 8726-5493">
+                            </div>
                             <div class="est-min-field est-detail-span-2">
                                 <label class="est-min-label">
                                     Correo electrónico <span x-show="tipoRegistro === 'MATRICULA'" style="color:#94a3b8;font-weight:400;">(requerido al completar)</span>
                                 </label>
                                 <input class="est-min-input" type="email" name="email" maxlength="150"
-                                       x-model="email" placeholder="correo@ejemplo.com">
+                                       x-model="email" placeholder="correo@est.mep.go.cr">
                             </div>
                             <div class="est-min-field">
                                 <label class="est-min-label">Usuario</label>
@@ -141,18 +209,160 @@
                                 <input class="est-min-input" type="password" name="password"
                                        :placeholder="tienePassword ? 'Registrada en prematrícula (opcional)' : (tipoRegistro === 'PREMATRICULA' ? 'Opcional' : 'Contraseña de acceso')">
                             </div>
-                            <div class="est-min-field est-detail-span-2">
-                                <label class="est-min-label">Sección</label>
-                                <select class="est-min-input" name="nivelId" x-model="nivelId">
-                                    <option value="">Sin asignar todavía</option>
-                                    <option th:each="nivel : ${niveles}" th:value="${nivel.id}"
-                                            th:text="${nivel.nombreCompleto}"></option>
+
+                            <div class="est-section-divider">Ubicación</div>
+
+                            <div class="est-min-field">
+                                <label class="est-min-label">Provincia</label>
+                                <select class="est-min-input" name="provincia"
+                                        x-model="provincia" @change="onProvinciaChange()">
+                                    <option value="">Seleccione</option>
+                                    <template x-for="p in provinciasCR" :key="'mp-' + p">
+                                        <option :value="p" :selected="p === provincia" x-text="p"></option>
+                                    </template>
                                 </select>
+                            </div>
+                            <div class="est-min-field">
+                                <label class="est-min-label">Cantón</label>
+                                <select class="est-min-input" name="canton"
+                                        x-model="canton" :disabled="!provincia" @change="onCantonChange()">
+                                    <option value="">Seleccione</option>
+                                    <template x-for="c in cantonesCR" :key="'mc-' + c">
+                                        <option :value="c" :selected="c === canton" x-text="c"></option>
+                                    </template>
+                                </select>
+                            </div>
+                            <div class="est-min-field est-detail-span-2">
+                                <label class="est-min-label">Distrito</label>
+                                <select class="est-min-input" name="distrito"
+                                        x-model="distrito" :disabled="!canton">
+                                    <option value="">Seleccione</option>
+                                    <template x-for="d in distritosCR" :key="'md-' + d">
+                                        <option :value="d" :selected="d === distrito" x-text="d"></option>
+                                    </template>
+                                </select>
+                            </div>
+                            <div class="est-min-field est-detail-span-2">
+                                <label class="est-min-label">Dirección exacta</label>
+                                <textarea class="est-min-input est-min-textarea" name="direccionExacta"
+                                          maxlength="300" rows="2"
+                                          x-model="direccionExacta"
+                                          placeholder="Ej. 400 metros sur de la escuela, casa a mano izquierda"></textarea>
                             </div>
                         </div>
                     </div>
 
-                    <div x-show="tab === 'padres'" x-cloak>
+                    <!-- Tab 2: Académica y salud -->
+                    <div x-show="tab === 'academica'" x-cloak data-form-tab="academica">
+                        <div class="est-min-form-grid">
+                            <div class="est-section-divider is-first">Información académica</div>
+
+                            <div class="est-min-field">
+                                <label class="est-min-label">Nivel al que ingresará</label>
+                                <select class="est-min-input" name="gradoIngreso"
+                                        x-model="gradoIngreso" @change="onGradoChange()">
+                                    <option value="">Seleccione</option>
+                                    <option th:each="g : ${gradosDisponibles}" th:value="${g}"
+                                            th:text="${g + '°'}">7°</option>
+                                </select>
+                            </div>
+                            <div class="est-min-field">
+                                <label class="est-min-label">Sección</label>
+                                <select class="est-min-input" name="nivelId"
+                                        x-model="nivelId" @change="onSeccionChange()">
+                                    <option value="">Sin asignar todavía</option>
+                                    <template x-for="n in seccionesFiltradas" :key="'mn-' + n.id">
+                                        <option :value="n.id" :selected="String(n.id) === String(nivelId)" x-text="n.label"></option>
+                                    </template>
+                                </select>
+                                <span x-show="gradoIngreso && seccionesFiltradas.length === 0" x-cloak
+                                      class="est-min-hint" style="margin:4px 0 0;">
+                                    No hay secciones activas para este nivel.
+                                </span>
+                            </div>
+                            <div class="est-min-field">
+                                <label class="est-min-label">¿Aprobó prueba estandarizada?</label>
+                                <select class="est-min-input" name="aproboPruebaEstandarizada"
+                                        x-model="aproboPruebaEstandarizada">
+                                    <option value="">Seleccione</option>
+                                    <option value="Sí">Sí</option>
+                                    <option value="No">No</option>
+                                    <option value="No aplica">No aplica</option>
+                                </select>
+                            </div>
+                            <div class="est-min-field">
+                                <label class="est-min-label">¿Es plan nacional?</label>
+                                <select class="est-min-input" name="esPlanNacional" x-model="esPlanNacional">
+                                    <option value="">Seleccione</option>
+                                    <option value="true">Sí</option>
+                                    <option value="false">No</option>
+                                </select>
+                            </div>
+                            <div class="est-min-field est-detail-span-2">
+                                <label class="est-min-label">Centro educativo de procedencia</label>
+                                <input class="est-min-input" type="text" name="centroProcedencia" maxlength="150"
+                                       x-model="centroProcedencia" placeholder="Ej. Escuela Puente Piedra">
+                            </div>
+
+                            <div class="est-section-divider">Información adicional y salud</div>
+
+                            <div class="est-min-field">
+                                <label class="est-min-label">Autorizo el uso de imagen</label>
+                                <select class="est-min-input" name="autorizaUsoImagen" x-model="autorizaUsoImagen">
+                                    <option value="">Seleccione</option>
+                                    <option value="true">Sí</option>
+                                    <option value="false">No</option>
+                                </select>
+                            </div>
+                            <div class="est-min-field">
+                                <label class="est-min-label">Posee apoyo curricular (adecuación)</label>
+                                <select class="est-min-input" name="poseeApoyoCurricular" x-model="poseeApoyoCurricular">
+                                    <option value="">Seleccione</option>
+                                    <option value="false">No</option>
+                                    <option value="true">Sí</option>
+                                </select>
+                            </div>
+                            <div class="est-min-field est-detail-span-2">
+                                <label class="est-min-label">Becado</label>
+                                <select class="est-min-input" name="becado" x-model="becado">
+                                    <option value="">Seleccione</option>
+                                    <option value="false">No</option>
+                                    <option value="true">Sí</option>
+                                </select>
+                            </div>
+                            <div class="est-min-field">
+                                <label class="est-min-label">¿Padece alguna enfermedad? Indique cuál</label>
+                                <textarea class="est-min-input est-min-textarea" name="enfermedad"
+                                          maxlength="300" rows="2"
+                                          x-model="enfermedad" placeholder="Opcional"></textarea>
+                            </div>
+                            <div class="est-min-field">
+                                <label class="est-min-label">Medicamentos</label>
+                                <textarea class="est-min-input est-min-textarea" name="medicamentos"
+                                          maxlength="300" rows="2"
+                                          x-model="medicamentos" placeholder="Opcional"></textarea>
+                            </div>
+
+                            <div class="est-section-divider">Datos opcionales de póliza</div>
+
+                            <div class="est-min-field est-detail-span-2">
+                                <label class="est-min-label">N° de póliza</label>
+                                <input class="est-min-input" type="text" name="numeroPoliza" maxlength="60"
+                                       x-model="numeroPoliza" placeholder="Opcional">
+                            </div>
+                            <div class="est-min-field">
+                                <label class="est-min-label">Rige</label>
+                                <input class="est-min-input" type="date" name="polizaRige" x-model="polizaRige">
+                            </div>
+                            <div class="est-min-field">
+                                <label class="est-min-label">Vence</label>
+                                <input class="est-min-input" type="date" name="polizaVence" x-model="polizaVence">
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Tab 3: Padres / Encargados -->
+                    <div x-show="tab === 'padres'" x-cloak data-form-tab="padres">
                         <div th:replace="~{estudiantes/components/padres-selector :: selector}"></div>
                     </div>
 

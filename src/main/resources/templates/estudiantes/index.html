@@ -553,6 +553,27 @@
                 grid-template-columns: 1fr 1fr;
                 gap: 0.85rem 1rem;
             }
+            .est-section-divider {
+                grid-column: span 2;
+                margin: 0.55rem 0 0.1rem;
+                padding-top: 0.8rem;
+                border-top: 1px solid #f1f5f9;
+                font-size: 0.72rem;
+                font-weight: 600;
+                letter-spacing: 0.04em;
+                text-transform: uppercase;
+                color: #64748b;
+            }
+            .est-section-divider.is-first {
+                margin-top: 0;
+                padding-top: 0;
+                border-top: none;
+            }
+            .est-min-textarea {
+                resize: vertical;
+                min-height: 64px;
+                line-height: 1.45;
+            }
             .est-min-field {
                 display: flex;
                 flex-direction: column;
@@ -762,7 +783,8 @@
                 .est-min-form-grid {
                     grid-template-columns: 1fr;
                 }
-                .est-detail-span-2 {
+                .est-detail-span-2,
+                .est-section-divider {
                     grid-column: span 1;
                 }
             }
@@ -1040,9 +1062,63 @@
                     .then(() => cerrarConfirmacionDesactivar());
             }
 
-            function crearEstadoFormularioEstudiantes() {
+            function cargarCatalogoUbicacionesCR() {
+                if (!window.__crUbicacionesPromise) {
+                    window.__crUbicacionesPromise = fetch('/data/cr-ubicaciones.json')
+                        .then(r => (r.ok ? r.json() : { provincias: [] }))
+                        .catch(() => ({ provincias: [] }));
+                }
+                return window.__crUbicacionesPromise;
+            }
+
+            function normalizarZonaCR(texto) {
+                return (texto || '')
+                    .normalize('NFD')
+                    .replace(/[\u0300-\u036f]/g, '')
+                    .trim()
+                    .toLowerCase();
+            }
+
+            function buscarProvinciaCR(catalogo, nombreProvincia) {
+                if (!catalogo || !Array.isArray(catalogo.provincias) || !nombreProvincia) return null;
+                const buscada = normalizarZonaCR(nombreProvincia);
+                return catalogo.provincias.find(p => normalizarZonaCR(p.nombre) === buscada) || null;
+            }
+
+            function obtenerCantonesCR(catalogo, nombreProvincia) {
+                const prov = buscarProvinciaCR(catalogo, nombreProvincia);
+                return prov && Array.isArray(prov.cantones) ? prov.cantones.map(c => c.nombre) : [];
+            }
+
+            function obtenerDistritosCR(catalogo, nombreProvincia, nombreCanton) {
+                const prov = buscarProvinciaCR(catalogo, nombreProvincia);
+                if (!prov || !Array.isArray(prov.cantones) || !nombreCanton) return [];
+                const buscado = normalizarZonaCR(nombreCanton);
+                const canton = prov.cantones.find(c => normalizarZonaCR(c.nombre) === buscado);
+                return canton && Array.isArray(canton.distritos) ? canton.distritos : [];
+            }
+
+            function leerNivelesCatalogo(el) {
+                if (!el) return [];
+                return Array.from(el.querySelectorAll('.est-nivel-item')).map(n => ({
+                    id: String(n.dataset.id || ''),
+                    grado: String(n.dataset.grado || ''),
+                    label: n.dataset.label || ''
+                }));
+            }
+
+            function crearEstadoFormularioEstudiantes(el) {
+                const ds = el ? el.dataset : {};
+                const nivelesCatalogo = leerNivelesCatalogo(el);
                 return {
                     tab: 'general',
+                    ubicacionesCR: null,
+                    nivelesCatalogo,
+                    provincia: ds.provincia || '',
+                    canton: ds.canton || '',
+                    distrito: ds.distrito || '',
+                    gradoIngreso: ds.gradoIngreso || '',
+                    nivelId: ds.nivelId || '',
                     modalPadreAbierto: false,
                     padresSeleccionados: [],
                     padreBusquedaCedula: '',
@@ -1052,6 +1128,91 @@
                     padreAviso: '',
                     creandoPadre: false,
                     nuevoPadre: { nombre: '', cedula: '', email: '', usuario: '', password: '' },
+                    init() {
+                        if (!this.gradoIngreso && this.nivelId) {
+                            const match = this.nivelesCatalogo.find(n => n.id === String(this.nivelId));
+                            if (match) this.gradoIngreso = match.grado;
+                        }
+                        cargarCatalogoUbicacionesCR().then(data => {
+                            this.ubicacionesCR = data;
+                            this.sincronizarNombresUbicacion();
+                        });
+                    },
+                    sincronizarNombresUbicacion() {
+                        if (!this.ubicacionesCR) return;
+                        if (this.provincia) {
+                            const prov = buscarProvinciaCR(this.ubicacionesCR, this.provincia);
+                            if (prov) this.provincia = prov.nombre;
+                        }
+                        if (this.provincia && this.canton) {
+                            const cantones = obtenerCantonesCR(this.ubicacionesCR, this.provincia);
+                            const matchC = cantones.find(c => normalizarZonaCR(c) === normalizarZonaCR(this.canton));
+                            if (matchC) this.canton = matchC;
+                        }
+                        if (this.provincia && this.canton && this.distrito) {
+                            const distritos = obtenerDistritosCR(this.ubicacionesCR, this.provincia, this.canton);
+                            const matchD = distritos.find(d => normalizarZonaCR(d) === normalizarZonaCR(this.distrito));
+                            if (matchD) this.distrito = matchD;
+                        }
+                    },
+                    get provinciasCR() {
+                        const lista = this.ubicacionesCR && Array.isArray(this.ubicacionesCR.provincias)
+                            ? this.ubicacionesCR.provincias.map(p => p.nombre)
+                            : [];
+                        if (this.provincia && !lista.includes(this.provincia)) {
+                            return [this.provincia, ...lista];
+                        }
+                        return lista;
+                    },
+                    get cantonesCR() {
+                        const lista = obtenerCantonesCR(this.ubicacionesCR, this.provincia);
+                        if (this.canton && !lista.includes(this.canton)) {
+                            return [this.canton, ...lista];
+                        }
+                        return lista;
+                    },
+                    get distritosCR() {
+                        const lista = obtenerDistritosCR(this.ubicacionesCR, this.provincia, this.canton);
+                        if (this.distrito && !lista.includes(this.distrito)) {
+                            return [this.distrito, ...lista];
+                        }
+                        return lista;
+                    },
+                    onProvinciaChange() {
+                        const cantones = obtenerCantonesCR(this.ubicacionesCR, this.provincia);
+                        if (!cantones.includes(this.canton)) {
+                            this.canton = '';
+                            this.distrito = '';
+                        }
+                    },
+                    onCantonChange() {
+                        const distritos = obtenerDistritosCR(this.ubicacionesCR, this.provincia, this.canton);
+                        if (!distritos.includes(this.distrito)) {
+                            this.distrito = '';
+                        }
+                    },
+                    get seccionesFiltradas() {
+                        if (!this.gradoIngreso) return this.nivelesCatalogo;
+                        return this.nivelesCatalogo.filter(n => n.grado === String(this.gradoIngreso));
+                    },
+                    onGradoChange() {
+                        if (!this.nivelId) return;
+                        const actual = this.nivelesCatalogo.find(n => n.id === String(this.nivelId));
+                        if (actual && this.gradoIngreso && actual.grado !== String(this.gradoIngreso)) {
+                            this.nivelId = '';
+                        }
+                    },
+                    onSeccionChange() {
+                        if (!this.nivelId) return;
+                        const actual = this.nivelesCatalogo.find(n => n.id === String(this.nivelId));
+                        if (actual && !this.gradoIngreso) {
+                            this.gradoIngreso = actual.grado;
+                        }
+                    },
+                    enfocarTabInvalido(event) {
+                        const pane = event && event.target ? event.target.closest('[data-form-tab]') : null;
+                        this.tab = pane && pane.dataset.formTab ? pane.dataset.formTab : 'general';
+                    },
                     abrirModalPadre() {
                         this.padreBusquedaCedula = '';
                         this.padreEstado = 'inicial';
@@ -1179,7 +1340,7 @@
             }
 
             function crearEstadoFormularioMatricula(el) {
-                const base = crearEstadoFormularioEstudiantes();
+                const base = crearEstadoFormularioEstudiantes(el);
                 const ds = el ? el.dataset : {};
                 return Object.assign(base, {
                     tipoRegistro: ds.tipoRegistro || 'MATRICULA',
@@ -1195,9 +1356,24 @@
                     cedula: ds.cedula || '',
                     email: ds.email || '',
                     usuario: ds.usuario || '',
-                    nivelId: ds.nivelId || '',
                     anioMatricula: ds.anioMatricula || ds.anioActual || '',
                     anioActual: ds.anioActual || '',
+                    fechaNacimiento: ds.fechaNacimiento || '',
+                    genero: ds.genero || '',
+                    nacionalidad: ds.nacionalidad || 'Costa Rica',
+                    telefono: ds.telefono || '',
+                    direccionExacta: ds.direccionExacta || '',
+                    aproboPruebaEstandarizada: ds.aproboPruebaEstandarizada || '',
+                    esPlanNacional: ds.esPlanNacional || '',
+                    centroProcedencia: ds.centroProcedencia || '',
+                    autorizaUsoImagen: ds.autorizaUsoImagen || '',
+                    poseeApoyoCurricular: ds.poseeApoyoCurricular || '',
+                    becado: ds.becado || '',
+                    enfermedad: ds.enfermedad || '',
+                    medicamentos: ds.medicamentos || '',
+                    numeroPoliza: ds.numeroPoliza || '',
+                    polizaRige: ds.polizaRige || '',
+                    polizaVence: ds.polizaVence || '',
                     cambiarTipoRegistro(nuevoTipo) {
                         if (this.tipoRegistro === nuevoTipo) return;
                         this.tipoRegistro = nuevoTipo;
@@ -1225,9 +1401,30 @@
                                     this.cedula = data.cedula || ced;
                                     this.email = data.email || '';
                                     this.usuario = data.usuario || '';
+                                    this.gradoIngreso = data.gradoIngreso ? String(data.gradoIngreso) : '';
                                     this.nivelId = data.nivelId ? String(data.nivelId) : '';
                                     this.anioMatricula = data.anioMatricula ? String(data.anioMatricula) : this.anioActual;
                                     this.tienePassword = !!data.tienePassword;
+                                    this.fechaNacimiento = data.fechaNacimiento || '';
+                                    this.genero = data.genero || '';
+                                    this.nacionalidad = data.nacionalidad || 'Costa Rica';
+                                    this.telefono = data.telefono || '';
+                                    this.provincia = data.provincia || '';
+                                    this.canton = data.canton || '';
+                                    this.distrito = data.distrito || '';
+                                    this.direccionExacta = data.direccionExacta || '';
+                                    this.aproboPruebaEstandarizada = data.aproboPruebaEstandarizada || '';
+                                    this.esPlanNacional = data.esPlanNacional || '';
+                                    this.centroProcedencia = data.centroProcedencia || '';
+                                    this.autorizaUsoImagen = data.autorizaUsoImagen || '';
+                                    this.poseeApoyoCurricular = data.poseeApoyoCurricular || '';
+                                    this.becado = data.becado || '';
+                                    this.enfermedad = data.enfermedad || '';
+                                    this.medicamentos = data.medicamentos || '';
+                                    this.numeroPoliza = data.numeroPoliza || '';
+                                    this.polizaRige = data.polizaRige || '';
+                                    this.polizaVence = data.polizaVence || '';
+                                    this.sincronizarNombresUbicacion();
                                     this.padresSeleccionados = Array.isArray(data.padres) ? data.padres : [];
                                     this.mensajeConsulta = 'Datos cargados desde prematrícula.';
                                 } else {
@@ -1245,6 +1442,116 @@
                             });
                     }
                 });
+            }
+
+            function crearEstadoFichaEstudiante(el, inputPrefix, closeEventName) {
+                const ds = el ? el.dataset : {};
+                const nivelesCatalogo = leerNivelesCatalogo(el);
+                return {
+                    tab: ds.tabActiva || 'general',
+                    puedeEditar: ds.puedeEditar === 'true',
+                    campoEditando: ds.campoError || null,
+                    valorEditado: ds.campoError ? (ds.valorError || '') : '',
+                    ubicacionesCR: null,
+                    nivelesCatalogo,
+                    originales: {
+                        primerNombre: ds.primerNombre || '',
+                        segundoNombre: ds.segundoNombre || '',
+                        primerApellido: ds.primerApellido || '',
+                        segundoApellido: ds.segundoApellido || '',
+                        cedula: ds.cedula || '',
+                        email: ds.email || '',
+                        usuario: ds.usuario || '',
+                        nivelId: ds.nivelId || '',
+                        gradoIngreso: ds.gradoIngreso || '',
+                        anioMatricula: ds.anioMatricula || '',
+                        activo: ds.activo || 'true',
+                        password: '',
+                        fechaNacimiento: ds.fechaNacimiento || '',
+                        genero: ds.genero || '',
+                        nacionalidad: ds.nacionalidad || '',
+                        telefono: ds.telefono || '',
+                        provincia: ds.provincia || '',
+                        canton: ds.canton || '',
+                        distrito: ds.distrito || '',
+                        direccionExacta: ds.direccionExacta || '',
+                        aproboPruebaEstandarizada: ds.aproboPruebaEstandarizada || '',
+                        esPlanNacional: ds.esPlanNacional || '',
+                        centroProcedencia: ds.centroProcedencia || '',
+                        autorizaUsoImagen: ds.autorizaUsoImagen || '',
+                        poseeApoyoCurricular: ds.poseeApoyoCurricular || '',
+                        becado: ds.becado || '',
+                        enfermedad: ds.enfermedad || '',
+                        medicamentos: ds.medicamentos || '',
+                        numeroPoliza: ds.numeroPoliza || '',
+                        polizaRige: ds.polizaRige || '',
+                        polizaVence: ds.polizaVence || ''
+                    },
+                    init() {
+                        cargarCatalogoUbicacionesCR().then(data => {
+                            this.ubicacionesCR = data;
+                        });
+                        if (this.campoEditando) {
+                            this.enfocarCampo(this.campoEditando);
+                        }
+                    },
+                    get provinciasCR() {
+                        const lista = this.ubicacionesCR && Array.isArray(this.ubicacionesCR.provincias)
+                            ? this.ubicacionesCR.provincias.map(p => p.nombre)
+                            : [];
+                        const actual = this.originales.provincia;
+                        if (actual && !lista.includes(actual)) {
+                            return [actual, ...lista];
+                        }
+                        return lista;
+                    },
+                    get cantonesCR() {
+                        const lista = obtenerCantonesCR(this.ubicacionesCR, this.originales.provincia);
+                        const actual = this.originales.canton;
+                        if (actual && !lista.includes(actual)) {
+                            return [actual, ...lista];
+                        }
+                        return lista;
+                    },
+                    get distritosCR() {
+                        const lista = obtenerDistritosCR(this.ubicacionesCR, this.originales.provincia, this.originales.canton);
+                        const actual = this.originales.distrito;
+                        if (actual && !lista.includes(actual)) {
+                            return [actual, ...lista];
+                        }
+                        return lista;
+                    },
+                    get seccionesSugeridas() {
+                        const grado = this.originales.gradoIngreso;
+                        if (!grado) return this.nivelesCatalogo;
+                        const filtradas = this.nivelesCatalogo.filter(n => n.grado === String(grado));
+                        return filtradas;
+                    },
+                    editarCampo(campo) {
+                        if (!this.puedeEditar || this.campoEditando === campo) return;
+                        this.campoEditando = campo;
+                        this.valorEditado = this.originales[campo] ?? '';
+                        this.enfocarCampo(campo);
+                    },
+                    enfocarCampo(campo) {
+                        this.$nextTick(() => {
+                            const input = document.getElementById(inputPrefix + campo);
+                            if (input) {
+                                input.focus();
+                                if (input.tagName === 'INPUT' && input.type !== 'password' && input.type !== 'date' && typeof input.select === 'function') {
+                                    input.select();
+                                }
+                            }
+                        });
+                    },
+                    cancelarEdicion() {
+                        this.campoEditando = null;
+                        this.valorEditado = '';
+                    },
+                    cerrar() {
+                        window.dispatchEvent(new CustomEvent(closeEventName));
+                    }
+                };
             }
         </script>
     </main>

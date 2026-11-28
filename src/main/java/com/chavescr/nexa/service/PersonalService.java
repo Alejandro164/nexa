@@ -1,11 +1,14 @@
 package com.chavescr.nexa.service;
 
 import java.text.Normalizer;
+import java.time.LocalDate;
 import java.time.Year;
+import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
@@ -16,6 +19,8 @@ import org.slf4j.LoggerFactory;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+
+import com.chavescr.nexa.dto.DatosComplementariosEstudianteDTO;
 
 import com.chavescr.nexa.entity.Direccion;
 import com.chavescr.nexa.entity.NivelAcademico;
@@ -398,6 +403,16 @@ public class PersonalService {
             String primerNombre, String segundoNombre, String primerApellido, String segundoApellido,
             String email, String usuario, String cedula, String rawPassword,
             boolean activo, Long nivelId, Integer anioMatricula) {
+        return guardarEstudiante(direccionId, id, primerNombre, segundoNombre, primerApellido, segundoApellido,
+                email, usuario, cedula, rawPassword, activo, nivelId, anioMatricula, null);
+    }
+
+    @Transactional(rollbackFor = Exception.class)
+    public Usuario guardarEstudiante(Long direccionId, Long id,
+            String primerNombre, String segundoNombre, String primerApellido, String segundoApellido,
+            String email, String usuario, String cedula, String rawPassword,
+            boolean activo, Long nivelId, Integer anioMatricula,
+            DatosComplementariosEstudianteDTO datos) {
         String pNombre = limpiarParteNombre(primerNombre, true, "Primer nombre");
         String sNombre = limpiarParteNombre(segundoNombre, false, "Segundo nombre");
         String pApellido = limpiarParteNombre(primerApellido, true, "Primer apellido");
@@ -411,7 +426,51 @@ public class PersonalService {
         guardado.setSegundoNombre(sNombre);
         guardado.setPrimerApellido(pApellido);
         guardado.setSegundoApellido(sApellido);
+        if (datos != null) {
+            aplicarDatosComplementariosEstudiante(guardado, datos);
+        } else if (guardado.getNivelAcademico() != null && guardado.getGradoIngreso() == null) {
+            guardado.setGradoIngreso(guardado.getNivelAcademico().getGrado());
+        }
         return usuarioRepository.save(guardado);
+    }
+
+    private void aplicarDatosComplementariosEstudiante(Usuario u, DatosComplementariosEstudianteDTO d) {
+        Integer grado = d.getGradoIngreso();
+        if (grado != null && (grado < 1 || grado > 12)) {
+            throw new IllegalArgumentException("El nivel al que ingresará debe estar entre 1° y 12°.");
+        }
+        if (u.getNivelAcademico() != null) {
+            if (grado != null && !grado.equals(u.getNivelAcademico().getGrado())) {
+                throw new IllegalArgumentException("La sección seleccionada no pertenece al nivel al que ingresará.");
+            }
+            if (grado == null) {
+                grado = u.getNivelAcademico().getGrado();
+            }
+        }
+        validarRangoPolizaEstudiante(d.getPolizaRige(), d.getPolizaVence());
+
+        u.setFechaNacimiento(d.getFechaNacimiento());
+        u.setGenero(normalizarTextoOpcional(d.getGenero(), 30, "El género no puede superar los 30 caracteres."));
+        u.setNacionalidad(normalizarTextoOpcional(d.getNacionalidad(), 80, "La nacionalidad no puede superar los 80 caracteres."));
+        u.setTelefono(normalizarTextoOpcional(d.getTelefono(), 30, "El número celular no puede superar los 30 caracteres."));
+        u.setProvincia(normalizarTextoOpcional(d.getProvincia(), 60, "La provincia no puede superar los 60 caracteres."));
+        u.setCanton(normalizarTextoOpcional(d.getCanton(), 80, "El cantón no puede superar los 80 caracteres."));
+        u.setDistrito(normalizarTextoOpcional(d.getDistrito(), 80, "El distrito no puede superar los 80 caracteres."));
+        u.setDireccionExacta(normalizarTextoOpcional(d.getDireccionExacta(), 300, "La dirección exacta no puede superar los 300 caracteres."));
+        u.setGradoIngreso(grado);
+        u.setAproboPruebaEstandarizada(normalizarTextoOpcional(d.getAproboPruebaEstandarizada(), 20,
+                "El valor de prueba estandarizada no puede superar los 20 caracteres."));
+        u.setEsPlanNacional(d.getEsPlanNacional());
+        u.setCentroProcedencia(normalizarTextoOpcional(d.getCentroProcedencia(), 150,
+                "El centro educativo de procedencia no puede superar los 150 caracteres."));
+        u.setAutorizaUsoImagen(d.getAutorizaUsoImagen());
+        u.setPoseeApoyoCurricular(d.getPoseeApoyoCurricular());
+        u.setBecado(d.getBecado());
+        u.setEnfermedad(normalizarTextoOpcional(d.getEnfermedad(), 300, "La descripción de enfermedad no puede superar los 300 caracteres."));
+        u.setMedicamentos(normalizarTextoOpcional(d.getMedicamentos(), 300, "Los medicamentos no pueden superar los 300 caracteres."));
+        u.setNumeroPoliza(normalizarTextoOpcional(d.getNumeroPoliza(), 60, "El número de póliza no puede superar los 60 caracteres."));
+        u.setPolizaRige(d.getPolizaRige());
+        u.setPolizaVence(d.getPolizaVence());
     }
 
     @Transactional(rollbackFor = Exception.class)
@@ -509,6 +568,50 @@ public class PersonalService {
                 NivelAcademico nivel = nivelAcademicoRepository.findByIdAndDireccionId(nivelId, direccionId)
                         .orElseThrow(() -> new IllegalArgumentException("Sección no encontrada."));
                 u.setNivelAcademico(nivel);
+                u.setGradoIngreso(nivel.getGrado());
+            }
+            case "gradoIngreso" -> u.setGradoIngreso(parsearGradoOpcionalEstudiante(valor));
+            case "fechaNacimiento" -> u.setFechaNacimiento(parsearFechaOpcionalEstudiante(valor, "La fecha de nacimiento"));
+            case "genero" -> u.setGenero(normalizarTextoOpcional(valor, 30, "El género no puede superar los 30 caracteres."));
+            case "nacionalidad" -> u.setNacionalidad(normalizarTextoOpcional(valor, 80, "La nacionalidad no puede superar los 80 caracteres."));
+            case "telefono" -> u.setTelefono(normalizarTextoOpcional(valor, 30, "El número celular no puede superar los 30 caracteres."));
+            case "provincia" -> {
+                String nueva = normalizarTextoOpcional(valor, 60, "La provincia no puede superar los 60 caracteres.");
+                if (!Objects.equals(nueva, u.getProvincia())) {
+                    u.setProvincia(nueva);
+                    u.setCanton(null);
+                    u.setDistrito(null);
+                }
+            }
+            case "canton" -> {
+                String nuevo = normalizarTextoOpcional(valor, 80, "El cantón no puede superar los 80 caracteres.");
+                if (!Objects.equals(nuevo, u.getCanton())) {
+                    u.setCanton(nuevo);
+                    u.setDistrito(null);
+                }
+            }
+            case "distrito" -> u.setDistrito(normalizarTextoOpcional(valor, 80, "El distrito no puede superar los 80 caracteres."));
+            case "direccionExacta" -> u.setDireccionExacta(normalizarTextoOpcional(valor, 300, "La dirección exacta no puede superar los 300 caracteres."));
+            case "aproboPruebaEstandarizada" -> u.setAproboPruebaEstandarizada(
+                    normalizarTextoOpcional(valor, 20, "El valor de prueba estandarizada no puede superar los 20 caracteres."));
+            case "esPlanNacional" -> u.setEsPlanNacional(parsearBooleanoOpcionalEstudiante(valor, "¿Es plan nacional?"));
+            case "centroProcedencia" -> u.setCentroProcedencia(
+                    normalizarTextoOpcional(valor, 150, "El centro educativo de procedencia no puede superar los 150 caracteres."));
+            case "autorizaUsoImagen" -> u.setAutorizaUsoImagen(parsearBooleanoOpcionalEstudiante(valor, "Autorizo el uso de imagen"));
+            case "poseeApoyoCurricular" -> u.setPoseeApoyoCurricular(parsearBooleanoOpcionalEstudiante(valor, "Posee apoyo curricular"));
+            case "becado" -> u.setBecado(parsearBooleanoOpcionalEstudiante(valor, "Becado"));
+            case "enfermedad" -> u.setEnfermedad(normalizarTextoOpcional(valor, 300, "La descripción de enfermedad no puede superar los 300 caracteres."));
+            case "medicamentos" -> u.setMedicamentos(normalizarTextoOpcional(valor, 300, "Los medicamentos no pueden superar los 300 caracteres."));
+            case "numeroPoliza" -> u.setNumeroPoliza(normalizarTextoOpcional(valor, 60, "El número de póliza no puede superar los 60 caracteres."));
+            case "polizaRige" -> {
+                LocalDate rige = parsearFechaOpcionalEstudiante(valor, "La fecha de inicio de póliza");
+                validarRangoPolizaEstudiante(rige, u.getPolizaVence());
+                u.setPolizaRige(rige);
+            }
+            case "polizaVence" -> {
+                LocalDate vence = parsearFechaOpcionalEstudiante(valor, "La fecha de vencimiento de póliza");
+                validarRangoPolizaEstudiante(u.getPolizaRige(), vence);
+                u.setPolizaVence(vence);
             }
             case "anioMatricula" -> {
                 if (valor == null || valor.isBlank()) {
@@ -542,6 +645,63 @@ public class PersonalService {
         Usuario guardado = usuarioRepository.save(u);
         log.info("Campo '{}' actualizado para estudiante id={}", clave, id);
         return guardado;
+    }
+
+    private static String normalizarTextoOpcional(String valor, int max, String msgLargo) {
+        if (valor == null || valor.isBlank()) {
+            return null;
+        }
+        String limpio = valor.trim();
+        if (limpio.length() > max) {
+            throw new IllegalArgumentException(msgLargo);
+        }
+        return limpio;
+    }
+
+    private static Integer parsearGradoOpcionalEstudiante(String valor) {
+        if (valor == null || valor.isBlank()) {
+            return null;
+        }
+        int grado;
+        try {
+            grado = Integer.parseInt(valor.trim());
+        } catch (NumberFormatException e) {
+            throw new IllegalArgumentException("El nivel seleccionado no es válido.");
+        }
+        if (grado < 1 || grado > 12) {
+            throw new IllegalArgumentException("El nivel al que ingresará debe estar entre 1° y 12°.");
+        }
+        return grado;
+    }
+
+    private static LocalDate parsearFechaOpcionalEstudiante(String valor, String etiqueta) {
+        if (valor == null || valor.isBlank()) {
+            return null;
+        }
+        try {
+            return LocalDate.parse(valor.trim());
+        } catch (DateTimeParseException e) {
+            throw new IllegalArgumentException(etiqueta + " no tiene un formato válido.");
+        }
+    }
+
+    private static Boolean parsearBooleanoOpcionalEstudiante(String valor, String etiqueta) {
+        if (valor == null || valor.isBlank()) {
+            return null;
+        }
+        if ("true".equalsIgnoreCase(valor.trim())) {
+            return Boolean.TRUE;
+        }
+        if ("false".equalsIgnoreCase(valor.trim())) {
+            return Boolean.FALSE;
+        }
+        throw new IllegalArgumentException("El valor seleccionado para " + etiqueta + " no es válido.");
+    }
+
+    private static void validarRangoPolizaEstudiante(LocalDate rige, LocalDate vence) {
+        if (rige != null && vence != null && vence.isBefore(rige)) {
+            throw new IllegalArgumentException("La fecha de vencimiento de la póliza no puede ser anterior a la fecha de inicio.");
+        }
     }
 
     // ─── VÍNCULO PADRE-ESTUDIANTE ────────────────────────────────
