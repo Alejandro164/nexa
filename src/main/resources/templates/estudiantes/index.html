@@ -1548,8 +1548,10 @@
                     cedulaConsulta: ds.cedula || '',
                     buscando: false,
                     mensajeConsulta: '',
+                    origenConsulta: ds.estudianteId ? 'EXPEDIENTE' : '',
                     prematriculaId: ds.prematriculaId || '',
-                    tienePassword: false,
+                    estudianteId: ds.estudianteId || '',
+                    tienePassword: !!ds.estudianteId,
                     primerNombre: ds.primerNombre || '',
                     segundoNombre: ds.segundoNombre || '',
                     primerApellido: ds.primerApellido || '',
@@ -1579,8 +1581,15 @@
                         if (this.tipoRegistro === nuevoTipo) return;
                         this.tipoRegistro = nuevoTipo;
                         if (nuevoTipo === 'PREMATRICULA') {
-                            this.mensajeConsulta = '';
+                            this.prematriculaId = '';
                         }
+                    },
+                    limpiarVinculoExistente() {
+                        this.prematriculaId = '';
+                        this.estudianteId = '';
+                        this.origenConsulta = '';
+                        this.tienePassword = false;
+                        this.mensajeConsulta = '';
                     },
                     consultarPrematricula() {
                         const ced = this.cedulaConsulta.trim();
@@ -1590,11 +1599,14 @@
                         }
                         this.buscando = true;
                         this.mensajeConsulta = '';
-                        fetch('/estudiantes/matricula/buscar-prematricula?cedula=' + encodeURIComponent(ced))
+                        fetch('/estudiantes/matricula/buscar-prematricula?cedula=' + encodeURIComponent(ced)
+                                + '&tipoRegistro=' + encodeURIComponent(this.tipoRegistro))
                             .then(r => r.json())
                             .then(data => {
                                 if (data.encontrado) {
-                                    this.prematriculaId = String(data.id);
+                                    this.origenConsulta = data.origen || 'PREMATRICULA';
+                                    this.prematriculaId = data.id ? String(data.id) : '';
+                                    this.estudianteId = data.estudianteId ? String(data.estudianteId) : '';
                                     this.primerNombre = data.primerNombre || '';
                                     this.segundoNombre = data.segundoNombre || '';
                                     this.primerApellido = data.primerApellido || '';
@@ -1628,16 +1640,32 @@
                                     this.sincronizarNombresUbicacion();
                                     this.padresSeleccionados = Array.isArray(data.padres) ? data.padres : [];
                                     this.documentosSeleccionados = Array.isArray(data.documentos) ? data.documentos : [];
-                                    this.mensajeConsulta = 'Datos cargados desde prematrícula.';
+                                    if (this.origenConsulta === 'EXPEDIENTE') {
+                                        const detallePrevio = [
+                                            data.anioAnterior ? 'período ' + data.anioAnterior : '',
+                                            data.seccionAnterior ? 'sección ' + data.seccionAnterior : ''
+                                        ].filter(Boolean).join(', ');
+                                        this.mensajeConsulta = 'Estudiante cargado desde Expedientes'
+                                            + (detallePrevio ? ' (' + detallePrevio + ')' : '')
+                                            + '. Al completar se actualizará su expediente sin duplicarlo.';
+                                    } else {
+                                        this.mensajeConsulta = this.estudianteId
+                                            ? 'Datos cargados desde prematrícula de renovación.'
+                                            : 'Datos cargados desde prematrícula.';
+                                    }
                                 } else {
                                     this.prematriculaId = '';
+                                    this.estudianteId = '';
+                                    this.origenConsulta = '';
                                     this.tienePassword = false;
                                     if (!this.cedula) this.cedula = ced;
-                                    this.mensajeConsulta = 'No se encontró una prematrícula activa con esa cédula.';
+                                    this.mensajeConsulta = this.tipoRegistro === 'PREMATRICULA'
+                                        ? 'No se encontró un estudiante previo con esa cédula. Puedes registrarlo como nuevo.'
+                                        : 'No se encontró prematrícula ni expediente previo con esa cédula.';
                                 }
                             })
                             .catch(() => {
-                                this.mensajeConsulta = 'No se pudo consultar la prematrícula. Intenta de nuevo.';
+                                this.mensajeConsulta = 'No se pudo consultar la cédula. Intenta de nuevo.';
                             })
                             .finally(() => {
                                 this.buscando = false;

@@ -603,6 +603,34 @@
                                            x-model="valorEditado" @click.stop @keydown.escape.stop.prevent="cancelarEdicion()">
                                 </template>
                             </div>
+
+                            <th:block th:if="${historialMatriculas != null and !historialMatriculas.empty}">
+                                <div class="est-section-divider">Historial de matrículas</div>
+                                <div class="est-detail-span-2">
+                                    <div class="est-mini-table-wrap">
+                                        <table class="est-mini-table">
+                                            <thead>
+                                                <tr>
+                                                    <th>Período</th>
+                                                    <th>Sección</th>
+                                                    <th>Beca</th>
+                                                    <th>Apoyo</th>
+                                                    <th>Póliza</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                <tr th:each="h : ${historialMatriculas}">
+                                                    <td><span class="est-periodo-badge" th:text="${h.anioMatricula}">2026</span></td>
+                                                    <td th:text="${h.nivelAcademico != null ? h.nivelAcademico.nombreCompleto : (h.gradoIngreso != null ? h.gradoIngreso + '°' : '—')}">7 - A</td>
+                                                    <td th:text="${h.becado == null ? '—' : (h.becado ? 'Sí' : 'No')}">No</td>
+                                                    <td th:text="${h.poseeApoyoCurricular == null ? '—' : (h.poseeApoyoCurricular ? 'Sí' : 'No')}">No</td>
+                                                    <td th:text="${h.numeroPoliza != null ? h.numeroPoliza : '—'}" style="color:#64748b;">—</td>
+                                                </tr>
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                </div>
+                            </th:block>
                         </div>
 
                         <div class="est-min-footer est-min-footer-inline" x-show="campoEditando !== null" x-cloak>

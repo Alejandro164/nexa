@@ -124,12 +124,43 @@ public class MatriculaEstudianteService {
                 .findFirst();
     }
 
+    @Transactional(readOnly = true, rollbackFor = Exception.class)
+    public Optional<Usuario> buscarEstudianteParaRenovacion(Long direccionId, String cedula) {
+        if (direccionId == null || cedula == null || cedula.isBlank()) {
+            return Optional.empty();
+        }
+        String buscadaCompacta = limpiarSeparadores(normalizar(cedula.trim()));
+        if (buscadaCompacta.isEmpty()) {
+            return Optional.empty();
+        }
+        Direccion direccion = direccionRepository.findById(direccionId).orElse(null);
+        if (direccion == null) {
+            return Optional.empty();
+        }
+        List<Usuario> candidatos = direccion.getInstitucion() != null
+                ? usuarioRepository.findEstudiantesPorInstitucion(direccion.getInstitucion().getId())
+                : usuarioRepository.findAllByDireccionIdAndRol(direccionId, ROL_ESTUDIANTE);
+        return candidatos.stream()
+                .filter(u -> u.getCedula() != null
+                        && limpiarSeparadores(normalizar(u.getCedula())).equals(buscadaCompacta))
+                .findFirst();
+    }
+
+    @Transactional(readOnly = true, rollbackFor = Exception.class)
+    public List<MatriculaEstudiante> listarHistorialEstudiante(Long direccionId, Long estudianteId) {
+        if (direccionId == null || estudianteId == null) {
+            return List.of();
+        }
+        return matriculaRepository.findHistorialPorEstudianteYDireccion(
+                estudianteId, direccionId, EstadoMatricula.COMPLETADA);
+    }
+
     @Transactional(rollbackFor = Exception.class)
     public MatriculaEstudiante crearPrematricula(Long direccionId,
             String primerNombre, String segundoNombre, String primerApellido, String segundoApellido,
             String cedula, String email, String usuario, String rawPassword, Long nivelId,
             Integer anioMatricula, boolean activo, List<Long> padreIds) {
-        return crearPrematricula(direccionId, primerNombre, segundoNombre, primerApellido, segundoApellido,
+        return crearPrematricula(direccionId, null, primerNombre, segundoNombre, primerApellido, segundoApellido,
                 cedula, email, usuario, rawPassword, nivelId, anioMatricula, activo, padreIds, null);
     }
 
@@ -139,15 +170,29 @@ public class MatriculaEstudianteService {
             String cedula, String email, String usuario, String rawPassword, Long nivelId,
             Integer anioMatricula, boolean activo, List<Long> padreIds,
             DatosComplementariosEstudianteDTO datos) {
+        return crearPrematricula(direccionId, null, primerNombre, segundoNombre, primerApellido, segundoApellido,
+                cedula, email, usuario, rawPassword, nivelId, anioMatricula, activo, padreIds, datos);
+    }
+
+    @Transactional(rollbackFor = Exception.class)
+    public MatriculaEstudiante crearPrematricula(Long direccionId, Long estudianteId,
+            String primerNombre, String segundoNombre, String primerApellido, String segundoApellido,
+            String cedula, String email, String usuario, String rawPassword, Long nivelId,
+            Integer anioMatricula, boolean activo, List<Long> padreIds,
+            DatosComplementariosEstudianteDTO datos) {
         Direccion direccion = obtenerDireccion(direccionId);
         MatriculaEstudiante m = new MatriculaEstudiante();
         m.setDireccion(direccion);
         m.setEstado(EstadoMatricula.PREMATRICULA);
+        if (estudianteId != null) {
+            m.setEstudiante(obtenerEstudianteParaRenovar(direccion, estudianteId));
+        }
         aplicarDatosFormulario(direccionId, m, primerNombre, segundoNombre, primerApellido, segundoApellido,
                 cedula, email, usuario, rawPassword, nivelId, anioMatricula, activo, datos);
         sincronizarPadres(direccion, m, padreIds);
         MatriculaEstudiante guardado = matriculaRepository.save(m);
-        log.info("Prematrícula creada: id={}, nombre={}", guardado.getId(), guardado.getNombre());
+        log.info("Prematrícula creada: id={}, nombre={}, renovacion={}",
+                guardado.getId(), guardado.getNombre(), guardado.esRenovacion());
         return guardado;
     }
 
@@ -156,12 +201,22 @@ public class MatriculaEstudianteService {
             String primerNombre, String segundoNombre, String primerApellido, String segundoApellido,
             String cedula, String email, String usuario, String rawPassword, Long nivelId,
             Integer anioMatricula, boolean activo, List<Long> padreIds) {
-        return guardarBorrador(direccionId, prematriculaId, primerNombre, segundoNombre, primerApellido, segundoApellido,
-                cedula, email, usuario, rawPassword, nivelId, anioMatricula, activo, padreIds, null);
+        return guardarBorrador(direccionId, prematriculaId, null, primerNombre, segundoNombre, primerApellido,
+                segundoApellido, cedula, email, usuario, rawPassword, nivelId, anioMatricula, activo, padreIds, null);
     }
 
     @Transactional(rollbackFor = Exception.class)
     public MatriculaEstudiante guardarBorrador(Long direccionId, Long prematriculaId,
+            String primerNombre, String segundoNombre, String primerApellido, String segundoApellido,
+            String cedula, String email, String usuario, String rawPassword, Long nivelId,
+            Integer anioMatricula, boolean activo, List<Long> padreIds,
+            DatosComplementariosEstudianteDTO datos) {
+        return guardarBorrador(direccionId, prematriculaId, null, primerNombre, segundoNombre, primerApellido,
+                segundoApellido, cedula, email, usuario, rawPassword, nivelId, anioMatricula, activo, padreIds, datos);
+    }
+
+    @Transactional(rollbackFor = Exception.class)
+    public MatriculaEstudiante guardarBorrador(Long direccionId, Long prematriculaId, Long estudianteId,
             String primerNombre, String segundoNombre, String primerApellido, String segundoApellido,
             String cedula, String email, String usuario, String rawPassword, Long nivelId,
             Integer anioMatricula, boolean activo, List<Long> padreIds,
@@ -174,6 +229,9 @@ public class MatriculaEstudianteService {
             m = new MatriculaEstudiante();
             m.setDireccion(direccion);
         }
+        if (estudianteId != null && m.getEstudiante() == null) {
+            m.setEstudiante(obtenerEstudianteParaRenovar(direccion, estudianteId));
+        }
         m.setEstado(EstadoMatricula.BORRADOR);
         aplicarDatosFormulario(direccionId, m, primerNombre, segundoNombre, primerApellido, segundoApellido,
                 cedula, email, usuario, rawPassword, nivelId, anioMatricula, activo, datos);
@@ -181,7 +239,8 @@ public class MatriculaEstudianteService {
             sincronizarPadres(direccion, m, padreIds);
         }
         MatriculaEstudiante guardado = matriculaRepository.save(m);
-        log.info("Borrador de matrícula guardado: id={}, nombre={}", guardado.getId(), guardado.getNombre());
+        log.info("Borrador de matrícula guardado: id={}, nombre={}, renovacion={}",
+                guardado.getId(), guardado.getNombre(), guardado.esRenovacion());
         return guardado;
     }
 
@@ -190,13 +249,24 @@ public class MatriculaEstudianteService {
             String primerNombre, String segundoNombre, String primerApellido, String segundoApellido,
             String cedula, String email, String usuario, String rawPassword, Long nivelId,
             Integer anioMatricula, boolean activo, List<Long> padreIds) {
-        return completarDesdeFormulario(direccionId, prematriculaId, primerNombre, segundoNombre,
+        return completarDesdeFormulario(direccionId, prematriculaId, null, primerNombre, segundoNombre,
                 primerApellido, segundoApellido, cedula, email, usuario, rawPassword, nivelId,
                 anioMatricula, activo, padreIds, null);
     }
 
     @Transactional(rollbackFor = Exception.class)
     public Usuario completarDesdeFormulario(Long direccionId, Long prematriculaId,
+            String primerNombre, String segundoNombre, String primerApellido, String segundoApellido,
+            String cedula, String email, String usuario, String rawPassword, Long nivelId,
+            Integer anioMatricula, boolean activo, List<Long> padreIds,
+            DatosComplementariosEstudianteDTO datos) {
+        return completarDesdeFormulario(direccionId, prematriculaId, null, primerNombre, segundoNombre,
+                primerApellido, segundoApellido, cedula, email, usuario, rawPassword, nivelId,
+                anioMatricula, activo, padreIds, datos);
+    }
+
+    @Transactional(rollbackFor = Exception.class)
+    public Usuario completarDesdeFormulario(Long direccionId, Long prematriculaId, Long estudianteId,
             String primerNombre, String segundoNombre, String primerApellido, String segundoApellido,
             String cedula, String email, String usuario, String rawPassword, Long nivelId,
             Integer anioMatricula, boolean activo, List<Long> padreIds,
@@ -209,6 +279,9 @@ public class MatriculaEstudianteService {
             m = new MatriculaEstudiante();
             m.setDireccion(direccion);
             m.setEstado(EstadoMatricula.BORRADOR);
+        }
+        if (estudianteId != null && m.getEstudiante() == null) {
+            m.setEstudiante(obtenerEstudianteParaRenovar(direccion, estudianteId));
         }
         aplicarDatosFormulario(direccionId, m, primerNombre, segundoNombre, primerApellido, segundoApellido,
                 cedula, email, usuario, rawPassword, nivelId, anioMatricula, activo, datos);
@@ -266,6 +339,7 @@ public class MatriculaEstudianteService {
     @Transactional(rollbackFor = Exception.class)
     public MatriculaEstudiante actualizarCampo(Long direccionId, Long id, String campo, String valor) {
         MatriculaEstudiante m = obtenerAbierto(direccionId, id);
+        Long excluirUsuarioId = m.getEstudiante() != null ? m.getEstudiante().getId() : null;
         String clave = campo == null ? "" : campo.trim();
         switch (clave) {
             case "primerNombre", "segundoNombre", "primerApellido", "segundoApellido" -> {
@@ -282,21 +356,21 @@ public class MatriculaEstudianteService {
             case "cedula" -> {
                 String cedula = normalizarOpcional(valor, 30, "La cédula no puede superar los 30 caracteres.");
                 if (cedula != null) {
-                    validarCedulaDisponible(direccionId, cedula, m.getId());
+                    validarCedulaDisponible(direccionId, cedula, m.getId(), excluirUsuarioId, m.getAnioMatricula());
                 }
                 m.setCedula(cedula);
             }
             case "email" -> {
                 String email = normalizarEmailOpcional(valor);
                 if (email != null) {
-                    validarEmailDisponible(direccionId, email, m.getId());
+                    validarEmailDisponible(direccionId, email, m.getId(), excluirUsuarioId, m.getAnioMatricula());
                 }
                 m.setEmail(email);
             }
             case "usuario" -> {
                 String handle = normalizarUsuarioOpcional(valor);
                 if (handle != null) {
-                    validarUsuarioDisponible(direccionId, handle, m.getId());
+                    validarUsuarioDisponible(direccionId, handle, m.getId(), excluirUsuarioId, m.getAnioMatricula());
                 }
                 m.setUsuario(handle);
             }
@@ -376,7 +450,12 @@ public class MatriculaEstudianteService {
                 } catch (NumberFormatException e) {
                     throw new IllegalArgumentException("El período debe ser un año numérico válido.");
                 }
-                m.setAnioMatricula(validarAnio(anio));
+                Integer anioValidado = validarAnio(anio);
+                validarPeriodoRenovacionDisponible(direccionId, excluirUsuarioId, anioValidado);
+                if (m.getCedula() != null) {
+                    validarCedulaDisponible(direccionId, m.getCedula(), m.getId(), excluirUsuarioId, anioValidado);
+                }
+                m.setAnioMatricula(anioValidado);
             }
             case "activo" -> {
                 if (valor == null || (!"true".equalsIgnoreCase(valor.trim()) && !"false".equalsIgnoreCase(valor.trim()))) {
@@ -438,6 +517,9 @@ public class MatriculaEstudianteService {
 
     private Usuario finalizarMatricula(Direccion direccion, MatriculaEstudiante m) {
         hidratarPartesSiFaltan(m);
+        boolean esRenovacion = m.getEstudiante() != null;
+        Long excluirUsuarioId = esRenovacion ? m.getEstudiante().getId() : null;
+
         List<String> faltantes = new ArrayList<>();
         if (m.getPrimerNombre() == null || m.getPrimerNombre().isBlank()) {
             faltantes.add("Primer nombre");
@@ -457,7 +539,7 @@ public class MatriculaEstudianteService {
         if (m.getNivelAcademico() == null) {
             faltantes.add("Sección");
         }
-        if (!m.tienePassword()) {
+        if (!esRenovacion && !m.tienePassword()) {
             faltantes.add("Contraseña");
         }
         if (!faltantes.isEmpty()) {
@@ -467,16 +549,17 @@ public class MatriculaEstudianteService {
             throw new IllegalArgumentException("Para " + accionTexto + " faltan: " + String.join(", ", faltantes) + ".");
         }
 
+        validarPeriodoRenovacionDisponible(direccion.getId(), excluirUsuarioId, m.getAnioMatricula());
         if (m.getCedula() != null) {
-            validarCedulaDisponible(direccion.getId(), m.getCedula(), m.getId());
+            validarCedulaDisponible(direccion.getId(), m.getCedula(), m.getId(), excluirUsuarioId, m.getAnioMatricula());
         }
-        validarEmailDisponible(direccion.getId(), m.getEmail(), m.getId());
-        validarUsuarioDisponible(direccion.getId(), m.getUsuario(), m.getId());
+        validarEmailDisponible(direccion.getId(), m.getEmail(), m.getId(), excluirUsuarioId, m.getAnioMatricula());
+        validarUsuarioDisponible(direccion.getId(), m.getUsuario(), m.getId(), excluirUsuarioId, m.getAnioMatricula());
 
         Rol rolEstudiante = rolRepository.findByNombre(ROL_ESTUDIANTE)
                 .orElseThrow(() -> new IllegalArgumentException("Rol de estudiante no configurado."));
 
-        Usuario estudiante = new Usuario();
+        Usuario estudiante = esRenovacion ? m.getEstudiante() : new Usuario();
         estudiante.setPrimerNombre(m.getPrimerNombre());
         estudiante.setSegundoNombre(m.getSegundoNombre());
         estudiante.setPrimerApellido(m.getPrimerApellido());
@@ -486,7 +569,9 @@ public class MatriculaEstudianteService {
         estudiante.setCedula(m.getCedula());
         estudiante.setEmail(m.getEmail());
         estudiante.setUsuario(m.getUsuario());
-        estudiante.setPassword(m.getPasswordHash());
+        if (m.tienePassword()) {
+            estudiante.setPassword(m.getPasswordHash());
+        }
         estudiante.setNivelAcademico(m.getNivelAcademico());
         estudiante.setAnioMatricula(m.getAnioMatricula());
         estudiante.setFechaNacimiento(m.getFechaNacimiento());
@@ -512,10 +597,39 @@ public class MatriculaEstudianteService {
         estudiante.setPolizaRige(m.getPolizaRige());
         estudiante.setPolizaVence(m.getPolizaVence());
         estudiante.setActivo(Boolean.TRUE.equals(m.getActivo()));
-        estudiante.setRoles(new HashSet<>(Set.of(rolEstudiante)));
-        estudiante.setDirecciones(new HashSet<>(Set.of(direccion)));
+
+        if (esRenovacion) {
+            boolean tieneRolEstudiante = estudiante.getRoles().stream()
+                    .anyMatch(r -> ROL_ESTUDIANTE.equals(r.getNombre()));
+            if (!tieneRolEstudiante) {
+                estudiante.getRoles().add(rolEstudiante);
+            }
+            boolean yaEnDireccion = estudiante.getDirecciones().stream()
+                    .anyMatch(d -> d.getId().equals(direccion.getId()));
+            if (!yaEnDireccion) {
+                estudiante.getDirecciones().add(direccion);
+            }
+        } else {
+            estudiante.setRoles(new HashSet<>(Set.of(rolEstudiante)));
+            estudiante.setDirecciones(new HashSet<>(Set.of(direccion)));
+        }
 
         Usuario guardado = usuarioRepository.save(estudiante);
+
+        if (esRenovacion) {
+            Set<Long> padresDeseadosIds = new HashSet<>();
+            for (Usuario p : m.getPadres()) {
+                padresDeseadosIds.add(p.getId());
+            }
+            List<Usuario> padresActuales = usuarioRepository.findPadresByEstudianteId(guardado.getId());
+            for (Usuario padreActual : padresActuales) {
+                if (!padresDeseadosIds.contains(padreActual.getId())) {
+                    padreActual.getEstudiantes().removeIf(e -> e.getId().equals(guardado.getId()));
+                    usuarioRepository.save(padreActual);
+                }
+            }
+        }
+
         for (Usuario padre : m.getPadres()) {
             boolean yaEnDireccion = padre.getDirecciones().stream()
                     .anyMatch(d -> d.getId().equals(direccion.getId()));
@@ -527,13 +641,14 @@ public class MatriculaEstudianteService {
                 usuarioRepository.save(padre);
             }
         }
+
         m.setEstudiante(guardado);
         m.setEstado(EstadoMatricula.COMPLETADA);
         matriculaRepository.save(m);
         documentoEstudianteService.transferirDeMatriculaAEstudiante(direccion.getId(), m.getId(), guardado);
 
-        log.info("Registro completado hacia Expedientes: matriculaId={}, estudianteId={}, nombre={}",
-                m.getId(), guardado.getId(), guardado.getNombre());
+        log.info("Registro completado hacia Expedientes: matriculaId={}, estudianteId={}, nombre={}, renovacion={}",
+                m.getId(), guardado.getId(), guardado.getNombre(), esRenovacion);
         return guardado;
     }
 
@@ -578,15 +693,17 @@ public class MatriculaEstudianteService {
         String cedulaLimpia = normalizarOpcional(cedula, 30, "La cédula no puede superar los 30 caracteres.");
         String emailLimpio = normalizarEmailOpcional(email);
         String usuarioLimpio = normalizarUsuarioOpcional(usuario);
+        Long excluirUsuarioId = m.getEstudiante() != null ? m.getEstudiante().getId() : null;
 
+        validarPeriodoRenovacionDisponible(direccionId, excluirUsuarioId, anioValidado);
         if (cedulaLimpia != null) {
-            validarCedulaDisponible(direccionId, cedulaLimpia, m.getId());
+            validarCedulaDisponible(direccionId, cedulaLimpia, m.getId(), excluirUsuarioId, anioValidado);
         }
         if (emailLimpio != null) {
-            validarEmailDisponible(direccionId, emailLimpio, m.getId());
+            validarEmailDisponible(direccionId, emailLimpio, m.getId(), excluirUsuarioId, anioValidado);
         }
         if (usuarioLimpio != null) {
-            validarUsuarioDisponible(direccionId, usuarioLimpio, m.getId());
+            validarUsuarioDisponible(direccionId, usuarioLimpio, m.getId(), excluirUsuarioId, anioValidado);
         }
 
         NivelAcademico nivel = null;
@@ -777,44 +894,93 @@ public class MatriculaEstudianteService {
         return handle;
     }
 
-    private void validarCedulaDisponible(Long direccionId, String cedula, Long excluirMatriculaId) {
-        if (usuarioRepository.findByCedula(cedula).isPresent()) {
-            throw new IllegalArgumentException("Ya existe un estudiante o usuario registrado con esa cédula.");
+    private Usuario obtenerEstudianteParaRenovar(Direccion direccion, Long estudianteId) {
+        Usuario u = usuarioRepository.findById(estudianteId)
+                .orElseThrow(() -> new IllegalArgumentException("Estudiante a renovar no encontrado."));
+        boolean esEstudiante = u.getRoles().stream().anyMatch(r -> ROL_ESTUDIANTE.equals(r.getNombre()));
+        if (!esEstudiante) {
+            throw new IllegalArgumentException("La persona indicada no corresponde a un estudiante.");
+        }
+        Long instId = direccion.getInstitucion() != null ? direccion.getInstitucion().getId() : null;
+        boolean pertenece = u.getDirecciones().stream().anyMatch(d -> d.getId().equals(direccion.getId())
+                || (instId != null && d.getInstitucion() != null && instId.equals(d.getInstitucion().getId())));
+        if (!pertenece) {
+            throw new IllegalArgumentException("El estudiante indicado no pertenece a esta institución.");
+        }
+        return u;
+    }
+
+    private void validarPeriodoRenovacionDisponible(Long direccionId, Long estudianteId, Integer anioMatricula) {
+        if (estudianteId == null || anioMatricula == null) {
+            return;
+        }
+        if (matriculaRepository.existsByDireccionIdAndEstudianteIdAndAnioMatriculaAndEstado(
+                direccionId, estudianteId, anioMatricula, EstadoMatricula.COMPLETADA)) {
+            throw new IllegalArgumentException(
+                    "Este estudiante ya tiene una matrícula completada para el período " + anioMatricula + ".");
+        }
+    }
+
+    private void validarCedulaDisponible(Long direccionId, String cedula, Long excluirMatriculaId,
+            Long excluirUsuarioId, Integer anioMatricula) {
+        Optional<Usuario> existente = usuarioRepository.findByCedula(cedula)
+                .filter(u -> excluirUsuarioId == null || !u.getId().equals(excluirUsuarioId));
+        if (existente.isPresent()) {
+            boolean esEst = existente.get().getRoles().stream().anyMatch(r -> ROL_ESTUDIANTE.equals(r.getNombre()));
+            if (esEst) {
+                throw new IllegalArgumentException(
+                        "Ya existe un estudiante registrado con esa cédula. Usa «Consultar» para cargar sus datos y renovarlo.");
+            }
+            throw new IllegalArgumentException("Ya existe un usuario registrado con esa cédula.");
         }
         String compacta = limpiarSeparadores(normalizar(cedula));
         boolean duplicada = matriculaRepository.findAllByDireccionIdAndEstadoIn(direccionId, ESTADOS_ABIERTOS)
                 .stream()
                 .filter(otra -> excluirMatriculaId == null || !otra.getId().equals(excluirMatriculaId))
+                .filter(otra -> anioMatricula == null || anioMatricula.equals(otra.getAnioMatricula()))
                 .anyMatch(otra -> otra.getCedula() != null
                         && limpiarSeparadores(normalizar(otra.getCedula())).equals(compacta));
         if (duplicada) {
-            throw new IllegalArgumentException("Ya existe una prematrícula o borrador registrado con esa cédula.");
+            throw new IllegalArgumentException(
+                    "Ya existe una prematrícula o borrador registrado con esa cédula para el período " + anioMatricula + ".");
         }
     }
 
-    private void validarEmailDisponible(Long direccionId, String email, Long excluirMatriculaId) {
-        if (usuarioRepository.findByEmail(email).isPresent()) {
+    private void validarEmailDisponible(Long direccionId, String email, Long excluirMatriculaId,
+            Long excluirUsuarioId, Integer anioMatricula) {
+        boolean ocupadoEnUsuario = usuarioRepository.findByEmail(email)
+                .filter(u -> excluirUsuarioId == null || !u.getId().equals(excluirUsuarioId))
+                .isPresent();
+        if (ocupadoEnUsuario) {
             throw new IllegalArgumentException("Ya existe una cuenta registrada con ese correo electrónico.");
         }
         boolean duplicado = matriculaRepository.findAllByDireccionIdAndEstadoIn(direccionId, ESTADOS_ABIERTOS)
                 .stream()
                 .filter(otra -> excluirMatriculaId == null || !otra.getId().equals(excluirMatriculaId))
+                .filter(otra -> anioMatricula == null || anioMatricula.equals(otra.getAnioMatricula()))
                 .anyMatch(otra -> email.equalsIgnoreCase(otra.getEmail()));
         if (duplicado) {
-            throw new IllegalArgumentException("Ya existe una prematrícula o borrador con ese correo electrónico.");
+            throw new IllegalArgumentException(
+                    "Ya existe una prematrícula o borrador con ese correo electrónico para el período " + anioMatricula + ".");
         }
     }
 
-    private void validarUsuarioDisponible(Long direccionId, String handle, Long excluirMatriculaId) {
-        if (usuarioRepository.findByUsuario(handle).isPresent()) {
+    private void validarUsuarioDisponible(Long direccionId, String handle, Long excluirMatriculaId,
+            Long excluirUsuarioId, Integer anioMatricula) {
+        boolean ocupadoEnUsuario = usuarioRepository.findByUsuario(handle)
+                .filter(u -> excluirUsuarioId == null || !u.getId().equals(excluirUsuarioId))
+                .isPresent();
+        if (ocupadoEnUsuario) {
             throw new IllegalArgumentException("Ese nombre de usuario ya está en uso.");
         }
         boolean duplicado = matriculaRepository.findAllByDireccionIdAndEstadoIn(direccionId, ESTADOS_ABIERTOS)
                 .stream()
                 .filter(otra -> excluirMatriculaId == null || !otra.getId().equals(excluirMatriculaId))
+                .filter(otra -> anioMatricula == null || anioMatricula.equals(otra.getAnioMatricula()))
                 .anyMatch(otra -> handle.equalsIgnoreCase(otra.getUsuario()));
         if (duplicado) {
-            throw new IllegalArgumentException("Ese nombre de usuario ya está asignado a otra prematrícula o borrador.");
+            throw new IllegalArgumentException(
+                    "Ese nombre de usuario ya está asignado a otra prematrícula o borrador para el período " + anioMatricula + ".");
         }
     }
 
@@ -825,20 +991,21 @@ public class MatriculaEstudianteService {
             case "cedula" -> coincideCedula(m.getCedula(), f);
             case "seccion" -> coincideSeccion(m.getNivelAcademico(), f);
             case "periodo" -> m.getAnioMatricula() != null && String.valueOf(m.getAnioMatricula()).contains(f);
-            case "tipo" -> coincideTipo(m.getEstado(), f);
+            case "tipo" -> coincideTipo(m, f);
             case "estado" -> coincideEstado(m.getActivo(), f, false);
             default -> contieneNormalizado(m.getNombre(), f)
                     || contieneNormalizado(m.getEmail(), f)
                     || coincideCedula(m.getCedula(), f)
                     || coincideSeccion(m.getNivelAcademico(), f)
                     || (m.getAnioMatricula() != null && String.valueOf(m.getAnioMatricula()).contains(f))
-                    || coincideTipo(m.getEstado(), f)
+                    || coincideTipo(m, f)
                     || coincideEstado(m.getActivo(), f, true);
         };
     }
 
-    private boolean coincideTipo(EstadoMatricula estado, String f) {
-        String etiqueta = estado == EstadoMatricula.PREMATRICULA ? "prematricula" : "matricula borrador";
+    private boolean coincideTipo(MatriculaEstudiante m, String f) {
+        String base = m.getEstado() == EstadoMatricula.PREMATRICULA ? "prematricula" : "matricula borrador";
+        String etiqueta = m.esRenovacion() ? base + " renovacion" : base;
         return etiqueta.contains(f);
     }
 

@@ -59,7 +59,7 @@
                 <div>
                     <h3 class="est-min-title" th:text="${registro != null ? registro.nombre : 'Registro no encontrado'}">Detalle</h3>
                     <p th:if="${registro != null}" class="est-min-subtitle"
-                       th:text="${esPrematricula ? 'Prematrícula' : 'Matrícula en borrador'} + ' · ' + ${registro.activo == true ? 'Activo' : 'Inactivo'}">
+                       th:text="${(esPrematricula ? 'Prematrícula' : 'Matrícula en borrador') + (registro.esRenovacion() ? ' · Renovación de expediente' : '') + ' · ' + (registro.activo == true ? 'Activo' : 'Inactivo')}">
                         Prematrícula
                     </p>
                 </div>
@@ -301,10 +301,10 @@
                                  @click="editarCampo('password')">
                                 <span class="est-detail-label">Contraseña</span>
                                 <div x-show="campoEditando !== 'password'" class="est-detail-value is-muted"
-                                     th:text="${registro.tienePassword() ? '••••••••' : 'Sin definir'}">Sin definir</div>
+                                     th:text="${registro.tienePassword() ? '••••••••' : (registro.esRenovacion() ? 'Conservada del expediente' : 'Sin definir')}">Sin definir</div>
                                 <template x-if="campoEditando === 'password'">
                                     <input id="mat-ficha-input-password" type="password" name="valorEditar"
-                                           class="est-min-input" required placeholder="Definir contraseña"
+                                           class="est-min-input" required placeholder="Definir nueva contraseña"
                                            x-model="valorEditado" @click.stop @keydown.escape.stop.prevent="cancelarEdicion()">
                                 </template>
                             </div>

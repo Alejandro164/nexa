@@ -264,6 +264,10 @@ public class MatriculaEstudiante {
         return passwordHash != null && !passwordHash.isBlank();
     }
 
+    public boolean esRenovacion() {
+        return estudiante != null && estado != EstadoMatricula.COMPLETADA;
+    }
+
     public NivelAcademico getNivelAcademico() {
         return nivelAcademico;
     }

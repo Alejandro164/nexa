@@ -31,8 +31,10 @@
                         <span th:if="${r.anioMatricula == null}" style="color:#94a3b8;">—</span>
                     </td>
                     <td>
-                        <span th:if="${r.estado.name() == 'PREMATRICULA'}" class="badge-xs badge-estudiante">PREMATRÍCULA</span>
-                        <span th:if="${r.estado.name() != 'PREMATRICULA'}" class="est-periodo-badge">MATRÍCULA · BORRADOR</span>
+                        <span th:if="${r.estado.name() == 'PREMATRICULA'}" class="badge-xs badge-estudiante"
+                              th:text="${r.esRenovacion() ? 'PREMATRÍCULA · RENOVACIÓN' : 'PREMATRÍCULA'}">PREMATRÍCULA</span>
+                        <span th:if="${r.estado.name() != 'PREMATRICULA'}" class="est-periodo-badge"
+                              th:text="${r.esRenovacion() ? 'MATRÍCULA · RENOVACIÓN' : 'MATRÍCULA · BORRADOR'}">MATRÍCULA · BORRADOR</span>
                     </td>
                     <td>
                         <button class="badge-xs" style="border:none;cursor:pointer;"

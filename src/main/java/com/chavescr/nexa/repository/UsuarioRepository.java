@@ -95,6 +95,10 @@ public interface UsuarioRepository extends JpaRepository<Usuario, Long> {
        List<Usuario> findAllByDireccionIdAndRol(@Param("direccionId") Long direccionId,
                      @Param("rolNombre") String rolNombre);
 
+       @Query("SELECT DISTINCT u FROM Usuario u JOIN u.direcciones d JOIN u.roles r LEFT JOIN FETCH u.nivelAcademico "
+                     + "WHERE d.institucion.id = :institucionId AND r.nombre = 'ROLE_ESTUDIANTE'")
+       List<Usuario> findEstudiantesPorInstitucion(@Param("institucionId") Long institucionId);
+
        @Query("SELECT u FROM Usuario u JOIN u.direcciones i " +
                      "WHERE u.id = :usuarioId AND i.id = :direccionId AND u.activo = true")
        Optional<Usuario> findActivoByIdAndDireccionId(@Param("usuarioId") Long usuarioId,

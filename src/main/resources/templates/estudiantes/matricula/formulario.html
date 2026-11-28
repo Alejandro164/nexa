@@ -2,6 +2,7 @@
     <div class="modal-backdrop"
          th:data-tipo-registro="${tipoRegistro != null ? tipoRegistro : 'MATRICULA'}"
          th:data-prematricula-id="${prematriculaId != null ? prematriculaId : ''}"
+         th:data-estudiante-id="${estudianteId != null ? estudianteId : ''}"
          th:data-primer-nombre="${registro.primerNombre != null ? registro.primerNombre : ''}"
          th:data-segundo-nombre="${registro.segundoNombre != null ? registro.segundoNombre : ''}"
          th:data-primer-apellido="${registro.primerApellido != null ? registro.primerApellido : ''}"
@@ -111,6 +112,7 @@
 
                     <input type="hidden" name="tipoRegistro" :value="tipoRegistro">
                     <input type="hidden" name="prematriculaId" :value="tipoRegistro === 'MATRICULA' ? prematriculaId : ''">
+                    <input type="hidden" name="estudianteId" :value="estudianteId">
                     <template x-for="p in padresSeleccionados" :key="'mat-hid-' + p.id">
                         <input type="hidden" name="padreIds" :value="p.id">
                     </template>
@@ -122,18 +124,24 @@
 
                     <!-- Tab 1: Personal y ubicación -->
                     <div x-show="tab === 'general'" data-form-tab="general">
-                        <!-- Consulta de prematrícula por cédula (solo en modo Matrícula) -->
-                        <div class="est-lookup-section" x-show="tipoRegistro === 'MATRICULA'" x-cloak>
-                            <label class="est-min-label" for="mat-consulta-cedula">Consultar prematrícula por cédula</label>
+                        <!-- Consulta por cédula: prematrícula abierta o expediente existente (renovación anual) -->
+                        <div class="est-lookup-section">
+                            <label class="est-min-label" for="mat-consulta-cedula"
+                                   x-text="tipoRegistro === 'PREMATRICULA'
+                                       ? 'Consultar estudiante existente por cédula (renovación)'
+                                       : 'Consultar prematrícula o expediente existente por cédula'">Consultar por cédula</label>
                             <div class="est-lookup-row">
                                 <input id="mat-consulta-cedula" type="text" class="est-min-input"
                                        x-model="cedulaConsulta"
-                                       placeholder="Ej. 1-9001-0001"
+                                       placeholder="Ej. 1-1912-0415"
                                        @keydown.enter.prevent="consultarPrematricula()">
                                 <button type="button" class="est-btn-outline"
                                         :disabled="buscando"
                                         @click="consultarPrematricula()"
                                         x-text="buscando ? 'Consultando...' : 'Consultar'">Consultar</button>
+                                <button type="button" class="est-btn-outline"
+                                        x-show="estudianteId || prematriculaId" x-cloak
+                                        @click="limpiarVinculoExistente()">Desvincular</button>
                             </div>
                             <p x-show="mensajeConsulta" x-cloak class="est-min-hint" style="margin:6px 0 0;"
                                x-text="mensajeConsulta"></p>
@@ -213,7 +221,7 @@
                             <div class="est-min-field">
                                 <label class="est-min-label">Contraseña</label>
                                 <input class="est-min-input" type="password" name="password"
-                                       :placeholder="tienePassword ? 'Registrada en prematrícula (opcional)' : (tipoRegistro === 'PREMATRICULA' ? 'Opcional' : 'Contraseña de acceso')">
+                                       :placeholder="estudianteId ? 'Conservada del expediente (opcional)' : (tienePassword ? 'Registrada en prematrícula (opcional)' : (tipoRegistro === 'PREMATRICULA' ? 'Opcional' : 'Contraseña de acceso'))">
                             </div>
 
                             <div class="est-section-divider">Ubicación</div>

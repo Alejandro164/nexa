@@ -52,13 +52,22 @@ public class DocumentoEstudianteService {
 
     @Transactional(readOnly = true, rollbackFor = Exception.class)
     public List<DocumentoEstudiante> listarDeMatricula(Long direccionId, Long matriculaId) {
-        obtenerMatriculaAbierta(direccionId, matriculaId);
+        MatriculaEstudiante m = obtenerMatriculaAbierta(direccionId, matriculaId);
+        if (m.getEstudiante() != null) {
+            return documentoRepository.findByMatriculaOrEstudianteAndDireccionId(
+                    matriculaId, m.getEstudiante().getId(), direccionId);
+        }
         return documentoRepository.findByMatriculaIdAndDireccionIdOrderByFechaCreacionDesc(matriculaId, direccionId);
     }
 
     @Transactional(readOnly = true, rollbackFor = Exception.class)
     public List<DocumentoEstudiante> listarDeEstudiante(Long direccionId, Long estudianteId) {
         obtenerEstudianteDeDireccion(direccionId, estudianteId);
+        return documentoRepository.findByEstudianteIdAndDireccionIdOrderByFechaCreacionDesc(estudianteId, direccionId);
+    }
+
+    @Transactional(readOnly = true, rollbackFor = Exception.class)
+    public List<DocumentoEstudiante> listarDeEstudianteEnDireccionOpcional(Long direccionId, Long estudianteId) {
         return documentoRepository.findByEstudianteIdAndDireccionIdOrderByFechaCreacionDesc(estudianteId, direccionId);
     }
 
