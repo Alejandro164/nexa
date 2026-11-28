@@ -646,16 +646,24 @@
                                         <tr>
                                             <th>Nombre</th>
                                             <th>Cédula</th>
+                                            <th>Teléfonos</th>
                                             <th>Correo</th>
                                         </tr>
                                     </thead>
                                     <tbody>
                                         <tr th:if="${padres == null or padres.empty}">
-                                            <td colspan="3" class="est-mini-table-empty">No hay padres o encargados vinculados.</td>
+                                            <td colspan="4" class="est-mini-table-empty">No hay padres o encargados vinculados.</td>
                                         </tr>
                                         <tr th:each="p : ${padres}">
                                             <td><strong th:text="${p.nombre}" style="color:#0f172a;font-weight:500;">Nombre</strong></td>
                                             <td th:text="${p.cedula != null ? p.cedula : '—'}" style="color:#64748b;">—</td>
+                                            <td style="color:#475569;font-size:0.8rem;">
+                                                <span th:if="${p.telefonosVisibles.empty}" style="color:#94a3b8;">—</span>
+                                                <div th:each="t : ${p.telefonosVisibles}" style="white-space:nowrap;">
+                                                    <span style="color:#64748b;" th:text="${(t.etiqueta != null and !#strings.isEmpty(t.etiqueta) ? t.etiqueta : 'Celular') + ':'}">Celular:</span>
+                                                    <span th:text="${t.numero}">8800-0000</span>
+                                                </div>
+                                            </td>
                                             <td th:text="${p.email}" style="color:#64748b;">correo</td>
                                         </tr>
                                     </tbody>

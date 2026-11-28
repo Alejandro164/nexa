@@ -25,6 +25,7 @@ import com.chavescr.nexa.dto.DatosComplementariosEstudianteDTO;
 import com.chavescr.nexa.entity.Direccion;
 import com.chavescr.nexa.entity.NivelAcademico;
 import com.chavescr.nexa.entity.Rol;
+import com.chavescr.nexa.entity.TelefonoUsuario;
 import com.chavescr.nexa.entity.Usuario;
 import com.chavescr.nexa.repository.DocenteBloqueoLeccionRepository;
 import com.chavescr.nexa.repository.DocenteGuiaRepository;
@@ -758,6 +759,48 @@ public class PersonalService {
     public List<Usuario> listarPadresDe(Long direccionId, Long estudianteId) {
         obtenerPorId(direccionId, estudianteId);
         return usuarioRepository.findPadresByEstudianteId(estudianteId);
+    }
+
+    @Transactional(rollbackFor = Exception.class)
+    public Usuario guardarTelefonosPadre(Long direccionId, Long padreId,
+            List<String> numeros, List<String> etiquetas) {
+        Usuario padre = obtenerPorId(direccionId, padreId);
+        if (padre.getRoles().stream().noneMatch(r -> "ROLE_PADRE".equals(r.getNombre()))) {
+            throw new IllegalArgumentException("La persona indicada no es un padre o encargado.");
+        }
+        padre.getTelefonos().clear();
+        Set<String> vistos = new HashSet<>();
+        int orden = 0;
+        String primero = null;
+        if (numeros != null) {
+            for (int i = 0; i < numeros.size(); i++) {
+                String rawNum = numeros.get(i);
+                if (rawNum == null || rawNum.isBlank()) {
+                    continue;
+                }
+                String num = rawNum.trim();
+                if (num.length() > 30) {
+                    throw new IllegalArgumentException("Cada número de teléfono no puede superar los 30 caracteres.");
+                }
+                String clave = num.replaceAll("[\\s-]", "").toLowerCase();
+                if (!vistos.add(clave)) {
+                    continue;
+                }
+                String rawEtiq = (etiquetas != null && i < etiquetas.size()) ? etiquetas.get(i) : null;
+                String etiq = (rawEtiq == null || rawEtiq.isBlank()) ? "Celular" : rawEtiq.trim();
+                if (etiq.length() > 40) {
+                    throw new IllegalArgumentException("La etiqueta del teléfono no puede superar los 40 caracteres.");
+                }
+                padre.getTelefonos().add(new TelefonoUsuario(padre, num, etiq, orden++));
+                if (primero == null) {
+                    primero = num;
+                }
+            }
+        }
+        padre.setTelefono(primero);
+        Usuario guardado = usuarioRepository.save(padre);
+        log.info("Teléfonos actualizados para padre id={}, total={}", padreId, guardado.getTelefonos().size());
+        return guardado;
     }
 
     private Usuario resolverPersona(Long direccionId, Long id, String cedula, String email, String usuario) {

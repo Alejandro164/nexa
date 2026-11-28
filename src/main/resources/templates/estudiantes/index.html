@@ -1157,7 +1157,11 @@
                     padreError: '',
                     padreAviso: '',
                     creandoPadre: false,
-                    nuevoPadre: { nombre: '', cedula: '', email: '', usuario: '', password: '' },
+                    nuevoPadre: { nombre: '', cedula: '', email: '', usuario: '', password: '', telefonos: [{ etiqueta: 'Celular', numero: '' }] },
+                    modalTelPadreAbierto: false,
+                    guardandoTelPadre: false,
+                    telPadreError: '',
+                    telPadreEdit: { id: null, nombre: '', telefonos: [{ etiqueta: 'Celular', numero: '' }] },
                     documentosSeleccionados: [],
                     modalDocSubirAbierto: false,
                     modalDocEditarAbierto: false,
@@ -1256,13 +1260,87 @@
                         this.padreEncontrado = null;
                         this.padreError = '';
                         this.padreAviso = '';
-                        this.nuevoPadre = { nombre: '', cedula: '', email: '', usuario: '', password: '' };
+                        this.nuevoPadre = { nombre: '', cedula: '', email: '', usuario: '', password: '', telefonos: [{ etiqueta: 'Celular', numero: '' }] };
                         this.modalPadreAbierto = true;
                     },
                     cerrarModalPadre() {
                         this.modalPadreAbierto = false;
                         this.padreError = '';
                         this.padreAviso = '';
+                    },
+                    agregarTelefonoNuevoPadre() {
+                        this.nuevoPadre.telefonos.push({ etiqueta: 'Celular', numero: '' });
+                    },
+                    quitarTelefonoNuevoPadre(idx) {
+                        if (this.nuevoPadre.telefonos.length <= 1) {
+                            this.nuevoPadre.telefonos[0].numero = '';
+                            return;
+                        }
+                        this.nuevoPadre.telefonos.splice(idx, 1);
+                    },
+                    abrirModalTelPadre(padre) {
+                        this.telPadreError = '';
+                        this.guardandoTelPadre = false;
+                        const existentes = Array.isArray(padre.telefonos) && padre.telefonos.length > 0
+                            ? padre.telefonos.map(t => ({ etiqueta: t.etiqueta || 'Celular', numero: t.numero || '' }))
+                            : [{ etiqueta: 'Celular', numero: '' }];
+                        this.telPadreEdit = { id: padre.id, nombre: padre.nombre || '', telefonos: existentes };
+                        this.modalTelPadreAbierto = true;
+                    },
+                    cerrarModalTelPadre() {
+                        this.modalTelPadreAbierto = false;
+                        this.telPadreError = '';
+                        this.guardandoTelPadre = false;
+                    },
+                    agregarTelPadreEdit() {
+                        this.telPadreEdit.telefonos.push({ etiqueta: 'Celular', numero: '' });
+                    },
+                    quitarTelPadreEdit(idx) {
+                        if (this.telPadreEdit.telefonos.length <= 1) {
+                            this.telPadreEdit.telefonos[0].numero = '';
+                            return;
+                        }
+                        this.telPadreEdit.telefonos.splice(idx, 1);
+                    },
+                    guardarTelPadreRapido() {
+                        this.telPadreError = '';
+                        this.guardandoTelPadre = true;
+                        const headers = Object.assign(
+                            { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' },
+                            this.csrfHeaders()
+                        );
+                        const body = new URLSearchParams();
+                        (this.telPadreEdit.telefonos || []).forEach(t => {
+                            if ((t.numero || '').trim()) {
+                                body.append('telefonos', t.numero.trim());
+                                body.append('etiquetasTelefono', (t.etiqueta || 'Celular').trim());
+                            }
+                        });
+                        fetch('/estudiantes/padres/' + encodeURIComponent(this.telPadreEdit.id) + '/telefonos-rapido', {
+                            method: 'POST', headers, body
+                        })
+                            .then(r => r.json())
+                            .then(data => {
+                                if (!data.ok) {
+                                    this.telPadreError = data.error || 'No se pudieron actualizar los teléfonos.';
+                                    return;
+                                }
+                                this.padresSeleccionados = this.padresSeleccionados.map(p =>
+                                    String(p.id) === String(data.id)
+                                        ? Object.assign({}, p, { telefonos: Array.isArray(data.telefonos) ? data.telefonos : [] })
+                                        : p
+                                );
+                                this.cerrarModalTelPadre();
+                                window.dispatchEvent(new CustomEvent('notify', {
+                                    detail: { type: 'success', message: 'Teléfonos actualizados correctamente' }
+                                }));
+                            })
+                            .catch(() => {
+                                this.telPadreError = 'Error al guardar los teléfonos. Intenta de nuevo.';
+                            })
+                            .finally(() => {
+                                this.guardandoTelPadre = false;
+                            });
                     },
                     buscarPadrePorCedula() {
                         const cedula = (this.nuevoPadre.cedula || '').trim();
@@ -1282,7 +1360,8 @@
                                         id: data.padreId,
                                         nombre: data.nombre || '',
                                         email: data.email || '',
-                                        cedula: data.cedula || cedula
+                                        cedula: data.cedula || cedula,
+                                        telefonos: Array.isArray(data.telefonos) ? data.telefonos : []
                                     };
                                     this.padreEstado = 'encontrado-local';
                                     return;
@@ -1333,18 +1412,22 @@
                             return;
                         }
                         this.creandoPadre = true;
-                        const tokenMeta = document.querySelector('meta[name="_csrf"]');
-                        const headerMeta = document.querySelector('meta[name="_csrf_header"]');
-                        const headers = { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' };
-                        if (tokenMeta && headerMeta) {
-                            headers[headerMeta.getAttribute('content')] = tokenMeta.getAttribute('content');
-                        }
+                        const headers = Object.assign(
+                            { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' },
+                            this.csrfHeaders()
+                        );
                         const body = new URLSearchParams({
                             nombre: n.nombre.trim(),
                             cedula: (n.cedula || '').trim(),
                             email: n.email.trim(),
                             usuario: n.usuario.trim(),
                             password: n.password
+                        });
+                        (n.telefonos || []).forEach(t => {
+                            if ((t.numero || '').trim()) {
+                                body.append('telefonos', t.numero.trim());
+                                body.append('etiquetasTelefono', (t.etiqueta || 'Celular').trim());
+                            }
                         });
                         fetch('/estudiantes/padres/crear-rapido', { method: 'POST', headers, body })
                             .then(r => r.json())
@@ -1358,7 +1441,8 @@
                                         id: data.id,
                                         nombre: data.nombre || '',
                                         email: data.email || '',
-                                        cedula: data.cedula || ''
+                                        cedula: data.cedula || '',
+                                        telefonos: Array.isArray(data.telefonos) ? data.telefonos : []
                                     });
                                 }
                                 this.cerrarModalPadre();

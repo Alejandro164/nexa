@@ -358,6 +358,7 @@ public class EstudiantesController {
             resultado.put("nombre", padre.getNombre());
             resultado.put("email", padre.getEmail() != null ? padre.getEmail() : "");
             resultado.put("cedula", padre.getCedula() != null ? padre.getCedula() : "");
+            resultado.put("telefonos", mapearTelefonosJson(padre));
         } else {
             resultado.put("encontrado", false);
         }
@@ -372,6 +373,8 @@ public class EstudiantesController {
             @RequestParam String usuario,
             @RequestParam(required = false) String cedula,
             @RequestParam String password,
+            @RequestParam(required = false) List<String> telefonos,
+            @RequestParam(required = false) List<String> etiquetasTelefono,
             HttpSession session) {
         Map<String, Object> resultado = new HashMap<>();
         Long direccionId = requerirDireccion(session);
@@ -379,11 +382,38 @@ public class EstudiantesController {
             Long rolPadreId = personalService.obtenerRolPorNombre(ROL_PADRE).getId();
             Usuario nuevoPadre = personalService.guardar(direccionId, null, nombre, email, usuario, cedula,
                     password, true, List.of(rolPadreId));
+            if (telefonos != null && !telefonos.isEmpty()) {
+                nuevoPadre = personalService.guardarTelefonosPadre(direccionId, nuevoPadre.getId(),
+                        telefonos, etiquetasTelefono);
+            }
             resultado.put("ok", true);
             resultado.put("id", nuevoPadre.getId());
             resultado.put("nombre", nuevoPadre.getNombre());
             resultado.put("email", nuevoPadre.getEmail() != null ? nuevoPadre.getEmail() : "");
             resultado.put("cedula", nuevoPadre.getCedula() != null ? nuevoPadre.getCedula() : "");
+            resultado.put("telefonos", mapearTelefonosJson(nuevoPadre));
+        } catch (Exception e) {
+            resultado.put("ok", false);
+            resultado.put("error", e.getMessage());
+        }
+        return resultado;
+    }
+
+    @PostMapping("/padres/{padreId}/telefonos-rapido")
+    @ResponseBody
+    public Map<String, Object> actualizarTelefonosPadreRapido(
+            @PathVariable Long padreId,
+            @RequestParam(required = false) List<String> telefonos,
+            @RequestParam(required = false) List<String> etiquetasTelefono,
+            HttpSession session) {
+        Map<String, Object> resultado = new HashMap<>();
+        Long direccionId = requerirDireccion(session);
+        try {
+            Usuario actualizado = personalService.guardarTelefonosPadre(direccionId, padreId,
+                    telefonos, etiquetasTelefono);
+            resultado.put("ok", true);
+            resultado.put("id", actualizado.getId());
+            resultado.put("telefonos", mapearTelefonosJson(actualizado));
         } catch (Exception e) {
             resultado.put("ok", false);
             resultado.put("error", e.getMessage());
@@ -419,12 +449,17 @@ public class EstudiantesController {
             @RequestParam String usuario,
             @RequestParam(required = false) String cedula,
             @RequestParam String password,
+            @RequestParam(required = false) List<String> telefonos,
+            @RequestParam(required = false) List<String> etiquetasTelefono,
             Model model, HttpSession session) {
         Long direccionId = requerirDireccion(session);
         try {
             Long rolPadreId = personalService.obtenerRolPorNombre(ROL_PADRE).getId();
             Usuario nuevoPadre = personalService.guardar(direccionId, null, nombre, email, usuario, cedula,
                     password, true, List.of(rolPadreId));
+            if (telefonos != null && !telefonos.isEmpty()) {
+                personalService.guardarTelefonosPadre(direccionId, nuevoPadre.getId(), telefonos, etiquetasTelefono);
+            }
             personalService.vincularPadre(direccionId, id, nuevoPadre.getId());
             return padresTab(id, model, session);
         } catch (Exception e) {
@@ -434,6 +469,22 @@ public class EstudiantesController {
             model.addAttribute("padresPanelId", "#estudiante-padres-panel");
             return "estudiantes/expedientes/padres-tab :: content";
         }
+    }
+
+    @PostMapping("/expedientes/{id}/padres/{padreId}/telefonos")
+    public String expedientesActualizarTelefonosPadre(@PathVariable Long id, @PathVariable Long padreId,
+            @RequestParam(required = false) List<String> telefonos,
+            @RequestParam(required = false) List<String> etiquetasTelefono,
+            Model model, HttpSession session, HttpServletResponse response) {
+        Long direccionId = requerirDireccion(session);
+        try {
+            personalService.guardarTelefonosPadre(direccionId, padreId, telefonos, etiquetasTelefono);
+            response.setHeader("HX-Trigger",
+                    "{\"notify\":{\"type\":\"success\",\"message\":\"Teléfonos actualizados correctamente\"}}");
+        } catch (Exception e) {
+            model.addAttribute("errorPadre", e.getMessage());
+        }
+        return padresTab(id, model, session);
     }
 
     @DeleteMapping("/expedientes/{id}/padres/{padreId}")
@@ -624,7 +675,17 @@ public class EstudiantesController {
             pm.put("nombre", p.getNombre() != null ? p.getNombre() : "");
             pm.put("email", p.getEmail() != null ? p.getEmail() : "");
             pm.put("cedula", p.getCedula() != null ? p.getCedula() : "");
+            pm.put("telefonos", mapearTelefonosJson(p));
             return pm;
+        }).toList();
+    }
+
+    private static List<Map<String, String>> mapearTelefonosJson(Usuario usuario) {
+        return usuario.getTelefonosVisibles().stream().map(t -> {
+            Map<String, String> tm = new HashMap<>();
+            tm.put("numero", t.getNumero() != null ? t.getNumero() : "");
+            tm.put("etiqueta", t.getEtiqueta() != null && !t.getEtiqueta().isBlank() ? t.getEtiqueta() : "Celular");
+            return tm;
         }).toList();
     }
 
@@ -860,18 +921,39 @@ public class EstudiantesController {
     public String matriculaCrearYVincularPadre(@PathVariable Long id,
             @RequestParam String nombre, @RequestParam String email, @RequestParam String usuario,
             @RequestParam(required = false) String cedula, @RequestParam String password,
+            @RequestParam(required = false) List<String> telefonos,
+            @RequestParam(required = false) List<String> etiquetasTelefono,
             Model model, HttpSession session) {
         Long direccionId = requerirDireccion(session);
         try {
             Long rolPadreId = personalService.obtenerRolPorNombre(ROL_PADRE).getId();
             Usuario nuevoPadre = personalService.guardar(direccionId, null, nombre, email, usuario, cedula,
                     password, true, List.of(rolPadreId));
+            if (telefonos != null && !telefonos.isEmpty()) {
+                personalService.guardarTelefonosPadre(direccionId, nuevoPadre.getId(), telefonos, etiquetasTelefono);
+            }
             matriculaEstudianteService.vincularPadre(direccionId, id, nuevoPadre.getId());
             return matriculaPadresTab(id, model, session);
         } catch (Exception e) {
             model.addAttribute("errorPadre", e.getMessage());
             return matriculaPadresTab(id, model, session);
         }
+    }
+
+    @PostMapping("/matricula/{id}/padres/{padreId}/telefonos")
+    public String matriculaActualizarTelefonosPadre(@PathVariable Long id, @PathVariable Long padreId,
+            @RequestParam(required = false) List<String> telefonos,
+            @RequestParam(required = false) List<String> etiquetasTelefono,
+            Model model, HttpSession session, HttpServletResponse response) {
+        Long direccionId = requerirDireccion(session);
+        try {
+            personalService.guardarTelefonosPadre(direccionId, padreId, telefonos, etiquetasTelefono);
+            response.setHeader("HX-Trigger",
+                    "{\"notify\":{\"type\":\"success\",\"message\":\"Teléfonos actualizados correctamente\"}}");
+        } catch (Exception e) {
+            model.addAttribute("errorPadre", e.getMessage());
+        }
+        return matriculaPadresTab(id, model, session);
     }
 
     @DeleteMapping("/matricula/{id}/padres/{padreId}")

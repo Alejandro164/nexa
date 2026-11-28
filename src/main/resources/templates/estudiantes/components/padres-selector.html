@@ -10,25 +10,46 @@
                 <tr>
                     <th>Nombre</th>
                     <th>Cédula</th>
+                    <th>Teléfonos</th>
                     <th>Correo</th>
-                    <th style="text-align:right;">Acción</th>
+                    <th style="text-align:right;">Acciones</th>
                 </tr>
             </thead>
             <tbody>
                 <tr x-show="padresSeleccionados.length === 0">
-                    <td colspan="4" class="est-mini-table-empty">No hay padres o encargados agregados.</td>
+                    <td colspan="5" class="est-mini-table-empty">No hay padres o encargados agregados.</td>
                 </tr>
                 <template x-for="p in padresSeleccionados" :key="p.id">
                     <tr>
                         <td><strong x-text="p.nombre" style="color:#0f172a;font-weight:500;"></strong></td>
-                        <td x-text="p.cedula || '—'" style="color:#64748b;"></td>
+                        <td x-text="p.cedula || '—'" style="color:#64748b;white-space:nowrap;"></td>
+                        <td style="color:#475569;font-size:0.8rem;">
+                            <span x-show="!p.telefonos || p.telefonos.length === 0" style="color:#94a3b8;">—</span>
+                            <template x-for="(t, ti) in (p.telefonos || [])" :key="'ps-t-' + p.id + '-' + ti">
+                                <div style="white-space:nowrap;">
+                                    <span style="color:#64748b;" x-text="(t.etiqueta || 'Celular') + ':'"></span>
+                                    <span x-text="t.numero"></span>
+                                </div>
+                            </template>
+                        </td>
                         <td x-text="p.email || '—'" style="color:#64748b;"></td>
-                        <td style="text-align:right;">
-                            <span class="est-tooltip-wrap" data-tooltip="Quitar">
-                                <button type="button" class="btn-xs btn-danger-ghost est-action-btn"
-                                        aria-label="Quitar"
-                                        @click="quitarPadre(p.id)">🗑️</button>
-                            </span>
+                        <td style="text-align:right;white-space:nowrap;">
+                            <div class="table-actions" style="justify-content:flex-end;">
+                                <span class="est-tooltip-wrap" data-tooltip="Gestionar teléfonos">
+                                    <button type="button" class="btn-xs btn-ghost est-action-btn"
+                                            aria-label="Gestionar teléfonos"
+                                            @click="abrirModalTelPadre(p)">
+                                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                                            <path stroke-linecap="round" stroke-linejoin="round" d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/>
+                                        </svg>
+                                    </button>
+                                </span>
+                                <span class="est-tooltip-wrap" data-tooltip="Quitar">
+                                    <button type="button" class="btn-xs btn-danger-ghost est-action-btn"
+                                            aria-label="Quitar"
+                                            @click="quitarPadre(p.id)">🗑️</button>
+                                </span>
+                            </div>
                         </td>
                     </tr>
                 </template>
@@ -45,7 +66,7 @@
              x-cloak
              @click.self="cerrarModalPadre()"
              @keydown.escape.window="if (modalPadreAbierto) cerrarModalPadre()">
-            <div class="modal-dialog est-min-dialog" style="max-width:500px;">
+            <div class="modal-dialog est-min-dialog" style="max-width:520px;">
                 <div class="est-min-header">
                     <h3 class="est-min-title">Agregar padre o encargado</h3>
                     <button type="button" class="est-min-close" @click="cerrarModalPadre()" aria-label="Cerrar">&times;</button>
@@ -77,6 +98,9 @@
                                 <div class="est-min-subtitle" style="margin:0;">Ya registrado en el sistema</div>
                                 <div class="est-detail-value" x-text="padreEncontrado ? padreEncontrado.nombre : ''"></div>
                                 <div class="est-min-subtitle" x-text="padreEncontrado && padreEncontrado.email ? padreEncontrado.email : ''"></div>
+                                <div class="est-min-subtitle"
+                                     x-show="padreEncontrado && padreEncontrado.telefonos && padreEncontrado.telefonos.length > 0"
+                                     x-text="padreEncontrado && padreEncontrado.telefonos ? padreEncontrado.telefonos.map(t => (t.etiqueta ? t.etiqueta + ': ' : '') + t.numero).join(' · ') : ''"></div>
                             </div>
                             <button type="button" class="est-btn-solid est-btn-sm" @click="agregarPadreEncontrado()">Vincular</button>
                         </div>
@@ -85,6 +109,31 @@
                             <label class="est-min-label">Nombre completo *</label>
                             <input class="est-min-input" type="text" maxlength="100" placeholder="Ej. Laura Soto Monge"
                                    x-model="nuevoPadre.nombre" @input="padreError = ''">
+                        </div>
+                        <div class="est-min-field est-detail-span-2">
+                            <div style="display:flex;align-items:center;justify-content:space-between;gap:0.5rem;">
+                                <label class="est-min-label" style="margin:0;">Teléfonos</label>
+                                <button type="button" class="est-btn-outline est-btn-sm" style="padding:3px 9px;font-size:0.75rem;"
+                                        @click="agregarTelefonoNuevoPadre()">+ Agregar número</button>
+                            </div>
+                            <div style="display:flex;flex-direction:column;gap:0.45rem;margin-top:4px;">
+                                <template x-for="(tel, idx) in nuevoPadre.telefonos" :key="'np-tel-' + idx">
+                                    <div style="display:flex;gap:0.45rem;align-items:center;">
+                                        <select class="est-min-input" x-model="tel.etiqueta" style="width:128px;flex-shrink:0;">
+                                            <option value="Celular">Celular</option>
+                                            <option value="Trabajo">Trabajo</option>
+                                            <option value="Casa">Casa</option>
+                                            <option value="Emergencia">Emergencia</option>
+                                        </select>
+                                        <input class="est-min-input" type="text" maxlength="30"
+                                               placeholder="Ej. 8841-2390" x-model="tel.numero" @input="padreError = ''">
+                                        <button type="button" class="btn-xs btn-ghost"
+                                                style="padding:6px 8px;color:#64748b;"
+                                                title="Quitar número"
+                                                @click="quitarTelefonoNuevoPadre(idx)">&times;</button>
+                                    </div>
+                                </template>
+                            </div>
                         </div>
                         <div class="est-min-field est-detail-span-2">
                             <label class="est-min-label">Correo electrónico *</label>
@@ -108,6 +157,59 @@
                         <button type="button" class="est-btn-solid" :disabled="creandoPadre"
                                 @click="crearYAgregarPadre()"
                                 x-text="creandoPadre ? 'Guardando...' : 'Guardar encargado'">Guardar encargado</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </template>
+
+    <!-- Modal secundario minimalista para gestionar N teléfonos de un padre seleccionado -->
+    <template x-teleport="body">
+        <div class="modal-backdrop"
+             style="z-index: 10050;"
+             :class="{ 'est-submodal-open': modalTelPadreAbierto }"
+             x-show="modalTelPadreAbierto"
+             x-cloak
+             @click.self="cerrarModalTelPadre()"
+             @keydown.escape.window="if (modalTelPadreAbierto) cerrarModalTelPadre()">
+            <div class="modal-dialog est-min-dialog" style="max-width:480px;">
+                <div class="est-min-header">
+                    <div>
+                        <h3 class="est-min-title">Teléfonos del encargado</h3>
+                        <p class="est-min-subtitle" x-text="telPadreEdit.nombre"></p>
+                    </div>
+                    <button type="button" class="est-min-close" @click="cerrarModalTelPadre()" aria-label="Cerrar">&times;</button>
+                </div>
+                <div class="est-min-body">
+                    <p x-show="telPadreError" x-cloak class="est-min-error" x-text="telPadreError"></p>
+                    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:0.6rem;">
+                        <span class="est-min-label" style="margin:0;">Números registrados</span>
+                        <button type="button" class="est-btn-outline est-btn-sm" style="padding:3px 9px;font-size:0.75rem;"
+                                @click="agregarTelPadreEdit()">+ Agregar número</button>
+                    </div>
+                    <div style="display:flex;flex-direction:column;gap:0.45rem;">
+                        <template x-for="(tel, idx) in telPadreEdit.telefonos" :key="'ep-tel-' + idx">
+                            <div style="display:flex;gap:0.45rem;align-items:center;">
+                                <select class="est-min-input" x-model="tel.etiqueta" style="width:128px;flex-shrink:0;">
+                                    <option value="Celular">Celular</option>
+                                    <option value="Trabajo">Trabajo</option>
+                                    <option value="Casa">Casa</option>
+                                    <option value="Emergencia">Emergencia</option>
+                                </select>
+                                <input class="est-min-input" type="text" maxlength="30"
+                                       placeholder="Ej. 8841-2390" x-model="tel.numero" @input="telPadreError = ''">
+                                <button type="button" class="btn-xs btn-ghost"
+                                        style="padding:6px 8px;color:#64748b;"
+                                        title="Quitar número"
+                                        @click="quitarTelPadreEdit(idx)">&times;</button>
+                            </div>
+                        </template>
+                    </div>
+                    <div class="est-min-footer est-min-footer-inline">
+                        <button type="button" class="est-btn-outline" @click="cerrarModalTelPadre()">Cancelar</button>
+                        <button type="button" class="est-btn-solid" :disabled="guardandoTelPadre"
+                                @click="guardarTelPadreRapido()"
+                                x-text="guardandoTelPadre ? 'Guardando...' : 'Guardar teléfonos'">Guardar teléfonos</button>
                     </div>
                 </div>
             </div>
