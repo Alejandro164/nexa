@@ -33,6 +33,11 @@
          th:data-numero-poliza="${registro.numeroPoliza != null ? registro.numeroPoliza : ''}"
          th:data-poliza-rige="${registro.polizaRige != null ? registro.polizaRige : ''}"
          th:data-poliza-vence="${registro.polizaVence != null ? registro.polizaVence : ''}"
+         th:data-padres-json="${padresInicialesJson != null ? padresInicialesJson : '[]'}"
+         th:data-docs-json="${documentosInicialesJson != null ? documentosInicialesJson : '[]'}"
+         th:data-origen-consulta="${origenConsulta != null ? origenConsulta : ''}"
+         th:data-tiene-password="${tienePassword != null and tienePassword}"
+         @est-envio-libre="guardando = false"
          x-data="crearEstadoFormularioMatricula($el)"
          @click.self="window.dispatchEvent(new CustomEvent('close-matricula-modal'))">
 
@@ -107,12 +112,18 @@
                       hx-include="#matricula-filtros-form, #mat-pagina-actual"
                       hx-target="#matricula-dir-content"
                       hx-swap="innerHTML"
+                      hx-disabled-elt="button[type=submit]"
+                      @submit="validarPolizaAntesDeEnviar($event)"
                       @invalid.capture="enfocarTabInvalido($event)"
-                      hx-on:htmx:after-request="if(event.detail.successful && !event.detail.xhr.getResponseHeader('HX-Retarget')) window.dispatchEvent(new CustomEvent('close-matricula-modal'))">
+                      hx-on:htmx:after-request="liberarEnvioEstudiantes(event); if(event.detail.successful && !event.detail.xhr.getResponseHeader('HX-Retarget')) window.dispatchEvent(new CustomEvent('close-matricula-modal'))">
 
                     <input type="hidden" name="tipoRegistro" :value="tipoRegistro">
-                    <input type="hidden" name="prematriculaId" :value="tipoRegistro === 'MATRICULA' ? prematriculaId : ''">
-                    <input type="hidden" name="estudianteId" :value="estudianteId">
+                    <template x-if="prematriculaId">
+                        <input type="hidden" name="prematriculaId" :value="prematriculaId">
+                    </template>
+                    <template x-if="estudianteId">
+                        <input type="hidden" name="estudianteId" :value="estudianteId">
+                    </template>
                     <template x-for="p in padresSeleccionados" :key="'mat-hid-' + p.id">
                         <input type="hidden" name="padreIds" :value="p.id">
                     </template>
@@ -121,6 +132,7 @@
                     </template>
 
                     <p th:if="${error}" class="est-min-error" th:text="${error}"></p>
+                    <p x-show="errorLocal" x-cloak class="est-min-error" x-text="errorLocal"></p>
 
                     <!-- Tab 1: Personal y ubicación -->
                     <div x-show="tab === 'general'" data-form-tab="general">
@@ -175,7 +187,7 @@
                                     Cédula <span x-show="tipoRegistro === 'MATRICULA'" style="color:#94a3b8;font-weight:400;">(requerida en borrador)</span>
                                 </label>
                                 <input class="est-min-input" type="text" name="cedula" maxlength="30"
-                                       x-model="cedula" placeholder="1-2345-6789">
+                                       x-model="cedula" @input="alEditarCedula()" placeholder="1-2345-6789">
                             </div>
                             <div class="est-min-field">
                                 <label class="est-min-label">Período (Año) *</label>
@@ -213,16 +225,19 @@
                                     Correo electrónico <span x-show="tipoRegistro === 'MATRICULA'" style="color:#94a3b8;font-weight:400;">(requerido al completar)</span>
                                 </label>
                                 <input class="est-min-input" type="email" name="email" maxlength="150"
+                                       :required="requerirCompletar"
                                        x-model="email" placeholder="correo@est.mep.go.cr">
                             </div>
                             <div class="est-min-field">
                                 <label class="est-min-label">Usuario</label>
                                 <input class="est-min-input" type="text" name="usuario" maxlength="60"
+                                       :required="requerirCompletar"
                                        x-model="usuario" placeholder="camila.herrera">
                             </div>
                             <div class="est-min-field">
                                 <label class="est-min-label">Contraseña</label>
                                 <input class="est-min-input" type="password" name="password"
+                                       :required="requerirCompletar && !estudianteId && !tienePassword"
                                        :placeholder="estudianteId ? 'Conservada del expediente (opcional)' : (tienePassword ? 'Registrada en prematrícula (opcional)' : (tipoRegistro === 'PREMATRICULA' ? 'Opcional' : 'Contraseña de acceso'))">
                             </div>
 
@@ -237,26 +252,35 @@
                                         <option :value="p" :selected="p === provincia" x-text="p"></option>
                                     </template>
                                 </select>
+                                <p x-show="provincia && (canton || distrito)" x-cloak class="est-min-hint" style="margin:4px 0 0;">
+                                    Si cambias la provincia, se limpiarán el cantón y el distrito que ya no correspondan.
+                                </p>
                             </div>
                             <div class="est-min-field">
                                 <label class="est-min-label">Cantón</label>
                                 <select class="est-min-input" name="canton"
                                         x-model="canton" :disabled="!provincia" @change="onCantonChange()">
-                                    <option value="">Seleccione</option>
+                                    <option value="" x-text="provincia ? 'Seleccione' : 'Elige primero la provincia'"></option>
                                     <template x-for="c in cantonesCR" :key="'mc-' + c">
                                         <option :value="c" :selected="c === canton" x-text="c"></option>
                                     </template>
                                 </select>
+                                <p x-show="!provincia" x-cloak class="est-min-hint" style="margin:4px 0 0;">
+                                    El cantón se habilita cuando eliges la provincia.
+                                </p>
                             </div>
                             <div class="est-min-field est-detail-span-2">
                                 <label class="est-min-label">Distrito</label>
                                 <select class="est-min-input" name="distrito"
                                         x-model="distrito" :disabled="!canton">
-                                    <option value="">Seleccione</option>
+                                    <option value="" x-text="canton ? 'Seleccione' : 'Elige primero el cantón'"></option>
                                     <template x-for="d in distritosCR" :key="'md-' + d">
                                         <option :value="d" :selected="d === distrito" x-text="d"></option>
                                     </template>
                                 </select>
+                                <p x-show="provincia && !canton" x-cloak class="est-min-hint" style="margin:4px 0 0;">
+                                    El distrito se habilita cuando eliges el cantón.
+                                </p>
                             </div>
                             <div class="est-min-field est-detail-span-2">
                                 <label class="est-min-label">Dirección exacta</label>
@@ -285,6 +309,7 @@
                             <div class="est-min-field">
                                 <label class="est-min-label">Sección</label>
                                 <select class="est-min-input" name="nivelId"
+                                        :required="requerirCompletar"
                                         x-model="nivelId" @change="onSeccionChange()">
                                     <option value="">Sin asignar todavía</option>
                                     <template x-for="n in seccionesFiltradas" :key="'mn-' + n.id">
@@ -293,7 +318,7 @@
                                 </select>
                                 <span x-show="gradoIngreso && seccionesFiltradas.length === 0" x-cloak
                                       class="est-min-hint" style="margin:4px 0 0;">
-                                    No hay secciones activas para este nivel.
+                                    No hay secciones activas para este nivel. Puedes dejarla sin asignar, elegir otro nivel o crearla en Configuración académica.
                                 </span>
                             </div>
                             <div class="est-min-field">
@@ -391,19 +416,25 @@
                         <button type="button" class="est-btn-outline" style="margin-right:auto;"
                                 onclick="window.dispatchEvent(new CustomEvent('close-matricula-modal'))">Cancelar</button>
 
-                        <button x-show="tipoRegistro === 'PREMATRICULA'" x-cloak
-                                type="submit" name="accion" value="prematricula" class="est-btn-solid">
-                            Guardar prematrícula
-                        </button>
-
-                        <button x-show="tipoRegistro === 'MATRICULA'" x-cloak
-                                type="submit" name="accion" value="borrador" class="est-btn-outline">
-                            Guardar en borrador
-                        </button>
-                        <button x-show="tipoRegistro === 'MATRICULA'" x-cloak
-                                type="submit" name="accion" value="completar" class="est-btn-solid">
-                            Completar matrícula
-                        </button>
+                        <template x-if="tipoRegistro === 'PREMATRICULA'">
+                            <button type="submit" name="accion" value="prematricula" class="est-btn-solid"
+                                    :disabled="guardando"
+                                    @mousedown="prepararPrematricula()"
+                                    x-text="guardando ? 'Guardando...' : 'Guardar prematrícula'">Guardar prematrícula</button>
+                        </template>
+                        <template x-if="tipoRegistro === 'MATRICULA'">
+                            <span style="display:contents;">
+                                <button type="submit" name="accion" value="borrador" class="est-btn-outline"
+                                        :disabled="guardando"
+                                        @mousedown="prepararPrematricula()"
+                                        @click="prepararBorrador($event)"
+                                        x-text="guardando ? 'Guardando...' : 'Guardar en borrador'">Guardar en borrador</button>
+                                <button type="submit" name="accion" value="completar" class="est-btn-solid"
+                                        :disabled="guardando"
+                                        @mousedown="prepararCompletar()"
+                                        x-text="guardando ? 'Guardando...' : 'Completar matrícula'">Completar matrícula</button>
+                            </span>
+                        </template>
                     </div>
                 </form>
             </div>

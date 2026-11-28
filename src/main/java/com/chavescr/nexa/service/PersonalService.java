@@ -254,6 +254,26 @@ public class PersonalService {
                 .toLowerCase();
     }
 
+    private static String compactarCedula(String cedula) {
+        if (cedula == null) {
+            return "";
+        }
+        return Normalizer.normalize(cedula, Normalizer.Form.NFD)
+                .replaceAll("[^\\p{ASCII}]", "")
+                .toLowerCase()
+                .replaceAll("[\\s-]", "");
+    }
+
+    private boolean perteneceAInstitucion(Long direccionId, Usuario usuario) {
+        Direccion actual = direccionRepository.findById(direccionId).orElse(null);
+        if (actual == null || usuario == null) {
+            return false;
+        }
+        Long instId = actual.getInstitucion() != null ? actual.getInstitucion().getId() : null;
+        return usuario.getDirecciones().stream().anyMatch(d -> d.getId().equals(direccionId)
+                || (instId != null && d.getInstitucion() != null && instId.equals(d.getInstitucion().getId())));
+    }
+
     @Transactional(readOnly = true)
     public List<Rol> listarRoles() {
         return rolRepository.findAll();
@@ -571,7 +591,27 @@ public class PersonalService {
                 u.setNivelAcademico(nivel);
                 u.setGradoIngreso(nivel.getGrado());
             }
-            case "gradoIngreso" -> u.setGradoIngreso(parsearGradoOpcionalEstudiante(valor));
+            case "gradoIngreso" -> {
+                Integer grado = parsearGradoOpcionalEstudiante(valor);
+                if (grado == null && u.getNivelAcademico() != null) {
+                    throw new IllegalArgumentException(
+                            "No puedes quitar el nivel mientras la sección siga asignada. Cambia la sección o elige otro nivel.");
+                }
+                if (grado != null && u.getNivelAcademico() != null
+                        && !grado.equals(u.getNivelAcademico().getGrado())) {
+                    boolean haySeccion = nivelAcademicoRepository
+                            .findByDireccionIdAndActivoTrueOrderByGradoAscSeccionAsc(direccionId)
+                            .stream()
+                            .anyMatch(n -> grado.equals(n.getGrado()));
+                    if (!haySeccion) {
+                        throw new IllegalArgumentException(
+                                "No hay secciones activas para " + grado
+                                        + "° en esta sede. Elige otro nivel o crea la sección en Configuración académica.");
+                    }
+                    u.setNivelAcademico(null);
+                }
+                u.setGradoIngreso(grado);
+            }
             case "fechaNacimiento" -> u.setFechaNacimiento(parsearFechaOpcionalEstudiante(valor, "La fecha de nacimiento"));
             case "genero" -> u.setGenero(normalizarTextoOpcional(valor, 30, "El género no puede superar los 30 caracteres."));
             case "nacionalidad" -> u.setNacionalidad(normalizarTextoOpcional(valor, 80, "La nacionalidad no puede superar los 80 caracteres."));
@@ -586,12 +626,21 @@ public class PersonalService {
             }
             case "canton" -> {
                 String nuevo = normalizarTextoOpcional(valor, 80, "El cantón no puede superar los 80 caracteres.");
+                if (nuevo != null && (u.getProvincia() == null || u.getProvincia().isBlank())) {
+                    throw new IllegalArgumentException("Define primero la provincia antes de elegir el cantón.");
+                }
                 if (!Objects.equals(nuevo, u.getCanton())) {
                     u.setCanton(nuevo);
                     u.setDistrito(null);
                 }
             }
-            case "distrito" -> u.setDistrito(normalizarTextoOpcional(valor, 80, "El distrito no puede superar los 80 caracteres."));
+            case "distrito" -> {
+                String nuevo = normalizarTextoOpcional(valor, 80, "El distrito no puede superar los 80 caracteres.");
+                if (nuevo != null && (u.getCanton() == null || u.getCanton().isBlank())) {
+                    throw new IllegalArgumentException("Define primero el cantón antes de elegir el distrito.");
+                }
+                u.setDistrito(nuevo);
+            }
             case "direccionExacta" -> u.setDireccionExacta(normalizarTextoOpcional(valor, 300, "La dirección exacta no puede superar los 300 caracteres."));
             case "aproboPruebaEstandarizada" -> u.setAproboPruebaEstandarizada(
                     normalizarTextoOpcional(valor, 20, "El valor de prueba estandarizada no puede superar los 20 caracteres."));
@@ -709,22 +758,32 @@ public class PersonalService {
     // La relación es dueña del lado padre.estudiantes (@JoinTable en esa dirección) — vincular y
     // desvincular siempre mutan y guardan al padre, nunca al estudiante directamente.
 
+    @Transactional(readOnly = true)
     public Optional<Usuario> buscarPadrePorCedula(Long direccionId, String cedula) {
         if (direccionId == null || cedula == null || cedula.isBlank()) {
             return Optional.empty();
         }
-        Optional<Usuario> padre = usuarioRepository.findByCedula(cedula.trim())
-                .filter(u -> u.getRoles().stream().anyMatch(r -> "ROLE_PADRE".equals(r.getNombre())));
-        padre.ifPresent(existente -> {
-            boolean yaEsta = existente.getDirecciones().stream().anyMatch(i -> i.getId().equals(direccionId));
-            if (!yaEsta) {
-                Direccion inst = direccionRepository.findById(direccionId)
-                        .orElseThrow(() -> new IllegalArgumentException("Dirección no encontrada"));
-                existente.getDirecciones().add(inst);
-                usuarioRepository.save(existente);
-            }
-        });
-        return padre;
+        String buscada = compactarCedula(cedula);
+        if (buscada.isEmpty()) {
+            return Optional.empty();
+        }
+        Direccion direccion = direccionRepository.findById(direccionId).orElse(null);
+        if (direccion == null || direccion.getInstitucion() == null) {
+            return Optional.empty();
+        }
+        return usuarioRepository.findPadresPorInstitucion(direccion.getInstitucion().getId()).stream()
+                .filter(u -> u.getCedula() != null && compactarCedula(u.getCedula()).equals(buscada))
+                .findFirst();
+    }
+
+    @Transactional(readOnly = true)
+    public Optional<Usuario> obtenerEncargadoDeInstitucion(Long direccionId, Long padreId) {
+        if (direccionId == null || padreId == null) {
+            return Optional.empty();
+        }
+        return usuarioRepository.findById(padreId)
+                .filter(u -> u.getRoles().stream().anyMatch(r -> "ROLE_PADRE".equals(r.getNombre())))
+                .filter(u -> perteneceAInstitucion(direccionId, u));
     }
 
     public void vincularPadre(Long direccionId, Long estudianteId, Long padreId) {
@@ -733,6 +792,9 @@ public class PersonalService {
                 .orElseThrow(() -> new IllegalArgumentException("Padre no encontrado"));
         if (padre.getRoles().stream().noneMatch(r -> "ROLE_PADRE".equals(r.getNombre()))) {
             throw new IllegalArgumentException("La persona indicada no es un padre.");
+        }
+        if (!perteneceAInstitucion(direccionId, padre)) {
+            throw new IllegalArgumentException("El encargado no pertenece a esta institución.");
         }
         boolean yaEsta = padre.getDirecciones().stream().anyMatch(i -> i.getId().equals(direccionId));
         if (!yaEsta) {

@@ -124,7 +124,7 @@
              x-show="modalSubirAbierto"
              x-cloak
              @click.self="cerrarSubir()"
-             @keydown.escape.window="if (modalSubirAbierto) cerrarSubir()">
+             @keydown.escape.window="if (modalSubirAbierto && !document.getElementById('est-deactivate-modal')?.classList.contains('est-submodal-open')) cerrarSubir()">
             <template x-if="modalSubirAbierto">
                 <div class="modal-dialog est-min-dialog" style="max-width:480px;"
                      x-init="$nextTick(() => { if (window.htmx) window.htmx.process($el); })">
@@ -136,11 +136,13 @@
                         <button type="button" class="est-min-close" @click="cerrarSubir()" aria-label="Cerrar">&times;</button>
                     </div>
                     <div class="est-min-body">
+                        <div id="est-doc-subir-error"></div>
                         <form th:attr="hx-post=${docsBaseUrl}, hx-target=${docsPanelId}"
                               hx-encoding="multipart/form-data"
                               hx-swap="innerHTML"
-                              @submit="subiendo = true"
-                              hx-on:htmx:after-request="cerrarSubir()">
+                              hx-disabled-elt="button[type=submit]"
+                              hx-on:htmx:confirm="const btn = event.detail && event.detail.triggeringEvent && event.detail.triggeringEvent.submitter; if (btn && btn.dataset.etiqueta) btn.textContent = 'Subiendo...';"
+                              hx-on:htmx:after-request="this.querySelectorAll('button[data-etiqueta]').forEach(btn => { btn.textContent = btn.dataset.etiqueta; });">
                             <div class="est-min-form-grid">
                                 <div class="est-min-field est-detail-span-2">
                                     <label class="est-min-label">Nombre del documento *</label>
@@ -156,8 +158,7 @@
                             </div>
                             <div class="est-min-footer est-min-footer-inline">
                                 <button type="button" class="est-btn-outline" @click="cerrarSubir()">Cancelar</button>
-                                <button type="submit" class="est-btn-solid" :disabled="subiendo"
-                                        x-text="subiendo ? 'Subiendo...' : 'Subir documento'">Subir documento</button>
+                                <button type="submit" class="est-btn-solid" data-etiqueta="Subir documento">Subir documento</button>
                             </div>
                         </form>
                     </div>
@@ -174,7 +175,7 @@
              x-show="modalEditarAbierto"
              x-cloak
              @click.self="cerrarEditar()"
-             @keydown.escape.window="if (modalEditarAbierto) cerrarEditar()">
+             @keydown.escape.window="if (modalEditarAbierto && !document.getElementById('est-deactivate-modal')?.classList.contains('est-submodal-open')) cerrarEditar()">
             <template x-if="modalEditarAbierto && editId">
                 <div class="modal-dialog est-min-dialog" style="max-width:480px;"
                      x-init="$nextTick(() => { if (window.htmx) window.htmx.process($el); })">
@@ -186,12 +187,14 @@
                         <button type="button" class="est-min-close" @click="cerrarEditar()" aria-label="Cerrar">&times;</button>
                     </div>
                     <div class="est-min-body">
+                        <div id="est-doc-editar-error"></div>
                         <form :hx-post="baseUrl + '/' + editId"
                               th:attr="hx-target=${docsPanelId}"
                               hx-encoding="multipart/form-data"
                               hx-swap="innerHTML"
-                              @submit="editando = true"
-                              hx-on:htmx:after-request="cerrarEditar()">
+                              hx-disabled-elt="button[type=submit]"
+                              hx-on:htmx:confirm="const btn = event.detail && event.detail.triggeringEvent && event.detail.triggeringEvent.submitter; if (btn && btn.dataset.etiqueta) btn.textContent = 'Guardando...';"
+                              hx-on:htmx:after-request="this.querySelectorAll('button[data-etiqueta]').forEach(btn => { btn.textContent = btn.dataset.etiqueta; });">
                             <div class="est-min-form-grid">
                                 <div class="est-min-field est-detail-span-2">
                                     <label class="est-min-label">Nombre del documento *</label>
@@ -211,8 +214,7 @@
                             </div>
                             <div class="est-min-footer est-min-footer-inline">
                                 <button type="button" class="est-btn-outline" @click="cerrarEditar()">Cancelar</button>
-                                <button type="submit" class="est-btn-solid" :disabled="editando"
-                                        x-text="editando ? 'Guardando...' : 'Guardar cambios'">Guardar cambios</button>
+                                <button type="submit" class="est-btn-solid" data-etiqueta="Guardar cambios">Guardar cambios</button>
                             </div>
                         </form>
                     </div>
@@ -222,3 +224,5 @@
     </template>
 
 </div>
+
+<p th:fragment="error-linea" class="est-min-error" th:text="${errorDocumento}"></p>

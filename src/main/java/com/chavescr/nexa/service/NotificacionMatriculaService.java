@@ -7,6 +7,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Pattern;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -26,6 +27,7 @@ import com.chavescr.nexa.entity.Usuario;
 public class NotificacionMatriculaService {
 
     private static final Logger log = LoggerFactory.getLogger(NotificacionMatriculaService.class);
+    private static final Pattern TELEFONO_CR = Pattern.compile("^(?:\\+?506)?[2-8]\\d{7}$");
 
     public record ContactoCorreo(String nombre, String email) {
     }
@@ -195,6 +197,11 @@ public class NotificacionMatriculaService {
         if (destinos.isEmpty()) {
             throw new IllegalArgumentException("Debes seleccionar o indicar al menos un número de teléfono.");
         }
+        LinkedHashSet<String> normalizados = new LinkedHashSet<>();
+        for (String numero : destinos) {
+            normalizados.add(validarTelefono(numero));
+        }
+        destinos = normalizados;
 
         String textoMensaje = construirMensajeWhatsApp(m, faltantes);
 
@@ -304,5 +311,15 @@ public class NotificacionMatriculaService {
 
     private static boolean vacio(String valor) {
         return valor == null || valor.isBlank();
+    }
+
+    private static String validarTelefono(String numero) {
+        String visible = numero == null ? "" : numero.trim();
+        String compacto = visible.replaceAll("[\\s().-]", "");
+        if (!TELEFONO_CR.matcher(compacto).matches()) {
+            throw new IllegalArgumentException(
+                    "El número «" + visible + "» no es válido. Usa 8 dígitos, por ejemplo 8841-2390.");
+        }
+        return visible;
     }
 }

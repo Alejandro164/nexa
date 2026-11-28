@@ -67,6 +67,21 @@ public class DocumentoEstudianteService {
     }
 
     @Transactional(readOnly = true, rollbackFor = Exception.class)
+    public List<DocumentoEstudiante> listarPorIds(Long direccionId, List<Long> documentoIds) {
+        if (direccionId == null || documentoIds == null || documentoIds.isEmpty()) {
+            return List.of();
+        }
+        List<DocumentoEstudiante> encontrados = new java.util.ArrayList<>();
+        for (Long docId : documentoIds) {
+            if (docId == null) {
+                continue;
+            }
+            documentoRepository.findByIdAndDireccionId(docId, direccionId).ifPresent(encontrados::add);
+        }
+        return encontrados;
+    }
+
+    @Transactional(readOnly = true, rollbackFor = Exception.class)
     public List<DocumentoEstudiante> listarDeEstudianteEnDireccionOpcional(Long direccionId, Long estudianteId) {
         return documentoRepository.findByEstudianteIdAndDireccionIdOrderByFechaCreacionDesc(estudianteId, direccionId);
     }

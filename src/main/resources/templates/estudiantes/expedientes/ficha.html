@@ -83,7 +83,7 @@
                                 th:attr="hx-get='/estudiantes/expedientes/' + ${estudiante.id} + '/padres'"
                                 hx-target="#estudiante-padres-panel" hx-swap="innerHTML"
                                 @click="cancelarEdicion(); tab = 'padres'">
-                            Padres / Encargados (<span th:text="${padres != null ? #lists.size(padres) : 0}">0</span>)
+                            Padres / Encargados (<span th:id="'estudiante-padres-count-' + ${estudiante.id}" th:text="${padres != null ? #lists.size(padres) : 0}">0</span>)
                         </button>
                         <button type="button" class="est-min-tab"
                                 th:if="${!puedeEditar}"
@@ -110,6 +110,9 @@
                     <form th:attr="hx-post='/estudiantes/expedientes/ficha/' + ${estudiante.id}"
                           hx-target="#estudiantes-ficha-container"
                           hx-swap="innerHTML"
+                          hx-disabled-elt="button[type=submit]"
+                          hx-on:htmx:confirm="const btn = event.detail && event.detail.triggeringEvent && event.detail.triggeringEvent.submitter; if (btn && btn.dataset.etiqueta) btn.textContent = 'Guardando...';"
+                          hx-on:htmx:after-request="this.querySelectorAll('button[data-etiqueta]').forEach(btn => { btn.textContent = btn.dataset.etiqueta; });"
                           x-show="tab === 'general' || tab === 'academica'">
                         <input type="hidden" name="campoEditar" :value="campoEditando || ''">
 
@@ -118,6 +121,7 @@
                         </p>
 
                         <p th:if="${errorFicha}" class="est-min-error" th:text="${errorFicha}"></p>
+                        <p x-show="avisoDependencia" x-cloak class="est-min-hint" x-text="avisoDependencia"></p>
 
                         <!-- Tab 1: Personal y ubicación -->
                         <div x-show="tab === 'general'" class="est-detail-grid">
@@ -330,13 +334,18 @@
                                      th:classappend="${estudiante.provincia == null} ? 'is-muted'"
                                      th:text="${estudiante.provincia != null ? estudiante.provincia : '—'}">—</div>
                                 <template x-if="campoEditando === 'provincia'">
-                                    <select id="ficha-input-provincia" name="valorEditar" class="est-min-input"
-                                            x-model="valorEditado" @click.stop @keydown.escape.stop.prevent="cancelarEdicion()">
-                                        <option value="">Sin definir</option>
-                                        <template x-for="p in provinciasCR" :key="'efp-' + p">
-                                            <option :value="p" :selected="p === valorEditado" x-text="p"></option>
-                                        </template>
-                                    </select>
+                                    <div @click.stop>
+                                        <select id="ficha-input-provincia" name="valorEditar" class="est-min-input"
+                                                x-model="valorEditado" @keydown.escape.stop.prevent="cancelarEdicion()">
+                                            <option value="">Sin definir</option>
+                                            <template x-for="p in provinciasCR" :key="'efp-' + p">
+                                                <option :value="p" :selected="p === valorEditado" x-text="p"></option>
+                                            </template>
+                                        </select>
+                                        <p x-show="originales.canton || originales.distrito" class="est-min-hint" style="margin:4px 0 0;">
+                                            Al guardar otro valor se limpiarán cantón y distrito.
+                                        </p>
+                                    </div>
                                 </template>
                             </div>
 
@@ -420,13 +429,18 @@
                                      th:classappend="${estudiante.nivelAcademico == null} ? 'is-muted'"
                                      th:text="${estudiante.nivelAcademico != null ? estudiante.nivelAcademico.nombreCompleto : '—'}">—</div>
                                 <template x-if="campoEditando === 'nivelId'">
-                                    <select id="ficha-input-nivelId" name="valorEditar" class="est-min-input" required
-                                            x-model="valorEditado" @click.stop @keydown.escape.stop.prevent="cancelarEdicion()">
-                                        <option value="" disabled>Seleccione una sección</option>
-                                        <template x-for="n in seccionesSugeridas" :key="'efn-' + n.id">
-                                            <option :value="n.id" :selected="String(n.id) === String(valorEditado)" x-text="n.label"></option>
-                                        </template>
-                                    </select>
+                                    <div @click.stop>
+                                        <select id="ficha-input-nivelId" name="valorEditar" class="est-min-input" required
+                                                x-model="valorEditado" @keydown.escape.stop.prevent="cancelarEdicion()">
+                                            <option value="" disabled>Seleccione una sección</option>
+                                            <template x-for="n in seccionesSugeridas" :key="'efn-' + n.id">
+                                                <option :value="n.id" :selected="String(n.id) === String(valorEditado)" x-text="n.label"></option>
+                                            </template>
+                                        </select>
+                                        <p x-show="seccionesSugeridas.length === 0" class="est-min-hint" style="margin:4px 0 0;">
+                                            No hay secciones activas para este nivel. Elige otro nivel o créala en Configuración académica. Escape cancela sin guardar.
+                                        </p>
+                                    </div>
                                 </template>
                             </div>
 
@@ -635,7 +649,7 @@
 
                         <div class="est-min-footer est-min-footer-inline" x-show="campoEditando !== null" x-cloak>
                             <button type="button" class="est-btn-outline" @click="cancelarEdicion()">Cancelar</button>
-                            <button type="submit" class="est-btn-solid">Guardar cambio</button>
+                            <button type="submit" class="est-btn-solid" data-etiqueta="Guardar cambio">Guardar cambio</button>
                         </div>
                     </form>
 

@@ -109,14 +109,32 @@ public class MatriculaEstudianteService {
 
     @Transactional(readOnly = true, rollbackFor = Exception.class)
     public Optional<MatriculaEstudiante> buscarPrematriculaPorCedula(Long direccionId, String cedula) {
-        if (direccionId == null || cedula == null || cedula.isBlank()) {
+        return buscarPorEstadoYCedula(direccionId, cedula, EstadoMatricula.PREMATRICULA);
+    }
+
+    @Transactional(readOnly = true, rollbackFor = Exception.class)
+    public Optional<MatriculaEstudiante> buscarAbiertoPorCedula(Long direccionId, String cedula,
+            boolean preferirBorrador) {
+        Optional<MatriculaEstudiante> prematricula = buscarPorEstadoYCedula(
+                direccionId, cedula, EstadoMatricula.PREMATRICULA);
+        Optional<MatriculaEstudiante> borrador = buscarPorEstadoYCedula(
+                direccionId, cedula, EstadoMatricula.BORRADOR);
+        if (preferirBorrador) {
+            return borrador.isPresent() ? borrador : prematricula;
+        }
+        return prematricula.isPresent() ? prematricula : borrador;
+    }
+
+    private Optional<MatriculaEstudiante> buscarPorEstadoYCedula(Long direccionId, String cedula,
+            EstadoMatricula estado) {
+        if (direccionId == null || cedula == null || cedula.isBlank() || estado == null) {
             return Optional.empty();
         }
         String buscadaCompacta = limpiarSeparadores(normalizar(cedula.trim()));
         if (buscadaCompacta.isEmpty()) {
             return Optional.empty();
         }
-        return matriculaRepository.findAllByDireccionIdAndEstado(direccionId, EstadoMatricula.PREMATRICULA)
+        return matriculaRepository.findAllByDireccionIdAndEstado(direccionId, estado)
                 .stream()
                 .filter(m -> Boolean.TRUE.equals(m.getActivo()))
                 .filter(m -> m.getCedula() != null
@@ -193,6 +211,33 @@ public class MatriculaEstudianteService {
         MatriculaEstudiante guardado = matriculaRepository.save(m);
         log.info("Prematrícula creada: id={}, nombre={}, renovacion={}",
                 guardado.getId(), guardado.getNombre(), guardado.esRenovacion());
+        return guardado;
+    }
+
+    @Transactional(rollbackFor = Exception.class)
+    public MatriculaEstudiante guardarPrematricula(Long direccionId, Long prematriculaId, Long estudianteId,
+            String primerNombre, String segundoNombre, String primerApellido, String segundoApellido,
+            String cedula, String email, String usuario, String rawPassword, Long nivelId,
+            Integer anioMatricula, boolean activo, List<Long> padreIds,
+            DatosComplementariosEstudianteDTO datos) {
+        Direccion direccion = obtenerDireccion(direccionId);
+        MatriculaEstudiante m;
+        if (prematriculaId != null) {
+            m = obtenerAbierto(direccionId, prematriculaId);
+        } else {
+            m = new MatriculaEstudiante();
+            m.setDireccion(direccion);
+        }
+        m.setEstado(EstadoMatricula.PREMATRICULA);
+        if (estudianteId != null && m.getEstudiante() == null) {
+            m.setEstudiante(obtenerEstudianteParaRenovar(direccion, estudianteId));
+        }
+        aplicarDatosFormulario(direccionId, m, primerNombre, segundoNombre, primerApellido, segundoApellido,
+                cedula, email, usuario, rawPassword, nivelId, anioMatricula, activo, datos);
+        sincronizarPadres(direccion, m, padreIds == null ? List.of() : padreIds);
+        MatriculaEstudiante guardado = matriculaRepository.save(m);
+        log.info("Prematrícula guardada: id={}, nombre={}, renovacion={}, actualizacion={}",
+                guardado.getId(), guardado.getNombre(), guardado.esRenovacion(), prematriculaId != null);
         return guardado;
     }
 
@@ -424,12 +469,21 @@ public class MatriculaEstudianteService {
             }
             case "canton" -> {
                 String nuevo = normalizarOpcional(valor, 80, "El cantón no puede superar los 80 caracteres.");
+                if (nuevo != null && (m.getProvincia() == null || m.getProvincia().isBlank())) {
+                    throw new IllegalArgumentException("Define primero la provincia antes de elegir el cantón.");
+                }
                 if (!Objects.equals(nuevo, m.getCanton())) {
                     m.setCanton(nuevo);
                     m.setDistrito(null);
                 }
             }
-            case "distrito" -> m.setDistrito(normalizarOpcional(valor, 80, "El distrito no puede superar los 80 caracteres."));
+            case "distrito" -> {
+                String nuevo = normalizarOpcional(valor, 80, "El distrito no puede superar los 80 caracteres.");
+                if (nuevo != null && (m.getCanton() == null || m.getCanton().isBlank())) {
+                    throw new IllegalArgumentException("Define primero el cantón antes de elegir el distrito.");
+                }
+                m.setDistrito(nuevo);
+            }
             case "direccionExacta" -> m.setDireccionExacta(normalizarOpcional(valor, 300, "La dirección exacta no puede superar los 300 caracteres."));
             case "aproboPruebaEstandarizada" -> m.setAproboPruebaEstandarizada(
                     normalizarOpcional(valor, 20, "El valor de prueba estandarizada no puede superar los 20 caracteres."));
@@ -683,6 +737,9 @@ public class MatriculaEstudianteService {
         if (padre.getRoles().stream().noneMatch(r -> "ROLE_PADRE".equals(r.getNombre()))) {
             throw new IllegalArgumentException("La persona indicada no tiene rol de padre o encargado.");
         }
+        if (!mismaInstitucion(direccion, padre)) {
+            throw new IllegalArgumentException("El encargado no pertenece a esta institución.");
+        }
         boolean yaEnDireccion = padre.getDirecciones().stream()
                 .anyMatch(d -> d.getId().equals(direccion.getId()));
         if (!yaEnDireccion) {
@@ -839,6 +896,15 @@ public class MatriculaEstudianteService {
             m.setPrimerApellido(partes[2]);
             m.setSegundoApellido(partes[3]);
         }
+    }
+
+    private static boolean mismaInstitucion(Direccion direccion, Usuario usuario) {
+        if (direccion == null || usuario == null) {
+            return false;
+        }
+        Long instId = direccion.getInstitucion() != null ? direccion.getInstitucion().getId() : null;
+        return usuario.getDirecciones().stream().anyMatch(d -> d.getId().equals(direccion.getId())
+                || (instId != null && d.getInstitucion() != null && instId.equals(d.getInstitucion().getId())));
     }
 
     private Direccion obtenerDireccion(Long direccionId) {

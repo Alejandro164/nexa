@@ -19,6 +19,8 @@
          editTelPadreId: null,
          editTelPadreNombre: '',
          editTelefonos: [{ etiqueta: 'Celular', numero: '' }],
+         creando: false,
+         guardandoTel: false,
          abrirModal() {
              this.estado = 'inicial';
              this.padreEncontradoId = null;
@@ -61,6 +63,7 @@
          cerrarEditarTelefonos() {
              this.modalTelAbierto = false;
              this.editTelPadreId = null;
+             this.guardandoTel = false;
          },
          agregarTelEdit() {
              this.editTelefonos.push({ etiqueta: 'Celular', numero: '' });
@@ -108,6 +111,9 @@
                  .catch(() => { this.estado = 'error'; });
          }
      }">
+
+    <span th:if="${padresCountOobId != null}" th:id="${padresCountOobId}" hx-swap-oob="true"
+          th:text="${padresVinculados != null ? #lists.size(padresVinculados) : 0}">0</span>
 
     <p th:if="${errorPadre}" class="est-min-error" th:text="${errorPadre}"></p>
 
@@ -180,7 +186,7 @@
              x-cloak
              x-init="$nextTick(() => { if (window.htmx) window.htmx.process($el); })"
              @click.self="cerrarModal()"
-             @keydown.escape.window="if (modalPadreAbierto) cerrarModal()">
+             @keydown.escape.window="if (modalPadreAbierto && !document.getElementById('est-deactivate-modal')?.classList.contains('est-submodal-open')) cerrarModal()">
             <div class="modal-dialog est-min-dialog" style="max-width:520px;">
                 <div class="est-min-header">
                     <h3 class="est-min-title">Agregar padre o encargado</h3>
@@ -201,15 +207,21 @@
                         </div>
                         <form th:attr="hx-post=${padresBaseUrl} + '/vincular', hx-target=${padresPanelId}"
                               hx-swap="innerHTML"
-                              @submit="cerrarModal()">
+                              hx-disabled-elt="button[type=submit]">
+                            <div id="est-padre-vincular-error"></div>
                             <input type="hidden" name="padreId" :value="padreEncontradoId">
-                            <button type="submit" class="est-btn-solid est-btn-sm">Vincular</button>
+                            <button type="submit" class="est-btn-solid est-btn-sm" data-etiqueta="Vincular"
+                                    hx-on:htmx:confirm="this.textContent='Vinculando...'"
+                                    hx-on:htmx:after-request="this.textContent=this.dataset.etiqueta">Vincular</button>
                         </form>
                     </div>
 
                     <form th:attr="hx-post=${padresBaseUrl} + '/crear', hx-target=${padresPanelId}"
                           hx-swap="innerHTML"
-                          @submit="cerrarModal()">
+                          hx-disabled-elt="button[type=submit]"
+                          hx-on:htmx:confirm="const btn = event.detail && event.detail.triggeringEvent && event.detail.triggeringEvent.submitter; if (btn && btn.dataset.etiqueta) btn.textContent = 'Guardando...';"
+                          hx-on:htmx:after-request="this.querySelectorAll('button[data-etiqueta]').forEach(btn => { btn.textContent = btn.dataset.etiqueta; });">
+                        <div id="est-padre-crear-error"></div>
                         <div class="est-min-form-grid">
                             <div class="est-min-field est-detail-span-2">
                                 <label class="est-min-label">Cédula</label>
@@ -274,7 +286,7 @@
                         </div>
                         <div class="est-min-footer est-min-footer-inline">
                             <button type="button" class="est-btn-outline" @click="cerrarModal()">Cancelar</button>
-                            <button type="submit" class="est-btn-solid">Guardar encargado</button>
+                            <button type="submit" class="est-btn-solid" data-etiqueta="Guardar encargado">Guardar encargado</button>
                         </div>
                     </form>
                 </div>
@@ -290,7 +302,7 @@
              x-show="modalTelAbierto"
              x-cloak
              @click.self="cerrarEditarTelefonos()"
-             @keydown.escape.window="if (modalTelAbierto) cerrarEditarTelefonos()">
+             @keydown.escape.window="if (modalTelAbierto && !document.getElementById('est-deactivate-modal')?.classList.contains('est-submodal-open')) cerrarEditarTelefonos()">
             <template x-if="modalTelAbierto && editTelPadreId">
                 <div class="modal-dialog est-min-dialog" style="max-width:480px;"
                      x-init="$nextTick(() => { if (window.htmx) window.htmx.process($el); })">
@@ -305,7 +317,10 @@
                         <form :hx-post="baseUrl + '/' + editTelPadreId + '/telefonos'"
                               th:attr="hx-target=${padresPanelId}"
                               hx-swap="innerHTML"
-                              hx-on:htmx:after-request="cerrarEditarTelefonos()">
+                              hx-disabled-elt="button[type=submit]"
+                              hx-on:htmx:confirm="const btn = event.detail && event.detail.triggeringEvent && event.detail.triggeringEvent.submitter; if (btn && btn.dataset.etiqueta) btn.textContent = 'Guardando...';"
+                              hx-on:htmx:after-request="this.querySelectorAll('button[data-etiqueta]').forEach(btn => { btn.textContent = btn.dataset.etiqueta; });">
+                            <div id="est-padre-tel-error"></div>
                             <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:0.6rem;">
                                 <span class="est-min-label" style="margin:0;">Números registrados</span>
                                 <button type="button" class="est-btn-outline est-btn-sm" style="padding:3px 9px;font-size:0.75rem;"
@@ -331,7 +346,7 @@
                             </div>
                             <div class="est-min-footer est-min-footer-inline">
                                 <button type="button" class="est-btn-outline" @click="cerrarEditarTelefonos()">Cancelar</button>
-                                <button type="submit" class="est-btn-solid">Guardar teléfonos</button>
+                                <button type="submit" class="est-btn-solid" data-etiqueta="Guardar teléfonos">Guardar teléfonos</button>
                             </div>
                         </form>
                     </div>
@@ -341,3 +356,5 @@
     </template>
 
 </div>
+
+<p th:fragment="error-linea" class="est-min-error" th:text="${errorPadre}"></p>

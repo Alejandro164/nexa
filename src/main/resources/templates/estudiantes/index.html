@@ -1070,13 +1070,31 @@
                     modal.classList.remove('est-submodal-open');
                 }
                 window.estDeactivateRequest = null;
+                window.estDeactivateOcupado = false;
+                const btn = document.getElementById('est-deactivate-confirm-btn');
+                if (btn) btn.disabled = false;
             }
+
+            document.addEventListener('keydown', (event) => {
+                if (event.key !== 'Escape') return;
+                const modal = document.getElementById('est-deactivate-modal');
+                if (!modal || modal.style.display === 'none' || !modal.classList.contains('est-submodal-open')) return;
+                event.preventDefault();
+                event.stopPropagation();
+                cerrarConfirmacionDesactivar();
+            }, true);
 
             function confirmarDesactivacion() {
                 const req = window.estDeactivateRequest;
-                if (!req) {
-                    cerrarConfirmacionDesactivar();
+                if (!req || window.estDeactivateOcupado) {
+                    if (!req) cerrarConfirmacionDesactivar();
                     return;
+                }
+                const btn = document.getElementById('est-deactivate-confirm-btn');
+                window.estDeactivateOcupado = true;
+                if (btn) {
+                    btn.disabled = true;
+                    btn.textContent = 'Procesando...';
                 }
                 if (typeof req.onConfirm === 'function') {
                     const cb = req.onConfirm;
@@ -1089,7 +1107,50 @@
                     return;
                 }
                 window.htmx.ajax('DELETE', req.url, { target: req.target, swap: req.swap })
-                    .then(() => cerrarConfirmacionDesactivar());
+                    .then(() => cerrarConfirmacionDesactivar())
+                    .catch(() => {
+                        window.estDeactivateOcupado = false;
+                        if (btn) {
+                            btn.disabled = false;
+                            btn.textContent = 'Confirmar';
+                        }
+                        window.dispatchEvent(new CustomEvent('notify', {
+                            detail: { type: 'error', message: 'No se pudo completar la acción. Intenta de nuevo.' }
+                        }));
+                    });
+            }
+
+            function estadoAlpineDesde(el) {
+                let nodo = el;
+                while (nodo) {
+                    if (nodo._x_dataStack && nodo._x_dataStack.length) return nodo._x_dataStack[0];
+                    nodo = nodo.parentElement;
+                }
+                return null;
+            }
+
+            function liberarEnvioEstudiantes(event) {
+                const nodo = event && event.target ? event.target : null;
+                if (!nodo || typeof nodo.dispatchEvent !== 'function') return;
+                nodo.dispatchEvent(new CustomEvent('est-envio-libre', { bubbles: true }));
+            }
+
+            function ocuparBotonEstudiantes(event) {
+                const btn = event.target && event.target.closest ? event.target.closest('button') : null;
+                if (!btn) return;
+                if (btn.dataset.ocupado === '1') {
+                    event.preventDefault();
+                    return;
+                }
+                btn.dataset.ocupado = '1';
+                btn.setAttribute('disabled', 'disabled');
+            }
+
+            function liberarBotonEstudiantes(event) {
+                const btn = event.target && event.target.closest ? event.target.closest('button') : event.target;
+                if (!btn || !btn.dataset) return;
+                btn.dataset.ocupado = '0';
+                btn.removeAttribute('disabled');
             }
 
             function cargarCatalogoUbicacionesCR() {
@@ -1107,6 +1168,29 @@
                     .replace(/[\u0300-\u036f]/g, '')
                     .trim()
                     .toLowerCase();
+            }
+
+            function compactarCedula(valor) {
+                return (valor || '').toString()
+                    .normalize('NFD')
+                    .replace(/[\u0300-\u036f]/g, '')
+                    .replace(/[\s-]/g, '')
+                    .toLowerCase();
+            }
+
+            function parseJsonLista(texto) {
+                if (!texto) return [];
+                try {
+                    const data = JSON.parse(texto);
+                    return Array.isArray(data) ? data : [];
+                } catch (e) {
+                    return [];
+                }
+            }
+
+            function telefonoValidoCR(valor) {
+                const compacto = (valor || '').replace(/[\s().-]/g, '');
+                return /^(?:\+?506)?[2-8]\d{7}$/.test(compacto);
             }
 
             function buscarProvinciaCR(catalogo, nombreProvincia) {
@@ -1149,8 +1233,11 @@
                     distrito: ds.distrito || '',
                     gradoIngreso: ds.gradoIngreso || '',
                     nivelId: ds.nivelId || '',
+                    guardando: false,
+                    requerirCompletar: false,
+                    errorLocal: '',
                     modalPadreAbierto: false,
-                    padresSeleccionados: [],
+                    padresSeleccionados: parseJsonLista(ds.padresJson),
                     padreBusquedaCedula: '',
                     padreEstado: 'inicial',
                     padreEncontrado: null,
@@ -1162,7 +1249,7 @@
                     guardandoTelPadre: false,
                     telPadreError: '',
                     telPadreEdit: { id: null, nombre: '', telefonos: [{ etiqueta: 'Celular', numero: '' }] },
-                    documentosSeleccionados: [],
+                    documentosSeleccionados: parseJsonLista(ds.docsJson),
                     modalDocSubirAbierto: false,
                     modalDocEditarAbierto: false,
                     subiendoDoc: false,
@@ -1220,6 +1307,12 @@
                         return lista;
                     },
                     onProvinciaChange() {
+                        if (!this.provincia) {
+                            this.canton = '';
+                            this.distrito = '';
+                            return;
+                        }
+                        if (!this.ubicacionesCR) return;
                         const cantones = obtenerCantonesCR(this.ubicacionesCR, this.provincia);
                         if (!cantones.includes(this.canton)) {
                             this.canton = '';
@@ -1251,8 +1344,24 @@
                         }
                     },
                     enfocarTabInvalido(event) {
-                        const pane = event && event.target ? event.target.closest('[data-form-tab]') : null;
-                        this.tab = pane && pane.dataset.formTab ? pane.dataset.formTab : 'general';
+                        const field = event && event.target;
+                        if (!field || typeof field.closest !== 'function') return;
+                        if (this._invalidLock) {
+                            event.preventDefault();
+                            return;
+                        }
+                        const pane = field.closest('[data-form-tab]');
+                        const tab = pane && pane.dataset.formTab ? pane.dataset.formTab : 'general';
+                        const oculto = pane && (pane.offsetParent === null);
+                        if (this.tab === tab && !oculto) return;
+                        event.preventDefault();
+                        this._invalidLock = true;
+                        this.tab = tab;
+                        this.$nextTick(() => {
+                            if (typeof field.focus === 'function') field.focus();
+                            if (typeof field.reportValidity === 'function') field.reportValidity();
+                            this._invalidLock = false;
+                        });
                     },
                     abrirModalPadre() {
                         this.padreBusquedaCedula = '';
@@ -1609,14 +1718,23 @@
                                 })
                                     .then(r => r.json())
                                     .then(data => {
-                                        if (data.ok) {
-                                            this.documentosSeleccionados = this.documentosSeleccionados.filter(
-                                                item => String(item.id) !== String(doc.id)
-                                            );
+                                        if (!data.ok) {
                                             window.dispatchEvent(new CustomEvent('notify', {
-                                                detail: { type: 'success', message: 'Documento eliminado' }
+                                                detail: { type: 'error', message: data.error || 'No se pudo eliminar el documento.' }
                                             }));
+                                            return;
                                         }
+                                        this.documentosSeleccionados = this.documentosSeleccionados.filter(
+                                            item => String(item.id) !== String(doc.id)
+                                        );
+                                        window.dispatchEvent(new CustomEvent('notify', {
+                                            detail: { type: 'success', message: 'Documento eliminado' }
+                                        }));
+                                    })
+                                    .catch(() => {
+                                        window.dispatchEvent(new CustomEvent('notify', {
+                                            detail: { type: 'error', message: 'No se pudo eliminar el documento. Intenta de nuevo.' }
+                                        }));
                                     });
                             }
                         });
@@ -1632,10 +1750,11 @@
                     cedulaConsulta: ds.cedula || '',
                     buscando: false,
                     mensajeConsulta: '',
-                    origenConsulta: ds.estudianteId ? 'EXPEDIENTE' : '',
+                    origenConsulta: ds.origenConsulta || (ds.estudianteId ? 'EXPEDIENTE' : (ds.prematriculaId ? 'PREMATRICULA' : '')),
                     prematriculaId: ds.prematriculaId || '',
                     estudianteId: ds.estudianteId || '',
-                    tienePassword: !!ds.estudianteId,
+                    tienePassword: ds.tienePassword === 'true' || !!ds.estudianteId,
+                    cedulaVinculada: (ds.estudianteId || ds.prematriculaId) ? (ds.cedula || '') : '',
                     primerNombre: ds.primerNombre || '',
                     segundoNombre: ds.segundoNombre || '',
                     primerApellido: ds.primerApellido || '',
@@ -1664,16 +1783,78 @@
                     cambiarTipoRegistro(nuevoTipo) {
                         if (this.tipoRegistro === nuevoTipo) return;
                         this.tipoRegistro = nuevoTipo;
-                        if (nuevoTipo === 'PREMATRICULA') {
-                            this.prematriculaId = '';
+                        this.requerirCompletar = false;
+                        this.errorLocal = '';
+                        if (this.prematriculaId || this.estudianteId) {
+                            this.mensajeConsulta = this.describirVinculo();
                         }
+                    },
+                    describirVinculo() {
+                        if (this.origenConsulta === 'EXPEDIENTE') {
+                            return 'Estudiante vinculado desde Expedientes. Al completar se actualizará su expediente sin duplicarlo.';
+                        }
+                        if (this.origenConsulta === 'BORRADOR') {
+                            return this.tipoRegistro === 'PREMATRICULA'
+                                ? 'Hay una matrícula en borrador con esta cédula. Guardar como prematrícula actualizará ese registro y lo devolverá a prematrícula.'
+                                : 'Matrícula en borrador vinculada. Guardar actualizará ese registro.';
+                        }
+                        if (this.prematriculaId) {
+                            return 'Prematrícula vinculada. Guardar actualizará ese registro, sin crear otro.';
+                        }
+                        return '';
+                    },
+                    prepararPrematricula() {
+                        this.requerirCompletar = false;
+                        this.errorLocal = '';
+                    },
+                    prepararBorrador(event) {
+                        this.requerirCompletar = false;
+                        this.errorLocal = '';
+                        if ((this.cedula || '').trim()) return;
+                        event.preventDefault();
+                        this.tab = 'general';
+                        this.$nextTick(() => {
+                            const input = this.$root.querySelector('[name="cedula"]');
+                            if (!input) return;
+                            input.focus();
+                            input.setCustomValidity('Para guardar en borrador indica la cédula del estudiante.');
+                            input.reportValidity();
+                            input.addEventListener('input', () => input.setCustomValidity(''), { once: true });
+                        });
+                    },
+                    prepararCompletar() {
+                        this.requerirCompletar = true;
+                        this.errorLocal = '';
+                    },
+                    validarPolizaAntesDeEnviar(event) {
+                        if (this.polizaRige && this.polizaVence && this.polizaVence < this.polizaRige) {
+                            event.preventDefault();
+                            this.guardando = false;
+                            this.tab = 'academica';
+                            this.errorLocal = 'La fecha de vencimiento de la póliza no puede ser anterior a la fecha de inicio.';
+                            return false;
+                        }
+                        this.errorLocal = '';
+                        this.guardando = true;
+                        return true;
+                    },
+                    alEditarCedula() {
+                        if (!this.estudianteId && !this.prematriculaId) return;
+                        if (compactarCedula(this.cedula) === compactarCedula(this.cedulaVinculada)) return;
+                        this.prematriculaId = '';
+                        this.estudianteId = '';
+                        this.origenConsulta = '';
+                        this.tienePassword = false;
+                        this.cedulaVinculada = '';
+                        this.mensajeConsulta = 'La cédula ya no coincide con el registro consultado. Se desvinculó para no modificar al estudiante original.';
                     },
                     limpiarVinculoExistente() {
                         this.prematriculaId = '';
                         this.estudianteId = '';
                         this.origenConsulta = '';
                         this.tienePassword = false;
-                        this.mensajeConsulta = '';
+                        this.cedulaVinculada = '';
+                        this.mensajeConsulta = 'Se desvinculó el registro consultado. Los datos siguen en el formulario; al guardar se creará uno nuevo.';
                     },
                     consultarPrematricula() {
                         const ced = this.cedulaConsulta.trim();
@@ -1722,6 +1903,7 @@
                                     this.polizaRige = data.polizaRige || '';
                                     this.polizaVence = data.polizaVence || '';
                                     this.sincronizarNombresUbicacion();
+                                    this.cedulaVinculada = this.cedula;
                                     this.padresSeleccionados = Array.isArray(data.padres) ? data.padres : [];
                                     this.documentosSeleccionados = Array.isArray(data.documentos) ? data.documentos : [];
                                     if (this.origenConsulta === 'EXPEDIENTE') {
@@ -1733,19 +1915,18 @@
                                             + (detallePrevio ? ' (' + detallePrevio + ')' : '')
                                             + '. Al completar se actualizará su expediente sin duplicarlo.';
                                     } else {
-                                        this.mensajeConsulta = this.estudianteId
-                                            ? 'Datos cargados desde prematrícula de renovación.'
-                                            : 'Datos cargados desde prematrícula.';
+                                        this.mensajeConsulta = this.describirVinculo();
                                     }
                                 } else {
                                     this.prematriculaId = '';
                                     this.estudianteId = '';
                                     this.origenConsulta = '';
                                     this.tienePassword = false;
+                                    this.cedulaVinculada = '';
                                     if (!this.cedula) this.cedula = ced;
                                     this.mensajeConsulta = this.tipoRegistro === 'PREMATRICULA'
-                                        ? 'No se encontró un estudiante previo con esa cédula. Puedes registrarlo como nuevo.'
-                                        : 'No se encontró prematrícula ni expediente previo con esa cédula.';
+                                        ? 'No se encontró un registro abierto ni un expediente con esa cédula. Puedes registrarlo como nuevo.'
+                                        : 'No se encontró prematrícula, borrador ni expediente previo con esa cédula.';
                                 }
                             })
                             .catch(() => {
@@ -1766,6 +1947,7 @@
                     puedeEditar: ds.puedeEditar === 'true',
                     campoEditando: ds.campoError || null,
                     valorEditado: ds.campoError ? (ds.valorError || '') : '',
+                    avisoDependencia: '',
                     ubicacionesCR: null,
                     nivelesCatalogo,
                     originales: {
@@ -1843,6 +2025,15 @@
                     },
                     editarCampo(campo) {
                         if (!this.puedeEditar || this.campoEditando === campo) return;
+                        if (campo === 'canton' && !(this.originales.provincia || '').trim()) {
+                            this.avisoDependencia = 'Selecciona primero la provincia. Después podrás elegir el cantón.';
+                            return;
+                        }
+                        if (campo === 'distrito' && !(this.originales.canton || '').trim()) {
+                            this.avisoDependencia = 'Selecciona primero el cantón. Después podrás elegir el distrito.';
+                            return;
+                        }
+                        this.avisoDependencia = '';
                         this.campoEditando = campo;
                         this.valorEditado = this.originales[campo] ?? '';
                         this.enfocarCampo(campo);
@@ -1861,6 +2052,7 @@
                     cancelarEdicion() {
                         this.campoEditando = null;
                         this.valorEditado = '';
+                        this.avisoDependencia = '';
                     },
                     cerrar() {
                         window.dispatchEvent(new CustomEvent(closeEventName));
@@ -1900,16 +2092,28 @@
                             (this.correosSeleccionados || []).forEach(c => body.append('correos', c));
                             const manual = (this.correoManual || '').trim();
                             if (manual) body.append('correoManual', manual);
-                            if ((this.correosSeleccionados || []).length === 0 && !manual) {
+                            const destinos = (this.correosSeleccionados || []).concat(manual ? [manual] : []);
+                            if (destinos.length === 0) {
                                 this.error = 'Debes seleccionar o indicar al menos un correo electrónico.';
+                                return;
+                            }
+                            const invalido = destinos.find(c => !c.includes('@') || c.startsWith('@') || c.endsWith('@'));
+                            if (invalido) {
+                                this.error = 'El correo «' + invalido + '» no es válido.';
                                 return;
                             }
                         } else {
                             (this.telefonosSeleccionados || []).forEach(t => body.append('telefonos', t));
                             const manual = (this.telefonoManual || '').trim();
                             if (manual) body.append('telefonoManual', manual);
-                            if ((this.telefonosSeleccionados || []).length === 0 && !manual) {
+                            const destinos = (this.telefonosSeleccionados || []).concat(manual ? [manual] : []);
+                            if (destinos.length === 0) {
                                 this.error = 'Debes seleccionar o indicar al menos un número de teléfono.';
+                                return;
+                            }
+                            const invalido = destinos.find(t => !telefonoValidoCR(t));
+                            if (invalido) {
+                                this.error = 'El número «' + invalido + '» no es válido. Usa 8 dígitos, por ejemplo 8841-2390.';
                                 return;
                             }
                         }

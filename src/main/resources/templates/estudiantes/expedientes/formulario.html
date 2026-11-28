@@ -5,6 +5,9 @@
          th:data-distrito="${usuario.distrito != null ? usuario.distrito : ''}"
          th:data-grado-ingreso="${usuario.gradoIngreso != null ? usuario.gradoIngreso : (usuario.nivelAcademico != null ? usuario.nivelAcademico.grado : '')}"
          th:data-nivel-id="${nivelIdSeleccionado != null ? nivelIdSeleccionado : (usuario.nivelAcademico != null ? usuario.nivelAcademico.id : '')}"
+         th:data-padres-json="${padresInicialesJson != null ? padresInicialesJson : '[]'}"
+         th:data-docs-json="${documentosInicialesJson != null ? documentosInicialesJson : '[]'}"
+         @est-envio-libre="guardando = false"
          @click.self="$dispatch('close-modal')"
          x-data="crearEstadoFormularioEstudiantes($el)">
 
@@ -68,8 +71,10 @@
                       hx-post="/estudiantes/expedientes"
                       hx-include="#estudiantes-filtros-form, #est-pagina-actual"
                       hx-target="#estudiantes-dir-content" hx-swap="innerHTML"
+                      hx-disabled-elt="button[type=submit]"
+                      @submit="guardando = true"
                       @invalid.capture="enfocarTabInvalido($event)"
-                      hx-on:htmx:after-request="if(event.detail.successful && !event.detail.xhr.getResponseHeader('HX-Retarget')) this.dispatchEvent(new CustomEvent('close-modal',{bubbles:true}))">
+                      hx-on:htmx:after-request="liberarEnvioEstudiantes(event); if(event.detail.successful && !event.detail.xhr.getResponseHeader('HX-Retarget')) this.dispatchEvent(new CustomEvent('close-modal',{bubbles:true}))">
                     <input type="hidden" name="id" th:value="${usuario.id}">
                     <template x-for="p in padresSeleccionados" :key="'hid-' + p.id">
                         <input type="hidden" name="padreIds" :value="p.id">
@@ -172,26 +177,35 @@
                                         <option :value="p" :selected="p === provincia" x-text="p"></option>
                                     </template>
                                 </select>
+                                <p x-show="provincia && (canton || distrito)" x-cloak class="est-min-hint" style="margin:4px 0 0;">
+                                    Si cambias la provincia, se limpiarán el cantón y el distrito que ya no correspondan.
+                                </p>
                             </div>
                             <div class="est-min-field">
                                 <label class="est-min-label">Cantón</label>
                                 <select class="est-min-input" name="canton"
                                         x-model="canton" :disabled="!provincia" @change="onCantonChange()">
-                                    <option value="">Seleccione</option>
+                                    <option value="" x-text="provincia ? 'Seleccione' : 'Elige primero la provincia'"></option>
                                     <template x-for="c in cantonesCR" :key="'ec-' + c">
                                         <option :value="c" :selected="c === canton" x-text="c"></option>
                                     </template>
                                 </select>
+                                <p x-show="!provincia" x-cloak class="est-min-hint" style="margin:4px 0 0;">
+                                    El cantón se habilita cuando eliges la provincia.
+                                </p>
                             </div>
                             <div class="est-min-field est-detail-span-2">
                                 <label class="est-min-label">Distrito</label>
                                 <select class="est-min-input" name="distrito"
                                         x-model="distrito" :disabled="!canton">
-                                    <option value="">Seleccione</option>
+                                    <option value="" x-text="canton ? 'Seleccione' : 'Elige primero el cantón'"></option>
                                     <template x-for="d in distritosCR" :key="'ed-' + d">
                                         <option :value="d" :selected="d === distrito" x-text="d"></option>
                                     </template>
                                 </select>
+                                <p x-show="provincia && !canton" x-cloak class="est-min-hint" style="margin:4px 0 0;">
+                                    El distrito se habilita cuando eliges el cantón.
+                                </p>
                             </div>
                             <div class="est-min-field est-detail-span-2">
                                 <label class="est-min-label">Dirección exacta</label>
@@ -235,7 +249,11 @@
                                     </template>
                                 </select>
                                 <p th:if="${niveles == null or niveles.empty}" class="est-min-hint" style="margin-top:4px;">
-                                    No hay secciones activas configuradas. Créalas en Configuración Académica.
+                                    No hay secciones activas configuradas. Créalas en Configuración académica antes de guardar el expediente.
+                                </p>
+                                <p x-show="gradoIngreso && seccionesFiltradas.length === 0 && nivelesCatalogo.length > 0" x-cloak
+                                   class="est-min-hint" style="margin-top:4px;">
+                                    No hay secciones activas para este nivel. Elige otro nivel o créala en Configuración académica.
                                 </p>
                             </div>
                             <div class="est-min-field">
@@ -330,11 +348,13 @@
 
                     <div class="est-min-footer est-min-footer-inline" th:if="${usuario.id == null}" x-show="tab === 'general' || tab === 'academica' || tab === 'padres' || tab === 'documentos'">
                         <button type="button" class="est-btn-outline" @click="$dispatch('close-modal')">Cancelar</button>
-                        <button type="submit" class="est-btn-solid">Guardar</button>
+                        <button type="submit" class="est-btn-solid" :disabled="guardando"
+                                x-text="guardando ? 'Guardando...' : 'Guardar'">Guardar</button>
                     </div>
                     <div class="est-min-footer est-min-footer-inline" th:if="${usuario.id != null}" x-show="tab === 'general' || tab === 'academica'">
                         <button type="button" class="est-btn-outline" @click="$dispatch('close-modal')">Cancelar</button>
-                        <button type="submit" class="est-btn-solid">Guardar</button>
+                        <button type="submit" class="est-btn-solid" :disabled="guardando"
+                                x-text="guardando ? 'Guardando...' : 'Guardar'">Guardar</button>
                     </div>
                 </form>
 

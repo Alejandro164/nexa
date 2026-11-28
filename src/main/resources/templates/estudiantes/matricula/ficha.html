@@ -85,7 +85,7 @@
                                 th:attr="hx-get='/estudiantes/matricula/' + ${registro.id} + '/padres'"
                                 hx-target="#matricula-padres-panel" hx-swap="innerHTML"
                                 @click="cancelarEdicion(); tab = 'padres'">
-                            Padres / Encargados (<span th:text="${padres != null ? #lists.size(padres) : 0}">0</span>)
+                            Padres / Encargados (<span th:id="'matricula-padres-count-' + ${registro.id}" th:text="${padres != null ? #lists.size(padres) : 0}">0</span>)
                         </button>
                         <button type="button" class="est-min-tab"
                                 th:if="${!puedeEditar}"
@@ -112,6 +112,9 @@
                     <form th:attr="hx-post='/estudiantes/matricula/ficha/' + ${registro.id}"
                           hx-target="#matricula-ficha-container"
                           hx-swap="innerHTML"
+                          hx-disabled-elt="button[type=submit]"
+                          hx-on:htmx:confirm="const btn = event.detail && event.detail.triggeringEvent && event.detail.triggeringEvent.submitter; if (btn && btn.dataset.etiqueta) btn.textContent = 'Guardando...';"
+                          hx-on:htmx:after-request="this.querySelectorAll('button[data-etiqueta]').forEach(btn => { btn.textContent = btn.dataset.etiqueta; });"
                           x-show="tab === 'general' || tab === 'academica'">
                         <input type="hidden" name="campoEditar" :value="campoEditando || ''">
 
@@ -120,6 +123,7 @@
                         </p>
 
                         <p th:if="${errorFicha}" class="est-min-error" th:text="${errorFicha}"></p>
+                        <p x-show="avisoDependencia" x-cloak class="est-min-hint" x-text="avisoDependencia"></p>
 
                         <!-- Tab 1: Personal y ubicación -->
                         <div x-show="tab === 'general'" class="est-detail-grid">
@@ -334,13 +338,18 @@
                                      th:classappend="${registro.provincia == null} ? 'is-muted'"
                                      th:text="${registro.provincia != null ? registro.provincia : '—'}">—</div>
                                 <template x-if="campoEditando === 'provincia'">
-                                    <select id="mat-ficha-input-provincia" name="valorEditar" class="est-min-input"
-                                            x-model="valorEditado" @click.stop @keydown.escape.stop.prevent="cancelarEdicion()">
-                                        <option value="">Sin definir</option>
-                                        <template x-for="p in provinciasCR" :key="'mfp-' + p">
-                                            <option :value="p" :selected="p === valorEditado" x-text="p"></option>
-                                        </template>
-                                    </select>
+                                    <div @click.stop>
+                                        <select id="mat-ficha-input-provincia" name="valorEditar" class="est-min-input"
+                                                x-model="valorEditado" @keydown.escape.stop.prevent="cancelarEdicion()">
+                                            <option value="">Sin definir</option>
+                                            <template x-for="p in provinciasCR" :key="'mfp-' + p">
+                                                <option :value="p" :selected="p === valorEditado" x-text="p"></option>
+                                            </template>
+                                        </select>
+                                        <p x-show="originales.canton || originales.distrito" class="est-min-hint" style="margin:4px 0 0;">
+                                            Al guardar otro valor se limpiarán cantón y distrito.
+                                        </p>
+                                    </div>
                                 </template>
                             </div>
 
@@ -424,13 +433,18 @@
                                      th:classappend="${registro.nivelAcademico == null} ? 'is-muted'"
                                      th:text="${registro.nivelAcademico != null ? registro.nivelAcademico.nombreCompleto : '—'}">—</div>
                                 <template x-if="campoEditando === 'nivelId'">
-                                    <select id="mat-ficha-input-nivelId" name="valorEditar" class="est-min-input"
-                                            x-model="valorEditado" @click.stop @keydown.escape.stop.prevent="cancelarEdicion()">
-                                        <option value="">Sin sección</option>
-                                        <template x-for="n in seccionesSugeridas" :key="'mfn-' + n.id">
-                                            <option :value="n.id" :selected="String(n.id) === String(valorEditado)" x-text="n.label"></option>
-                                        </template>
-                                    </select>
+                                    <div @click.stop>
+                                        <select id="mat-ficha-input-nivelId" name="valorEditar" class="est-min-input"
+                                                x-model="valorEditado" @keydown.escape.stop.prevent="cancelarEdicion()">
+                                            <option value="">Sin sección</option>
+                                            <template x-for="n in seccionesSugeridas" :key="'mfn-' + n.id">
+                                                <option :value="n.id" :selected="String(n.id) === String(valorEditado)" x-text="n.label"></option>
+                                            </template>
+                                        </select>
+                                        <p x-show="originales.gradoIngreso && seccionesSugeridas.length === 0" class="est-min-hint" style="margin:4px 0 0;">
+                                            No hay secciones activas para este nivel. Elige otro nivel o créala en Configuración académica.
+                                        </p>
+                                    </div>
                                 </template>
                             </div>
 
@@ -611,7 +625,7 @@
 
                         <div class="est-min-footer est-min-footer-inline" x-show="campoEditando !== null" x-cloak>
                             <button type="button" class="est-btn-outline" @click="cancelarEdicion()">Cancelar</button>
-                            <button type="submit" class="est-btn-solid">Guardar cambio</button>
+                            <button type="submit" class="est-btn-solid" data-etiqueta="Guardar cambio">Guardar cambio</button>
                         </div>
                     </form>
 
@@ -623,13 +637,19 @@
                                 type="button" class="est-btn-outline"
                                 th:attr="hx-post='/estudiantes/matricula/' + ${registro.id} + '/borrador'"
                                 hx-target="#matricula-ficha-container"
-                                hx-swap="innerHTML">
+                                hx-swap="innerHTML"
+                                hx-disabled-elt="this"
+                                hx-on:htmx:confirm="ocuparBotonEstudiantes(event)"
+                                hx-on:htmx:after-request="liberarBotonEstudiantes(event)">
                             Guardar como borrador
                         </button>
                         <button type="button" class="est-btn-solid"
                                 th:attr="hx-post='/estudiantes/matricula/' + ${registro.id} + '/completar'"
                                 hx-target="#matricula-ficha-container"
                                 hx-swap="innerHTML"
+                                hx-disabled-elt="this"
+                                hx-on:htmx:confirm="ocuparBotonEstudiantes(event)"
+                                hx-on:htmx:after-request="liberarBotonEstudiantes(event)"
                                 th:text="${esPrematricula ? 'Completar prematrícula' : 'Completar matrícula'}">
                             Completar matrícula
                         </button>

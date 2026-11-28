@@ -1,6 +1,8 @@
 package com.chavescr.nexa.controller;
 
 import com.chavescr.nexa.exception.DireccionNoSeleccionadaException;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
 
 import java.nio.charset.StandardCharsets;
 import java.time.Year;
@@ -58,6 +60,7 @@ public class EstudiantesController {
     private static final String ROL_ESTUDIANTE = "ROLE_ESTUDIANTE";
     private static final String ROL_PADRE = "ROLE_PADRE";
     private static final int TAMANO_PAGINA_DEFECTO = 10;
+    private static final ObjectMapper JSON = new ObjectMapper();
 
     @Autowired
     private PersonalService personalService;
@@ -125,11 +128,20 @@ public class EstudiantesController {
             Model model, HttpSession session, HttpServletRequest request, HttpServletResponse response) {
         Long direccionId = requerirDireccion(session);
         try {
+            Long nivelAntes = null;
+            if ("gradoIngreso".equals(campoEditar)) {
+                Usuario antes = personalService.obtenerPorId(direccionId, id);
+                nivelAntes = antes.getNivelAcademico() != null ? antes.getNivelAcademico().getId() : null;
+            }
             Usuario actualizado = personalService.actualizarCampoEstudiante(direccionId, id, campoEditar, valorEditar);
             cargarModeloFicha(model, direccionId, id, request);
             model.addAttribute("tabActiva", resolverTabFicha(campoEditar));
+            String mensaje = nivelAntes != null && actualizado.getNivelAcademico() == null
+                    ? "Nivel actualizado. La sección anterior no correspondía y se quitó: elige la sección del nuevo nivel."
+                    : "Cambio guardado correctamente";
             StringBuilder trigger = new StringBuilder(
-                    "{\"estudianteActualizado\":true,\"notify\":{\"type\":\"success\",\"message\":\"Cambio guardado correctamente\"}");
+                    "{\"estudianteActualizado\":true,\"notify\":{\"type\":\"success\",\"message\":\""
+                            + jsonTexto(mensaje) + "\"}");
             if (actualizado.getAnioMatricula() != null) {
                 trigger.append(",\"estudianteGuardado\":{\"periodo\":").append(actualizado.getAnioMatricula()).append("}");
             }
@@ -273,6 +285,7 @@ public class EstudiantesController {
             model.addAttribute("nivelIdSeleccionado", nivelId);
             model.addAttribute("niveles", niveles);
             model.addAttribute("gradosDisponibles", extraerGradosDisponibles(niveles, intento.getGradoIngreso()));
+            cargarSeleccionIntento(model, direccionId, padreIds, documentoIds);
             return "estudiantes/expedientes/formulario :: form-content";
         }
     }
@@ -345,6 +358,7 @@ public class EstudiantesController {
         model.addAttribute("padresVinculados", personalService.listarPadresDe(direccionId, id));
         model.addAttribute("padresBaseUrl", "/estudiantes/expedientes/" + id + "/padres");
         model.addAttribute("padresPanelId", "#estudiante-padres-panel");
+        model.addAttribute("padresCountOobId", "estudiante-padres-count-" + id);
         return "estudiantes/expedientes/padres-tab :: content";
     }
 
@@ -440,9 +454,17 @@ public class EstudiantesController {
     }
 
     @PostMapping("/expedientes/{id}/padres/vincular")
-    public String vincularPadre(@PathVariable Long id, @RequestParam Long padreId, Model model, HttpSession session) {
+    public String vincularPadre(@PathVariable Long id, @RequestParam Long padreId, Model model, HttpSession session,
+            HttpServletResponse response) {
         Long direccionId = requerirDireccion(session);
-        personalService.vincularPadre(direccionId, id, padreId);
+        try {
+            personalService.vincularPadre(direccionId, id, padreId);
+            notificar(response, "success", "Encargado vinculado correctamente");
+        } catch (Exception e) {
+            responderErrorEnModal(response, "#est-padre-vincular-error", e.getMessage());
+            model.addAttribute("errorPadre", e.getMessage());
+            return "estudiantes/expedientes/padres-tab :: error-linea";
+        }
         return padresTab(id, model, session);
     }
 
@@ -455,7 +477,7 @@ public class EstudiantesController {
             @RequestParam String password,
             @RequestParam(required = false) List<String> telefonos,
             @RequestParam(required = false) List<String> etiquetasTelefono,
-            Model model, HttpSession session) {
+            Model model, HttpSession session, HttpServletResponse response) {
         Long direccionId = requerirDireccion(session);
         try {
             Long rolPadreId = personalService.obtenerRolPorNombre(ROL_PADRE).getId();
@@ -465,13 +487,12 @@ public class EstudiantesController {
                 personalService.guardarTelefonosPadre(direccionId, nuevoPadre.getId(), telefonos, etiquetasTelefono);
             }
             personalService.vincularPadre(direccionId, id, nuevoPadre.getId());
+            notificar(response, "success", "Encargado creado y vinculado correctamente");
             return padresTab(id, model, session);
         } catch (Exception e) {
+            responderErrorEnModal(response, "#est-padre-crear-error", e.getMessage());
             model.addAttribute("errorPadre", e.getMessage());
-            model.addAttribute("padresVinculados", personalService.listarPadresDe(direccionId, id));
-            model.addAttribute("padresBaseUrl", "/estudiantes/expedientes/" + id + "/padres");
-            model.addAttribute("padresPanelId", "#estudiante-padres-panel");
-            return "estudiantes/expedientes/padres-tab :: content";
+            return "estudiantes/expedientes/padres-tab :: error-linea";
         }
     }
 
@@ -486,15 +507,24 @@ public class EstudiantesController {
             response.setHeader("HX-Trigger",
                     "{\"notify\":{\"type\":\"success\",\"message\":\"Teléfonos actualizados correctamente\"}}");
         } catch (Exception e) {
+            responderErrorEnModal(response, "#est-padre-tel-error", e.getMessage());
             model.addAttribute("errorPadre", e.getMessage());
+            return "estudiantes/expedientes/padres-tab :: error-linea";
         }
         return padresTab(id, model, session);
     }
 
     @DeleteMapping("/expedientes/{id}/padres/{padreId}")
-    public String desvincularPadre(@PathVariable Long id, @PathVariable Long padreId, Model model, HttpSession session) {
+    public String desvincularPadre(@PathVariable Long id, @PathVariable Long padreId, Model model, HttpSession session,
+            HttpServletResponse response) {
         Long direccionId = requerirDireccion(session);
-        personalService.desvincularPadre(direccionId, id, padreId);
+        try {
+            personalService.desvincularPadre(direccionId, id, padreId);
+            notificar(response, "success", "Encargado desvinculado");
+        } catch (Exception e) {
+            model.addAttribute("errorPadre", e.getMessage());
+            notificar(response, "error", e.getMessage());
+        }
         return padresTab(id, model, session);
     }
 
@@ -560,18 +590,17 @@ public class EstudiantesController {
             resultado.put("encontrado", false);
             return resultado;
         }
-        boolean modoPrematricula = "PREMATRICULA".equalsIgnoreCase(tipoRegistro);
-
-        if (!modoPrematricula) {
-            Optional<MatriculaEstudiante> opt = matriculaEstudianteService.buscarPrematriculaPorCedula(direccionId, cedula);
-            if (opt.isPresent()) {
+        boolean preferirBorrador = !"PREMATRICULA".equalsIgnoreCase(tipoRegistro);
+        Optional<MatriculaEstudiante> opt = matriculaEstudianteService.buscarAbiertoPorCedula(
+                direccionId, cedula, preferirBorrador);
+        if (opt.isPresent()) {
                 MatriculaEstudiante m = opt.get();
                 String[] partes = partesNombreMatricula(m);
                 Integer gradoEfectivo = m.getGradoIngreso() != null
                         ? m.getGradoIngreso()
                         : (m.getNivelAcademico() != null ? m.getNivelAcademico().getGrado() : null);
                 resultado.put("encontrado", true);
-                resultado.put("origen", "PREMATRICULA");
+                resultado.put("origen", m.getEstado() == EstadoMatricula.BORRADOR ? "BORRADOR" : "PREMATRICULA");
                 resultado.put("id", m.getId());
                 resultado.put("estudianteId", m.getEstudiante() != null ? m.getEstudiante().getId() : "");
                 resultado.put("primerNombre", partes[0] != null ? partes[0] : "");
@@ -609,7 +638,6 @@ public class EstudiantesController {
                 resultado.put("documentos", documentoEstudianteService.listarDeMatricula(direccionId, m.getId())
                         .stream().map(EstudiantesController::mapearDocumentoJson).toList());
                 return resultado;
-            }
         }
 
         Optional<Usuario> estudianteOpt = matriculaEstudianteService.buscarEstudianteParaRenovacion(direccionId, cedula);
@@ -721,16 +749,20 @@ public class EstudiantesController {
             @RequestParam(required = false) Integer tamano,
             Model model, HttpSession session, HttpServletResponse response) {
         Long direccionId = requerirDireccion(session);
+        List<Long> padres = padreIds == null ? List.of() : padreIds;
+        String accionNorm = accion == null ? "" : accion.trim().toLowerCase();
         try {
-            if ("prematricula".equalsIgnoreCase(accion) || "PREMATRICULA".equalsIgnoreCase(tipoRegistro) && !"completar".equalsIgnoreCase(accion) && !"borrador".equalsIgnoreCase(accion)) {
-                MatriculaEstudiante pre = matriculaEstudianteService.crearPrematricula(
-                        direccionId, estudianteId, primerNombre, segundoNombre, primerApellido, segundoApellido,
-                        cedula, email, usuario, password, nivelId, anioMatricula, activo, padreIds, datos);
+            if ("prematricula".equals(accionNorm)) {
+                MatriculaEstudiante pre = matriculaEstudianteService.guardarPrematricula(
+                        direccionId, prematriculaId, estudianteId, primerNombre, segundoNombre, primerApellido, segundoApellido,
+                        cedula, email, usuario, password, nivelId, anioMatricula, activo, padres, datos);
                 documentoEstudianteService.vincularAMatricula(direccionId, pre.getId(), documentoIds);
                 cargarListaMatricula(model, direccionId, tipo, q, campo, periodo, pagina, tamano);
-                String msg = pre.esRenovacion()
-                        ? "Prematrícula de renovación guardada correctamente"
-                        : "Prematrícula guardada correctamente";
+                String msg = prematriculaId != null
+                        ? "Prematrícula actualizada correctamente"
+                        : (pre.esRenovacion()
+                                ? "Prematrícula de renovación guardada correctamente"
+                                : "Prematrícula guardada correctamente");
                 response.setHeader("HX-Trigger",
                         "{\"matriculaGuardada\":{\"periodo\":" + pre.getAnioMatricula()
                                 + "},\"notify\":{\"type\":\"success\",\"message\":\"" + msg + "\"}}");
@@ -741,7 +773,7 @@ public class EstudiantesController {
                 }
                 Usuario estudiante = matriculaEstudianteService.completarDesdeFormulario(
                         direccionId, prematriculaId, estudianteId, primerNombre, segundoNombre, primerApellido, segundoApellido,
-                        cedula, email, usuario, password, nivelId, anioMatricula, activo, padreIds, datos);
+                        cedula, email, usuario, password, nivelId, anioMatricula, activo, padres, datos);
                 documentoEstudianteService.vincularAEstudiante(direccionId, estudiante.getId(), documentoIds);
                 cargarListaMatricula(model, direccionId, tipo, q, campo, periodo, pagina, tamano);
                 String msg = esRenovacion
@@ -756,7 +788,7 @@ public class EstudiantesController {
             } else {
                 MatriculaEstudiante borrador = matriculaEstudianteService.guardarBorrador(
                         direccionId, prematriculaId, estudianteId, primerNombre, segundoNombre, primerApellido, segundoApellido,
-                        cedula, email, usuario, password, nivelId, anioMatricula, activo, padreIds, datos);
+                        cedula, email, usuario, password, nivelId, anioMatricula, activo, padres, datos);
                 documentoEstudianteService.vincularAMatricula(direccionId, borrador.getId(), documentoIds);
                 cargarListaMatricula(model, direccionId, tipo, q, campo, periodo, pagina, tamano);
                 response.setHeader("HX-Trigger",
@@ -783,6 +815,20 @@ public class EstudiantesController {
             model.addAttribute("anioActual", Year.now().getValue());
             model.addAttribute("niveles", niveles);
             model.addAttribute("gradosDisponibles", extraerGradosDisponibles(niveles, intento.getGradoIngreso()));
+            cargarSeleccionIntento(model, direccionId, padreIds, documentoIds);
+            if (prematriculaId != null) {
+                try {
+                    MatriculaEstudiante existente = matriculaEstudianteService.obtenerAbierto(direccionId, prematriculaId);
+                    model.addAttribute("tienePassword", existente.tienePassword() || existente.getEstudiante() != null);
+                    model.addAttribute("origenConsulta",
+                            existente.getEstado() == EstadoMatricula.BORRADOR ? "BORRADOR" : "PREMATRICULA");
+                } catch (Exception ignorado) {
+                    model.addAttribute("origenConsulta", estudianteId != null ? "EXPEDIENTE" : "");
+                }
+            } else if (estudianteId != null) {
+                model.addAttribute("tienePassword", true);
+                model.addAttribute("origenConsulta", "EXPEDIENTE");
+            }
             return "estudiantes/matricula/formulario :: form-content";
         }
     }
@@ -802,14 +848,21 @@ public class EstudiantesController {
             Model model, HttpSession session, HttpServletRequest request, HttpServletResponse response) {
         Long direccionId = requerirDireccion(session);
         try {
+            boolean teniaSeccion = false;
+            if ("gradoIngreso".equals(campoEditar)) {
+                teniaSeccion = matriculaEstudianteService.obtenerAbierto(direccionId, id).getNivelAcademico() != null;
+            }
             MatriculaEstudiante actualizado = matriculaEstudianteService.actualizarCampo(
                     direccionId, id, campoEditar, valorEditar);
             cargarModeloFichaMatricula(model, direccionId, id, request);
             model.addAttribute("tabActiva", resolverTabFicha(campoEditar));
+            String mensaje = teniaSeccion && actualizado.getNivelAcademico() == null
+                    ? "Cambio guardado. La sección se quitó porque no corresponde al nuevo nivel."
+                    : "Cambio guardado";
             response.setHeader("HX-Trigger",
                     "{\"matriculaActualizada\":true,\"matriculaGuardada\":{\"periodo\":"
                             + actualizado.getAnioMatricula()
-                            + "},\"notify\":{\"type\":\"success\",\"message\":\"Cambio guardado\"}}");
+                            + "},\"notify\":{\"type\":\"success\",\"message\":\"" + jsonTexto(mensaje) + "\"}}");
             return "estudiantes/matricula/ficha :: modal";
         } catch (Exception e) {
             cargarModeloFichaMatricula(model, direccionId, id, request);
@@ -948,14 +1001,22 @@ public class EstudiantesController {
         model.addAttribute("padresVinculados", matriculaEstudianteService.listarPadresDe(direccionId, id));
         model.addAttribute("padresBaseUrl", "/estudiantes/matricula/" + id + "/padres");
         model.addAttribute("padresPanelId", "#matricula-padres-panel");
+        model.addAttribute("padresCountOobId", "matricula-padres-count-" + id);
         return "estudiantes/expedientes/padres-tab :: content";
     }
 
     @PostMapping("/matricula/{id}/padres/vincular")
     public String matriculaVincularPadre(@PathVariable Long id, @RequestParam Long padreId,
-            Model model, HttpSession session) {
+            Model model, HttpSession session, HttpServletResponse response) {
         Long direccionId = requerirDireccion(session);
-        matriculaEstudianteService.vincularPadre(direccionId, id, padreId);
+        try {
+            matriculaEstudianteService.vincularPadre(direccionId, id, padreId);
+            notificar(response, "success", "Encargado vinculado correctamente");
+        } catch (Exception e) {
+            responderErrorEnModal(response, "#est-padre-vincular-error", e.getMessage());
+            model.addAttribute("errorPadre", e.getMessage());
+            return "estudiantes/expedientes/padres-tab :: error-linea";
+        }
         return matriculaPadresTab(id, model, session);
     }
 
@@ -965,7 +1026,7 @@ public class EstudiantesController {
             @RequestParam(required = false) String cedula, @RequestParam String password,
             @RequestParam(required = false) List<String> telefonos,
             @RequestParam(required = false) List<String> etiquetasTelefono,
-            Model model, HttpSession session) {
+            Model model, HttpSession session, HttpServletResponse response) {
         Long direccionId = requerirDireccion(session);
         try {
             Long rolPadreId = personalService.obtenerRolPorNombre(ROL_PADRE).getId();
@@ -975,10 +1036,12 @@ public class EstudiantesController {
                 personalService.guardarTelefonosPadre(direccionId, nuevoPadre.getId(), telefonos, etiquetasTelefono);
             }
             matriculaEstudianteService.vincularPadre(direccionId, id, nuevoPadre.getId());
+            notificar(response, "success", "Encargado creado y vinculado correctamente");
             return matriculaPadresTab(id, model, session);
         } catch (Exception e) {
+            responderErrorEnModal(response, "#est-padre-crear-error", e.getMessage());
             model.addAttribute("errorPadre", e.getMessage());
-            return matriculaPadresTab(id, model, session);
+            return "estudiantes/expedientes/padres-tab :: error-linea";
         }
     }
 
@@ -993,16 +1056,24 @@ public class EstudiantesController {
             response.setHeader("HX-Trigger",
                     "{\"notify\":{\"type\":\"success\",\"message\":\"Teléfonos actualizados correctamente\"}}");
         } catch (Exception e) {
+            responderErrorEnModal(response, "#est-padre-tel-error", e.getMessage());
             model.addAttribute("errorPadre", e.getMessage());
+            return "estudiantes/expedientes/padres-tab :: error-linea";
         }
         return matriculaPadresTab(id, model, session);
     }
 
     @DeleteMapping("/matricula/{id}/padres/{padreId}")
     public String matriculaDesvincularPadre(@PathVariable Long id, @PathVariable Long padreId,
-            Model model, HttpSession session) {
+            Model model, HttpSession session, HttpServletResponse response) {
         Long direccionId = requerirDireccion(session);
-        matriculaEstudianteService.desvincularPadre(direccionId, id, padreId);
+        try {
+            matriculaEstudianteService.desvincularPadre(direccionId, id, padreId);
+            notificar(response, "success", "Encargado desvinculado");
+        } catch (Exception e) {
+            model.addAttribute("errorPadre", e.getMessage());
+            notificar(response, "error", e.getMessage());
+        }
         return matriculaPadresTab(id, model, session);
     }
 
@@ -1104,7 +1175,7 @@ public class EstudiantesController {
             response.setHeader("HX-Trigger",
                     "{\"notify\":{\"type\":\"success\",\"message\":\"Documento subido correctamente\"}}");
         } catch (Exception e) {
-            model.addAttribute("errorDocumento", e.getMessage());
+            return errorDocumentoEnModal(response, model, "#est-doc-subir-error", e.getMessage());
         }
         return matriculaDocumentosTab(id, model, session);
     }
@@ -1122,7 +1193,7 @@ public class EstudiantesController {
             response.setHeader("HX-Trigger",
                     "{\"notify\":{\"type\":\"success\",\"message\":\"Documento actualizado correctamente\"}}");
         } catch (Exception e) {
-            model.addAttribute("errorDocumento", e.getMessage());
+            return errorDocumentoEnModal(response, model, "#est-doc-editar-error", e.getMessage());
         }
         return matriculaDocumentosTab(id, model, session);
     }
@@ -1139,6 +1210,7 @@ public class EstudiantesController {
                     "{\"notify\":{\"type\":\"success\",\"message\":\"Documento eliminado\"}}");
         } catch (Exception e) {
             model.addAttribute("errorDocumento", e.getMessage());
+            notificar(response, "error", e.getMessage());
         }
         return matriculaDocumentosTab(id, model, session);
     }
@@ -1166,7 +1238,7 @@ public class EstudiantesController {
             response.setHeader("HX-Trigger",
                     "{\"notify\":{\"type\":\"success\",\"message\":\"Documento subido correctamente\"}}");
         } catch (Exception e) {
-            model.addAttribute("errorDocumento", e.getMessage());
+            return errorDocumentoEnModal(response, model, "#est-doc-subir-error", e.getMessage());
         }
         return expedientesDocumentosTab(id, model, session);
     }
@@ -1184,7 +1256,7 @@ public class EstudiantesController {
             response.setHeader("HX-Trigger",
                     "{\"notify\":{\"type\":\"success\",\"message\":\"Documento actualizado correctamente\"}}");
         } catch (Exception e) {
-            model.addAttribute("errorDocumento", e.getMessage());
+            return errorDocumentoEnModal(response, model, "#est-doc-editar-error", e.getMessage());
         }
         return expedientesDocumentosTab(id, model, session);
     }
@@ -1201,6 +1273,7 @@ public class EstudiantesController {
                     "{\"notify\":{\"type\":\"success\",\"message\":\"Documento eliminado\"}}");
         } catch (Exception e) {
             model.addAttribute("errorDocumento", e.getMessage());
+            notificar(response, "error", e.getMessage());
         }
         return expedientesDocumentosTab(id, model, session);
     }
@@ -1454,5 +1527,49 @@ public class EstudiantesController {
             throw new DireccionNoSeleccionadaException();
         }
         return id;
+    }
+
+    private void cargarSeleccionIntento(Model model, Long direccionId, List<Long> padreIds, List<Long> documentoIds) {
+        List<Usuario> padres = new ArrayList<>();
+        if (padreIds != null) {
+            for (Long padreId : padreIds) {
+                personalService.obtenerEncargadoDeInstitucion(direccionId, padreId).ifPresent(padres::add);
+            }
+        }
+        model.addAttribute("padresInicialesJson", aJson(mapearPadresJson(padres)));
+        model.addAttribute("documentosInicialesJson", aJson(documentoEstudianteService.listarPorIds(direccionId, documentoIds)
+                .stream().map(EstudiantesController::mapearDocumentoJson).toList()));
+    }
+
+    private static String aJson(Object valor) {
+        try {
+            return JSON.writeValueAsString(valor == null ? List.of() : valor);
+        } catch (JsonProcessingException e) {
+            return "[]";
+        }
+    }
+
+    private static String jsonTexto(String valor) {
+        String texto = valor == null || valor.isBlank() ? "No se pudo completar la acción." : valor;
+        return texto.replace("\\", "\\\\").replace("\"", "\\\"").replace("\r", " ").replace("\n", " ");
+    }
+
+    private static void notificar(HttpServletResponse response, String tipo, String mensaje) {
+        response.setHeader("HX-Trigger",
+                "{\"notify\":{\"type\":\"" + ("error".equals(tipo) ? "error" : "success")
+                        + "\",\"message\":\"" + jsonTexto(mensaje) + "\"}}");
+    }
+
+    private static void responderErrorEnModal(HttpServletResponse response, String targetId, String mensaje) {
+        response.setHeader("HX-Retarget", targetId);
+        response.setHeader("HX-Reswap", "innerHTML");
+        response.setHeader("HX-Trigger",
+                "{\"notify\":{\"type\":\"error\",\"message\":\"" + jsonTexto(mensaje) + "\"}}");
+    }
+
+    private static String errorDocumentoEnModal(HttpServletResponse response, Model model, String targetId, String mensaje) {
+        responderErrorEnModal(response, targetId, mensaje);
+        model.addAttribute("errorDocumento", mensaje);
+        return "estudiantes/components/documentos-tab :: error-linea";
     }
 }
