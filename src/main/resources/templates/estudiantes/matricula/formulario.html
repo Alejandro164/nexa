@@ -171,7 +171,9 @@
                                        x-model="segundoApellido" placeholder="Opcional">
                             </div>
                             <div class="est-min-field">
-                                <label class="est-min-label">Cédula</label>
+                                <label class="est-min-label">
+                                    Cédula <span x-show="tipoRegistro === 'MATRICULA'" style="color:#94a3b8;font-weight:400;">(requerida en borrador)</span>
+                                </label>
                                 <input class="est-min-input" type="text" name="cedula" maxlength="30"
                                        x-model="cedula" placeholder="1-2345-6789">
                             </div>

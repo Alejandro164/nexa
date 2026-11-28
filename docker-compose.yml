@@ -58,10 +58,15 @@ services:
       SPRING_DATASOURCE_USERNAME: postgres
       SPRING_DATASOURCE_PASSWORD: 1234
       SPRING_DEVTOOLS_RESTART_ENABLED: true
-      # Correo de pruebas: Mailpit captura lo que se "envía" en dev, no sale a internet.
-      # Ver los correos en http://localhost:8025
-      MAIL_HOST: mailpit
-      MAIL_PORT: 1025
+      # Correo de pruebas: Mailtrap.io Sandbox SMTP
+      MAIL_HOST: sandbox.smtp.mailtrap.io
+      MAIL_PORT: 2525
+      MAIL_USERNAME: c1a432750a3592
+      MAIL_PASSWORD: e8a2b458896989
+      MAIL_SMTP_AUTH: "true"
+      MAIL_SMTP_STARTTLS: "true"
+      MAIL_FROM_ADDRESS: noreply@nexa.local
+      MAIL_FROM_NAME: Nexa
     ports:
       - "8082:8080" # App (host:container)
       - "5005:5005" # Debug remoto (IntelliJ / VS Code)

@@ -48,6 +48,7 @@ import com.chavescr.nexa.repository.UsuarioRepository;
 import com.chavescr.nexa.service.DocumentoEstudianteService;
 import com.chavescr.nexa.service.HaciendaService;
 import com.chavescr.nexa.service.MatriculaEstudianteService;
+import com.chavescr.nexa.service.NotificacionMatriculaService;
 import com.chavescr.nexa.service.PersonalService;
 
 @Controller
@@ -75,6 +76,9 @@ public class EstudiantesController {
 
     @Autowired
     private DocumentoEstudianteService documentoEstudianteService;
+
+    @Autowired
+    private NotificacionMatriculaService notificacionMatriculaService;
 
     // ─── EXPEDIENTES ─────────────────────────────────────────────
 
@@ -757,6 +761,7 @@ public class EstudiantesController {
                 cargarListaMatricula(model, direccionId, tipo, q, campo, periodo, pagina, tamano);
                 response.setHeader("HX-Trigger",
                         "{\"matriculaGuardada\":{\"periodo\":" + borrador.getAnioMatricula()
+                                + "},\"abrirModalFaltantesBorrador\":{\"id\":" + borrador.getId()
                                 + "},\"notify\":{\"type\":\"success\",\"message\":\"Matrícula guardada en borrador\"}}");
             }
             return "estudiantes/matricula/lista :: content";
@@ -855,13 +860,50 @@ public class EstudiantesController {
             matriculaEstudianteService.pasarABorrador(direccionId, id);
             cargarModeloFichaMatricula(model, direccionId, id, request);
             response.setHeader("HX-Trigger",
-                    "{\"matriculaActualizada\":true,\"notify\":{\"type\":\"success\",\"message\":\"Movido a matrícula en borrador\"}}");
+                    "{\"matriculaActualizada\":true,\"abrirModalFaltantesBorrador\":{\"id\":" + id
+                            + "},\"notify\":{\"type\":\"success\",\"message\":\"Movido a matrícula en borrador\"}}");
             return "estudiantes/matricula/ficha :: modal";
         } catch (Exception e) {
             cargarModeloFichaMatricula(model, direccionId, id, request);
             model.addAttribute("errorFicha", e.getMessage());
             return "estudiantes/matricula/ficha :: modal";
         }
+    }
+
+    @GetMapping("/matricula/{id}/modal-faltantes")
+    public String matriculaModalFaltantes(@PathVariable Long id, Model model, HttpSession session) {
+        Long direccionId = requerirDireccion(session);
+        NotificacionMatriculaService.ResumenFaltantes resumen = notificacionMatriculaService
+                .obtenerResumenFaltantes(direccionId, id);
+        model.addAttribute("registro", resumen.matricula());
+        model.addAttribute("faltantes", resumen.faltantes());
+        model.addAttribute("correosEncargados", resumen.correosEncargados());
+        model.addAttribute("telefonosEncargados", resumen.telefonosEncargados());
+        return "estudiantes/matricula/notificar-faltantes :: modal";
+    }
+
+    @PostMapping("/matricula/{id}/notificar-faltantes")
+    @ResponseBody
+    public Map<String, Object> matriculaNotificarFaltantes(
+            @PathVariable Long id,
+            @RequestParam String canal,
+            @RequestParam(required = false) List<String> correos,
+            @RequestParam(required = false) String correoManual,
+            @RequestParam(required = false) List<String> telefonos,
+            @RequestParam(required = false) String telefonoManual,
+            HttpSession session) {
+        Map<String, Object> res = new HashMap<>();
+        Long direccionId = requerirDireccion(session);
+        try {
+            String msg = notificacionMatriculaService.notificarFaltantes(
+                    direccionId, id, canal, correos, correoManual, telefonos, telefonoManual);
+            res.put("ok", true);
+            res.put("message", msg);
+        } catch (Exception e) {
+            res.put("ok", false);
+            res.put("error", e.getMessage());
+        }
+        return res;
     }
 
     @PutMapping("/matricula/{id}/activo")

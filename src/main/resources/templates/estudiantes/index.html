@@ -1867,6 +1867,84 @@
                     }
                 };
             }
+
+            function crearEstadoNotificarFaltantes(el) {
+                const ds = el ? el.dataset : {};
+                const correos = el
+                    ? Array.from(el.querySelectorAll('.est-faltante-correo-item')).map(n => n.dataset.email).filter(Boolean)
+                    : [];
+                const telefonos = el
+                    ? Array.from(el.querySelectorAll('.est-faltante-tel-item')).map(n => n.dataset.numero).filter(Boolean)
+                    : [];
+                return {
+                    matriculaId: ds.matriculaId || '',
+                    canal: 'EMAIL',
+                    correosSeleccionados: correos,
+                    correoManual: '',
+                    telefonosSeleccionados: telefonos,
+                    telefonoManual: '',
+                    enviando: false,
+                    error: '',
+                    cambiarCanal(nuevo) {
+                        this.canal = nuevo;
+                        this.error = '';
+                    },
+                    cerrar() {
+                        window.dispatchEvent(new CustomEvent('close-matricula-faltantes'));
+                    },
+                    enviar() {
+                        this.error = '';
+                        const body = new URLSearchParams();
+                        body.append('canal', this.canal);
+                        if (this.canal === 'EMAIL') {
+                            (this.correosSeleccionados || []).forEach(c => body.append('correos', c));
+                            const manual = (this.correoManual || '').trim();
+                            if (manual) body.append('correoManual', manual);
+                            if ((this.correosSeleccionados || []).length === 0 && !manual) {
+                                this.error = 'Debes seleccionar o indicar al menos un correo electrónico.';
+                                return;
+                            }
+                        } else {
+                            (this.telefonosSeleccionados || []).forEach(t => body.append('telefonos', t));
+                            const manual = (this.telefonoManual || '').trim();
+                            if (manual) body.append('telefonoManual', manual);
+                            if ((this.telefonosSeleccionados || []).length === 0 && !manual) {
+                                this.error = 'Debes seleccionar o indicar al menos un número de teléfono.';
+                                return;
+                            }
+                        }
+                        this.enviando = true;
+                        const headers = { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' };
+                        const tokenMeta = document.querySelector('meta[name="_csrf"]');
+                        const headerMeta = document.querySelector('meta[name="_csrf_header"]');
+                        if (tokenMeta && headerMeta) {
+                            headers[headerMeta.getAttribute('content')] = tokenMeta.getAttribute('content');
+                        }
+                        fetch('/estudiantes/matricula/' + encodeURIComponent(this.matriculaId) + '/notificar-faltantes', {
+                            method: 'POST',
+                            headers,
+                            body
+                        })
+                            .then(r => r.json())
+                            .then(data => {
+                                if (!data.ok) {
+                                    this.error = data.error || 'No se pudo enviar la notificación.';
+                                    return;
+                                }
+                                this.cerrar();
+                                window.dispatchEvent(new CustomEvent('notify', {
+                                    detail: { type: 'success', message: data.message || 'Notificación enviada correctamente' }
+                                }));
+                            })
+                            .catch(() => {
+                                this.error = 'Error al enviar la notificación. Intenta de nuevo.';
+                            })
+                            .finally(() => {
+                                this.enviando = false;
+                            });
+                    }
+                };
+            }
         </script>
     </main>
     </th:block>

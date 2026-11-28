@@ -1,0 +1,151 @@
+<div th:fragment="modal" xmlns:th="http://www.thymeleaf.org">
+    <div class="modal-backdrop est-submodal-open"
+         style="z-index: 10070;"
+         th:data-matricula-id="${registro.id}"
+         th:data-tiene-correos="${correosEncargados != null and !correosEncargados.empty}"
+         th:data-tiene-telefonos="${telefonosEncargados != null and !telefonosEncargados.empty}"
+         x-data="crearEstadoNotificarFaltantes($el)"
+         @click.self="cerrar()"
+         @keydown.escape.window="cerrar()">
+
+        <span class="est-faltante-correo-item" th:each="c : ${correosEncargados}"
+              th:data-email="${c.email}" hidden></span>
+        <span class="est-faltante-tel-item" th:each="t : ${telefonosEncargados}"
+              th:data-numero="${t.numero}" hidden></span>
+
+        <div class="modal-dialog est-min-dialog" style="max-width:540px;">
+            <div class="est-min-header">
+                <div>
+                    <h3 class="est-min-title">Borrador guardado</h3>
+                    <p class="est-min-subtitle"
+                       th:text="${registro.nombre + (registro.cedula != null ? ' · ' + registro.cedula : '') + ' · ' + registro.anioMatricula}">
+                        Estudiante · Cédula · 2026
+                    </p>
+                </div>
+                <button type="button" class="est-min-close" @click="cerrar()" aria-label="Cerrar">&times;</button>
+            </div>
+
+            <div class="est-min-body">
+                <th:block th:if="${faltantes == null or faltantes.empty}">
+                    <p class="est-min-text">
+                        Este borrador ya cuenta con todos los datos requeridos. No es necesario enviar ningún recordatorio.
+                    </p>
+                    <div class="est-min-footer est-min-footer-inline">
+                        <button type="button" class="est-btn-solid" @click="cerrar()">Entendido</button>
+                    </div>
+                </th:block>
+
+                <th:block th:if="${faltantes != null and !faltantes.empty}">
+                    <p class="est-min-text" style="margin-bottom:0.85rem;">
+                        ¿Deseas enviar los datos faltantes al encargado por correo o por WhatsApp?
+                    </p>
+
+                    <div style="border:1px solid #e2e8f0;border-radius:8px;padding:0.75rem 0.9rem;margin-bottom:1rem;">
+                        <div class="est-detail-label" style="margin-bottom:6px;">
+                            Datos pendientes (<span th:text="${#lists.size(faltantes)}">0</span>)
+                        </div>
+                        <ul style="margin:0;padding-left:1.1rem;max-height:145px;overflow-y:auto;font-size:0.83rem;line-height:1.55;color:#334155;">
+                            <li th:each="f : ${faltantes}" th:text="${f}">Campo faltante</li>
+                        </ul>
+                    </div>
+
+                    <div class="est-mode-row" style="margin-bottom:0.9rem;padding-bottom:0.8rem;">
+                        <span class="est-min-label" style="margin:0;">Medio de envío</span>
+                        <div class="est-mode-switch" role="radiogroup" aria-label="Seleccionar canal de envío">
+                            <button type="button" class="est-mode-btn"
+                                    :class="{ 'is-active': canal === 'EMAIL' }"
+                                    :aria-checked="canal === 'EMAIL'"
+                                    role="radio"
+                                    @click="cambiarCanal('EMAIL')">
+                                Correo
+                            </button>
+                            <button type="button" class="est-mode-btn"
+                                    :class="{ 'is-active': canal === 'WHATSAPP' }"
+                                    :aria-checked="canal === 'WHATSAPP'"
+                                    role="radio"
+                                    @click="cambiarCanal('WHATSAPP')">
+                                WhatsApp
+                            </button>
+                        </div>
+                    </div>
+
+                    <p x-show="error" x-cloak class="est-min-error" x-text="error"></p>
+
+                    <!-- Destinatarios Correo -->
+                    <div x-show="canal === 'EMAIL'">
+                        <div th:if="${correosEncargados != null and !correosEncargados.empty}" style="margin-bottom:0.75rem;">
+                            <span class="est-min-label" style="display:block;margin-bottom:6px;">Correos de encargados registrados</span>
+                            <div style="display:flex;flex-direction:column;gap:0.4rem;">
+                                <label class="est-min-check" th:each="c : ${correosEncargados}">
+                                    <input type="checkbox" th:value="${c.email}" x-model="correosSeleccionados">
+                                    <span>
+                                        <strong th:text="${c.nombre}" style="font-weight:500;color:#0f172a;">Encargado</strong>
+                                        <span style="color:#64748b;" th:text="' (' + ${c.email} + ')'"> (correo)</span>
+                                    </span>
+                                </label>
+                            </div>
+                        </div>
+
+                        <div class="est-min-field">
+                            <label class="est-min-label"
+                                   th:text="${correosEncargados != null and !correosEncargados.empty ? 'Agregar otro correo (opcional)' : 'Correo electrónico del encargado *'}">
+                                Correo electrónico
+                            </label>
+                            <p th:if="${correosEncargados == null or correosEncargados.empty}"
+                               class="est-min-hint" style="margin:0 0 4px;">
+                                Todavía no hay un correo de encargado registrado. Indica uno para enviar los datos faltantes.
+                            </p>
+                            <input class="est-min-input" type="email" maxlength="150"
+                                   x-model="correoManual"
+                                   @input="error = ''"
+                                   placeholder="encargado@ejemplo.com">
+                        </div>
+                    </div>
+
+                    <!-- Destinatarios WhatsApp -->
+                    <div x-show="canal === 'WHATSAPP'" x-cloak>
+                        <div th:if="${telefonosEncargados != null and !telefonosEncargados.empty}" style="margin-bottom:0.75rem;">
+                            <span class="est-min-label" style="display:block;margin-bottom:6px;">Teléfonos de encargados registrados</span>
+                            <div style="display:flex;flex-direction:column;gap:0.4rem;">
+                                <label class="est-min-check" th:each="t : ${telefonosEncargados}">
+                                    <input type="checkbox" th:value="${t.numero}" x-model="telefonosSeleccionados">
+                                    <span>
+                                        <strong th:text="${t.nombre}" style="font-weight:500;color:#0f172a;">Encargado</strong>
+                                        <span style="color:#64748b;" th:text="' · ' + ${t.etiqueta} + ': ' + ${t.numero}"> · Celular: 8800-0000</span>
+                                    </span>
+                                </label>
+                            </div>
+                        </div>
+
+                        <div class="est-min-field">
+                            <label class="est-min-label"
+                                   th:text="${telefonosEncargados != null and !telefonosEncargados.empty ? 'Agregar otro número (opcional)' : 'Número de teléfono del encargado *'}">
+                                Número de teléfono
+                            </label>
+                            <p th:if="${telefonosEncargados == null or telefonosEncargados.empty}"
+                               class="est-min-hint" style="margin:0 0 4px;">
+                                Todavía no hay un teléfono de encargado registrado. Indica un número para enviar el mensaje.
+                            </p>
+                            <input class="est-min-input" type="text" maxlength="30"
+                                   x-model="telefonoManual"
+                                   @input="error = ''"
+                                   placeholder="Ej. 8841-2390">
+                        </div>
+                    </div>
+
+                    <div class="est-min-footer est-min-footer-inline">
+                        <button type="button" class="est-btn-outline" style="margin-right:auto;"
+                                :disabled="enviando"
+                                @click="cerrar()">No enviar</button>
+                        <button type="button" class="est-btn-solid"
+                                :disabled="enviando"
+                                @click="enviar()"
+                                x-text="enviando ? 'Enviando...' : (canal === 'EMAIL' ? 'Enviar por correo' : 'Enviar por WhatsApp')">
+                            Enviar por correo
+                        </button>
+                    </div>
+                </th:block>
+            </div>
+        </div>
+    </div>
+</div>

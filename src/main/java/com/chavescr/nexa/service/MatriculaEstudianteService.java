@@ -235,6 +235,10 @@ public class MatriculaEstudianteService {
         m.setEstado(EstadoMatricula.BORRADOR);
         aplicarDatosFormulario(direccionId, m, primerNombre, segundoNombre, primerApellido, segundoApellido,
                 cedula, email, usuario, rawPassword, nivelId, anioMatricula, activo, datos);
+        if (m.getCedula() == null || m.getCedula().isBlank()) {
+            throw new IllegalArgumentException(
+                    "Para guardar en borrador debes indicar al menos la cédula, el primer nombre, el primer apellido y el período del estudiante.");
+        }
         if (padreIds != null) {
             sincronizarPadres(direccion, m, padreIds);
         }
@@ -304,6 +308,14 @@ public class MatriculaEstudianteService {
     @Transactional(rollbackFor = Exception.class)
     public MatriculaEstudiante pasarABorrador(Long direccionId, Long id) {
         MatriculaEstudiante m = obtenerAbierto(direccionId, id);
+        hidratarPartesSiFaltan(m);
+        if (m.getCedula() == null || m.getCedula().isBlank()
+                || m.getPrimerNombre() == null || m.getPrimerNombre().isBlank()
+                || m.getPrimerApellido() == null || m.getPrimerApellido().isBlank()
+                || m.getAnioMatricula() == null) {
+            throw new IllegalArgumentException(
+                    "Para guardar como borrador debes indicar al menos la cédula, el primer nombre, el primer apellido y el período del estudiante.");
+        }
         m.setEstado(EstadoMatricula.BORRADOR);
         MatriculaEstudiante guardado = matriculaRepository.save(m);
         log.info("Prematrícula movida a borrador de matrícula: id={}", id);

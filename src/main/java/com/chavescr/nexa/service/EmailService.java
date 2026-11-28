@@ -1,5 +1,8 @@
 package com.chavescr.nexa.service;
 
+import java.util.List;
+import java.util.Locale;
+
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -7,13 +10,15 @@ import org.springframework.core.io.ByteArrayResource;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.stereotype.Service;
+import org.thymeleaf.TemplateEngine;
+import org.thymeleaf.context.Context;
 
 import jakarta.mail.MessagingException;
 import jakarta.mail.Multipart;
 import jakarta.mail.internet.MimeBodyPart;
 import jakarta.mail.internet.MimeMessage;
 
-/** Envío de correo saliente de la aplicación (ej. notificar la emisión de un Oficio con su PDF adjunto). */
+/** Envío de correo saliente de la aplicación (ej. Oficios y notificaciones de matrícula). */
 @Service
 public class EmailService {
 
@@ -26,9 +31,11 @@ public class EmailService {
     private String remitenteNombre;
 
     private final JavaMailSender mailSender;
+    private final TemplateEngine templateEngine;
 
-    public EmailService(JavaMailSender mailSender) {
+    public EmailService(JavaMailSender mailSender, TemplateEngine templateEngine) {
         this.mailSender = mailSender;
+        this.templateEngine = templateEngine;
     }
 
     public void enviarOficioEmitido(String destinatarioEmail, String destinatarioNombre, String direccionNombre,
@@ -57,6 +64,40 @@ public class EmailService {
 
         mailSender.send(mensaje);
         log.info("Correo de oficio emitido enviado: numero={}, destinatario={}", numeroOficio, destinatarioEmail);
+    }
+
+    public void enviarDatosFaltantesMatricula(
+            String destinatarioEmail,
+            String destinatarioNombre,
+            String direccionNombre,
+            String estudianteNombre,
+            String estudianteCedula,
+            Integer anioMatricula,
+            List<String> datosFaltantes)
+            throws MessagingException, java.io.UnsupportedEncodingException {
+        Context ctx = new Context(Locale.forLanguageTag("es-CR"));
+        ctx.setVariable("destinatarioNombre",
+                destinatarioNombre != null && !destinatarioNombre.isBlank() ? destinatarioNombre : "Encargado(a)");
+        ctx.setVariable("direccionNombre",
+                direccionNombre != null && !direccionNombre.isBlank() ? direccionNombre : "Institución Educativa");
+        ctx.setVariable("estudianteNombre", estudianteNombre);
+        ctx.setVariable("estudianteCedula",
+                estudianteCedula != null && !estudianteCedula.isBlank() ? estudianteCedula : "No registrada");
+        ctx.setVariable("anioMatricula", anioMatricula);
+        ctx.setVariable("datosFaltantes", datosFaltantes);
+
+        String html = templateEngine.process("mail/datos-faltantes-matricula", ctx);
+
+        MimeMessage mensaje = mailSender.createMimeMessage();
+        MimeMessageHelper helper = new MimeMessageHelper(mensaje, true, "UTF-8");
+        helper.setFrom(remitenteEmail, remitenteNombre + " (" + direccionNombre + ")");
+        helper.setTo(destinatarioEmail);
+        helper.setSubject("Datos pendientes de matrícula — " + estudianteNombre + " (" + anioMatricula + ")");
+        helper.setText(html, true);
+
+        mailSender.send(mensaje);
+        log.info("Correo de datos faltantes de matrícula enviado: estudiante={}, destinatario={}",
+                estudianteNombre, destinatarioEmail);
     }
 
     private void forzarCodificacionBase64(MimeMessage mensaje, String nombreArchivoAdjunto) throws MessagingException {
