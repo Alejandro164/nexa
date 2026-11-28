@@ -1,8 +1,10 @@
 package com.chavescr.nexa.entity;
 
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -12,6 +14,7 @@ import org.springframework.security.core.userdetails.UserDetails;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
 
+import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
@@ -22,6 +25,8 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.JoinTable;
 import jakarta.persistence.ManyToMany;
 import jakarta.persistence.ManyToOne;
+import jakarta.persistence.OneToMany;
+import jakarta.persistence.OrderBy;
 import jakarta.persistence.Table;
 
 @Entity
@@ -58,6 +63,11 @@ public class Usuario implements UserDetails {
 
     @Column(length = 30)
     private String telefono;
+
+    // Lista de teléfonos (permite registrar N números por padre/encargado; el primero se sincroniza en telefono)
+    @OneToMany(mappedBy = "usuario", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.LAZY)
+    @OrderBy("orden ASC, id ASC")
+    private List<TelefonoUsuario> telefonos = new ArrayList<>();
 
     @Column(nullable = false)
     private String password;
@@ -278,6 +288,27 @@ public class Usuario implements UserDetails {
 
     public void setTelefono(String telefono) {
         this.telefono = telefono;
+    }
+
+    @JsonIgnore
+    public List<TelefonoUsuario> getTelefonos() {
+        return telefonos;
+    }
+
+    public void setTelefonos(List<TelefonoUsuario> telefonos) {
+        this.telefonos = telefonos;
+    }
+
+    /** Teléfonos para mostrar en vistas: usa la lista N si existe, o cae al campo simple {@code telefono}. */
+    @JsonIgnore
+    public List<TelefonoUsuario> getTelefonosVisibles() {
+        if (telefonos != null && !telefonos.isEmpty()) {
+            return telefonos;
+        }
+        if (telefono != null && !telefono.isBlank()) {
+            return List.of(new TelefonoUsuario(this, telefono.trim(), "Celular", 0));
+        }
+        return List.of();
     }
 
     public void setPassword(String password) {
