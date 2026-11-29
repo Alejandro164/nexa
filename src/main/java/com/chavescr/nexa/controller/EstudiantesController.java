@@ -962,7 +962,7 @@ public class EstudiantesController {
     }
 
     @DeleteMapping("/matricula/{id}")
-    public String matriculaDesactivar(
+    public String matriculaEliminar(
             @PathVariable Long id,
             @RequestParam(required = false) String q,
             @RequestParam(required = false) String campo,
@@ -972,10 +972,10 @@ public class EstudiantesController {
             @RequestParam(required = false) Integer tamano,
             Model model, HttpSession session, HttpServletResponse response) {
         Long direccionId = requerirDireccion(session);
-        matriculaEstudianteService.desactivar(direccionId, id);
+        matriculaEstudianteService.eliminar(direccionId, id);
         cargarListaMatricula(model, direccionId, tipo, q, campo, periodo, pagina, tamano);
         response.setHeader("HX-Trigger",
-                "{\"notify\":{\"type\":\"success\",\"message\":\"Registro desactivado\"}}");
+                "{\"notify\":{\"type\":\"success\",\"message\":\"Registro eliminado correctamente\"}}");
         return "estudiantes/matricula/lista :: content";
     }
 

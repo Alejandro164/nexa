@@ -697,13 +697,14 @@ public class MatriculaEstudianteService {
     }
 
     @Transactional(rollbackFor = Exception.class)
-    public void desactivar(Long direccionId, Long id) {
+    public void eliminar(Long direccionId, Long id) {
         MatriculaEstudiante m = obtenerAbierto(direccionId, id);
-        if (Boolean.TRUE.equals(m.getActivo())) {
-            m.setActivo(false);
-            matriculaRepository.save(m);
-            log.info("Registro {} desactivado (soft delete): id={}", m.getEstado(), id);
-        }
+        documentoEstudianteService.eliminarDeMatricula(direccionId, m.getId());
+        m.getPadres().clear();
+        matriculaRepository.saveAndFlush(m);
+        matriculaRepository.delete(m);
+        log.info("Registro {} eliminado permanentemente: id={}, nombre={}",
+                m.getEstado(), id, m.getNombre());
     }
 
     @Transactional(rollbackFor = Exception.class)

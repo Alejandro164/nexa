@@ -211,6 +211,22 @@ public class DocumentoEstudianteService {
         log.info("Documento eliminado: id={}, nombre={}", documentoId, doc.getNombre());
     }
 
+    @Transactional(rollbackFor = Exception.class)
+    public void eliminarDeMatricula(Long direccionId, Long matriculaId) {
+        List<DocumentoEstudiante> docs = documentoRepository
+                .findByMatriculaIdAndDireccionIdOrderByFechaCreacionDesc(matriculaId, direccionId);
+        for (DocumentoEstudiante doc : docs) {
+            if (doc.getEstudiante() != null) {
+                doc.setMatricula(null);
+                documentoRepository.save(doc);
+            } else {
+                String ruta = doc.getRuta();
+                documentoRepository.delete(doc);
+                almacenamientoService.eliminar(ruta);
+            }
+        }
+    }
+
     @Transactional(readOnly = true, rollbackFor = Exception.class)
     public ArchivoDescarga prepararDescarga(Long direccionId, Long documentoId) {
         DocumentoEstudiante doc = obtenerDocumento(direccionId, documentoId);

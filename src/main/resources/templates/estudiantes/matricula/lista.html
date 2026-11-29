@@ -60,13 +60,11 @@
                                     </svg>
                                 </button>
                             </span>
-                            <span class="est-tooltip-wrap"
-                                  th:attr="data-tooltip=${r.activo == true ? 'Desactivar' : 'Registro ya desactivado'}">
+                            <span class="est-tooltip-wrap" data-tooltip="Eliminar">
                                 <button type="button" class="btn-xs btn-danger-ghost est-action-btn est-deactivate-btn"
-                                        th:disabled="${r.activo != true}"
-                                        aria-label="Desactivar"
+                                        aria-label="Eliminar"
                                         onclick="abrirConfirmacionDesactivar(this)"
-                                        th:attr="data-delete-url=@{/estudiantes/matricula/{id}(id=${r.id}, q=${!#strings.isEmpty(q) ? q : null}, campo=${campo != null and campo != 'todas' ? campo : null}, tipo=${!#strings.isEmpty(tipo) ? tipo : null}, periodo=${periodo}, pagina=${pagina}, tamano=${tamano})},data-delete-target='#matricula-dir-content',data-delete-title=${r.esPrematriculaCompleta() ? 'Desactivar prematrícula' : (r.esBorradorPrematricula() ? 'Desactivar borrador de prematrícula' : 'Desactivar borrador de matrícula')},data-delete-confirm-label='Desactivar',data-delete-message='¿Deseas desactivar el registro de ' + ${r.nombre} + '? Pasará a estado inactivo.'">🗑️</button>
+                                        th:attr="data-delete-url=@{/estudiantes/matricula/{id}(id=${r.id}, q=${!#strings.isEmpty(q) ? q : null}, campo=${campo != null and campo != 'todas' ? campo : null}, tipo=${!#strings.isEmpty(tipo) ? tipo : null}, periodo=${periodo}, pagina=${pagina}, tamano=${tamano})},data-delete-target='#matricula-dir-content',data-delete-title=${r.esPrematriculaCompleta() ? 'Eliminar prematrícula' : (r.esBorradorPrematricula() ? 'Eliminar borrador de prematrícula' : 'Eliminar borrador de matrícula')},data-delete-confirm-label='Eliminar',data-delete-message='¿Deseas eliminar permanentemente el registro de ' + ${r.nombre} + '? Esta acción no se puede deshacer.'">🗑️</button>
                             </span>
                         </div>
                     </td>

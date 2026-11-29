@@ -118,18 +118,14 @@ public class EstudiantePeriodoService {
     }
 
     public String texto(List<Integer> anios) {
-        List<Integer> ordenados = ordenados(anios);
+        List<Integer> ordenados = ordenadosAsc(anios);
         if (ordenados.isEmpty()) {
             return null;
         }
-        StringBuilder texto = new StringBuilder();
-        for (Integer anio : ordenados) {
-            if (texto.length() > 0) {
-                texto.append(" · ");
-            }
-            texto.append(anio);
+        if (ordenados.size() == 1) {
+            return String.valueOf(ordenados.get(0));
         }
-        return texto.toString();
+        return "Períodos del " + ordenados.get(0) + " - " + ordenados.get(ordenados.size() - 1);
     }
 
     @Transactional(rollbackFor = Exception.class)
@@ -226,6 +222,19 @@ public class EstudiantePeriodoService {
             }
         }
         return anios;
+    }
+
+    private static List<Integer> ordenadosAsc(List<Integer> anios) {
+        List<Integer> copia = new ArrayList<>();
+        if (anios != null) {
+            for (Integer anio : anios) {
+                if (anio != null && !copia.contains(anio)) {
+                    copia.add(anio);
+                }
+            }
+        }
+        copia.sort(Comparator.naturalOrder());
+        return copia;
     }
 
     private static List<Integer> ordenados(List<Integer> anios) {
