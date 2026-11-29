@@ -191,6 +191,11 @@ public class EstudiantesController {
         model.addAttribute("tabActiva", "general");
     }
 
+    private int anioPorDefecto(Long direccionId) {
+        Integer activo = estudiantePeriodoService.anioActivo(direccionId);
+        return activo != null ? activo : Year.now().getValue();
+    }
+
     private List<Integer> aniosParaSelector(Long direccionId, Integer anioIncluir) {
         List<Integer> anios = new java.util.ArrayList<>(estudiantePeriodoService.listarAniosConfigurados(direccionId));
         if (anioIncluir != null && !anios.contains(anioIncluir)) {
@@ -307,7 +312,7 @@ public class EstudiantesController {
                     ? anioMatricula
                     : estudiantePeriodoService.anioActivo(direccionId);
             model.addAttribute("error", e.getMessage());
-            model.addAttribute("anioActual", Year.now().getValue());
+            model.addAttribute("anioActual", anioPorDefecto(direccionId));
             model.addAttribute("anioSeleccionado", anioIntento);
             model.addAttribute("aniosPeriodo", aniosParaSelector(direccionId, anioIntento));
             model.addAttribute("usuario", intento);
@@ -594,15 +599,17 @@ public class EstudiantesController {
             @RequestParam(required = false) String tipoInicial,
             Model model, HttpSession session) {
         Long direccionId = requerirDireccion(session);
+        int anioDefecto = anioPorDefecto(direccionId);
         MatriculaEstudiante nuevo = new MatriculaEstudiante();
-        nuevo.setAnioMatricula(Year.now().getValue());
+        nuevo.setAnioMatricula(anioDefecto);
         nuevo.setNacionalidad("Costa Rica");
         String modo = "PREMATRICULA".equalsIgnoreCase(tipoInicial) ? "PREMATRICULA" : "MATRICULA";
         List<NivelAcademico> niveles = nivelAcademicoRepository
                 .findByDireccionIdAndActivoTrueOrderByGradoAscSeccionAsc(direccionId);
         model.addAttribute("registro", nuevo);
         model.addAttribute("tipoRegistro", modo);
-        model.addAttribute("anioActual", Year.now().getValue());
+        model.addAttribute("anioActual", anioDefecto);
+        model.addAttribute("aniosPeriodo", aniosParaSelector(direccionId, anioDefecto));
         model.addAttribute("niveles", niveles);
         model.addAttribute("gradosDisponibles", extraerGradosDisponibles(niveles, null));
         return "estudiantes/matricula/formulario :: form-content";
@@ -624,11 +631,11 @@ public class EstudiantesController {
         if (estudianteOpt.isPresent()) {
             Usuario u = estudianteOpt.get();
             String[] partes = partesNombreUsuario(u);
-            int anioActual = Year.now().getValue();
+            int anioBase = anioPorDefecto(direccionId);
             Integer anioPrevio = estudiantePeriodoService.anioMasReciente(direccionId, u.getId());
-            int anioSugerido = (anioPrevio != null && anioPrevio >= anioActual)
+            int anioSugerido = (anioPrevio != null && anioPrevio >= anioBase)
                     ? anioPrevio + 1
-                    : anioActual;
+                    : anioBase;
             Integer gradoPrevio = u.getNivelAcademico() != null
                     ? u.getNivelAcademico().getGrado()
                     : u.getGradoIngreso();
@@ -798,7 +805,10 @@ public class EstudiantesController {
             model.addAttribute("prematriculaId", prematriculaId);
             model.addAttribute("estudianteId", estudianteId);
             model.addAttribute("nivelIdSeleccionado", nivelId);
-            model.addAttribute("anioActual", Year.now().getValue());
+            int anioDefecto = anioPorDefecto(direccionId);
+            model.addAttribute("anioActual", anioDefecto);
+            model.addAttribute("aniosPeriodo", aniosParaSelector(
+                    direccionId, intento.getAnioMatricula() != null ? intento.getAnioMatricula() : anioDefecto));
             model.addAttribute("niveles", niveles);
             model.addAttribute("gradosDisponibles", extraerGradosDisponibles(niveles, intento.getGradoIngreso()));
             cargarSeleccionIntento(model, direccionId, padreIds, documentoIds);
@@ -1332,8 +1342,11 @@ public class EstudiantesController {
         model.addAttribute("niveles", niveles);
         model.addAttribute("gradosDisponibles", extraerGradosDisponibles(niveles, gradoEfectivo));
         model.addAttribute("gradoEfectivo", gradoEfectivo);
+        int anioDefecto = anioPorDefecto(direccionId);
         model.addAttribute("puedeEditar", puedeEditar);
-        model.addAttribute("anioActual", Year.now().getValue());
+        model.addAttribute("anioActual", anioDefecto);
+        model.addAttribute("aniosPeriodo", aniosParaSelector(
+                direccionId, registro.getAnioMatricula() != null ? registro.getAnioMatricula() : anioDefecto));
         model.addAttribute("tabActiva", "general");
     }
 

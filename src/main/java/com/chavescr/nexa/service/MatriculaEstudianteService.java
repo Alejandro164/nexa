@@ -96,7 +96,12 @@ public class MatriculaEstudianteService {
                 anios.add(m.getAnioMatricula());
             }
         }
-        anios.add(Year.now().getValue());
+        Integer anioActivo = estudiantePeriodoService.anioActivo(direccionId);
+        if (anioActivo != null) {
+            anios.add(anioActivo);
+        } else {
+            anios.add(Year.now().getValue());
+        }
         return new ArrayList<>(anios);
     }
 

@@ -210,9 +210,10 @@
                                 <div x-show="campoEditando !== 'anioMatricula'" class="est-detail-value"
                                      th:text="${registro.anioMatricula}">2026</div>
                                 <template x-if="campoEditando === 'anioMatricula'">
-                                    <input id="mat-ficha-input-anioMatricula" type="number" name="valorEditar"
-                                           class="est-min-input" required min="1990" max="2100" step="1"
-                                           x-model="valorEditado" @click.stop @keydown.escape.stop.prevent="cancelarEdicion()">
+                                    <select id="mat-ficha-input-anioMatricula" name="valorEditar" class="est-min-input"
+                                            x-model="valorEditado" @click.stop @keydown.escape.stop.prevent="cancelarEdicion()">
+                                        <option th:each="anio : ${aniosPeriodo}" th:value="${anio}" th:text="${anio}">2027</option>
+                                    </select>
                                 </template>
                             </div>
 

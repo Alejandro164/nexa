@@ -14,6 +14,7 @@
          th:data-grado-ingreso="${registro.gradoIngreso != null ? registro.gradoIngreso : ''}"
          th:data-anio-matricula="${registro.anioMatricula != null ? registro.anioMatricula : anioActual}"
          th:data-anio-actual="${anioActual}"
+         th:data-anios-periodo="${aniosPeriodo != null ? #strings.listJoin(aniosPeriodo, ',') : ''}"
          th:data-fecha-nacimiento="${registro.fechaNacimiento != null ? registro.fechaNacimiento : ''}"
          th:data-genero="${registro.genero != null ? registro.genero : ''}"
          th:data-nacionalidad="${registro.nacionalidad != null ? registro.nacionalidad : 'Costa Rica'}"
@@ -189,9 +190,15 @@
                             </div>
                             <div class="est-min-field">
                                 <label class="est-min-label">Período (Año) *</label>
-                                <input class="est-min-input" type="number" name="anioMatricula" required
-                                       min="1990" max="2100" step="1"
-                                       x-model="anioMatricula" placeholder="2026">
+                                <select class="est-min-input" name="anioMatricula" required x-model="anioMatricula">
+                                    <option value="" disabled>Seleccione</option>
+                                    <template x-if="anioMatricula && !aniosPeriodoLista.includes(String(anioMatricula))">
+                                        <option :value="anioMatricula" x-text="anioMatricula"></option>
+                                    </template>
+                                    <option th:each="anio : ${aniosPeriodo}"
+                                            th:value="${anio}"
+                                            th:text="${anio}">2027</option>
+                                </select>
                             </div>
                             <div class="est-min-field">
                                 <label class="est-min-label">Fecha de nacimiento</label>

@@ -2194,6 +2194,7 @@
                     usuario: ds.usuario || '',
                     anioMatricula: ds.anioMatricula || ds.anioActual || '',
                     anioActual: ds.anioActual || '',
+                    aniosPeriodoLista: (ds.aniosPeriodo || '').split(',').map(v => v.trim()).filter(Boolean),
                     fechaNacimiento: ds.fechaNacimiento || '',
                     genero: ds.genero || '',
                     nacionalidad: ds.nacionalidad || 'Costa Rica',
