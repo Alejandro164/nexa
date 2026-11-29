@@ -140,8 +140,8 @@ public class EstudiantesController {
             cargarModeloFicha(model, direccionId, id, request);
             model.addAttribute("tabActiva", resolverTabFicha(campoEditar));
             String mensaje = nivelAntes != null && actualizado.getNivelAcademico() == null
-                    ? "Nivel actualizado. La sección anterior no correspondía y se quitó: elige la sección del nuevo nivel."
-                    : "Cambio guardado correctamente";
+                    ? "Nivel al que ingresará actualizado. La sección anterior no correspondía y se quitó."
+                    : mensajeCampoActualizado(campoEditar);
             StringBuilder trigger = new StringBuilder(
                     "{\"estudianteActualizado\":true,\"notify\":{\"type\":\"success\",\"message\":\""
                             + jsonTexto(mensaje) + "\"}");
@@ -844,8 +844,8 @@ public class EstudiantesController {
             cargarModeloFichaMatricula(model, direccionId, id, request);
             model.addAttribute("tabActiva", resolverTabFicha(campoEditar));
             String mensaje = teniaSeccion && actualizado.getNivelAcademico() == null
-                    ? "Cambio guardado. La sección se quitó porque no corresponde al nuevo nivel."
-                    : "Cambio guardado";
+                    ? "Nivel al que ingresará actualizado. La sección se quitó porque no corresponde al nuevo nivel."
+                    : mensajeCampoActualizado(campoEditar);
             response.setHeader("HX-Trigger",
                     "{\"matriculaActualizada\":true,\"matriculaGuardada\":{\"periodo\":"
                             + actualizado.getAnioMatricula()
@@ -1364,6 +1364,46 @@ public class EstudiantesController {
 
     private static String resolverTabFicha(String campoEditar) {
         return campoEditar != null && CAMPOS_TAB_ACADEMICA.contains(campoEditar.trim()) ? "academica" : "general";
+    }
+
+    private static String mensajeCampoActualizado(String campo) {
+        if (campo == null) {
+            return "Cambio guardado";
+        }
+        return switch (campo.trim()) {
+            case "primerNombre" -> "Primer nombre actualizado";
+            case "segundoNombre" -> "Segundo nombre actualizado";
+            case "primerApellido" -> "Primer apellido actualizado";
+            case "segundoApellido" -> "Segundo apellido actualizado";
+            case "cedula" -> "Cédula actualizada";
+            case "email" -> "Correo electrónico actualizado";
+            case "usuario" -> "Usuario actualizado";
+            case "password" -> "Contraseña actualizada";
+            case "nivelId" -> "Sección actualizada";
+            case "gradoIngreso" -> "Nivel al que ingresará actualizado";
+            case "anioMatricula" -> "Período actualizado";
+            case "activo" -> "Estado actualizado";
+            case "fechaNacimiento" -> "Fecha de nacimiento actualizada";
+            case "genero" -> "Género actualizado";
+            case "nacionalidad" -> "Nacionalidad actualizada";
+            case "telefono" -> "Número celular actualizado";
+            case "provincia" -> "Provincia actualizada";
+            case "canton" -> "Cantón actualizado";
+            case "distrito" -> "Distrito actualizado";
+            case "direccionExacta" -> "Dirección exacta actualizada";
+            case "aproboPruebaEstandarizada" -> "Prueba estandarizada actualizada";
+            case "esPlanNacional" -> "Plan nacional actualizado";
+            case "centroProcedencia" -> "Centro educativo de procedencia actualizado";
+            case "autorizaUsoImagen" -> "Autorización de uso de imagen actualizada";
+            case "poseeApoyoCurricular" -> "Apoyo curricular actualizado";
+            case "becado" -> "Condición de becado actualizada";
+            case "enfermedad" -> "Enfermedad actualizada";
+            case "medicamentos" -> "Medicamentos actualizados";
+            case "numeroPoliza" -> "N° de póliza actualizado";
+            case "polizaRige" -> "Fecha de inicio de póliza actualizada";
+            case "polizaVence" -> "Fecha de vencimiento de póliza actualizada";
+            default -> "Cambio guardado";
+        };
     }
 
     private static void aplicarIntentoComplementario(Usuario u, DatosComplementariosEstudianteDTO d) {

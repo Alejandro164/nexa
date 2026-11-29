@@ -108,18 +108,23 @@
                         </button>
                     </div>
 
-                    <form th:attr="hx-post='/estudiantes/matricula/ficha/' + ${registro.id}"
+                    <form x-ref="fichaForm"
+                          th:attr="hx-post='/estudiantes/matricula/ficha/' + ${registro.id}"
                           hx-target="#matricula-ficha-container"
                           hx-swap="innerHTML"
-                          hx-disabled-elt="button[type=submit]"
-                          hx-on:htmx:confirm="const btn = event.detail && event.detail.triggeringEvent && event.detail.triggeringEvent.submitter; if (btn && btn.dataset.etiqueta) btn.textContent = 'Guardando...';"
-                          hx-on:htmx:after-request="this.querySelectorAll('button[data-etiqueta]').forEach(btn => { btn.textContent = btn.dataset.etiqueta; });"
+                          @focusout="alSalirDelCampo($event)"
+                          @change="alCambiarCampo($event)"
+                          @submit="alEnviarFicha($event)"
+                          @est-ficha-error="guardandoCampo = false"
+                          hx-on:htmx:response-error="this.dispatchEvent(new CustomEvent('est-ficha-error', { bubbles: true }))"
+                          hx-on:htmx:send-error="this.dispatchEvent(new CustomEvent('est-ficha-error', { bubbles: true }))"
                           x-show="tab === 'general' || tab === 'academica'">
                         <input type="hidden" name="campoEditar" :value="campoEditando || ''">
 
                         <p class="est-min-hint" th:if="${puedeEditar}">
-                            Haz clic en cualquier campo para editarlo.
+                            Haz clic en cualquier campo para editarlo. Los cambios se guardan automáticamente al salir del campo.
                         </p>
+                        <p x-show="guardandoCampo" x-cloak class="est-min-hint">Guardando cambio...</p>
 
                         <p th:if="${errorFicha}" class="est-min-error" th:text="${errorFicha}"></p>
                         <p x-show="avisoDependencia" x-cloak class="est-min-hint" x-text="avisoDependencia"></p>
@@ -307,6 +312,7 @@
                                     <button type="button" class="est-pass-gen-btn"
                                             x-show="campoEditando === 'password'" x-cloak
                                             title="Generar contraseña segura"
+                                            @mousedown.prevent
                                             @click.stop="generarPasswordFicha()">
                                         <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
                                             <path stroke-linecap="round" stroke-linejoin="round" d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"/>
@@ -328,6 +334,7 @@
                                                     :class="{ 'is-copied': passwordCopiadaFicha }"
                                                     :title="passwordCopiadaFicha ? 'Copiada' : 'Copiar contraseña'"
                                                     :aria-label="passwordCopiadaFicha ? 'Contraseña copiada' : 'Copiar contraseña'"
+                                                    @mousedown.prevent
                                                     @click.stop="copiarPasswordFicha()">
                                                 <svg x-show="!passwordCopiadaFicha" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
                                                     <rect x="9" y="9" width="13" height="13" rx="2" ry="2"/>
@@ -340,6 +347,7 @@
                                             <button type="button" class="est-pass-icon-btn"
                                                     :title="mostrarPasswordFicha ? 'Ocultar contraseña' : 'Mostrar contraseña'"
                                                     :aria-label="mostrarPasswordFicha ? 'Ocultar contraseña' : 'Mostrar contraseña'"
+                                                    @mousedown.prevent
                                                     @click.stop="mostrarPasswordFicha = !mostrarPasswordFicha">
                                                 <svg x-show="!mostrarPasswordFicha" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
                                                     <path stroke-linecap="round" stroke-linejoin="round" d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
@@ -664,11 +672,6 @@
                                 </template>
                             </div>
                         </div>
-
-                        <div class="est-min-footer est-min-footer-inline" x-show="campoEditando !== null" x-cloak>
-                            <button type="button" class="est-btn-outline" @click="cancelarEdicion()">Cancelar</button>
-                            <button type="submit" class="est-btn-solid" data-etiqueta="Guardar cambio">Guardar cambio</button>
-                        </div>
                     </form>
 
                     <div x-show="tab === 'padres'" x-cloak>
@@ -744,7 +747,7 @@
                     <!-- Acciones de transición (cuando no se está editando un campo) -->
                     <div class="est-min-footer est-min-footer-inline"
                          th:if="${puedeEditar and registro.activo == true}"
-                         x-show="campoEditando === null" x-cloak>
+                         x-show="campoEditando === null && !guardandoCampo" x-cloak>
                         <button th:if="${esBorrador}"
                                 type="button" class="est-btn-outline"
                                 th:attr="data-id=${registro.id}"

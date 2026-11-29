@@ -2369,6 +2369,7 @@
                     puedeEditar: ds.puedeEditar === 'true',
                     campoEditando: ds.campoError || null,
                     valorEditado: ds.campoError ? (ds.valorError || '') : '',
+                    guardandoCampo: false,
                     mostrarPasswordFicha: false,
                     passwordCopiadaFicha: false,
                     avisoDependencia: '',
@@ -2448,7 +2449,7 @@
                         return filtradas;
                     },
                     editarCampo(campo) {
-                        if (!this.puedeEditar || this.campoEditando === campo) return;
+                        if (!this.puedeEditar || this.guardandoCampo || this.campoEditando === campo) return;
                         if (campo === 'canton' && !(this.originales.provincia || '').trim()) {
                             this.avisoDependencia = 'Selecciona primero la provincia. Después podrás elegir el cantón.';
                             return;
@@ -2463,6 +2464,57 @@
                         this.mostrarPasswordFicha = false;
                         this.passwordCopiadaFicha = false;
                         this.enfocarCampo(campo);
+                    },
+                    valorActualCambio() {
+                        const campo = this.campoEditando;
+                        if (!campo) return false;
+                        const actual = String(this.valorEditado ?? '').trim();
+                        if (campo === 'password') {
+                            return actual.length > 0;
+                        }
+                        const original = String(this.originales[campo] ?? '').trim();
+                        return actual !== original;
+                    },
+                    guardarSiCambio() {
+                        if (!this.campoEditando || this.guardandoCampo) return;
+                        if (!this.valorActualCambio()) {
+                            this.cancelarEdicion();
+                            return;
+                        }
+                        const form = this.$refs.fichaForm;
+                        if (!form) return;
+                        if (!form.reportValidity()) return;
+                        this.guardandoCampo = true;
+                        form.requestSubmit();
+                    },
+                    alSalirDelCampo(event) {
+                        if (!this.campoEditando || this.guardandoCampo) return;
+                        const target = event.target;
+                        if (!target || target.name !== 'valorEditar') return;
+                        const field = target.closest('.est-detail-field');
+                        if (field && event.relatedTarget && field.contains(event.relatedTarget)) {
+                            return;
+                        }
+                        this.guardarSiCambio();
+                    },
+                    alCambiarCampo(event) {
+                        if (!this.campoEditando || this.guardandoCampo) return;
+                        const target = event.target;
+                        if (!target || target.name !== 'valorEditar' || target.tagName !== 'SELECT') return;
+                        this.guardarSiCambio();
+                    },
+                    alEnviarFicha(event) {
+                        if (!this.campoEditando) {
+                            event.preventDefault();
+                            return;
+                        }
+                        if (this.guardandoCampo) return;
+                        if (!this.valorActualCambio()) {
+                            event.preventDefault();
+                            this.cancelarEdicion();
+                            return;
+                        }
+                        this.guardandoCampo = true;
                     },
                     generarPasswordFicha() {
                         this.valorEditado = generarContrasenaSeguraEst(12);
@@ -2487,6 +2539,7 @@
                         });
                     },
                     cancelarEdicion() {
+                        if (this.guardandoCampo) return;
                         this.campoEditando = null;
                         this.valorEditado = '';
                         this.mostrarPasswordFicha = false;
