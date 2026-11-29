@@ -162,6 +162,7 @@
             </button>
 
             <button type="button" class="btn-primary est-add-btn"
+                    hidden style="display:none;"
                     hx-get="/estudiantes/expedientes/form"
                     hx-target="#estudiantes-modal-container" hx-swap="innerHTML"
                     hx-on:htmx:after-request="if(event.detail.successful) window.dispatchEvent(new CustomEvent('open-modal'))">+ Agregar estudiante</button>
