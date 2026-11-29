@@ -610,65 +610,14 @@ public class EstudiantesController {
 
     @GetMapping("/matricula/buscar-prematricula")
     @ResponseBody
-    public Map<String, Object> buscarPrematriculaPorCedula(
+    public Map<String, Object> buscarExpedientePorCedula(
             @RequestParam String cedula,
-            @RequestParam(required = false) String tipoRegistro,
             HttpSession session) {
         Map<String, Object> resultado = new HashMap<>();
         Long direccionId = direccionId(session);
         if (direccionId == null) {
             resultado.put("encontrado", false);
             return resultado;
-        }
-        boolean preferirBorrador = !"PREMATRICULA".equalsIgnoreCase(tipoRegistro);
-        Optional<MatriculaEstudiante> opt = matriculaEstudianteService.buscarAbiertoPorCedula(
-                direccionId, cedula, preferirBorrador);
-        if (opt.isPresent()) {
-                MatriculaEstudiante m = opt.get();
-                String[] partes = partesNombreMatricula(m);
-                Integer gradoEfectivo = m.getGradoIngreso() != null
-                        ? m.getGradoIngreso()
-                        : (m.getNivelAcademico() != null ? m.getNivelAcademico().getGrado() : null);
-                resultado.put("encontrado", true);
-                resultado.put("origen", m.esBorradorPrematricula() ? "BORRADOR_PREMATRICULA"
-                        : (m.esBorrador() ? "BORRADOR" : "PREMATRICULA"));
-                resultado.put("id", m.getId());
-                resultado.put("estudianteId", m.getEstudiante() != null ? m.getEstudiante().getId() : "");
-                resultado.put("primerNombre", partes[0] != null ? partes[0] : "");
-                resultado.put("segundoNombre", partes[1] != null ? partes[1] : "");
-                resultado.put("primerApellido", partes[2] != null ? partes[2] : "");
-                resultado.put("segundoApellido", partes[3] != null ? partes[3] : "");
-                resultado.put("nombre", m.getNombre() != null ? m.getNombre() : "");
-                resultado.put("cedula", m.getCedula() != null ? m.getCedula() : "");
-                resultado.put("email", m.getEmail() != null ? m.getEmail() : "");
-                resultado.put("usuario", m.getUsuario() != null ? m.getUsuario() : "");
-                resultado.put("nivelId", m.getNivelAcademico() != null ? m.getNivelAcademico().getId() : "");
-                resultado.put("anioMatricula", m.getAnioMatricula() != null ? m.getAnioMatricula() : Year.now().getValue());
-                resultado.put("tienePassword", m.tienePassword() || m.getEstudiante() != null);
-                resultado.put("fechaNacimiento", m.getFechaNacimiento() != null ? m.getFechaNacimiento().toString() : "");
-                resultado.put("genero", m.getGenero() != null ? m.getGenero() : "");
-                resultado.put("nacionalidad", m.getNacionalidad() != null ? m.getNacionalidad() : "");
-                resultado.put("telefono", m.getTelefono() != null ? m.getTelefono() : "");
-                resultado.put("provincia", m.getProvincia() != null ? m.getProvincia() : "");
-                resultado.put("canton", m.getCanton() != null ? m.getCanton() : "");
-                resultado.put("distrito", m.getDistrito() != null ? m.getDistrito() : "");
-                resultado.put("direccionExacta", m.getDireccionExacta() != null ? m.getDireccionExacta() : "");
-                resultado.put("gradoIngreso", gradoEfectivo != null ? String.valueOf(gradoEfectivo) : "");
-                resultado.put("aproboPruebaEstandarizada", m.getAproboPruebaEstandarizada() != null ? m.getAproboPruebaEstandarizada() : "");
-                resultado.put("esPlanNacional", m.getEsPlanNacional() != null ? String.valueOf(m.getEsPlanNacional()) : "");
-                resultado.put("centroProcedencia", m.getCentroProcedencia() != null ? m.getCentroProcedencia() : "");
-                resultado.put("autorizaUsoImagen", m.getAutorizaUsoImagen() != null ? String.valueOf(m.getAutorizaUsoImagen()) : "");
-                resultado.put("poseeApoyoCurricular", m.getPoseeApoyoCurricular() != null ? String.valueOf(m.getPoseeApoyoCurricular()) : "");
-                resultado.put("becado", m.getBecado() != null ? String.valueOf(m.getBecado()) : "");
-                resultado.put("enfermedad", m.getEnfermedad() != null ? m.getEnfermedad() : "");
-                resultado.put("medicamentos", m.getMedicamentos() != null ? m.getMedicamentos() : "");
-                resultado.put("numeroPoliza", m.getNumeroPoliza() != null ? m.getNumeroPoliza() : "");
-                resultado.put("polizaRige", m.getPolizaRige() != null ? m.getPolizaRige().toString() : "");
-                resultado.put("polizaVence", m.getPolizaVence() != null ? m.getPolizaVence().toString() : "");
-                resultado.put("padres", mapearPadresJson(matriculaEstudianteService.listarPadresDe(direccionId, m.getId())));
-                resultado.put("documentos", documentoEstudianteService.listarDeMatricula(direccionId, m.getId())
-                        .stream().map(EstudiantesController::mapearDocumentoJson).toList());
-                return resultado;
         }
 
         Optional<Usuario> estudianteOpt = matriculaEstudianteService.buscarEstudianteParaRenovacion(direccionId, cedula);

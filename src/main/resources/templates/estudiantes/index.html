@@ -2220,21 +2220,8 @@
                         }
                     },
                     describirVinculo() {
-                        if (this.origenConsulta === 'EXPEDIENTE') {
+                        if (this.origenConsulta === 'EXPEDIENTE' || this.estudianteId) {
                             return 'Estudiante vinculado desde Expedientes. Al completar se actualizará su expediente sin duplicarlo.';
-                        }
-                        if (this.origenConsulta === 'BORRADOR_PREMATRICULA') {
-                            return this.tipoRegistro === 'PREMATRICULA'
-                                ? 'Borrador de prematrícula vinculado. Guardar actualizará ese registro.'
-                                : 'Hay un borrador de prematrícula con esta cédula. Al guardar como matrícula se actualizará ese registro.';
-                        }
-                        if (this.origenConsulta === 'BORRADOR') {
-                            return this.tipoRegistro === 'PREMATRICULA'
-                                ? 'Hay una matrícula en borrador con esta cédula. Guardar como prematrícula actualizará ese registro.'
-                                : 'Matrícula en borrador vinculada. Guardar actualizará ese registro.';
-                        }
-                        if (this.prematriculaId) {
-                            return 'Prematrícula vinculada. Guardar actualizará ese registro, sin crear otro.';
                         }
                         return '';
                     },
@@ -2281,7 +2268,7 @@
                         this.origenConsulta = '';
                         this.tienePassword = false;
                         this.cedulaVinculada = '';
-                        this.mensajeConsulta = 'La cédula ya no coincide con el registro consultado. Se desvinculó para no modificar al estudiante original.';
+                        this.mensajeConsulta = 'La cédula ya no coincide con el expediente consultado. Se desvinculó para no modificar al estudiante original.';
                     },
                     limpiarVinculoExistente() {
                         this.prematriculaId = '';
@@ -2289,7 +2276,7 @@
                         this.origenConsulta = '';
                         this.tienePassword = false;
                         this.cedulaVinculada = '';
-                        this.mensajeConsulta = 'Se desvinculó el registro consultado. Los datos siguen en el formulario; al guardar se creará uno nuevo.';
+                        this.mensajeConsulta = 'Se desvinculó el expediente consultado. Los datos siguen en el formulario; al guardar se registrará como estudiante nuevo.';
                     },
                     consultarPrematricula() {
                         const ced = this.cedulaConsulta.trim();
@@ -2299,8 +2286,7 @@
                         }
                         this.buscando = true;
                         this.mensajeConsulta = '';
-                        fetch('/estudiantes/matricula/buscar-prematricula?cedula=' + encodeURIComponent(ced)
-                                + '&tipoRegistro=' + encodeURIComponent(this.tipoRegistro))
+                        fetch('/estudiantes/matricula/buscar-prematricula?cedula=' + encodeURIComponent(ced))
                             .then(r => r.json())
                             .then(data => {
                                 if (data.encontrado) {
@@ -2362,9 +2348,7 @@
                                     this.tienePassword = false;
                                     this.cedulaVinculada = '';
                                     if (!this.cedula) this.cedula = ced;
-                                    this.mensajeConsulta = this.tipoRegistro === 'PREMATRICULA'
-                                        ? 'No se encontró un registro abierto ni un expediente con esa cédula. Puedes registrarlo como nuevo.'
-                                        : 'No se encontró prematrícula, borrador ni expediente previo con esa cédula.';
+                                    this.mensajeConsulta = 'No se encontró ningún expediente con esa cédula. Puedes registrarlo como estudiante nuevo.';
                                 }
                             })
                             .catch(() => {

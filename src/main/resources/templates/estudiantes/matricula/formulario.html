@@ -65,7 +65,7 @@
                     <p class="est-min-subtitle"
                        x-text="tipoRegistro === 'PREMATRICULA'
                            ? 'Guarda en borrador si te faltan datos o guarda la prematrícula completa.'
-                           : 'Consulta una prematrícula por cédula, guarda en borrador o completa la matrícula para pasar a Expedientes.'"></p>
+                           : 'Guarda en borrador si te faltan datos o completa la matrícula para pasar a Expedientes.'"></p>
                 </div>
                 <button type="button" class="est-min-close"
                         onclick="window.dispatchEvent(new CustomEvent('close-matricula-modal'))" aria-label="Cerrar">&times;</button>
@@ -136,12 +136,11 @@
 
                     <!-- Tab 1: Personal y ubicación -->
                     <div x-show="tab === 'general'" data-form-tab="general">
-                        <!-- Consulta por cédula: prematrícula abierta o expediente existente (renovación anual) -->
+                        <!-- Consulta de expediente existente por cédula (renovación anual) -->
                         <div class="est-lookup-section">
-                            <label class="est-min-label" for="mat-consulta-cedula"
-                                   x-text="tipoRegistro === 'PREMATRICULA'
-                                       ? 'Consultar estudiante existente por cédula (renovación)'
-                                       : 'Consultar prematrícula o expediente existente por cédula'">Consultar por cédula</label>
+                            <label class="est-min-label" for="mat-consulta-cedula">
+                                Consultar expediente existente por cédula (renovación)
+                            </label>
                             <div class="est-lookup-row">
                                 <input id="mat-consulta-cedula" type="text" class="est-min-input"
                                        x-model="cedulaConsulta"
@@ -152,7 +151,7 @@
                                         @click="consultarPrematricula()"
                                         x-text="buscando ? 'Consultando...' : 'Consultar'">Consultar</button>
                                 <button type="button" class="est-btn-outline"
-                                        x-show="estudianteId || prematriculaId" x-cloak
+                                        x-show="estudianteId" x-cloak
                                         @click="limpiarVinculoExistente()">Desvincular</button>
                             </div>
                             <p x-show="mensajeConsulta" x-cloak class="est-min-hint" style="margin:6px 0 0;"
