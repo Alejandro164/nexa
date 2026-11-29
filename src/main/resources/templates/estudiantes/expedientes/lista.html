@@ -27,8 +27,9 @@
                     <td th:text="${u.cedula != null ? u.cedula : '—'}" style="color:#94a3b8;">—</td>
                     <td th:text="${u.nivelAcademico != null ? u.nivelAcademico.nombreCompleto : '—'}" style="color:#64748b;">—</td>
                     <td>
-                        <span th:if="${u.anioMatricula != null}" class="est-periodo-badge" th:text="${u.anioMatricula}">2026</span>
-                        <span th:if="${u.anioMatricula == null}" style="color:#94a3b8;">—</span>
+                        <span th:if="${periodoTexto != null and periodoTexto.get(u.id) != null}" class="est-periodo-badge"
+                              th:text="${periodoTexto.get(u.id)}">2026</span>
+                        <span th:if="${periodoTexto == null or periodoTexto.get(u.id) == null}" style="color:#94a3b8;">—</span>
                     </td>
                     <td>
                         <div style="display:flex;flex-wrap:wrap;gap:2px;">

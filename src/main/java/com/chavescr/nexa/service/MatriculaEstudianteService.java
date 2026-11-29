@@ -48,6 +48,7 @@ public class MatriculaEstudianteService {
     private final RolRepository rolRepository;
     private final PasswordEncoder passwordEncoder;
     private final DocumentoEstudianteService documentoEstudianteService;
+    private final EstudiantePeriodoService estudiantePeriodoService;
 
     public MatriculaEstudianteService(
             MatriculaEstudianteRepository matriculaRepository,
@@ -56,7 +57,8 @@ public class MatriculaEstudianteService {
             UsuarioRepository usuarioRepository,
             RolRepository rolRepository,
             PasswordEncoder passwordEncoder,
-            DocumentoEstudianteService documentoEstudianteService) {
+            DocumentoEstudianteService documentoEstudianteService,
+            EstudiantePeriodoService estudiantePeriodoService) {
         this.matriculaRepository = matriculaRepository;
         this.direccionRepository = direccionRepository;
         this.nivelAcademicoRepository = nivelAcademicoRepository;
@@ -64,6 +66,7 @@ public class MatriculaEstudianteService {
         this.rolRepository = rolRepository;
         this.passwordEncoder = passwordEncoder;
         this.documentoEstudianteService = documentoEstudianteService;
+        this.estudiantePeriodoService = estudiantePeriodoService;
     }
 
     @Transactional(readOnly = true, rollbackFor = Exception.class)
@@ -639,7 +642,6 @@ public class MatriculaEstudianteService {
             estudiante.setPassword(m.getPasswordHash());
         }
         estudiante.setNivelAcademico(m.getNivelAcademico());
-        estudiante.setAnioMatricula(m.getAnioMatricula());
         estudiante.setFechaNacimiento(m.getFechaNacimiento());
         estudiante.setGenero(m.getGenero());
         estudiante.setNacionalidad(m.getNacionalidad());
@@ -681,6 +683,7 @@ public class MatriculaEstudianteService {
         }
 
         Usuario guardado = usuarioRepository.save(estudiante);
+        estudiantePeriodoService.asociar(direccion.getId(), guardado, m.getAnioMatricula());
 
         if (esRenovacion) {
             Set<Long> padresDeseadosIds = new HashSet<>();

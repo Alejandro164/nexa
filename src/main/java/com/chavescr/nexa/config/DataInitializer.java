@@ -37,6 +37,7 @@ import com.chavescr.nexa.repository.NivelAcademicoRepository;
 import com.chavescr.nexa.repository.RolRepository;
 import com.chavescr.nexa.repository.TipoMateriaRepository;
 import com.chavescr.nexa.repository.UsuarioRepository;
+import com.chavescr.nexa.service.EstudiantePeriodoService;
 
 /**
  * Inicializa datos de ejemplo al arrancar en perfil "dev".
@@ -77,6 +78,7 @@ public class DataInitializer implements ApplicationRunner {
     private final InstitucionRepository institucionRepository;
     private final MatriculaEstudianteRepository matriculaEstudianteRepository;
     private final PasswordEncoder passwordEncoder;
+    private final EstudiantePeriodoService estudiantePeriodoService;
 
     public DataInitializer(RolRepository rolRepository,
             DireccionRepository direccionRepository,
@@ -84,7 +86,8 @@ public class DataInitializer implements ApplicationRunner {
             NivelAcademicoRepository nivelAcademicoRepository,
             InstitucionRepository institucionRepository,
             MatriculaEstudianteRepository matriculaEstudianteRepository,
-            PasswordEncoder passwordEncoder) {
+            PasswordEncoder passwordEncoder,
+            EstudiantePeriodoService estudiantePeriodoService) {
         this.rolRepository = rolRepository;
         this.direccionRepository = direccionRepository;
         this.usuarioRepository = usuarioRepository;
@@ -92,6 +95,7 @@ public class DataInitializer implements ApplicationRunner {
         this.institucionRepository = institucionRepository;
         this.matriculaEstudianteRepository = matriculaEstudianteRepository;
         this.passwordEncoder = passwordEncoder;
+        this.estudiantePeriodoService = estudiantePeriodoService;
     }
 
     @Override
@@ -206,21 +210,21 @@ public class DataInitializer implements ApplicationRunner {
         List<NivelAcademico> nivelesAlpha = nivelAcademicoRepository
                 .findByDireccionIdAndActivoTrueOrderByGradoAscSeccionAsc(instAlpha.getId());
         asignarSeccionFaltante(sofia, nivelesAlpha, 0);
-        asignarAnioMatriculaFaltante(sofia, 0);
+        asignarAnioMatriculaFaltante(instAlpha, sofia, 0);
         asignarSeccionFaltante(diego, nivelesAlpha, 1);
-        asignarAnioMatriculaFaltante(diego, 2);
+        asignarAnioMatriculaFaltante(instAlpha, diego, 2);
         List<NivelAcademico> nivelesBeta = nivelAcademicoRepository
                 .findByDireccionIdAndActivoTrueOrderByGradoAscSeccionAsc(instBeta.getId());
         asignarSeccionFaltante(valeria, nivelesBeta, 0);
-        asignarAnioMatriculaFaltante(valeria, 0);
+        asignarAnioMatriculaFaltante(instBeta, valeria, 0);
         asignarSeccionFaltante(kevin, nivelesBeta, 1);
-        asignarAnioMatriculaFaltante(kevin, 2);
+        asignarAnioMatriculaFaltante(instBeta, kevin, 2);
         List<NivelAcademico> nivelesGamma = nivelAcademicoRepository
                 .findByDireccionIdAndActivoTrueOrderByGradoAscSeccionAsc(instGamma.getId());
         asignarSeccionFaltante(fernanda, nivelesGamma, 0);
-        asignarAnioMatriculaFaltante(fernanda, 0);
+        asignarAnioMatriculaFaltante(instGamma, fernanda, 0);
         asignarSeccionFaltante(andres, nivelesGamma, 1);
-        asignarAnioMatriculaFaltante(andres, 2);
+        asignarAnioMatriculaFaltante(instGamma, andres, 2);
 
         // ── 3.2 Docentes con más de una dirección asociada ──────────────────
         // Un docente puede impartir materias en varios colegios a la vez.
@@ -443,24 +447,33 @@ public class DataInitializer implements ApplicationRunner {
         for (int i = 0; i < cantidad; i++) {
             Usuario estudiante = generarPersona(offset + i, rolEstudiante, Set.of(direccion));
             asignarSeccionFaltante(estudiante, niveles, i);
-            asignarAnioMatriculaFaltante(estudiante, i);
+            asignarAnioMatriculaFaltante(direccion, estudiante, i);
             generados.add(estudiante);
         }
         return generados;
     }
 
     /**
-     * Asigna un año de matrícula de ejemplo a los estudiantes que aún no tienen período,
-     * repartiendo entre el año actual y los dos anteriores para facilitar pruebas de filtro.
+     * Asocia un año de ejemplo a los estudiantes que aún no tienen período,
+     * repartiendo entre el año actual y los dos anteriores si esos años existen
+     * en Configuración académica.
      */
-    private void asignarAnioMatriculaFaltante(Usuario estudiante, int indice) {
-        if (estudiante.getAnioMatricula() != null) {
+    private void asignarAnioMatriculaFaltante(Direccion direccion, Usuario estudiante, int indice) {
+        if (estudiante.getId() == null
+                || !estudiantePeriodoService.aniosDe(direccion.getId(), estudiante.getId()).isEmpty()) {
             return;
         }
         int anioActual = Year.now().getValue();
         int[] anios = { anioActual, anioActual, anioActual - 1, anioActual - 2 };
-        estudiante.setAnioMatricula(anios[indice % anios.length]);
-        usuarioRepository.save(estudiante);
+        int elegido = anios[indice % anios.length];
+        if (!estudiantePeriodoService.existeAnioConfigurado(direccion.getId(), elegido)) {
+            Integer activo = estudiantePeriodoService.anioActivo(direccion.getId());
+            if (activo == null) {
+                return;
+            }
+            elegido = activo;
+        }
+        estudiantePeriodoService.asociar(direccion.getId(), estudiante, elegido);
     }
 
     /**

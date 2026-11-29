@@ -13,7 +13,7 @@
          th:data-usuario="${estudiante != null and estudiante.usuario != null ? estudiante.usuario : ''}"
          th:data-nivel-id="${estudiante != null and estudiante.nivelAcademico != null ? estudiante.nivelAcademico.id : ''}"
          th:data-grado-ingreso="${gradoEfectivo != null ? gradoEfectivo : ''}"
-         th:data-anio-matricula="${estudiante != null and estudiante.anioMatricula != null ? estudiante.anioMatricula : (anioActual != null ? anioActual : '')}"
+         th:data-anio-matricula="${anioSeleccionado != null ? anioSeleccionado : ''}"
          th:data-activo="${estudiante != null and estudiante.activo == true ? 'true' : 'false'}"
          th:data-fecha-nacimiento="${estudiante != null and estudiante.fechaNacimiento != null ? estudiante.fechaNacimiento : ''}"
          th:data-genero="${estudiante != null and estudiante.genero != null ? estudiante.genero : ''}"
@@ -202,12 +202,13 @@
                                  @click="editarCampo('anioMatricula')">
                                 <span class="est-detail-label">Período (Año)</span>
                                 <div x-show="campoEditando !== 'anioMatricula'" class="est-detail-value"
-                                     th:classappend="${estudiante.anioMatricula == null} ? 'is-muted'"
-                                     th:text="${estudiante.anioMatricula != null ? estudiante.anioMatricula : '—'}">—</div>
+                                     th:classappend="${aniosTexto == null} ? 'is-muted'"
+                                     th:text="${aniosTexto != null ? aniosTexto : '—'}">—</div>
                                 <template x-if="campoEditando === 'anioMatricula'">
-                                    <input id="ficha-input-anioMatricula" type="number" name="valorEditar"
-                                           class="est-min-input" required min="1990" max="2100" step="1"
-                                           x-model="valorEditado" @click.stop @keydown.escape.stop.prevent="cancelarEdicion()">
+                                    <select id="ficha-input-anioMatricula" name="valorEditar" class="est-min-input"
+                                            x-model="valorEditado" @click.stop @keydown.escape.stop.prevent="cancelarEdicion()">
+                                        <option th:each="anio : ${aniosPeriodo}" th:value="${anio}" th:text="${anio}">2027</option>
+                                    </select>
                                 </template>
                             </div>
 

@@ -2,12 +2,12 @@ package com.chavescr.nexa.service;
 
 import java.text.Normalizer;
 import java.time.LocalDate;
-import java.time.Year;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
@@ -49,6 +49,7 @@ public class PersonalService {
     private final DocenteGuiaRepository docenteGuiaRepository;
     private final DocenteBloqueoLeccionRepository docenteBloqueoLeccionRepository;
     private final PasswordEncoder passwordEncoder;
+    private final EstudiantePeriodoService estudiantePeriodoService;
 
     public PersonalService(UsuarioRepository usuarioRepository,
                            RolRepository rolRepository,
@@ -57,7 +58,8 @@ public class PersonalService {
                            DocenteMateriaRepository docenteMateriaRepository,
                            DocenteGuiaRepository docenteGuiaRepository,
                            DocenteBloqueoLeccionRepository docenteBloqueoLeccionRepository,
-                           PasswordEncoder passwordEncoder) {
+                           PasswordEncoder passwordEncoder,
+                           EstudiantePeriodoService estudiantePeriodoService) {
         this.usuarioRepository = usuarioRepository;
         this.rolRepository = rolRepository;
         this.direccionRepository = direccionRepository;
@@ -66,6 +68,7 @@ public class PersonalService {
         this.docenteGuiaRepository = docenteGuiaRepository;
         this.docenteBloqueoLeccionRepository = docenteBloqueoLeccionRepository;
         this.passwordEncoder = passwordEncoder;
+        this.estudiantePeriodoService = estudiantePeriodoService;
     }
 
     @Transactional(readOnly = true)
@@ -96,24 +99,18 @@ public class PersonalService {
         List<Usuario> todos = usuarioRepository.findAllByDireccionIdAndRol(direccionId, "ROLE_ESTUDIANTE");
         String campoNormalizado = normalizarCampoEstudiante(campo);
         String f = filtro == null || filtro.isBlank() ? null : normalizar(filtro.trim());
+        Map<Long, List<Integer>> anios = estudiantePeriodoService.aniosPorEstudiante(direccionId);
 
         return todos.stream()
-                .filter(u -> periodo == null || periodo.equals(u.getAnioMatricula()))
-                .filter(u -> f == null || coincideBusquedaEstudiante(u, f, campoNormalizado))
+                .filter(u -> periodo == null || anios.getOrDefault(u.getId(), List.of()).contains(periodo))
+                .filter(u -> f == null || coincideBusquedaEstudiante(u, f, campoNormalizado,
+                        anios.getOrDefault(u.getId(), List.of())))
                 .toList();
     }
 
     @Transactional(readOnly = true, rollbackFor = Exception.class)
     public List<Integer> listarPeriodosEstudiantes(Long direccionId) {
-        List<Usuario> estudiantes = usuarioRepository.findAllByDireccionIdAndRol(direccionId, "ROLE_ESTUDIANTE");
-        TreeSet<Integer> anios = new TreeSet<>(Comparator.reverseOrder());
-        for (Usuario u : estudiantes) {
-            if (u.getAnioMatricula() != null) {
-                anios.add(u.getAnioMatricula());
-            }
-        }
-        anios.add(Year.now().getValue());
-        return new ArrayList<>(anios);
+        return estudiantePeriodoService.listarAniosConfigurados(direccionId);
     }
 
     public static String[] descomponerNombre(String nombreCompleto) {
@@ -191,21 +188,33 @@ public class PersonalService {
         };
     }
 
-    private boolean coincideBusquedaEstudiante(Usuario u, String f, String campo) {
+    private boolean coincideBusquedaEstudiante(Usuario u, String f, String campo, List<Integer> anios) {
         return switch (campo) {
             case "nombre" -> contieneNormalizado(u.getNombre(), f);
             case "email" -> contieneNormalizado(u.getEmail(), f);
             case "cedula" -> coincideCedula(u.getCedula(), f);
             case "seccion" -> coincideSeccion(u.getNivelAcademico(), f);
-            case "periodo" -> u.getAnioMatricula() != null && String.valueOf(u.getAnioMatricula()).contains(f);
+            case "periodo" -> contieneAnio(anios, f);
             case "estado" -> coincideEstado(u.getActivo(), f, false);
             default -> contieneNormalizado(u.getNombre(), f)
                     || contieneNormalizado(u.getEmail(), f)
                     || coincideCedula(u.getCedula(), f)
                     || coincideSeccion(u.getNivelAcademico(), f)
-                    || (u.getAnioMatricula() != null && String.valueOf(u.getAnioMatricula()).contains(f))
+                    || contieneAnio(anios, f)
                     || coincideEstado(u.getActivo(), f, true);
         };
+    }
+
+    private static boolean contieneAnio(List<Integer> anios, String filtro) {
+        if (anios == null) {
+            return false;
+        }
+        for (Integer anio : anios) {
+            if (anio != null && String.valueOf(anio).contains(filtro)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private boolean contieneNormalizado(String valor, String filtroNormalizado) {
@@ -378,18 +387,19 @@ public class PersonalService {
             u.setNivelAcademico(null);
         }
 
+        Usuario guardado = usuarioRepository.save(u);
         if (esEstudiante(roles)) {
+            boolean alta = id == null;
             if (anioMatricula != null) {
-                if (anioMatricula < 1990 || anioMatricula > 2100) {
-                    throw new IllegalArgumentException("El período debe ser un año válido entre 1990 y 2100.");
+                if (alta) {
+                    estudiantePeriodoService.asociar(direccionId, guardado, anioMatricula);
+                } else {
+                    estudiantePeriodoService.reemplazarVisible(direccionId, guardado, anioMatricula);
                 }
-                u.setAnioMatricula(anioMatricula);
-            } else if (u.getAnioMatricula() == null) {
-                u.setAnioMatricula(Year.now().getValue());
+            } else if (alta || estudiantePeriodoService.aniosDe(direccionId, guardado.getId()).isEmpty()) {
+                estudiantePeriodoService.asociar(direccionId, guardado, null);
             }
         }
-
-        Usuario guardado = usuarioRepository.save(u);
         log.info("Personal guardado: id={}, nombre={}", guardado.getId(), guardado.getNombre());
         return guardado;
     }
@@ -673,10 +683,7 @@ public class PersonalService {
                 } catch (NumberFormatException e) {
                     throw new IllegalArgumentException("El período debe ser un año numérico válido.");
                 }
-                if (anio < 1990 || anio > 2100) {
-                    throw new IllegalArgumentException("El período debe ser un año válido entre 1990 y 2100.");
-                }
-                u.setAnioMatricula(anio);
+                estudiantePeriodoService.reemplazarVisible(direccionId, u, anio);
             }
             case "activo" -> {
                 if (valor == null || (!"true".equalsIgnoreCase(valor.trim()) && !"false".equalsIgnoreCase(valor.trim()))) {

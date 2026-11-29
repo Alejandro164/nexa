@@ -117,10 +117,13 @@
                             </div>
                             <div class="est-min-field">
                                 <label class="est-min-label">Período (Año) *</label>
-                                <input class="est-min-input" type="number" name="anioMatricula" required
-                                       min="1990" max="2100" step="1"
-                                       th:value="${usuario.anioMatricula != null ? usuario.anioMatricula : anioActual}"
-                                       placeholder="2026">
+                                <select class="est-min-input" name="anioMatricula" required>
+                                    <option value="" disabled th:selected="${anioSeleccionado == null}">Seleccione</option>
+                                    <option th:each="anio : ${aniosPeriodo}"
+                                            th:value="${anio}"
+                                            th:text="${anio}"
+                                            th:selected="${anioSeleccionado != null and anioSeleccionado == anio}">2027</option>
+                                </select>
                             </div>
                             <div class="est-min-field">
                                 <label class="est-min-label">Fecha de nacimiento</label>

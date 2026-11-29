@@ -99,10 +99,6 @@ public class Usuario implements UserDetails {
     @JoinColumn(name = "nivel_academico_id")
     private NivelAcademico nivelAcademico;
 
-    // Año lectivo de matrícula del estudiante (período), si aplica
-    @Column(name = "anio_matricula")
-    private Integer anioMatricula;
-
     @Column(name = "fecha_nacimiento")
     private LocalDate fechaNacimiento;
 
@@ -364,14 +360,6 @@ public class Usuario implements UserDetails {
 
     public void setNivelAcademico(NivelAcademico nivelAcademico) {
         this.nivelAcademico = nivelAcademico;
-    }
-
-    public Integer getAnioMatricula() {
-        return anioMatricula;
-    }
-
-    public void setAnioMatricula(Integer anioMatricula) {
-        this.anioMatricula = anioMatricula;
     }
 
     public Direccion getUltimaDireccion() {
