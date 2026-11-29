@@ -112,9 +112,7 @@ public class ConfiguracionAcademicaService {
     }
 
     public PeriodoAcademico guardarPeriodo(Long direccionId, PeriodoAcademico datos) {
-        if (datos.getFechaFin().isBefore(datos.getFechaInicio())) {
-            throw new IllegalArgumentException("La fecha final no puede ser anterior a la fecha inicial");
-        }
+        validarAnioYFechas(datos);
         if (datos.getId() == null) {
             periodoRepository.findByDireccionIdAndActivoTrueOrderByFechaInicioDesc(direccionId)
                     .stream().findFirst()
@@ -138,8 +136,29 @@ public class ConfiguracionAcademicaService {
         periodo.setDescripcion(datos.getDescripcion().trim());
         periodo.setFechaInicio(datos.getFechaInicio());
         periodo.setFechaFin(datos.getFechaFin());
+        periodo.setAnio(datos.getAnio());
         periodo.setActivo(Boolean.TRUE.equals(datos.getActivo()));
         return periodoRepository.save(periodo);
+    }
+
+    private void validarAnioYFechas(PeriodoAcademico datos) {
+        Integer anio = datos.getAnio();
+        if (anio == null) {
+            throw new IllegalArgumentException("Indica el año del período.");
+        }
+        if (anio < 1990 || anio > 2100) {
+            throw new IllegalArgumentException("El año del período debe estar entre 1990 y 2100.");
+        }
+        if (datos.getFechaInicio() == null || datos.getFechaFin() == null) {
+            throw new IllegalArgumentException("La fecha de inicio y la fecha de fin son obligatorias.");
+        }
+        if (datos.getFechaFin().isBefore(datos.getFechaInicio())) {
+            throw new IllegalArgumentException("La fecha final no puede ser anterior a la fecha inicial");
+        }
+        if (datos.getFechaInicio().getYear() != anio || datos.getFechaFin().getYear() != anio) {
+            throw new IllegalArgumentException(
+                    "La fecha de inicio y la fecha de fin deben estar dentro del año " + anio + ".");
+        }
     }
 
     public void eliminarPeriodo(Long direccionId, Long id) {

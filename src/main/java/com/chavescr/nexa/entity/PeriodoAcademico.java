@@ -40,6 +40,9 @@ public class PeriodoAcademico {
     private LocalDate fechaFin;
 
     @Column(nullable = false)
+    private Integer anio;
+
+    @Column(nullable = false)
     private Boolean activo = true;
 
     public Long getId() {
@@ -88,6 +91,14 @@ public class PeriodoAcademico {
 
     public void setFechaFin(LocalDate fechaFin) {
         this.fechaFin = fechaFin;
+    }
+
+    public Integer getAnio() {
+        return anio;
+    }
+
+    public void setAnio(Integer anio) {
+        this.anio = anio;
     }
 
     public Boolean getActivo() {
