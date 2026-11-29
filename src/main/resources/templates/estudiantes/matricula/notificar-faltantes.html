@@ -5,7 +5,6 @@
          th:data-tiene-correos="${correosEncargados != null and !correosEncargados.empty}"
          th:data-tiene-telefonos="${telefonosEncargados != null and !telefonosEncargados.empty}"
          x-data="crearEstadoNotificarFaltantes($el)"
-         @click.self="cerrar()"
          @keydown.escape.window="cerrar()">
 
         <span class="est-faltante-correo-item" th:each="c : ${correosEncargados}"

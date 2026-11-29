@@ -182,7 +182,6 @@
              :class="{ 'est-submodal-open': modalSubirAbierto }"
              x-show="modalSubirAbierto"
              x-cloak
-             @click.self="cerrarSubir()"
              @keydown.escape.window="if (modalSubirAbierto && !document.getElementById('est-deactivate-modal')?.classList.contains('est-submodal-open')) cerrarSubir()">
             <template x-if="modalSubirAbierto">
                 <div class="modal-dialog est-min-dialog" style="max-width:480px;"
@@ -274,7 +273,6 @@
              :class="{ 'est-submodal-open': modalEditarAbierto }"
              x-show="modalEditarAbierto"
              x-cloak
-             @click.self="cerrarEditar()"
              @keydown.escape.window="if (modalEditarAbierto && !document.getElementById('est-deactivate-modal')?.classList.contains('est-submodal-open')) cerrarEditar()">
             <template x-if="modalEditarAbierto && editId">
                 <div class="modal-dialog est-min-dialog" style="max-width:480px;"

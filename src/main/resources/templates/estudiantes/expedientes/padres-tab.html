@@ -202,7 +202,6 @@
              x-show="modalPadreAbierto"
              x-cloak
              x-init="$nextTick(() => { if (window.htmx) window.htmx.process($el); })"
-             @click.self="cerrarModal()"
              @keydown.escape.window="if (modalPadreAbierto && !document.getElementById('est-deactivate-modal')?.classList.contains('est-submodal-open')) cerrarModal()">
             <div class="modal-dialog est-min-dialog" style="max-width:520px;">
                 <div class="est-min-header">
@@ -360,7 +359,6 @@
              :class="{ 'est-submodal-open': modalTelAbierto }"
              x-show="modalTelAbierto"
              x-cloak
-             @click.self="cerrarEditarTelefonos()"
              @keydown.escape.window="if (modalTelAbierto && !document.getElementById('est-deactivate-modal')?.classList.contains('est-submodal-open')) cerrarEditarTelefonos()">
             <template x-if="modalTelAbierto && editTelPadreId">
                 <div class="modal-dialog est-min-dialog" style="max-width:480px;"

@@ -38,8 +38,7 @@
          th:data-origen-consulta="${origenConsulta != null ? origenConsulta : ''}"
          th:data-tiene-password="${tienePassword != null and tienePassword}"
          @est-envio-libre="guardando = false"
-         x-data="crearEstadoFormularioMatricula($el)"
-         @click.self="window.dispatchEvent(new CustomEvent('close-matricula-modal'))">
+         x-data="crearEstadoFormularioMatricula($el)">
 
         <span class="est-nivel-item" th:each="n : ${niveles}"
               th:data-id="${n.id}" th:data-grado="${n.grado}" th:data-label="${n.nombreCompleto}" hidden></span>

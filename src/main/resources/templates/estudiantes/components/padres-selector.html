@@ -64,7 +64,6 @@
              :class="{ 'est-submodal-open': modalPadreAbierto }"
              x-show="modalPadreAbierto"
              x-cloak
-             @click.self="cerrarModalPadre()"
              @keydown.escape.window="if (modalPadreAbierto) cerrarModalPadre()">
             <div class="modal-dialog est-min-dialog" style="max-width:520px;">
                 <div class="est-min-header">
@@ -212,7 +211,6 @@
              :class="{ 'est-submodal-open': modalTelPadreAbierto }"
              x-show="modalTelPadreAbierto"
              x-cloak
-             @click.self="cerrarModalTelPadre()"
              @keydown.escape.window="if (modalTelPadreAbierto) cerrarModalTelPadre()">
             <div class="modal-dialog est-min-dialog" style="max-width:480px;">
                 <div class="est-min-header">

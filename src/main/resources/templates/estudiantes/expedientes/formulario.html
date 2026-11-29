@@ -8,7 +8,6 @@
          th:data-padres-json="${padresInicialesJson != null ? padresInicialesJson : '[]'}"
          th:data-docs-json="${documentosInicialesJson != null ? documentosInicialesJson : '[]'}"
          @est-envio-libre="guardando = false"
-         @click.self="$dispatch('close-modal')"
          x-data="crearEstadoFormularioEstudiantes($el)">
 
         <span class="est-nivel-item" th:each="n : ${niveles}"

@@ -34,8 +34,7 @@
          th:data-numero-poliza="${estudiante != null and estudiante.numeroPoliza != null ? estudiante.numeroPoliza : ''}"
          th:data-poliza-rige="${estudiante != null and estudiante.polizaRige != null ? estudiante.polizaRige : ''}"
          th:data-poliza-vence="${estudiante != null and estudiante.polizaVence != null ? estudiante.polizaVence : ''}"
-         x-data="crearEstadoFichaEstudiante($el, 'ficha-input-', 'close-ficha')"
-         @click.self="cerrar()">
+         x-data="crearEstadoFichaEstudiante($el, 'ficha-input-', 'close-ficha')">
 
         <span class="est-nivel-item" th:each="n : ${niveles}"
               th:data-id="${n.id}" th:data-grado="${n.grado}" th:data-label="${n.nombreCompleto}" hidden></span>

@@ -79,7 +79,6 @@
              :class="{ 'est-submodal-open': modalDocSubirAbierto }"
              x-show="modalDocSubirAbierto"
              x-cloak
-             @click.self="cerrarModalSubirDoc()"
              @keydown.escape.window="if (modalDocSubirAbierto) cerrarModalSubirDoc()">
             <div class="modal-dialog est-min-dialog" style="max-width:480px;">
                 <div class="est-min-header">
@@ -164,7 +163,6 @@
              :class="{ 'est-submodal-open': modalDocEditarAbierto }"
              x-show="modalDocEditarAbierto"
              x-cloak
-             @click.self="cerrarModalEditarDoc()"
              @keydown.escape.window="if (modalDocEditarAbierto) cerrarModalEditarDoc()">
             <div class="modal-dialog est-min-dialog" style="max-width:480px;">
                 <div class="est-min-header">
