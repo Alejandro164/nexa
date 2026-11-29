@@ -14,7 +14,6 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.chavescr.nexa.entity.DocumentoEstudiante;
 import com.chavescr.nexa.entity.MatriculaEstudiante;
 import com.chavescr.nexa.entity.TelefonoUsuario;
 import com.chavescr.nexa.entity.Usuario;
@@ -43,15 +42,12 @@ public class NotificacionMatriculaService {
     }
 
     private final MatriculaEstudianteService matriculaEstudianteService;
-    private final DocumentoEstudianteService documentoEstudianteService;
     private final EmailService emailService;
 
     public NotificacionMatriculaService(
             MatriculaEstudianteService matriculaEstudianteService,
-            DocumentoEstudianteService documentoEstudianteService,
             EmailService emailService) {
         this.matriculaEstudianteService = matriculaEstudianteService;
-        this.documentoEstudianteService = documentoEstudianteService;
         this.emailService = emailService;
     }
 
@@ -240,79 +236,7 @@ public class NotificacionMatriculaService {
     }
 
     public List<String> calcularDatosFaltantes(Long direccionId, MatriculaEstudiante m) {
-        List<String> faltantes = new ArrayList<>();
-        if (vacio(m.getCedula())) {
-            faltantes.add("Cédula de identidad");
-        }
-        if (m.getFechaNacimiento() == null) {
-            faltantes.add("Fecha de nacimiento");
-        }
-        if (vacio(m.getGenero())) {
-            faltantes.add("Género");
-        }
-        if (vacio(m.getNacionalidad())) {
-            faltantes.add("Nacionalidad");
-        }
-        if (vacio(m.getTelefono())) {
-            faltantes.add("Número celular del estudiante");
-        }
-        if (vacio(m.getEmail())) {
-            faltantes.add("Correo electrónico del estudiante");
-        }
-        if (vacio(m.getUsuario())) {
-            faltantes.add("Nombre de usuario");
-        }
-        if (!m.esRenovacion() && !m.tienePassword()) {
-            faltantes.add("Contraseña de acceso");
-        }
-        if (vacio(m.getProvincia())) {
-            faltantes.add("Provincia");
-        }
-        if (vacio(m.getCanton())) {
-            faltantes.add("Cantón");
-        }
-        if (vacio(m.getDistrito())) {
-            faltantes.add("Distrito");
-        }
-        if (vacio(m.getDireccionExacta())) {
-            faltantes.add("Dirección exacta");
-        }
-        if (m.getGradoIngreso() == null && m.getNivelAcademico() == null) {
-            faltantes.add("Nivel al que ingresará");
-        }
-        if (m.getNivelAcademico() == null) {
-            faltantes.add("Sección");
-        }
-        if (vacio(m.getAproboPruebaEstandarizada())) {
-            faltantes.add("¿Aprobó prueba estandarizada?");
-        }
-        if (m.getEsPlanNacional() == null) {
-            faltantes.add("¿Es plan nacional?");
-        }
-        if (vacio(m.getCentroProcedencia())) {
-            faltantes.add("Centro educativo de procedencia");
-        }
-        if (m.getAutorizaUsoImagen() == null) {
-            faltantes.add("Autorización de uso de imagen");
-        }
-        if (m.getPoseeApoyoCurricular() == null) {
-            faltantes.add("Posee apoyo curricular (adecuación)");
-        }
-        if (m.getBecado() == null) {
-            faltantes.add("Indicar si es becado");
-        }
-        if (m.getPadres() == null || m.getPadres().isEmpty()) {
-            faltantes.add("Al menos un padre o encargado vinculado");
-        }
-        List<DocumentoEstudiante> docs = documentoEstudianteService.listarDeMatricula(direccionId, m.getId());
-        if (docs.isEmpty()) {
-            faltantes.add("Documentos adjuntos del estudiante");
-        }
-        return faltantes;
-    }
-
-    private static boolean vacio(String valor) {
-        return valor == null || valor.isBlank();
+        return matriculaEstudianteService.calcularDatosFaltantes(direccionId, m);
     }
 
     private static String validarTelefono(String numero) {

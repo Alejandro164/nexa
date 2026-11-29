@@ -736,7 +736,7 @@ public class EstudiantesController {
             if ("prematricula".equals(accionNorm)) {
                 MatriculaEstudiante pre = matriculaEstudianteService.guardarPrematricula(
                         direccionId, prematriculaId, estudianteId, primerNombre, segundoNombre, primerApellido, segundoApellido,
-                        cedula, email, usuario, password, nivelId, anioMatricula, activo, padres, datos);
+                        cedula, email, usuario, password, nivelId, anioMatricula, activo, padres, datos, documentoIds);
                 documentoEstudianteService.vincularAMatricula(direccionId, pre.getId(), documentoIds);
                 cargarListaMatricula(model, direccionId, tipo, q, campo, periodo, pagina, tamano);
                 String msg = prematriculaId != null
@@ -754,7 +754,7 @@ public class EstudiantesController {
                 }
                 Usuario estudiante = matriculaEstudianteService.completarDesdeFormulario(
                         direccionId, prematriculaId, estudianteId, primerNombre, segundoNombre, primerApellido, segundoApellido,
-                        cedula, email, usuario, password, nivelId, anioMatricula, activo, padres, datos);
+                        cedula, email, usuario, password, nivelId, anioMatricula, activo, padres, datos, documentoIds);
                 documentoEstudianteService.vincularAEstudiante(direccionId, estudiante.getId(), documentoIds);
                 cargarListaMatricula(model, direccionId, tipo, q, campo, periodo, pagina, tamano);
                 String msg = esRenovacion

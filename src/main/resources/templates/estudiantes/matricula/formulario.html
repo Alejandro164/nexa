@@ -219,17 +219,13 @@
                                        x-model="telefono" placeholder="Ej. 8726-5493">
                             </div>
                             <div class="est-min-field est-detail-span-2">
-                                <label class="est-min-label">
-                                    Correo electrónico <span x-show="tipoRegistro === 'MATRICULA'" style="color:#94a3b8;font-weight:400;">(requerido al completar)</span>
-                                </label>
+                                <label class="est-min-label">Correo electrónico</label>
                                 <input class="est-min-input" type="email" name="email" maxlength="150"
-                                       :required="requerirCompletar"
                                        x-model="email" placeholder="correo@est.mep.go.cr">
                             </div>
                             <div class="est-min-field">
                                 <label class="est-min-label">Usuario</label>
                                 <input class="est-min-input" type="text" name="usuario" maxlength="60"
-                                       :required="requerirCompletar"
                                        x-model="usuario" placeholder="camila.herrera">
                             </div>
                             <div class="est-min-field">
@@ -248,8 +244,7 @@
                                     <input class="est-min-input" :type="mostrarPasswordEst ? 'text' : 'password'"
                                            name="password" autocomplete="new-password"
                                            x-model="passwordEstudiante"
-                                           :required="requerirCompletar && !estudianteId && !tienePassword"
-                                           :placeholder="estudianteId ? 'Conservada del expediente (opcional)' : (tienePassword ? 'Registrada en prematrícula (opcional)' : (tipoRegistro === 'PREMATRICULA' ? 'Opcional' : 'Contraseña de acceso'))">
+                                           :placeholder="estudianteId ? 'Conservada del expediente (opcional)' : 'Contraseña de acceso'">
                                     <div class="est-pass-actions">
                                         <button type="button" class="est-pass-icon-btn"
                                                 x-show="passwordEstudiante" x-cloak
@@ -350,7 +345,6 @@
                             <div class="est-min-field">
                                 <label class="est-min-label">Sección</label>
                                 <select class="est-min-input" name="nivelId"
-                                        :required="requerirCompletar"
                                         x-model="nivelId" @change="onSeccionChange()">
                                     <option value="">Sin asignar todavía</option>
                                     <template x-for="n in seccionesFiltradas" :key="'mn-' + n.id">

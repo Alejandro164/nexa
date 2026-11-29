@@ -224,6 +224,17 @@ public class MatriculaEstudianteService {
             String cedula, String email, String usuario, String rawPassword, Long nivelId,
             Integer anioMatricula, boolean activo, List<Long> padreIds,
             DatosComplementariosEstudianteDTO datos) {
+        return guardarPrematricula(direccionId, prematriculaId, estudianteId, primerNombre, segundoNombre,
+                primerApellido, segundoApellido, cedula, email, usuario, rawPassword, nivelId,
+                anioMatricula, activo, padreIds, datos, null);
+    }
+
+    @Transactional(rollbackFor = Exception.class)
+    public MatriculaEstudiante guardarPrematricula(Long direccionId, Long prematriculaId, Long estudianteId,
+            String primerNombre, String segundoNombre, String primerApellido, String segundoApellido,
+            String cedula, String email, String usuario, String rawPassword, Long nivelId,
+            Integer anioMatricula, boolean activo, List<Long> padreIds,
+            DatosComplementariosEstudianteDTO datos, List<Long> documentoIds) {
         Direccion direccion = obtenerDireccion(direccionId);
         MatriculaEstudiante m;
         if (prematriculaId != null) {
@@ -240,6 +251,11 @@ public class MatriculaEstudianteService {
         aplicarDatosFormulario(direccionId, m, primerNombre, segundoNombre, primerApellido, segundoApellido,
                 cedula, email, usuario, rawPassword, nivelId, anioMatricula, activo, datos);
         sincronizarPadres(direccion, m, padreIds == null ? List.of() : padreIds);
+        List<String> faltantes = calcularDatosFaltantes(direccionId, m, documentoIds);
+        if (!faltantes.isEmpty()) {
+            throw new IllegalArgumentException(
+                    "Para guardar la prematrícula faltan: " + String.join(", ", faltantes) + ".");
+        }
         MatriculaEstudiante guardado = matriculaRepository.save(m);
         log.info("Prematrícula guardada: id={}, nombre={}, renovacion={}, actualizacion={}",
                 guardado.getId(), guardado.getNombre(), guardado.esRenovacion(), prematriculaId != null);
@@ -338,6 +354,17 @@ public class MatriculaEstudianteService {
             String cedula, String email, String usuario, String rawPassword, Long nivelId,
             Integer anioMatricula, boolean activo, List<Long> padreIds,
             DatosComplementariosEstudianteDTO datos) {
+        return completarDesdeFormulario(direccionId, prematriculaId, estudianteId, primerNombre, segundoNombre,
+                primerApellido, segundoApellido, cedula, email, usuario, rawPassword, nivelId,
+                anioMatricula, activo, padreIds, datos, null);
+    }
+
+    @Transactional(rollbackFor = Exception.class)
+    public Usuario completarDesdeFormulario(Long direccionId, Long prematriculaId, Long estudianteId,
+            String primerNombre, String segundoNombre, String primerApellido, String segundoApellido,
+            String cedula, String email, String usuario, String rawPassword, Long nivelId,
+            Integer anioMatricula, boolean activo, List<Long> padreIds,
+            DatosComplementariosEstudianteDTO datos, List<Long> documentoIds) {
         Direccion direccion = obtenerDireccion(direccionId);
         MatriculaEstudiante m;
         if (prematriculaId != null) {
@@ -355,7 +382,7 @@ public class MatriculaEstudianteService {
         if (padreIds != null) {
             sincronizarPadres(direccion, m, padreIds);
         }
-        return finalizarMatricula(direccion, m);
+        return finalizarMatricula(direccion, m, documentoIds);
     }
 
     @Transactional(rollbackFor = Exception.class)
@@ -369,7 +396,7 @@ public class MatriculaEstudianteService {
             throw new IllegalArgumentException(
                     "Primero debes completar la prematrícula antes de pasar el estudiante a Expedientes.");
         }
-        return finalizarMatricula(direccion, m);
+        return finalizarMatricula(direccion, m, null);
     }
 
     @Transactional(rollbackFor = Exception.class)
@@ -381,17 +408,7 @@ public class MatriculaEstudianteService {
         if (!m.esBorradorPrematricula()) {
             throw new IllegalArgumentException("Este registro no es un borrador de prematrícula.");
         }
-        hidratarPartesSiFaltan(m);
-        List<String> faltantes = new ArrayList<>();
-        if (m.getPrimerNombre() == null || m.getPrimerNombre().isBlank()) {
-            faltantes.add("Primer nombre");
-        }
-        if (m.getPrimerApellido() == null || m.getPrimerApellido().isBlank()) {
-            faltantes.add("Primer apellido");
-        }
-        if (m.getAnioMatricula() == null) {
-            faltantes.add("Período");
-        }
+        List<String> faltantes = calcularDatosFaltantes(direccionId, m);
         if (!faltantes.isEmpty()) {
             throw new IllegalArgumentException(
                     "Para completar la prematrícula faltan: " + String.join(", ", faltantes) + ".");
@@ -402,6 +419,103 @@ public class MatriculaEstudianteService {
         log.info("Borrador de prematrícula completado a prematrícula: id={}, nombre={}",
                 guardado.getId(), guardado.getNombre());
         return guardado;
+    }
+
+    @Transactional(readOnly = true, rollbackFor = Exception.class)
+    public List<String> calcularDatosFaltantes(Long direccionId, MatriculaEstudiante m) {
+        return calcularDatosFaltantes(direccionId, m, null);
+    }
+
+    @Transactional(readOnly = true, rollbackFor = Exception.class)
+    public List<String> calcularDatosFaltantes(Long direccionId, MatriculaEstudiante m,
+            List<Long> documentoIdsFormulario) {
+        hidratarPartesSiFaltan(m);
+        List<String> faltantes = new ArrayList<>();
+        if (esVacio(m.getPrimerNombre())) {
+            faltantes.add("Primer nombre");
+        }
+        if (esVacio(m.getPrimerApellido())) {
+            faltantes.add("Primer apellido");
+        }
+        if (esVacio(m.getCedula())) {
+            faltantes.add("Cédula de identidad");
+        }
+        if (m.getAnioMatricula() == null) {
+            faltantes.add("Período");
+        }
+        if (m.getFechaNacimiento() == null) {
+            faltantes.add("Fecha de nacimiento");
+        }
+        if (esVacio(m.getGenero())) {
+            faltantes.add("Género");
+        }
+        if (esVacio(m.getNacionalidad())) {
+            faltantes.add("Nacionalidad");
+        }
+        if (esVacio(m.getTelefono())) {
+            faltantes.add("Número celular del estudiante");
+        }
+        if (esVacio(m.getEmail())) {
+            faltantes.add("Correo electrónico del estudiante");
+        }
+        if (esVacio(m.getUsuario())) {
+            faltantes.add("Nombre de usuario");
+        }
+        if (!m.esRenovacion() && !m.tienePassword()) {
+            faltantes.add("Contraseña de acceso");
+        }
+        if (esVacio(m.getProvincia())) {
+            faltantes.add("Provincia");
+        }
+        if (esVacio(m.getCanton())) {
+            faltantes.add("Cantón");
+        }
+        if (esVacio(m.getDistrito())) {
+            faltantes.add("Distrito");
+        }
+        if (esVacio(m.getDireccionExacta())) {
+            faltantes.add("Dirección exacta");
+        }
+        if (m.getGradoIngreso() == null && m.getNivelAcademico() == null) {
+            faltantes.add("Nivel al que ingresará");
+        }
+        if (m.getNivelAcademico() == null) {
+            faltantes.add("Sección");
+        }
+        if (esVacio(m.getAproboPruebaEstandarizada())) {
+            faltantes.add("¿Aprobó prueba estandarizada?");
+        }
+        if (m.getEsPlanNacional() == null) {
+            faltantes.add("¿Es plan nacional?");
+        }
+        if (esVacio(m.getCentroProcedencia())) {
+            faltantes.add("Centro educativo de procedencia");
+        }
+        if (m.getAutorizaUsoImagen() == null) {
+            faltantes.add("Autorización de uso de imagen");
+        }
+        if (m.getPoseeApoyoCurricular() == null) {
+            faltantes.add("Posee apoyo curricular (adecuación)");
+        }
+        if (m.getBecado() == null) {
+            faltantes.add("Indicar si es becado");
+        }
+        if (m.getPadres() == null || m.getPadres().isEmpty()) {
+            faltantes.add("Al menos un padre o encargado vinculado");
+        }
+        boolean tieneDocumentos = (documentoIdsFormulario != null
+                && documentoIdsFormulario.stream().anyMatch(Objects::nonNull))
+                || (m.getId() != null && !documentoEstudianteService.listarDeMatricula(direccionId, m.getId()).isEmpty())
+                || (m.getEstudiante() != null && !documentoEstudianteService
+                        .listarDeEstudianteEnDireccionOpcional(direccionId, m.getEstudiante().getId()).isEmpty());
+        if (!tieneDocumentos) {
+            faltantes.add("Documentos adjuntos del estudiante");
+        }
+        return faltantes;
+    }
+
+    private static boolean esVacio(String valor) {
+        return valor == null || valor.isBlank();
     }
 
     @Transactional(readOnly = true, rollbackFor = Exception.class)
@@ -620,33 +734,12 @@ public class MatriculaEstudianteService {
 
     // ─── Internos ──────────────────────────────────────────────────────────────
 
-    private Usuario finalizarMatricula(Direccion direccion, MatriculaEstudiante m) {
+    private Usuario finalizarMatricula(Direccion direccion, MatriculaEstudiante m, List<Long> documentoIdsFormulario) {
         hidratarPartesSiFaltan(m);
         boolean esRenovacion = m.getEstudiante() != null;
         Long excluirUsuarioId = esRenovacion ? m.getEstudiante().getId() : null;
 
-        List<String> faltantes = new ArrayList<>();
-        if (m.getPrimerNombre() == null || m.getPrimerNombre().isBlank()) {
-            faltantes.add("Primer nombre");
-        }
-        if (m.getPrimerApellido() == null || m.getPrimerApellido().isBlank()) {
-            faltantes.add("Primer apellido");
-        }
-        if (m.getAnioMatricula() == null) {
-            faltantes.add("Período");
-        }
-        if (m.getEmail() == null || m.getEmail().isBlank()) {
-            faltantes.add("Correo electrónico");
-        }
-        if (m.getUsuario() == null || m.getUsuario().isBlank()) {
-            faltantes.add("Usuario");
-        }
-        if (m.getNivelAcademico() == null) {
-            faltantes.add("Sección");
-        }
-        if (!esRenovacion && !m.tienePassword()) {
-            faltantes.add("Contraseña");
-        }
+        List<String> faltantes = calcularDatosFaltantes(direccion.getId(), m, documentoIdsFormulario);
         if (!faltantes.isEmpty()) {
             throw new IllegalArgumentException(
                     "Para completar la matrícula faltan: " + String.join(", ", faltantes) + ".");
