@@ -767,6 +767,231 @@
                 filter: brightness(1.08);
             }
 
+            /* ── Selector personalizado de documentos ── */
+            .est-file-picker {
+                position: relative;
+            }
+            .est-file-native {
+                position: absolute;
+                width: 1px;
+                height: 1px;
+                bottom: 0;
+                left: 50%;
+                opacity: 0;
+                pointer-events: none;
+            }
+            .est-file-dropzone {
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+                justify-content: center;
+                gap: 6px;
+                padding: 1.15rem 1rem;
+                border: 1.5px dashed #cbd5e1;
+                border-radius: 10px;
+                background: #f8fafc;
+                color: #475569;
+                text-align: center;
+                cursor: pointer;
+                transition: border-color 0.16s ease, background-color 0.16s ease, box-shadow 0.16s ease;
+                user-select: none;
+            }
+            .est-file-dropzone:hover,
+            .est-file-dropzone.is-dragging {
+                border-color: var(--primary);
+                background: rgba(45, 90, 135, 0.04);
+            }
+            .est-file-picker:focus-within .est-file-dropzone {
+                border-color: var(--primary);
+                box-shadow: 0 0 0 3px rgba(45, 90, 135, 0.1);
+            }
+            .est-file-drop-icon {
+                width: 34px;
+                height: 34px;
+                border-radius: 8px;
+                border: 1px solid #e2e8f0;
+                background: #ffffff;
+                color: #64748b;
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                transition: border-color 0.16s ease, color 0.16s ease;
+            }
+            .est-file-dropzone:hover .est-file-drop-icon,
+            .est-file-dropzone.is-dragging .est-file-drop-icon {
+                border-color: rgba(45, 90, 135, 0.3);
+                color: var(--primary);
+            }
+            .est-file-drop-title {
+                font-size: 0.84rem;
+                color: #334155;
+                line-height: 1.35;
+            }
+            .est-file-drop-action {
+                color: var(--primary);
+                font-weight: 600;
+            }
+            .est-file-drop-hint {
+                font-size: 0.74rem;
+                color: #94a3b8;
+            }
+            .est-file-selected {
+                display: flex;
+                align-items: center;
+                gap: 0.75rem;
+                padding: 0.7rem 0.85rem;
+                border: 1px solid #cbd5e1;
+                border-radius: 10px;
+                background: #ffffff;
+                transition: border-color 0.16s ease, background-color 0.16s ease;
+            }
+            .est-file-selected.is-dragging {
+                border-color: var(--primary);
+                border-style: dashed;
+                background: rgba(45, 90, 135, 0.04);
+            }
+            .est-file-ext-badge {
+                min-width: 38px;
+                height: 38px;
+                padding: 0 6px;
+                border-radius: 8px;
+                border: 1px solid #e2e8f0;
+                background: #f8fafc;
+                color: var(--primary);
+                font-size: 0.68rem;
+                font-weight: 700;
+                letter-spacing: 0.03em;
+                text-transform: uppercase;
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                flex-shrink: 0;
+            }
+            .est-file-meta {
+                flex: 1;
+                min-width: 0;
+            }
+            .est-file-name {
+                font-size: 0.84rem;
+                font-weight: 500;
+                color: #0f172a;
+                white-space: nowrap;
+                overflow: hidden;
+                text-overflow: ellipsis;
+            }
+            .est-file-size {
+                font-size: 0.74rem;
+                color: #64748b;
+                margin-top: 1px;
+            }
+            .est-file-actions {
+                display: inline-flex;
+                align-items: center;
+                gap: 4px;
+                flex-shrink: 0;
+            }
+            .est-file-change-btn {
+                padding: 4px 9px;
+                border-radius: 6px;
+                border: 1px solid #cbd5e1;
+                background: #ffffff;
+                color: #334155;
+                font-family: inherit;
+                font-size: 0.75rem;
+                font-weight: 500;
+                cursor: pointer;
+                transition: border-color 0.15s, color 0.15s, background-color 0.15s;
+            }
+            .est-file-change-btn:hover {
+                border-color: var(--primary);
+                color: var(--primary);
+                background: rgba(45, 90, 135, 0.04);
+            }
+            .est-file-clear-btn {
+                width: 26px;
+                height: 26px;
+                border-radius: 6px;
+                border: none;
+                background: transparent;
+                color: #64748b;
+                font-size: 1.05rem;
+                line-height: 1;
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                cursor: pointer;
+                transition: background-color 0.15s, color 0.15s;
+            }
+            .est-file-clear-btn:hover {
+                background: #f1f5f9;
+                color: #0f172a;
+            }
+
+            /* ── Campo de contraseña con generador seguro ── */
+            .est-pass-label-row {
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                gap: 0.4rem;
+            }
+            .est-pass-gen-btn {
+                display: inline-flex;
+                align-items: center;
+                gap: 4px;
+                padding: 2px 7px;
+                border-radius: 6px;
+                border: 1px solid transparent;
+                background: transparent;
+                color: var(--primary);
+                font-family: inherit;
+                font-size: 0.73rem;
+                font-weight: 600;
+                line-height: 1.3;
+                cursor: pointer;
+                white-space: nowrap;
+                transition: background-color 0.15s, border-color 0.15s;
+            }
+            .est-pass-gen-btn:hover {
+                background: rgba(45, 90, 135, 0.07);
+                border-color: rgba(45, 90, 135, 0.2);
+            }
+            .est-pass-input-wrap {
+                position: relative;
+                display: flex;
+                align-items: center;
+            }
+            .est-pass-input-wrap .est-min-input {
+                padding-right: 62px;
+            }
+            .est-pass-actions {
+                position: absolute;
+                right: 5px;
+                display: inline-flex;
+                align-items: center;
+                gap: 2px;
+            }
+            .est-pass-icon-btn {
+                width: 26px;
+                height: 26px;
+                border: none;
+                border-radius: 6px;
+                background: transparent;
+                color: #64748b;
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                cursor: pointer;
+                padding: 0;
+                transition: background-color 0.15s, color 0.15s;
+            }
+            .est-pass-icon-btn:hover {
+                background: #f1f5f9;
+                color: #0f172a;
+            }
+            .est-pass-icon-btn.is-copied {
+                color: var(--primary);
+            }
+
             @media (max-width: 640px) {
                 .est-toolbar,
                 .est-pagination-bar {
@@ -1193,6 +1418,118 @@
                 return /^(?:\+?506)?[2-8]\d{7}$/.test(compacto);
             }
 
+            function generarContrasenaSeguraEst(longitud) {
+                const largo = Math.max(10, Number(longitud) || 12);
+                const mayus = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+                const minus = 'abcdefghijkmnopqrstuvwxyz';
+                const digitos = '23456789';
+                const simbolos = '!@#$%&*?-';
+                const todos = mayus + minus + digitos + simbolos;
+                const randIndex = (max) => {
+                    if (window.crypto && window.crypto.getRandomValues) {
+                        const limite = Math.floor(0x100000000 / max) * max;
+                        const buf = new Uint32Array(1);
+                        let val;
+                        do {
+                            window.crypto.getRandomValues(buf);
+                            val = buf[0];
+                        } while (val >= limite);
+                        return val % max;
+                    }
+                    return Math.floor(Math.random() * max);
+                };
+                const chars = [
+                    mayus[randIndex(mayus.length)],
+                    mayus[randIndex(mayus.length)],
+                    minus[randIndex(minus.length)],
+                    minus[randIndex(minus.length)],
+                    digitos[randIndex(digitos.length)],
+                    digitos[randIndex(digitos.length)],
+                    simbolos[randIndex(simbolos.length)],
+                    simbolos[randIndex(simbolos.length)]
+                ];
+                while (chars.length < largo) {
+                    chars.push(todos[randIndex(todos.length)]);
+                }
+                for (let i = chars.length - 1; i > 0; i--) {
+                    const j = randIndex(i + 1);
+                    const tmp = chars[i];
+                    chars[i] = chars[j];
+                    chars[j] = tmp;
+                }
+                return chars.join('');
+            }
+
+            function copiarTextoEst(texto, onCopied) {
+                const valor = (texto || '').toString();
+                if (!valor) return;
+                const finalizar = () => {
+                    if (typeof onCopied === 'function') onCopied();
+                    window.dispatchEvent(new CustomEvent('notify', {
+                        detail: { type: 'success', message: 'Contraseña copiada al portapapeles' }
+                    }));
+                };
+                if (navigator.clipboard && navigator.clipboard.writeText) {
+                    navigator.clipboard.writeText(valor).then(finalizar).catch(() => {
+                        copiarTextoFallbackEst(valor, finalizar);
+                    });
+                } else {
+                    copiarTextoFallbackEst(valor, finalizar);
+                }
+            }
+
+            function copiarTextoFallbackEst(valor, finalizar) {
+                const ta = document.createElement('textarea');
+                ta.value = valor;
+                ta.setAttribute('readonly', '');
+                ta.style.position = 'fixed';
+                ta.style.top = '-9999px';
+                document.body.appendChild(ta);
+                ta.select();
+                try {
+                    document.execCommand('copy');
+                    finalizar();
+                } catch (e) {
+                    // sin soporte de portapapeles
+                } finally {
+                    document.body.removeChild(ta);
+                }
+            }
+
+            function formatearTamanoArchivoEst(bytes) {
+                const num = Number(bytes);
+                if (!Number.isFinite(num) || num < 0) return '';
+                if (num < 1024) return num + ' B';
+                if (num < 1024 * 1024) return (num / 1024).toFixed(1).replace(/\.0$/, '') + ' KB';
+                return (num / (1024 * 1024)).toFixed(2).replace(/\.00$/, '') + ' MB';
+            }
+
+            function describirArchivoEst(archivo) {
+                if (!archivo) return { nombre: '', tamano: '', ext: '' };
+                const nombre = archivo.name || 'archivo';
+                const idx = nombre.lastIndexOf('.');
+                const ext = idx > 0 && idx < nombre.length - 1
+                    ? nombre.slice(idx + 1).toUpperCase().slice(0, 5)
+                    : 'DOC';
+                return {
+                    nombre,
+                    tamano: formatearTamanoArchivoEst(archivo.size),
+                    ext
+                };
+            }
+
+            function asignarArchivoAInputEst(fileInput, archivo) {
+                if (!fileInput || !archivo) return false;
+                try {
+                    const dt = new DataTransfer();
+                    dt.items.add(archivo);
+                    fileInput.files = dt.files;
+                    return true;
+                } catch (e) {
+                    return false;
+                }
+            }
+
             function buscarProvinciaCR(catalogo, nombreProvincia) {
                 if (!catalogo || !Array.isArray(catalogo.provincias) || !nombreProvincia) return null;
                 const buscada = normalizarZonaCR(nombreProvincia);
@@ -1236,6 +1573,9 @@
                     guardando: false,
                     requerirCompletar: false,
                     errorLocal: '',
+                    passwordEstudiante: '',
+                    mostrarPasswordEst: false,
+                    passwordEstCopiada: false,
                     modalPadreAbierto: false,
                     padresSeleccionados: parseJsonLista(ds.padresJson),
                     padreBusquedaCedula: '',
@@ -1244,6 +1584,8 @@
                     padreError: '',
                     padreAviso: '',
                     creandoPadre: false,
+                    mostrarPasswordPadre: false,
+                    passwordPadreCopiada: false,
                     nuevoPadre: { nombre: '', cedula: '', email: '', usuario: '', password: '', telefonos: [{ etiqueta: 'Celular', numero: '' }] },
                     modalTelPadreAbierto: false,
                     guardandoTelPadre: false,
@@ -1255,6 +1597,14 @@
                     subiendoDoc: false,
                     docError: '',
                     nuevoDocNombre: '',
+                    nuevoDocArchivoNombre: '',
+                    nuevoDocArchivoTamano: '',
+                    nuevoDocArchivoExt: '',
+                    nuevoDocDragging: false,
+                    editarDocArchivoNombre: '',
+                    editarDocArchivoTamano: '',
+                    editarDocArchivoExt: '',
+                    editarDocDragging: false,
                     docEditando: { id: null, nombre: '', nombreArchivo: '', tamanoLegible: '' },
                     init() {
                         if (!this.gradoIngreso && this.nivelId) {
@@ -1363,12 +1713,37 @@
                             this._invalidLock = false;
                         });
                     },
+                    generarPasswordEstudiante() {
+                        this.passwordEstudiante = generarContrasenaSeguraEst(12);
+                        this.mostrarPasswordEst = true;
+                        this.passwordEstCopiada = false;
+                    },
+                    copiarPasswordEstudiante() {
+                        copiarTextoEst(this.passwordEstudiante, () => {
+                            this.passwordEstCopiada = true;
+                            setTimeout(() => { this.passwordEstCopiada = false; }, 1800);
+                        });
+                    },
+                    generarPasswordPadre() {
+                        this.nuevoPadre.password = generarContrasenaSeguraEst(12);
+                        this.mostrarPasswordPadre = true;
+                        this.passwordPadreCopiada = false;
+                        this.padreError = '';
+                    },
+                    copiarPasswordPadre() {
+                        copiarTextoEst(this.nuevoPadre.password, () => {
+                            this.passwordPadreCopiada = true;
+                            setTimeout(() => { this.passwordPadreCopiada = false; }, 1800);
+                        });
+                    },
                     abrirModalPadre() {
                         this.padreBusquedaCedula = '';
                         this.padreEstado = 'inicial';
                         this.padreEncontrado = null;
                         this.padreError = '';
                         this.padreAviso = '';
+                        this.mostrarPasswordPadre = false;
+                        this.passwordPadreCopiada = false;
                         this.nuevoPadre = { nombre: '', cedula: '', email: '', usuario: '', password: '', telefonos: [{ etiqueta: 'Celular', numero: '' }] };
                         this.modalPadreAbierto = true;
                     },
@@ -1376,6 +1751,8 @@
                         this.modalPadreAbierto = false;
                         this.padreError = '';
                         this.padreAviso = '';
+                        this.mostrarPasswordPadre = false;
+                        this.passwordPadreCopiada = false;
                     },
                     agregarTelefonoNuevoPadre() {
                         this.nuevoPadre.telefonos.push({ etiqueta: 'Celular', numero: '' });
@@ -1578,6 +1955,10 @@
                     abrirModalSubirDoc() {
                         this.docError = '';
                         this.nuevoDocNombre = '';
+                        this.nuevoDocArchivoNombre = '';
+                        this.nuevoDocArchivoTamano = '';
+                        this.nuevoDocArchivoExt = '';
+                        this.nuevoDocDragging = false;
                         this.subiendoDoc = false;
                         this.modalDocSubirAbierto = true;
                         this.$nextTick(() => {
@@ -1589,7 +1970,48 @@
                     cerrarModalSubirDoc() {
                         this.modalDocSubirAbierto = false;
                         this.docError = '';
+                        this.nuevoDocArchivoNombre = '';
+                        this.nuevoDocArchivoTamano = '';
+                        this.nuevoDocArchivoExt = '';
+                        this.nuevoDocDragging = false;
                         this.subiendoDoc = false;
+                    },
+                    seleccionarArchivoDoc(modo, fileInput) {
+                        const archivo = fileInput && fileInput.files && fileInput.files[0];
+                        const info = describirArchivoEst(archivo);
+                        if (modo === 'nuevo') {
+                            this.nuevoDocArchivoNombre = info.nombre;
+                            this.nuevoDocArchivoTamano = info.tamano;
+                            this.nuevoDocArchivoExt = info.ext;
+                        } else {
+                            this.editarDocArchivoNombre = info.nombre;
+                            this.editarDocArchivoTamano = info.tamano;
+                            this.editarDocArchivoExt = info.ext;
+                        }
+                        this.docError = '';
+                    },
+                    soltarArchivoDoc(modo, event, fileInput) {
+                        if (modo === 'nuevo') {
+                            this.nuevoDocDragging = false;
+                        } else {
+                            this.editarDocDragging = false;
+                        }
+                        const archivo = event && event.dataTransfer && event.dataTransfer.files && event.dataTransfer.files[0];
+                        if (!archivo || !asignarArchivoAInputEst(fileInput, archivo)) return;
+                        this.seleccionarArchivoDoc(modo, fileInput);
+                    },
+                    limpiarArchivoDoc(modo, fileInput) {
+                        if (fileInput) fileInput.value = '';
+                        if (modo === 'nuevo') {
+                            this.nuevoDocArchivoNombre = '';
+                            this.nuevoDocArchivoTamano = '';
+                            this.nuevoDocArchivoExt = '';
+                        } else {
+                            this.editarDocArchivoNombre = '';
+                            this.editarDocArchivoTamano = '';
+                            this.editarDocArchivoExt = '';
+                        }
+                        this.docError = '';
                     },
                     subirDocRapido(fileInput) {
                         this.docError = '';
@@ -1639,6 +2061,10 @@
                     },
                     abrirModalEditarDoc(doc) {
                         this.docError = '';
+                        this.editarDocArchivoNombre = '';
+                        this.editarDocArchivoTamano = '';
+                        this.editarDocArchivoExt = '';
+                        this.editarDocDragging = false;
                         this.subiendoDoc = false;
                         this.docEditando = {
                             id: doc.id,
@@ -1656,6 +2082,10 @@
                     cerrarModalEditarDoc() {
                         this.modalDocEditarAbierto = false;
                         this.docError = '';
+                        this.editarDocArchivoNombre = '';
+                        this.editarDocArchivoTamano = '';
+                        this.editarDocArchivoExt = '';
+                        this.editarDocDragging = false;
                         this.subiendoDoc = false;
                     },
                     guardarEdicionDocRapido(fileInput) {
@@ -1883,6 +2313,9 @@
                                     this.nivelId = data.nivelId ? String(data.nivelId) : '';
                                     this.anioMatricula = data.anioMatricula ? String(data.anioMatricula) : this.anioActual;
                                     this.tienePassword = !!data.tienePassword;
+                                    this.passwordEstudiante = '';
+                                    this.mostrarPasswordEst = false;
+                                    this.passwordEstCopiada = false;
                                     this.fechaNacimiento = data.fechaNacimiento || '';
                                     this.genero = data.genero || '';
                                     this.nacionalidad = data.nacionalidad || 'Costa Rica';
@@ -1947,6 +2380,8 @@
                     puedeEditar: ds.puedeEditar === 'true',
                     campoEditando: ds.campoError || null,
                     valorEditado: ds.campoError ? (ds.valorError || '') : '',
+                    mostrarPasswordFicha: false,
+                    passwordCopiadaFicha: false,
                     avisoDependencia: '',
                     ubicacionesCR: null,
                     nivelesCatalogo,
@@ -2036,7 +2471,20 @@
                         this.avisoDependencia = '';
                         this.campoEditando = campo;
                         this.valorEditado = this.originales[campo] ?? '';
+                        this.mostrarPasswordFicha = false;
+                        this.passwordCopiadaFicha = false;
                         this.enfocarCampo(campo);
+                    },
+                    generarPasswordFicha() {
+                        this.valorEditado = generarContrasenaSeguraEst(12);
+                        this.mostrarPasswordFicha = true;
+                        this.passwordCopiadaFicha = false;
+                    },
+                    copiarPasswordFicha() {
+                        copiarTextoEst(this.valorEditado, () => {
+                            this.passwordCopiadaFicha = true;
+                            setTimeout(() => { this.passwordCopiadaFicha = false; }, 1800);
+                        });
                     },
                     enfocarCampo(campo) {
                         this.$nextTick(() => {
@@ -2052,6 +2500,8 @@
                     cancelarEdicion() {
                         this.campoEditando = null;
                         this.valorEditado = '';
+                        this.mostrarPasswordFicha = false;
+                        this.passwordCopiadaFicha = false;
                         this.avisoDependencia = '';
                     },
                     cerrar() {

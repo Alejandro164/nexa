@@ -7,17 +7,33 @@
          subiendo: false,
          editando: false,
          nuevoNombre: '',
+         subirArchivoNombre: '',
+         subirArchivoTamano: '',
+         subirArchivoExt: '',
+         subirDragging: false,
          editId: null,
          editNombre: '',
          editArchivoActual: '',
          editTamanoActual: '',
+         editarArchivoNombre: '',
+         editarArchivoTamano: '',
+         editarArchivoExt: '',
+         editarDragging: false,
          abrirSubir() {
              this.nuevoNombre = '';
+             this.subirArchivoNombre = '';
+             this.subirArchivoTamano = '';
+             this.subirArchivoExt = '';
+             this.subirDragging = false;
              this.subiendo = false;
              this.modalSubirAbierto = true;
          },
          cerrarSubir() {
              this.modalSubirAbierto = false;
+             this.subirArchivoNombre = '';
+             this.subirArchivoTamano = '';
+             this.subirArchivoExt = '';
+             this.subirDragging = false;
              this.subiendo = false;
          },
          abrirEditar(btn) {
@@ -25,13 +41,56 @@
              this.editNombre = btn.dataset.docNombre || '';
              this.editArchivoActual = btn.dataset.docArchivo || '';
              this.editTamanoActual = btn.dataset.docTamano || '';
+             this.editarArchivoNombre = '';
+             this.editarArchivoTamano = '';
+             this.editarArchivoExt = '';
+             this.editarDragging = false;
              this.editando = false;
              this.modalEditarAbierto = true;
          },
          cerrarEditar() {
              this.modalEditarAbierto = false;
+             this.editarArchivoNombre = '';
+             this.editarArchivoTamano = '';
+             this.editarArchivoExt = '';
+             this.editarDragging = false;
              this.editando = false;
              this.editId = null;
+         },
+         seleccionarArchivo(modo, fileInput) {
+             const archivo = fileInput && fileInput.files && fileInput.files[0];
+             const info = describirArchivoEst(archivo);
+             if (modo === 'subir') {
+                 this.subirArchivoNombre = info.nombre;
+                 this.subirArchivoTamano = info.tamano;
+                 this.subirArchivoExt = info.ext;
+             } else {
+                 this.editarArchivoNombre = info.nombre;
+                 this.editarArchivoTamano = info.tamano;
+                 this.editarArchivoExt = info.ext;
+             }
+         },
+         soltarArchivo(modo, event, fileInput) {
+             if (modo === 'subir') {
+                 this.subirDragging = false;
+             } else {
+                 this.editarDragging = false;
+             }
+             const archivo = event && event.dataTransfer && event.dataTransfer.files && event.dataTransfer.files[0];
+             if (!archivo || !asignarArchivoAInputEst(fileInput, archivo)) return;
+             this.seleccionarArchivo(modo, fileInput);
+         },
+         limpiarArchivo(modo, fileInput) {
+             if (fileInput) fileInput.value = '';
+             if (modo === 'subir') {
+                 this.subirArchivoNombre = '';
+                 this.subirArchivoTamano = '';
+                 this.subirArchivoExt = '';
+             } else {
+                 this.editarArchivoNombre = '';
+                 this.editarArchivoTamano = '';
+                 this.editarArchivoExt = '';
+             }
          }
      }">
 
@@ -153,7 +212,48 @@
                                 </div>
                                 <div class="est-min-field est-detail-span-2">
                                     <label class="est-min-label">Archivo *</label>
-                                    <input class="est-min-input" type="file" name="archivo" required>
+                                    <div class="est-file-picker"
+                                         @dragover.prevent="subirDragging = true"
+                                         @dragleave.prevent="if (!$el.contains($event.relatedTarget)) subirDragging = false"
+                                         @drop.prevent="soltarArchivo('subir', $event, $el.querySelector('input[type=file]'))">
+                                        <input class="est-file-native" type="file" name="archivo" required
+                                               @change="seleccionarArchivo('subir', $el)">
+                                        <div class="est-file-dropzone"
+                                             x-show="!subirArchivoNombre"
+                                             :class="{ 'is-dragging': subirDragging }"
+                                             role="button" tabindex="0"
+                                             @click="$el.closest('.est-file-picker').querySelector('input[type=file]').click()"
+                                             @keydown.enter.prevent="$el.closest('.est-file-picker').querySelector('input[type=file]').click()"
+                                             @keydown.space.prevent="$el.closest('.est-file-picker').querySelector('input[type=file]').click()">
+                                            <span class="est-file-drop-icon" aria-hidden="true">
+                                                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                                    <path stroke-linecap="round" stroke-linejoin="round" d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                                                    <polyline stroke-linecap="round" stroke-linejoin="round" points="17 8 12 3 7 8"/>
+                                                    <line stroke-linecap="round" stroke-linejoin="round" x1="12" y1="3" x2="12" y2="15"/>
+                                                </svg>
+                                            </span>
+                                            <span class="est-file-drop-title">
+                                                <span class="est-file-drop-action">Seleccionar archivo</span> o arrastra y suelta aquí
+                                            </span>
+                                            <span class="est-file-drop-hint">PDF, imágenes, Word u otros documentos</span>
+                                        </div>
+                                        <div class="est-file-selected"
+                                             x-show="subirArchivoNombre" x-cloak
+                                             :class="{ 'is-dragging': subirDragging }">
+                                            <span class="est-file-ext-badge" x-text="subirArchivoExt || 'DOC'">DOC</span>
+                                            <div class="est-file-meta">
+                                                <div class="est-file-name" x-text="subirArchivoNombre" :title="subirArchivoNombre"></div>
+                                                <div class="est-file-size" x-text="subirArchivoTamano"></div>
+                                            </div>
+                                            <div class="est-file-actions">
+                                                <button type="button" class="est-file-change-btn"
+                                                        @click="$el.closest('.est-file-picker').querySelector('input[type=file]').click()">Cambiar</button>
+                                                <button type="button" class="est-file-clear-btn"
+                                                        title="Quitar archivo" aria-label="Quitar archivo"
+                                                        @click="limpiarArchivo('subir', $el.closest('.est-file-picker').querySelector('input[type=file]'))">&times;</button>
+                                            </div>
+                                        </div>
+                                    </div>
                                 </div>
                             </div>
                             <div class="est-min-footer est-min-footer-inline">
@@ -204,11 +304,51 @@
                                 </div>
                                 <div class="est-min-field est-detail-span-2">
                                     <label class="est-min-label">Reemplazar archivo (opcional)</label>
-                                    <input class="est-min-input" type="file" name="archivo">
+                                    <div class="est-file-picker"
+                                         @dragover.prevent="editarDragging = true"
+                                         @dragleave.prevent="if (!$el.contains($event.relatedTarget)) editarDragging = false"
+                                         @drop.prevent="soltarArchivo('editar', $event, $el.querySelector('input[type=file]'))">
+                                        <input class="est-file-native" type="file" name="archivo"
+                                               @change="seleccionarArchivo('editar', $el)">
+                                        <div class="est-file-dropzone"
+                                             x-show="!editarArchivoNombre"
+                                             :class="{ 'is-dragging': editarDragging }"
+                                             role="button" tabindex="0"
+                                             @click="$el.closest('.est-file-picker').querySelector('input[type=file]').click()"
+                                             @keydown.enter.prevent="$el.closest('.est-file-picker').querySelector('input[type=file]').click()"
+                                             @keydown.space.prevent="$el.closest('.est-file-picker').querySelector('input[type=file]').click()">
+                                            <span class="est-file-drop-icon" aria-hidden="true">
+                                                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                                    <path stroke-linecap="round" stroke-linejoin="round" d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                                                    <polyline stroke-linecap="round" stroke-linejoin="round" points="17 8 12 3 7 8"/>
+                                                    <line stroke-linecap="round" stroke-linejoin="round" x1="12" y1="3" x2="12" y2="15"/>
+                                                </svg>
+                                            </span>
+                                            <span class="est-file-drop-title">
+                                                <span class="est-file-drop-action">Elegir nuevo archivo</span> o arrastra y suelta aquí
+                                            </span>
+                                            <span class="est-file-drop-hint">Déjalo vacío si solo deseas cambiar el nombre</span>
+                                        </div>
+                                        <div class="est-file-selected"
+                                             x-show="editarArchivoNombre" x-cloak
+                                             :class="{ 'is-dragging': editarDragging }">
+                                            <span class="est-file-ext-badge" x-text="editarArchivoExt || 'DOC'">DOC</span>
+                                            <div class="est-file-meta">
+                                                <div class="est-file-name" x-text="editarArchivoNombre" :title="editarArchivoNombre"></div>
+                                                <div class="est-file-size" x-text="editarArchivoTamano"></div>
+                                            </div>
+                                            <div class="est-file-actions">
+                                                <button type="button" class="est-file-change-btn"
+                                                        @click="$el.closest('.est-file-picker').querySelector('input[type=file]').click()">Cambiar</button>
+                                                <button type="button" class="est-file-clear-btn"
+                                                        title="Quitar archivo" aria-label="Quitar archivo"
+                                                        @click="limpiarArchivo('editar', $el.closest('.est-file-picker').querySelector('input[type=file]'))">&times;</button>
+                                            </div>
+                                        </div>
+                                    </div>
                                     <p class="est-min-hint" style="margin:6px 0 0;">
                                         Archivo actual: <strong x-text="editArchivoActual"></strong>
                                         <span x-show="editTamanoActual" x-text="' (' + editTamanoActual + ')'"></span>.
-                                        Déjalo vacío si solo deseas cambiar el nombre.
                                     </p>
                                 </div>
                             </div>

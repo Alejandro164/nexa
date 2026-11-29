@@ -102,7 +102,48 @@
                         </div>
                         <div class="est-min-field est-detail-span-2">
                             <label class="est-min-label">Archivo *</label>
-                            <input class="est-min-input" type="file" x-ref="nuevoDocArchivo" @change="docError = ''">
+                            <div class="est-file-picker"
+                                 @dragover.prevent="nuevoDocDragging = true"
+                                 @dragleave.prevent="if (!$el.contains($event.relatedTarget)) nuevoDocDragging = false"
+                                 @drop.prevent="soltarArchivoDoc('nuevo', $event, $refs.nuevoDocArchivo)">
+                                <input class="est-file-native" type="file" x-ref="nuevoDocArchivo"
+                                       @change="seleccionarArchivoDoc('nuevo', $refs.nuevoDocArchivo)">
+                                <div class="est-file-dropzone"
+                                     x-show="!nuevoDocArchivoNombre"
+                                     :class="{ 'is-dragging': nuevoDocDragging }"
+                                     role="button" tabindex="0"
+                                     @click="$refs.nuevoDocArchivo.click()"
+                                     @keydown.enter.prevent="$refs.nuevoDocArchivo.click()"
+                                     @keydown.space.prevent="$refs.nuevoDocArchivo.click()">
+                                    <span class="est-file-drop-icon" aria-hidden="true">
+                                        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                            <path stroke-linecap="round" stroke-linejoin="round" d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                                            <polyline stroke-linecap="round" stroke-linejoin="round" points="17 8 12 3 7 8"/>
+                                            <line stroke-linecap="round" stroke-linejoin="round" x1="12" y1="3" x2="12" y2="15"/>
+                                        </svg>
+                                    </span>
+                                    <span class="est-file-drop-title">
+                                        <span class="est-file-drop-action">Seleccionar archivo</span> o arrastra y suelta aquí
+                                    </span>
+                                    <span class="est-file-drop-hint">PDF, imágenes, Word u otros documentos</span>
+                                </div>
+                                <div class="est-file-selected"
+                                     x-show="nuevoDocArchivoNombre" x-cloak
+                                     :class="{ 'is-dragging': nuevoDocDragging }">
+                                    <span class="est-file-ext-badge" x-text="nuevoDocArchivoExt || 'DOC'">DOC</span>
+                                    <div class="est-file-meta">
+                                        <div class="est-file-name" x-text="nuevoDocArchivoNombre" :title="nuevoDocArchivoNombre"></div>
+                                        <div class="est-file-size" x-text="nuevoDocArchivoTamano"></div>
+                                    </div>
+                                    <div class="est-file-actions">
+                                        <button type="button" class="est-file-change-btn"
+                                                @click="$refs.nuevoDocArchivo.click()">Cambiar</button>
+                                        <button type="button" class="est-file-clear-btn"
+                                                title="Quitar archivo" aria-label="Quitar archivo"
+                                                @click="limpiarArchivoDoc('nuevo', $refs.nuevoDocArchivo)">&times;</button>
+                                    </div>
+                                </div>
+                            </div>
                         </div>
                     </div>
                     <div class="est-min-footer est-min-footer-inline">
@@ -145,11 +186,51 @@
                         </div>
                         <div class="est-min-field est-detail-span-2">
                             <label class="est-min-label">Reemplazar archivo (opcional)</label>
-                            <input class="est-min-input" type="file" x-ref="editarDocArchivo" @change="docError = ''">
+                            <div class="est-file-picker"
+                                 @dragover.prevent="editarDocDragging = true"
+                                 @dragleave.prevent="if (!$el.contains($event.relatedTarget)) editarDocDragging = false"
+                                 @drop.prevent="soltarArchivoDoc('editar', $event, $refs.editarDocArchivo)">
+                                <input class="est-file-native" type="file" x-ref="editarDocArchivo"
+                                       @change="seleccionarArchivoDoc('editar', $refs.editarDocArchivo)">
+                                <div class="est-file-dropzone"
+                                     x-show="!editarDocArchivoNombre"
+                                     :class="{ 'is-dragging': editarDocDragging }"
+                                     role="button" tabindex="0"
+                                     @click="$refs.editarDocArchivo.click()"
+                                     @keydown.enter.prevent="$refs.editarDocArchivo.click()"
+                                     @keydown.space.prevent="$refs.editarDocArchivo.click()">
+                                    <span class="est-file-drop-icon" aria-hidden="true">
+                                        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                            <path stroke-linecap="round" stroke-linejoin="round" d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                                            <polyline stroke-linecap="round" stroke-linejoin="round" points="17 8 12 3 7 8"/>
+                                            <line stroke-linecap="round" stroke-linejoin="round" x1="12" y1="3" x2="12" y2="15"/>
+                                        </svg>
+                                    </span>
+                                    <span class="est-file-drop-title">
+                                        <span class="est-file-drop-action">Elegir nuevo archivo</span> o arrastra y suelta aquí
+                                    </span>
+                                    <span class="est-file-drop-hint">Déjalo vacío si solo deseas cambiar el nombre</span>
+                                </div>
+                                <div class="est-file-selected"
+                                     x-show="editarDocArchivoNombre" x-cloak
+                                     :class="{ 'is-dragging': editarDocDragging }">
+                                    <span class="est-file-ext-badge" x-text="editarDocArchivoExt || 'DOC'">DOC</span>
+                                    <div class="est-file-meta">
+                                        <div class="est-file-name" x-text="editarDocArchivoNombre" :title="editarDocArchivoNombre"></div>
+                                        <div class="est-file-size" x-text="editarDocArchivoTamano"></div>
+                                    </div>
+                                    <div class="est-file-actions">
+                                        <button type="button" class="est-file-change-btn"
+                                                @click="$refs.editarDocArchivo.click()">Cambiar</button>
+                                        <button type="button" class="est-file-clear-btn"
+                                                title="Quitar archivo" aria-label="Quitar archivo"
+                                                @click="limpiarArchivoDoc('editar', $refs.editarDocArchivo)">&times;</button>
+                                    </div>
+                                </div>
+                            </div>
                             <p class="est-min-hint" style="margin:6px 0 0;">
                                 Archivo actual: <strong x-text="docEditando.nombreArchivo"></strong>
                                 <span x-show="docEditando.tamanoLegible" x-text="' (' + docEditando.tamanoLegible + ')'"></span>.
-                                Déjalo vacío si solo deseas cambiar el nombre.
                             </p>
                         </div>
                     </div>
