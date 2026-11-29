@@ -49,10 +49,10 @@
                                         th:value="${c.id}"
                                         th:selected="${materia.componenteEvaluacion != null and materia.componenteEvaluacion.id == c.id}"
                                         th:with="n=${c.nombresRubros}"
-                                        th:attr="data-resumen=${(c.cotidiano > 0 ? n.cotidiano + ' ' + c.cotidiano + '%|' : '')
-                                                 + (c.tareas > 0 ? n.tareas + ' ' + c.tareas + '%|' : '')
-                                                 + (c.proyecto > 0 ? n.proyecto + ' ' + c.proyecto + '%|' : '')
-                                                 + (c.pruebas > 0 ? n.pruebas + ' ' + c.pruebas + '%|' : '')
+                                        th:attr="data-resumen=${(c.componente2 > 0 ? n.cotidiano + ' ' + c.componente2 + '%|' : '')
+                                                 + (c.componente3 > 0 ? n.tareas + ' ' + c.componente3 + '%|' : '')
+                                                 + (c.componente4 > 0 ? n.proyecto + ' ' + c.componente4 + '%|' : '')
+                                                 + (c.componente5 > 0 ? n.pruebas + ' ' + c.componente5 + '%|' : '')
                                                  + (c.asistencia > 0 ? n.asistencia + ' ' + c.asistencia + '%' : '')}"
                                         th:text="${c.nombre}">Componente</option>
                             </select>
