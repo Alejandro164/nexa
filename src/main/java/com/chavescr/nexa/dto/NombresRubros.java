@@ -3,16 +3,16 @@ package com.chavescr.nexa.dto;
 import com.chavescr.nexa.entity.ClaveComponente;
 
 /**
- * Nombres y emojis con los que un componente de evaluación muestra sus rubros. Cada componente puede
- * renombrarlos (por ejemplo "Pruebas" → "Exámenes") y elegirles un emoji; los que no se renombran usan el nombre
- * predeterminado, y los que no tienen emoji propio usan el de la institución (ver {@link #emojiDe}).
+ * Nombres y emojis con los que un componente de evaluación muestra sus rubros. La asistencia conserva
+ * su nombre. Los otros cuatro cupos que entran en la nota se identifican como componente 2 a 5 hasta que
+ * el usuario escribe el nombre; si no escribió uno, se muestra ese identificador.
  */
 public class NombresRubros {
 
-    public static final String COTIDIANO = "Cotidiano";
-    public static final String TAREAS = "Tareas";
-    public static final String PROYECTO = "Proyecto";
-    public static final String PRUEBAS = "Pruebas";
+    public static final String COTIDIANO = "Componente 2";
+    public static final String TAREAS = "Componente 3";
+    public static final String PROYECTO = "Componente 4";
+    public static final String PRUEBAS = "Componente 5";
     public static final String ASISTENCIA = "Asistencia";
 
     /** Emojis predeterminados: los mismos que TipoComponenteService le da a cada dirección. */

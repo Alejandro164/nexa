@@ -146,26 +146,32 @@
                     <table class="table comp-eval-table">
                         <thead>
                             <tr>
-                                <th th:if="${c.cotidiano > 0}" th:classappend="${c.nombreCotidiano != null or c.emojiCotidiano != null ? 'es-propio' : ''}"
-                                    th:text="${n.etiquetaCotidiano}">📝 Cotidiano</th>
-                                <th th:if="${c.tareas > 0}" th:classappend="${c.nombreTareas != null or c.emojiTareas != null ? 'es-propio' : ''}"
-                                    th:text="${n.etiquetaTareas}">📚 Tareas</th>
-                                <th th:if="${c.proyecto > 0}" th:classappend="${c.nombreProyecto != null or c.emojiProyecto != null ? 'es-propio' : ''}"
-                                    th:text="${n.etiquetaProyecto}">🎯 Proyecto</th>
-                                <th th:if="${c.pruebas > 0}" th:classappend="${c.nombrePruebas != null or c.emojiPruebas != null ? 'es-propio' : ''}"
-                                    th:text="${n.etiquetaPruebas}">📋 Pruebas</th>
-                                <th th:if="${c.asistencia > 0}" th:classappend="${c.nombreAsistencia != null or c.emojiAsistencia != null ? 'es-propio' : ''}"
+                                <th th:if="${c.asistencia > 0}" th:classappend="${c.emojiAsistencia != null ? 'es-propio' : ''}"
                                     th:text="${n.etiquetaAsistencia}">📅 Asistencia</th>
+                                <th th:if="${c.componente2 > 0}" th:classappend="${c.nombreComponente2 != null or c.emojiComponente2 != null ? 'es-propio' : ''}"
+                                    th:text="${n.etiquetaCotidiano}">Componente 2</th>
+                                <th th:if="${c.componente3 > 0}" th:classappend="${c.nombreComponente3 != null or c.emojiComponente3 != null ? 'es-propio' : ''}"
+                                    th:text="${n.etiquetaTareas}">Componente 3</th>
+                                <th th:if="${c.componente4 > 0}" th:classappend="${c.nombreComponente4 != null or c.emojiComponente4 != null ? 'es-propio' : ''}"
+                                    th:text="${n.etiquetaProyecto}">Componente 4</th>
+                                <th th:if="${c.componente5 > 0}" th:classappend="${c.nombreComponente5 != null or c.emojiComponente5 != null ? 'es-propio' : ''}"
+                                    th:text="${n.etiquetaPruebas}">Componente 5</th>
+                                <th th:if="${c.componente6 != null and c.componente6 > 0}" th:classappend="${c.nombreComponente6 != null or c.emojiComponente6 != null ? 'es-propio' : ''}"
+                                    th:text="${(c.emojiComponente6 != null ? c.emojiComponente6 : '📌') + ' ' + (c.nombreComponente6 != null ? c.nombreComponente6 : 'Componente 6')}">Componente 6</th>
+                                <th th:if="${c.componente7 != null and c.componente7 > 0}" th:classappend="${c.nombreComponente7 != null or c.emojiComponente7 != null ? 'es-propio' : ''}"
+                                    th:text="${(c.emojiComponente7 != null ? c.emojiComponente7 : '📌') + ' ' + (c.nombreComponente7 != null ? c.nombreComponente7 : 'Componente 7')}">Componente 7</th>
                                 <th>Total</th>
                             </tr>
                         </thead>
                         <tbody>
                             <tr>
-                                <td th:if="${c.cotidiano > 0}" th:text="${c.cotidiano + '%'}">40%</td>
-                                <td th:if="${c.tareas > 0}" th:text="${c.tareas + '%'}">15%</td>
-                                <td th:if="${c.proyecto > 0}" th:text="${c.proyecto + '%'}">20%</td>
-                                <td th:if="${c.pruebas > 0}" th:text="${c.pruebas + '%'}">20%</td>
                                 <td th:if="${c.asistencia > 0}" th:text="${c.asistencia + '%'}">5%</td>
+                                <td th:if="${c.componente2 > 0}" th:text="${c.componente2 + '%'}">40%</td>
+                                <td th:if="${c.componente3 > 0}" th:text="${c.componente3 + '%'}">15%</td>
+                                <td th:if="${c.componente4 > 0}" th:text="${c.componente4 + '%'}">20%</td>
+                                <td th:if="${c.componente5 > 0}" th:text="${c.componente5 + '%'}">20%</td>
+                                <td th:if="${c.componente6 != null and c.componente6 > 0}" th:text="${c.componente6 + '%'}">10%</td>
+                                <td th:if="${c.componente7 != null and c.componente7 > 0}" th:text="${c.componente7 + '%'}">10%</td>
                                 <td class="comp-eval-total" th:text="${c.total + '%'}">100%</td>
                             </tr>
                         </tbody>

@@ -9,7 +9,7 @@
         }
         .comp-eval-rubro {
             display: grid;
-            grid-template-columns: minmax(0, 1fr) auto;
+            grid-template-columns: minmax(0, 1fr) auto 34px;
             gap: 0.75rem;
             align-items: center;
             padding: 0.5rem 0.75rem;
@@ -189,6 +189,31 @@
             font-size: 0.82rem;
             line-height: 1.5;
         }
+        .comp-eval-fijo {
+            flex: none;
+            font-weight: 700;
+            font-size: 0.875rem;
+            color: var(--text-primary);
+            white-space: nowrap;
+        }
+        .comp-eval-quitar {
+            width: 34px;
+            height: 34px;
+            border: 1px solid var(--border-solid, #e2e8f0);
+            border-radius: 8px;
+            background: #fff;
+            color: #b91c1c;
+            font-size: 1.15rem;
+            line-height: 1;
+            cursor: pointer;
+        }
+        .comp-eval-quitar:hover {
+            background: #fef2f2;
+            border-color: #fecaca;
+        }
+        .comp-eval-agregar {
+            margin-top: 0.65rem;
+        }
     </style>
     <div class="modal-backdrop">
         <div class="modal-dialog">
@@ -202,11 +227,13 @@
                 <button type="button" class="close-btn" onclick="cerrarModalInstitucional()">&times;</button>
             </div>
             <div class="modal-body">
+
                 <form hx-post="/configuracion-institucional/componentes"
                       hx-target="#institucional-componentes-panel"
                       hx-swap="outerHTML"
                       hx-indicator="#modal-loading-overlay"
-                      oninput="actualizarTotalComponente(this)">
+                      x-data="rubrosComponente($el)"
+                      th:attr="data-rubros=${rubrosInicialesJson}">
                     <input type="hidden" name="id" th:value="${componente.id}">
                     <div class="form-group">
                         <label class="form-label" for="componente-nombre">Nombre</label>
@@ -220,241 +247,69 @@
                     </div>
 
                     <fieldset class="form-group" style="border: 0; padding: 0; margin: 0 0 1.25rem;">
-                        <legend class="form-label">Rubros: emoji, nombre y porcentaje</legend>
-                        <p class="academic-help" style="margin: -0.25rem 0 0.6rem;">Puedes cambiar el emoji y el nombre de cualquier rubro solo en este componente (por ejemplo «📋 Pruebas» → «📝 Exámenes»). Nombre vacío = nombre predeterminado.</p>
+                        <legend class="form-label">Rubros</legend>
+                        <p class="academic-help" style="margin: -0.25rem 0 0.6rem;">Asistencia conserva su nombre. En los demás rubros escribes el nombre y repartes el 100%.</p>
                         <div class="comp-eval-rubros">
-                            <div class="comp-eval-rubro">
-                                <div class="comp-eval-rubro-nombre">
-                                    <div class="comp-eval-nombre-fila">
-                                        <div class="comp-eval-emoji" x-data="emojiRubro($el)"
-                                             data-predeterminado="📝" th:data-emoji="${componente.emojiCotidiano}"
-                                             @click.outside="abierto = false" @keydown.escape.stop="abierto = false">
-                                            <input type="hidden" name="emojiCotidiano" :value="propio" th:value="${componente.emojiCotidiano}">
-                                            <button type="button" class="comp-eval-emoji-btn" :class="{ 'es-propio': propio }"
-                                                    aria-haspopup="true" :aria-expanded="abierto" @click="alternar()"
-                                                    aria-label="Emoji del rubro Cotidiano" title="Elegir emoji"
-                                                    x-text="actual()" th:text="${componente.emojiCotidiano != null ? componente.emojiCotidiano : '📝'}">📝</button>
-                                            <div class="comp-eval-emoji-panel" x-ref="panel" x-show="abierto" x-cloak style="display: none;">
-                                                <div class="comp-eval-emoji-tabs" role="tablist">
-                                                    <template x-for="(cat, i) in categorias" :key="cat.nombre">
-                                                        <button type="button" role="tab" :class="{ 'active': categoria === i }"
-                                                                :aria-selected="categoria === i" @click="categoria = i"
-                                                                x-text="cat.icono + ' ' + cat.nombre"></button>
-                                                    </template>
-                                                </div>
-                                                <template x-for="(cat, i) in categorias" :key="cat.nombre">
-                                                    <div class="comp-eval-emoji-grid" role="tabpanel" x-show="categoria === i">
-                                                        <template x-for="e in cat.lista" :key="e">
-                                                            <button type="button" :class="{ 'is-active': e === actual() }"
-                                                                    @click="elegir(e)" x-text="e" :aria-label="'Usar ' + e"></button>
+                            <template x-for="rubro in rubros" :key="rubro.slot">
+                                <div class="comp-eval-rubro">
+                                    <div class="comp-eval-rubro-nombre">
+                                        <div class="comp-eval-nombre-fila">
+                                            <div class="comp-eval-emoji" @click.outside="rubro.abierto = false" @keydown.escape.stop="rubro.abierto = false">
+                                                <input type="hidden" :name="rubro.campoEmoji" :value="rubro.emoji">
+                                                <button type="button" class="comp-eval-emoji-btn" :class="{ 'es-propio': rubro.emoji }"
+                                                        aria-haspopup="true" :aria-expanded="rubro.abierto" @click="alternar(rubro, $el)"
+                                                        :aria-label="rubro.fijo ? 'Emoji de Asistencia' : 'Elegir emoji'" title="Elegir emoji"
+                                                        x-text="actual(rubro)"></button>
+                                                <div class="comp-eval-emoji-panel" x-show="rubro.abierto" x-cloak style="display: none;">
+                                                    <div class="comp-eval-emoji-tabs" role="tablist">
+                                                        <template x-for="(cat, i) in categorias" :key="cat.nombre">
+                                                            <button type="button" role="tab" :class="{ 'active': rubro.categoria === i }"
+                                                                    :aria-selected="rubro.categoria === i" @click="rubro.categoria = i"
+                                                                    x-text="cat.icono + ' ' + cat.nombre"></button>
                                                         </template>
                                                     </div>
-                                                </template>
-                                                <div class="comp-eval-emoji-pie">
-                                                    <span x-text="propio ? 'Emoji propio del componente' : 'Emoji de la institución'"></span>
-                                                    <button type="button" x-show="propio" @click="elegir('')">Usar predeterminado</button>
-                                                </div>
-                                            </div>
-                                        </div>
-                                        <input class="form-input" name="nombreCotidiano" maxlength="60" placeholder="Cotidiano"
-                                               aria-label="Nombre del rubro Cotidiano" aria-describedby="ayuda-cotidiano"
-                                               th:value="${componente.nombreCotidiano}">
-                                    </div>
-                                    <label for="componente-cotidiano"><small id="ayuda-cotidiano">Indicadores evaluados en clase</small></label>
-                                </div>
-                                <div class="comp-eval-pct">
-                                    <input class="form-input" id="componente-cotidiano" name="cotidiano" type="number" aria-label="Porcentaje de Cotidiano"
-                                           min="0" max="100" step="1" required data-rubro th:value="${componente.cotidiano}">
-                                    <span>%</span>
-                                </div>
-                            </div>
-                            <div class="comp-eval-rubro">
-                                <div class="comp-eval-rubro-nombre">
-                                    <div class="comp-eval-nombre-fila">
-                                        <div class="comp-eval-emoji" x-data="emojiRubro($el)"
-                                             data-predeterminado="📚" th:data-emoji="${componente.emojiTareas}"
-                                             @click.outside="abierto = false" @keydown.escape.stop="abierto = false">
-                                            <input type="hidden" name="emojiTareas" :value="propio" th:value="${componente.emojiTareas}">
-                                            <button type="button" class="comp-eval-emoji-btn" :class="{ 'es-propio': propio }"
-                                                    aria-haspopup="true" :aria-expanded="abierto" @click="alternar()"
-                                                    aria-label="Emoji del rubro Tareas" title="Elegir emoji"
-                                                    x-text="actual()" th:text="${componente.emojiTareas != null ? componente.emojiTareas : '📚'}">📚</button>
-                                            <div class="comp-eval-emoji-panel" x-ref="panel" x-show="abierto" x-cloak style="display: none;">
-                                                <div class="comp-eval-emoji-tabs" role="tablist">
                                                     <template x-for="(cat, i) in categorias" :key="cat.nombre">
-                                                        <button type="button" role="tab" :class="{ 'active': categoria === i }"
-                                                                :aria-selected="categoria === i" @click="categoria = i"
-                                                                x-text="cat.icono + ' ' + cat.nombre"></button>
+                                                        <div class="comp-eval-emoji-grid" role="tabpanel" x-show="rubro.categoria === i">
+                                                            <template x-for="e in cat.lista" :key="e">
+                                                                <button type="button" :class="{ 'is-active': e === actual(rubro) }"
+                                                                        @click="elegir(rubro, e)" x-text="e" :aria-label="'Usar ' + e"></button>
+                                                            </template>
+                                                        </div>
                                                     </template>
-                                                </div>
-                                                <template x-for="(cat, i) in categorias" :key="cat.nombre">
-                                                    <div class="comp-eval-emoji-grid" role="tabpanel" x-show="categoria === i">
-                                                        <template x-for="e in cat.lista" :key="e">
-                                                            <button type="button" :class="{ 'is-active': e === actual() }"
-                                                                    @click="elegir(e)" x-text="e" :aria-label="'Usar ' + e"></button>
-                                                        </template>
+                                                    <div class="comp-eval-emoji-pie">
+                                                        <span x-text="rubro.emoji ? 'Emoji propio del componente' : 'Emoji de la institución'"></span>
+                                                        <button type="button" x-show="rubro.emoji" @click="elegir(rubro, '')">Usar predeterminado</button>
                                                     </div>
-                                                </template>
-                                                <div class="comp-eval-emoji-pie">
-                                                    <span x-text="propio ? 'Emoji propio del componente' : 'Emoji de la institución'"></span>
-                                                    <button type="button" x-show="propio" @click="elegir('')">Usar predeterminado</button>
                                                 </div>
                                             </div>
+                                            <template x-if="rubro.fijo">
+                                                <span class="comp-eval-fijo">Asistencia</span>
+                                            </template>
+                                            <template x-if="!rubro.fijo">
+                                                <input class="form-input" maxlength="60" placeholder="Nombre" autocomplete="off"
+                                                       aria-label="Nombre del rubro" :name="rubro.campoNombre" x-model="rubro.nombre">
+                                            </template>
                                         </div>
-                                        <input class="form-input" name="nombreTareas" maxlength="60" placeholder="Tareas"
-                                               aria-label="Nombre del rubro Tareas" aria-describedby="ayuda-tareas"
-                                               th:value="${componente.nombreTareas}">
+                                        <template x-if="rubro.fijo">
+                                            <small th:if="${asistenciaCuenta}">Según la tabla del Art. 37</small>
+                                            <small th:unless="${asistenciaCuenta}">En esta dirección rebaja la conducta: su porcentaje se reparte entre los demás rubros</small>
+                                        </template>
                                     </div>
-                                    <label for="componente-tareas"><small id="ayuda-tareas">Trabajos asignados fuera de la lección</small></label>
-                                </div>
-                                <div class="comp-eval-pct">
-                                    <input class="form-input" id="componente-tareas" name="tareas" type="number" aria-label="Porcentaje de Tareas"
-                                           min="0" max="100" step="1" required data-rubro th:value="${componente.tareas}">
-                                    <span>%</span>
-                                </div>
-                            </div>
-                            <div class="comp-eval-rubro">
-                                <div class="comp-eval-rubro-nombre">
-                                    <div class="comp-eval-nombre-fila">
-                                        <div class="comp-eval-emoji" x-data="emojiRubro($el)"
-                                             data-predeterminado="🎯" th:data-emoji="${componente.emojiProyecto}"
-                                             @click.outside="abierto = false" @keydown.escape.stop="abierto = false">
-                                            <input type="hidden" name="emojiProyecto" :value="propio" th:value="${componente.emojiProyecto}">
-                                            <button type="button" class="comp-eval-emoji-btn" :class="{ 'es-propio': propio }"
-                                                    aria-haspopup="true" :aria-expanded="abierto" @click="alternar()"
-                                                    aria-label="Emoji del rubro Proyecto" title="Elegir emoji"
-                                                    x-text="actual()" th:text="${componente.emojiProyecto != null ? componente.emojiProyecto : '🎯'}">🎯</button>
-                                            <div class="comp-eval-emoji-panel" x-ref="panel" x-show="abierto" x-cloak style="display: none;">
-                                                <div class="comp-eval-emoji-tabs" role="tablist">
-                                                    <template x-for="(cat, i) in categorias" :key="cat.nombre">
-                                                        <button type="button" role="tab" :class="{ 'active': categoria === i }"
-                                                                :aria-selected="categoria === i" @click="categoria = i"
-                                                                x-text="cat.icono + ' ' + cat.nombre"></button>
-                                                    </template>
-                                                </div>
-                                                <template x-for="(cat, i) in categorias" :key="cat.nombre">
-                                                    <div class="comp-eval-emoji-grid" role="tabpanel" x-show="categoria === i">
-                                                        <template x-for="e in cat.lista" :key="e">
-                                                            <button type="button" :class="{ 'is-active': e === actual() }"
-                                                                    @click="elegir(e)" x-text="e" :aria-label="'Usar ' + e"></button>
-                                                        </template>
-                                                    </div>
-                                                </template>
-                                                <div class="comp-eval-emoji-pie">
-                                                    <span x-text="propio ? 'Emoji propio del componente' : 'Emoji de la institución'"></span>
-                                                    <button type="button" x-show="propio" @click="elegir('')">Usar predeterminado</button>
-                                                </div>
-                                            </div>
-                                        </div>
-                                        <input class="form-input" name="nombreProyecto" maxlength="60" placeholder="Proyecto"
-                                               aria-label="Nombre del rubro Proyecto" aria-describedby="ayuda-proyecto"
-                                               th:value="${componente.nombreProyecto}">
+                                    <div class="comp-eval-pct">
+                                        <input class="form-input" type="number" min="0" max="100" step="1"
+                                               :name="rubro.campo" x-model="rubro.porcentaje"
+                                               :aria-label="rubro.fijo ? 'Porcentaje de Asistencia' : 'Porcentaje del rubro'">
+                                        <span>%</span>
                                     </div>
-                                    <label for="componente-proyecto"><small id="ayuda-proyecto">0% = no forma parte de la nota</small></label>
+                                    <button type="button" class="comp-eval-quitar" :style="rubro.fijo ? 'visibility: hidden' : ''"
+                                            :disabled="rubro.fijo" @click="quitar(rubro)" aria-label="Quitar rubro">&times;</button>
                                 </div>
-                                <div class="comp-eval-pct">
-                                    <input class="form-input" id="componente-proyecto" name="proyecto" type="number" aria-label="Porcentaje de Proyecto"
-                                           min="0" max="100" step="1" required data-rubro th:value="${componente.proyecto}">
-                                    <span>%</span>
-                                </div>
-                            </div>
-                            <div class="comp-eval-rubro">
-                                <div class="comp-eval-rubro-nombre">
-                                    <div class="comp-eval-nombre-fila">
-                                        <div class="comp-eval-emoji" x-data="emojiRubro($el)"
-                                             data-predeterminado="📋" th:data-emoji="${componente.emojiPruebas}"
-                                             @click.outside="abierto = false" @keydown.escape.stop="abierto = false">
-                                            <input type="hidden" name="emojiPruebas" :value="propio" th:value="${componente.emojiPruebas}">
-                                            <button type="button" class="comp-eval-emoji-btn" :class="{ 'es-propio': propio }"
-                                                    aria-haspopup="true" :aria-expanded="abierto" @click="alternar()"
-                                                    aria-label="Emoji del rubro Pruebas" title="Elegir emoji"
-                                                    x-text="actual()" th:text="${componente.emojiPruebas != null ? componente.emojiPruebas : '📋'}">📋</button>
-                                            <div class="comp-eval-emoji-panel" x-ref="panel" x-show="abierto" x-cloak style="display: none;">
-                                                <div class="comp-eval-emoji-tabs" role="tablist">
-                                                    <template x-for="(cat, i) in categorias" :key="cat.nombre">
-                                                        <button type="button" role="tab" :class="{ 'active': categoria === i }"
-                                                                :aria-selected="categoria === i" @click="categoria = i"
-                                                                x-text="cat.icono + ' ' + cat.nombre"></button>
-                                                    </template>
-                                                </div>
-                                                <template x-for="(cat, i) in categorias" :key="cat.nombre">
-                                                    <div class="comp-eval-emoji-grid" role="tabpanel" x-show="categoria === i">
-                                                        <template x-for="e in cat.lista" :key="e">
-                                                            <button type="button" :class="{ 'is-active': e === actual() }"
-                                                                    @click="elegir(e)" x-text="e" :aria-label="'Usar ' + e"></button>
-                                                        </template>
-                                                    </div>
-                                                </template>
-                                                <div class="comp-eval-emoji-pie">
-                                                    <span x-text="propio ? 'Emoji propio del componente' : 'Emoji de la institución'"></span>
-                                                    <button type="button" x-show="propio" @click="elegir('')">Usar predeterminado</button>
-                                                </div>
-                                            </div>
-                                        </div>
-                                        <input class="form-input" name="nombrePruebas" maxlength="60" placeholder="Pruebas"
-                                               aria-label="Nombre del rubro Pruebas" aria-describedby="ayuda-pruebas"
-                                               th:value="${componente.nombrePruebas}">
-                                    </div>
-                                    <label for="componente-pruebas"><small id="ayuda-pruebas">Pruebas escritas del período</small></label>
-                                </div>
-                                <div class="comp-eval-pct">
-                                    <input class="form-input" id="componente-pruebas" name="pruebas" type="number" aria-label="Porcentaje de Pruebas"
-                                           min="0" max="100" step="1" required data-rubro th:value="${componente.pruebas}">
-                                    <span>%</span>
-                                </div>
-                            </div>
-                            <div class="comp-eval-rubro">
-                                <div class="comp-eval-rubro-nombre">
-                                    <div class="comp-eval-nombre-fila">
-                                        <div class="comp-eval-emoji" x-data="emojiRubro($el)"
-                                             data-predeterminado="📅" th:data-emoji="${componente.emojiAsistencia}"
-                                             @click.outside="abierto = false" @keydown.escape.stop="abierto = false">
-                                            <input type="hidden" name="emojiAsistencia" :value="propio" th:value="${componente.emojiAsistencia}">
-                                            <button type="button" class="comp-eval-emoji-btn" :class="{ 'es-propio': propio }"
-                                                    aria-haspopup="true" :aria-expanded="abierto" @click="alternar()"
-                                                    aria-label="Emoji del rubro Asistencia" title="Elegir emoji"
-                                                    x-text="actual()" th:text="${componente.emojiAsistencia != null ? componente.emojiAsistencia : '📅'}">📅</button>
-                                            <div class="comp-eval-emoji-panel" x-ref="panel" x-show="abierto" x-cloak style="display: none;">
-                                                <div class="comp-eval-emoji-tabs" role="tablist">
-                                                    <template x-for="(cat, i) in categorias" :key="cat.nombre">
-                                                        <button type="button" role="tab" :class="{ 'active': categoria === i }"
-                                                                :aria-selected="categoria === i" @click="categoria = i"
-                                                                x-text="cat.icono + ' ' + cat.nombre"></button>
-                                                    </template>
-                                                </div>
-                                                <template x-for="(cat, i) in categorias" :key="cat.nombre">
-                                                    <div class="comp-eval-emoji-grid" role="tabpanel" x-show="categoria === i">
-                                                        <template x-for="e in cat.lista" :key="e">
-                                                            <button type="button" :class="{ 'is-active': e === actual() }"
-                                                                    @click="elegir(e)" x-text="e" :aria-label="'Usar ' + e"></button>
-                                                        </template>
-                                                    </div>
-                                                </template>
-                                                <div class="comp-eval-emoji-pie">
-                                                    <span x-text="propio ? 'Emoji propio del componente' : 'Emoji de la institución'"></span>
-                                                    <button type="button" x-show="propio" @click="elegir('')">Usar predeterminado</button>
-                                                </div>
-                                            </div>
-                                        </div>
-                                        <input class="form-input" name="nombreAsistencia" maxlength="60" placeholder="Asistencia"
-                                               aria-label="Nombre del rubro Asistencia" aria-describedby="ayuda-asistencia"
-                                               th:value="${componente.nombreAsistencia}">
-                                    </div>
-                                    <label for="componente-asistencia" id="ayuda-asistencia">
-                                        <small th:if="${asistenciaCuenta}">Según la tabla del Art. 37</small>
-                                        <small th:unless="${asistenciaCuenta}">En esta dirección rebaja la conducta: su porcentaje se reparte entre los demás rubros</small>
-                                    </label>
-                                </div>
-                                <div class="comp-eval-pct">
-                                    <input class="form-input" id="componente-asistencia" name="asistencia" type="number" aria-label="Porcentaje de Asistencia"
-                                           min="0" max="100" step="1" required data-rubro th:value="${componente.asistencia}">
-                                    <span>%</span>
-                                </div>
-                            </div>
+                            </template>
                         </div>
-                        <div class="comp-eval-total-box" data-total-box aria-live="polite">
+                        <button type="button" class="btn-secondary comp-eval-agregar" x-show="rubros.length < 7" @click="agregar()">Agregar rubro</button>
+                        <div class="comp-eval-total-box" :class="{ 'is-error': total() !== 100 }" aria-live="polite">
                             <span>Total</span>
-                            <span class="comp-eval-total-num" data-total th:text="${componente.total + '%'}">100%</span>
+                            <span class="comp-eval-total-num" x-text="total() + '%'">0%</span>
                         </div>
                     </fieldset>
 
@@ -479,40 +334,67 @@
 
                     <div class="modal-footer">
                         <button type="button" class="btn-secondary" onclick="cerrarModalInstitucional()">Cancelar</button>
-                        <button type="submit" class="btn-primary" data-guardar>Guardar componente</button>
+                        <button type="submit" class="btn-primary" :disabled="!puedeGuardar()">Guardar componente</button>
                     </div>
                 </form>
             </div>
         </div>
     </div>
     <script>
-        // Selector de emoji de cada rubro. Mismas categorías que el selector de Mensajería.
-        // propio = '' significa que el rubro usa el emoji de la institución (data-predeterminado).
-        function emojiRubro(el) {
+        function rubrosComponente(el) {
+            const cupos = [
+                { slot: 'componente2', campo: 'componente2', campoNombre: 'nombreComponente2', campoEmoji: 'emojiComponente2', predeterminado: '📌' },
+                { slot: 'componente3', campo: 'componente3', campoNombre: 'nombreComponente3', campoEmoji: 'emojiComponente3', predeterminado: '📌' },
+                { slot: 'componente4', campo: 'componente4', campoNombre: 'nombreComponente4', campoEmoji: 'emojiComponente4', predeterminado: '📌' },
+                { slot: 'componente5', campo: 'componente5', campoNombre: 'nombreComponente5', campoEmoji: 'emojiComponente5', predeterminado: '📌' },
+                { slot: 'componente6', campo: 'componente6', campoNombre: 'nombreComponente6', campoEmoji: 'emojiComponente6', predeterminado: '📌' },
+                { slot: 'componente7', campo: 'componente7', campoNombre: 'nombreComponente7', campoEmoji: 'emojiComponente7', predeterminado: '📌' }
+            ];
+            const porSlot = {};
+            cupos.forEach(cupo => {
+                porSlot[cupo.slot] = cupo;
+            });
+            let iniciales = [];
+            try {
+                iniciales = JSON.parse(el.dataset.rubros || '[]');
+            } catch (error) {
+                iniciales = [];
+            }
             return {
-                abierto: false,
-                categoria: 0,
-                propio: el.dataset.emoji || '',
-                predeterminado: el.dataset.predeterminado || '',
+                rubros: iniciales.map(rubro => ({
+                    slot: rubro.slot,
+                    campo: rubro.campo,
+                    campoNombre: rubro.campoNombre || '',
+                    campoEmoji: rubro.campoEmoji,
+                    fijo: !!rubro.fijo,
+                    nombre: rubro.nombre || '',
+                    emoji: rubro.emoji || '',
+                    predeterminado: rubro.fijo ? '📅' : (porSlot[rubro.slot] ? porSlot[rubro.slot].predeterminado : '📌'),
+                    porcentaje: rubro.porcentaje == null ? '' : rubro.porcentaje,
+                    abierto: false,
+                    categoria: 0
+                })),
                 categorias: [
                     { nombre: 'Escuela', icono: '📚', lista: ['📚', '📖', '📝', '✏️', '📏', '🎒', '🏫', '🎓', '🧪', '🔬', '🎨', '🎵', '⚽', '🏆', '🥇', '📅', '⏰', '📌', '📎', '📢', '🔔', '💡', '🍎', '🚌', '🎯', '📋', '🧠', '💻', '🗂️', '🧮', '🌎', '📐'] },
                     { nombre: 'Gestos', icono: '👍', lista: ['👍', '👎', '👏', '🙌', '🙏', '💪', '👌', '✌️', '🤝', '👋', '🤞', '👀', '❤️', '💙', '💯', '🔥', '⭐', '✨', '🎉', '🎊', '✅', '❌', '⚠️', '❗'] },
                     { nombre: 'Caritas', icono: '😀', lista: ['😀', '😃', '😄', '😁', '😆', '😅', '😂', '🙂', '😉', '😊', '😍', '🥰', '😘', '😎', '🤗', '🤔', '😐', '😴', '😢', '😭', '😮', '😱', '😡', '🥳'] }
                 ],
-                actual: function () {
-                    return this.propio || this.predeterminado;
+                actual(rubro) {
+                    return rubro.emoji || rubro.predeterminado;
                 },
-                // El modal tiene scroll propio: al abrir, se desplaza lo justo para que el selector se vea completo.
-                alternar: function () {
-                    this.abierto = !this.abierto;
-                    if (!this.abierto) {
+                alternar(rubro, boton) {
+                    const abrir = !rubro.abierto;
+                    this.rubros.forEach(item => {
+                        item.abierto = false;
+                    });
+                    rubro.abierto = abrir;
+                    if (!abrir) {
                         return;
                     }
-                    // Un cuadro después de mostrarlo, cuando el panel ya tiene tamaño.
                     this.$nextTick(() => requestAnimationFrame(() => {
-                        const panel = this.$refs.panel;
-                        const caja = panel.closest('.modal-body');
-                        if (!caja) {
+                        const panel = boton.parentElement.querySelector('.comp-eval-emoji-panel');
+                        const caja = panel && panel.closest('.modal-body');
+                        if (!panel || !caja) {
                             return;
                         }
                         const sobra = panel.getBoundingClientRect().bottom - caja.getBoundingClientRect().bottom;
@@ -521,30 +403,64 @@
                         }
                     }));
                 },
-                elegir: function (emoji) {
-                    this.propio = emoji === this.predeterminado ? '' : emoji;
-                    this.abierto = false;
+                elegir(rubro, emoji) {
+                    rubro.emoji = emoji === rubro.predeterminado ? '' : emoji;
+                    rubro.abierto = false;
+                },
+                agregar() {
+                    if (this.rubros.length >= 7) {
+                        return;
+                    }
+                    const usados = new Set(this.rubros.map(rubro => rubro.slot));
+                    const cupo = cupos.find(item => !usados.has(item.slot));
+                    if (!cupo) {
+                        return;
+                    }
+                    this.rubros.push({
+                        slot: cupo.slot,
+                        campo: cupo.campo,
+                        campoNombre: cupo.campoNombre,
+                        campoEmoji: cupo.campoEmoji,
+                        fijo: false,
+                        nombre: '',
+                        emoji: '',
+                        predeterminado: cupo.predeterminado,
+                        porcentaje: '',
+                        abierto: false,
+                        categoria: 0
+                    });
+                },
+                quitar(rubro) {
+                    if (rubro.fijo) {
+                        return;
+                    }
+                    this.rubros = this.rubros.filter(item => item.slot !== rubro.slot);
+                },
+                total() {
+                    return this.rubros.reduce((suma, rubro) => {
+                        const valor = Number(rubro.porcentaje);
+                        return suma + (Number.isFinite(valor) ? valor : 0);
+                    }, 0);
+                },
+                puedeGuardar() {
+                    const otros = this.rubros.filter(rubro => !rubro.fijo);
+                    if (otros.length === 0 || otros.some(rubro => !String(rubro.nombre).trim())) {
+                        return false;
+                    }
+                    if (this.rubros.some(rubro => rubro.porcentaje === '' || rubro.porcentaje == null)) {
+                        return false;
+                    }
+                    const numeros = this.rubros.map(rubro => Number(rubro.porcentaje));
+                    if (numeros.some(valor => !Number.isFinite(valor) || valor < 0 || valor > 100)) {
+                        return false;
+                    }
+                    if (otros.every(rubro => Number(rubro.porcentaje) === 0)) {
+                        return false;
+                    }
+                    return this.total() === 100;
                 }
             };
         }
-
-        function actualizarTotalComponente(form) {
-            let total = 0;
-            form.querySelectorAll('[data-rubro]').forEach(function (input) {
-                const valor = Number(input.value);
-                total += Number.isFinite(valor) ? valor : 0;
-            });
-            const caja = form.querySelector('[data-total-box]');
-            form.querySelector('[data-total]').textContent = total + '%';
-            caja.classList.toggle('is-error', total !== 100);
-            form.querySelector('[data-guardar]').disabled = total !== 100;
-        }
-        (function () {
-            const form = document.querySelector('#modal-container form[oninput]');
-            if (form) {
-                actualizarTotalComponente(form);
-            }
-        })();
     </script>
 </div>
 </body>
