@@ -2221,7 +2221,7 @@
                     },
                     describirVinculo() {
                         if (this.origenConsulta === 'EXPEDIENTE' || this.estudianteId) {
-                            return 'Estudiante vinculado desde Expedientes. Al completar se actualizará su expediente sin duplicarlo.';
+                            return 'Expediente vinculado para renovación.';
                         }
                         return '';
                     },
@@ -2268,7 +2268,7 @@
                         this.origenConsulta = '';
                         this.tienePassword = false;
                         this.cedulaVinculada = '';
-                        this.mensajeConsulta = 'La cédula ya no coincide con el expediente consultado. Se desvinculó para no modificar al estudiante original.';
+                        this.mensajeConsulta = 'Cédula modificada: se desvinculó el expediente anterior.';
                     },
                     limpiarVinculoExistente() {
                         this.prematriculaId = '';
@@ -2276,7 +2276,7 @@
                         this.origenConsulta = '';
                         this.tienePassword = false;
                         this.cedulaVinculada = '';
-                        this.mensajeConsulta = 'Se desvinculó el expediente consultado. Los datos siguen en el formulario; al guardar se registrará como estudiante nuevo.';
+                        this.mensajeConsulta = 'Expediente desvinculado.';
                     },
                     consultarPrematricula() {
                         const ced = this.cedulaConsulta.trim();
@@ -2332,12 +2332,12 @@
                                     this.documentosSeleccionados = Array.isArray(data.documentos) ? data.documentos : [];
                                     if (this.origenConsulta === 'EXPEDIENTE') {
                                         const detallePrevio = [
-                                            data.anioAnterior ? 'período ' + data.anioAnterior : '',
-                                            data.seccionAnterior ? 'sección ' + data.seccionAnterior : ''
-                                        ].filter(Boolean).join(', ');
-                                        this.mensajeConsulta = 'Estudiante cargado desde Expedientes'
+                                            data.anioAnterior ? String(data.anioAnterior) : '',
+                                            data.seccionAnterior || ''
+                                        ].filter(Boolean).join(' · ');
+                                        this.mensajeConsulta = 'Expediente encontrado'
                                             + (detallePrevio ? ' (' + detallePrevio + ')' : '')
-                                            + '. Al completar se actualizará su expediente sin duplicarlo.';
+                                            + '. Datos cargados para renovación.';
                                     } else {
                                         this.mensajeConsulta = this.describirVinculo();
                                     }
@@ -2348,7 +2348,7 @@
                                     this.tienePassword = false;
                                     this.cedulaVinculada = '';
                                     if (!this.cedula) this.cedula = ced;
-                                    this.mensajeConsulta = 'No se encontró ningún expediente con esa cédula. Puedes registrarlo como estudiante nuevo.';
+                                    this.mensajeConsulta = 'No se encontró un expediente con esa cédula.';
                                 }
                             })
                             .catch(() => {
