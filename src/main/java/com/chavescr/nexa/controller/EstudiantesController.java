@@ -41,7 +41,6 @@ import org.springframework.web.multipart.MultipartFile;
 import com.chavescr.nexa.dto.DatosComplementariosEstudianteDTO;
 import com.chavescr.nexa.dto.HaciendaContribuyenteDTO;
 import com.chavescr.nexa.entity.DocumentoEstudiante;
-import com.chavescr.nexa.entity.EstadoMatricula;
 import com.chavescr.nexa.entity.MatriculaEstudiante;
 import com.chavescr.nexa.entity.NivelAcademico;
 import com.chavescr.nexa.entity.Usuario;
@@ -631,7 +630,8 @@ public class EstudiantesController {
                         ? m.getGradoIngreso()
                         : (m.getNivelAcademico() != null ? m.getNivelAcademico().getGrado() : null);
                 resultado.put("encontrado", true);
-                resultado.put("origen", m.getEstado() == EstadoMatricula.BORRADOR ? "BORRADOR" : "PREMATRICULA");
+                resultado.put("origen", m.esBorradorPrematricula() ? "BORRADOR_PREMATRICULA"
+                        : (m.esBorrador() ? "BORRADOR" : "PREMATRICULA"));
                 resultado.put("id", m.getId());
                 resultado.put("estudianteId", m.getEstudiante() != null ? m.getEstudiante().getId() : "");
                 resultado.put("primerNombre", partes[0] != null ? partes[0] : "");
@@ -818,15 +818,20 @@ public class EstudiantesController {
                 trigger.append(",\"notify\":{\"type\":\"success\",\"message\":\"").append(msg).append("\"}}");
                 response.setHeader("HX-Trigger", trigger.toString());
             } else {
+                boolean esBorradorPrematricula = "PREMATRICULA".equalsIgnoreCase(tipoRegistro);
                 MatriculaEstudiante borrador = matriculaEstudianteService.guardarBorrador(
                         direccionId, prematriculaId, estudianteId, primerNombre, segundoNombre, primerApellido, segundoApellido,
-                        cedula, email, usuario, password, nivelId, anioMatricula, activo, padres, datos);
+                        cedula, email, usuario, password, nivelId, anioMatricula, activo, padres, datos,
+                        esBorradorPrematricula);
                 documentoEstudianteService.vincularAMatricula(direccionId, borrador.getId(), documentoIds);
                 cargarListaMatricula(model, direccionId, tipo, q, campo, periodo, pagina, tamano);
+                String msg = esBorradorPrematricula
+                        ? "Prematrícula guardada en borrador"
+                        : "Matrícula guardada en borrador";
                 response.setHeader("HX-Trigger",
                         "{\"matriculaGuardada\":{\"periodo\":" + borrador.getAnioMatricula()
                                 + "},\"abrirModalFaltantesBorrador\":{\"id\":" + borrador.getId()
-                                + "},\"notify\":{\"type\":\"success\",\"message\":\"Matrícula guardada en borrador\"}}");
+                                + "},\"notify\":{\"type\":\"success\",\"message\":\"" + msg + "\"}}");
             }
             return "estudiantes/matricula/lista :: content";
         } catch (Exception e) {
@@ -853,7 +858,8 @@ public class EstudiantesController {
                     MatriculaEstudiante existente = matriculaEstudianteService.obtenerAbierto(direccionId, prematriculaId);
                     model.addAttribute("tienePassword", existente.tienePassword() || existente.getEstudiante() != null);
                     model.addAttribute("origenConsulta",
-                            existente.getEstado() == EstadoMatricula.BORRADOR ? "BORRADOR" : "PREMATRICULA");
+                            existente.esBorradorPrematricula() ? "BORRADOR_PREMATRICULA"
+                                    : (existente.esBorrador() ? "BORRADOR" : "PREMATRICULA"));
                 } catch (Exception ignorado) {
                     model.addAttribute("origenConsulta", estudianteId != null ? "EXPEDIENTE" : "");
                 }
@@ -913,14 +919,18 @@ public class EstudiantesController {
         Long direccionId = requerirDireccion(session);
         try {
             MatriculaEstudiante antes = matriculaEstudianteService.obtenerAbierto(direccionId, id);
-            boolean eraPrematricula = antes.getEstado() == EstadoMatricula.PREMATRICULA;
+            if (antes.esBorradorPrematricula()) {
+                matriculaEstudianteService.completarPrematriculaBorrador(direccionId, id);
+                response.setHeader("HX-Trigger",
+                        "{\"matriculaActualizada\":true,\"cerrarFichaMatricula\":true"
+                                + ",\"notify\":{\"type\":\"success\",\"message\":\"Prematrícula completada correctamente\"}}");
+                return "estudiantes/matricula/ficha :: vacio";
+            }
             boolean eraRenovacion = antes.esRenovacion();
-            Usuario estudiante = matriculaEstudianteService.completarRegistro(direccionId, id);
+            matriculaEstudianteService.completarRegistro(direccionId, id);
             String msg = eraRenovacion
                     ? "Renovación completada. El expediente del estudiante fue actualizado"
-                    : (eraPrematricula
-                            ? "Prematrícula completada. El estudiante pasó a Expedientes"
-                            : "Matrícula completada. El estudiante pasó a Expedientes");
+                    : "Matrícula completada. El estudiante pasó a Expedientes";
             StringBuilder trigger = new StringBuilder(
                     "{\"matriculaActualizada\":true,\"estudianteActualizado\":true,\"cerrarFichaMatricula\":true");
             if (antes.getAnioMatricula() != null) {
@@ -936,27 +946,11 @@ public class EstudiantesController {
         }
     }
 
-    @PostMapping("/matricula/{id}/borrador")
-    public String matriculaPasarABorrador(
-            @PathVariable Long id,
-            Model model, HttpSession session, HttpServletRequest request, HttpServletResponse response) {
-        Long direccionId = requerirDireccion(session);
-        try {
-            matriculaEstudianteService.pasarABorrador(direccionId, id);
-            cargarModeloFichaMatricula(model, direccionId, id, request);
-            response.setHeader("HX-Trigger",
-                    "{\"matriculaActualizada\":true,\"abrirModalFaltantesBorrador\":{\"id\":" + id
-                            + "},\"notify\":{\"type\":\"success\",\"message\":\"Movido a matrícula en borrador\"}}");
-            return "estudiantes/matricula/ficha :: modal";
-        } catch (Exception e) {
-            cargarModeloFichaMatricula(model, direccionId, id, request);
-            model.addAttribute("errorFicha", e.getMessage());
-            return "estudiantes/matricula/ficha :: modal";
-        }
-    }
-
     @GetMapping("/matricula/{id}/modal-faltantes")
-    public String matriculaModalFaltantes(@PathVariable Long id, Model model, HttpSession session) {
+    public String matriculaModalFaltantes(
+            @PathVariable Long id,
+            @RequestParam(defaultValue = "false") boolean desdeFicha,
+            Model model, HttpSession session) {
         Long direccionId = requerirDireccion(session);
         NotificacionMatriculaService.ResumenFaltantes resumen = notificacionMatriculaService
                 .obtenerResumenFaltantes(direccionId, id);
@@ -964,6 +958,7 @@ public class EstudiantesController {
         model.addAttribute("faltantes", resumen.faltantes());
         model.addAttribute("correosEncargados", resumen.correosEncargados());
         model.addAttribute("telefonosEncargados", resumen.telefonosEncargados());
+        model.addAttribute("desdeFicha", desdeFicha);
         return "estudiantes/matricula/notificar-faltantes :: modal";
     }
 
@@ -1365,7 +1360,10 @@ public class EstudiantesController {
         MatriculaEstudiante registro = matriculaEstudianteService.obtenerAbierto(direccionId, id);
         String[] partes = partesNombreMatricula(registro);
         boolean puedeEditar = request.isUserInRole("ROLE_ADMIN") || request.isUserInRole("ROLE_DIRECTOR");
-        boolean esPrematricula = registro.getEstado() == EstadoMatricula.PREMATRICULA;
+        boolean esPrematricula = registro.esPrematriculaCompleta();
+        boolean esBorrador = registro.esBorrador();
+        boolean esBorradorPrematricula = registro.esBorradorPrematricula();
+        boolean esBorradorMatricula = registro.esBorradorMatricula();
         List<NivelAcademico> niveles = nivelAcademicoRepository
                 .findByDireccionIdAndActivoTrueOrderByGradoAscSeccionAsc(direccionId);
         Integer gradoEfectivo = registro.getGradoIngreso() != null
@@ -1379,7 +1377,9 @@ public class EstudiantesController {
         model.addAttribute("padres", matriculaEstudianteService.listarPadresDe(direccionId, id));
         model.addAttribute("documentos", documentoEstudianteService.listarDeMatricula(direccionId, id));
         model.addAttribute("esPrematricula", esPrematricula);
-        model.addAttribute("esBorrador", !esPrematricula);
+        model.addAttribute("esBorrador", esBorrador);
+        model.addAttribute("esBorradorPrematricula", esBorradorPrematricula);
+        model.addAttribute("esBorradorMatricula", esBorradorMatricula);
         model.addAttribute("niveles", niveles);
         model.addAttribute("gradosDisponibles", extraerGradosDisponibles(niveles, gradoEfectivo));
         model.addAttribute("gradoEfectivo", gradoEfectivo);

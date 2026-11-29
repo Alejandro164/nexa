@@ -37,6 +37,9 @@ public class MatriculaEstudiante {
     @Column(nullable = false, length = 20)
     private EstadoMatricula estado = EstadoMatricula.PREMATRICULA;
 
+    @Column(name = "borrador_prematricula")
+    private Boolean borradorPrematricula = false;
+
     @Column(nullable = false, length = 100)
     private String nombre;
 
@@ -186,6 +189,30 @@ public class MatriculaEstudiante {
 
     public void setEstado(EstadoMatricula estado) {
         this.estado = estado;
+    }
+
+    public Boolean getBorradorPrematricula() {
+        return borradorPrematricula;
+    }
+
+    public void setBorradorPrematricula(Boolean borradorPrematricula) {
+        this.borradorPrematricula = borradorPrematricula;
+    }
+
+    public boolean esBorrador() {
+        return estado == EstadoMatricula.BORRADOR;
+    }
+
+    public boolean esBorradorPrematricula() {
+        return estado == EstadoMatricula.BORRADOR && Boolean.TRUE.equals(borradorPrematricula);
+    }
+
+    public boolean esBorradorMatricula() {
+        return estado == EstadoMatricula.BORRADOR && !Boolean.TRUE.equals(borradorPrematricula);
+    }
+
+    public boolean esPrematriculaCompleta() {
+        return estado == EstadoMatricula.PREMATRICULA;
     }
 
     public String getNombre() {

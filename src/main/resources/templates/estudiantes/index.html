@@ -2223,9 +2223,14 @@
                         if (this.origenConsulta === 'EXPEDIENTE') {
                             return 'Estudiante vinculado desde Expedientes. Al completar se actualizará su expediente sin duplicarlo.';
                         }
+                        if (this.origenConsulta === 'BORRADOR_PREMATRICULA') {
+                            return this.tipoRegistro === 'PREMATRICULA'
+                                ? 'Borrador de prematrícula vinculado. Guardar actualizará ese registro.'
+                                : 'Hay un borrador de prematrícula con esta cédula. Al guardar como matrícula se actualizará ese registro.';
+                        }
                         if (this.origenConsulta === 'BORRADOR') {
                             return this.tipoRegistro === 'PREMATRICULA'
-                                ? 'Hay una matrícula en borrador con esta cédula. Guardar como prematrícula actualizará ese registro y lo devolverá a prematrícula.'
+                                ? 'Hay una matrícula en borrador con esta cédula. Guardar como prematrícula actualizará ese registro.'
                                 : 'Matrícula en borrador vinculada. Guardar actualizará ese registro.';
                         }
                         if (this.prematriculaId) {

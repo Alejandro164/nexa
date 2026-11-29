@@ -40,7 +40,8 @@
              this._onAbrirFaltantes = (evt) => {
                  const id = evt.detail && evt.detail.id;
                  if (!id || !window.htmx) return;
-                 window.htmx.ajax('GET', '/estudiantes/matricula/' + encodeURIComponent(id) + '/modal-faltantes', {
+                 const desdeFicha = evt.detail && evt.detail.desdeFicha ? '?desdeFicha=true' : '';
+                 window.htmx.ajax('GET', '/estudiantes/matricula/' + encodeURIComponent(id) + '/modal-faltantes' + desdeFicha, {
                      target: '#matricula-faltantes-container',
                      swap: 'innerHTML'
                  }).then(() => abrirModalEstudiantes('matricula-faltantes-container'));
@@ -162,7 +163,8 @@
                         aria-label="Filtrar por tipo">
                     <option value="">Todos</option>
                     <option value="PREMATRICULA" th:selected="${tipo == 'PREMATRICULA'}">Prematrícula</option>
-                    <option value="BORRADOR" th:selected="${tipo == 'BORRADOR'}">Matrícula</option>
+                    <option value="MATRICULA" th:selected="${tipo == 'MATRICULA'}">Matrícula</option>
+                    <option value="BORRADOR" th:selected="${tipo == 'BORRADOR'}">Borradores</option>
                 </select>
                 <svg class="est-select-chevron" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M6 8l4 4 4-4"/>

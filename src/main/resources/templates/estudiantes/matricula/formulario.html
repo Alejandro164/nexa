@@ -64,8 +64,8 @@
                     <h3 class="est-min-title" x-text="tipoRegistro === 'PREMATRICULA' ? 'Nueva prematrícula' : 'Nueva matrícula'">Nuevo registro</h3>
                     <p class="est-min-subtitle"
                        x-text="tipoRegistro === 'PREMATRICULA'
-                           ? 'Solo primer nombre, primer apellido y período son obligatorios; podrás completarla luego.'
-                           : 'Consulta una prematrícula por cédula, guarda en borrador o completa para pasar a Expedientes.'"></p>
+                           ? 'Guarda en borrador si te faltan datos o guarda la prematrícula completa.'
+                           : 'Consulta una prematrícula por cédula, guarda en borrador o completa la matrícula para pasar a Expedientes.'"></p>
                 </div>
                 <button type="button" class="est-min-close"
                         onclick="window.dispatchEvent(new CustomEvent('close-matricula-modal'))" aria-label="Cerrar">&times;</button>
@@ -184,7 +184,7 @@
                             </div>
                             <div class="est-min-field">
                                 <label class="est-min-label">
-                                    Cédula <span x-show="tipoRegistro === 'MATRICULA'" style="color:#94a3b8;font-weight:400;">(requerida en borrador)</span>
+                                    Cédula <span style="color:#94a3b8;font-weight:400;">(requerida en borrador)</span>
                                 </label>
                                 <input class="est-min-input" type="text" name="cedula" maxlength="30"
                                        x-model="cedula" @input="alEditarCedula()" placeholder="1-2345-6789">
@@ -459,6 +459,12 @@
                         <button type="button" class="est-btn-outline" style="margin-right:auto;"
                                 onclick="window.dispatchEvent(new CustomEvent('close-matricula-modal'))">Cancelar</button>
 
+                        <button type="submit" name="accion" value="borrador" class="est-btn-outline"
+                                :disabled="guardando"
+                                @mousedown="prepararPrematricula()"
+                                @click="prepararBorrador($event)"
+                                x-text="guardando ? 'Guardando...' : 'Guardar en borrador'">Guardar en borrador</button>
+
                         <template x-if="tipoRegistro === 'PREMATRICULA'">
                             <button type="submit" name="accion" value="prematricula" class="est-btn-solid"
                                     :disabled="guardando"
@@ -466,17 +472,10 @@
                                     x-text="guardando ? 'Guardando...' : 'Guardar prematrícula'">Guardar prematrícula</button>
                         </template>
                         <template x-if="tipoRegistro === 'MATRICULA'">
-                            <span style="display:contents;">
-                                <button type="submit" name="accion" value="borrador" class="est-btn-outline"
-                                        :disabled="guardando"
-                                        @mousedown="prepararPrematricula()"
-                                        @click="prepararBorrador($event)"
-                                        x-text="guardando ? 'Guardando...' : 'Guardar en borrador'">Guardar en borrador</button>
-                                <button type="submit" name="accion" value="completar" class="est-btn-solid"
-                                        :disabled="guardando"
-                                        @mousedown="prepararCompletar()"
-                                        x-text="guardando ? 'Guardando...' : 'Completar matrícula'">Completar matrícula</button>
-                            </span>
+                            <button type="submit" name="accion" value="completar" class="est-btn-solid"
+                                    :disabled="guardando"
+                                    @mousedown="prepararCompletar()"
+                                    x-text="guardando ? 'Guardando...' : 'Completar matrícula'">Completar matrícula</button>
                         </template>
                     </div>
                 </form>

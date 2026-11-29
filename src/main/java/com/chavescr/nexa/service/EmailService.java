@@ -75,6 +75,21 @@ public class EmailService {
             Integer anioMatricula,
             List<String> datosFaltantes)
             throws MessagingException, java.io.UnsupportedEncodingException {
+        enviarDatosFaltantesMatricula(destinatarioEmail, destinatarioNombre, direccionNombre,
+                estudianteNombre, estudianteCedula, anioMatricula, datosFaltantes, false);
+    }
+
+    public void enviarDatosFaltantesMatricula(
+            String destinatarioEmail,
+            String destinatarioNombre,
+            String direccionNombre,
+            String estudianteNombre,
+            String estudianteCedula,
+            Integer anioMatricula,
+            List<String> datosFaltantes,
+            boolean esPrematricula)
+            throws MessagingException, java.io.UnsupportedEncodingException {
+        String tipoTramite = esPrematricula ? "prematrícula" : "matrícula";
         Context ctx = new Context(Locale.forLanguageTag("es-CR"));
         ctx.setVariable("destinatarioNombre",
                 destinatarioNombre != null && !destinatarioNombre.isBlank() ? destinatarioNombre : "Encargado(a)");
@@ -85,6 +100,7 @@ public class EmailService {
                 estudianteCedula != null && !estudianteCedula.isBlank() ? estudianteCedula : "No registrada");
         ctx.setVariable("anioMatricula", anioMatricula);
         ctx.setVariable("datosFaltantes", datosFaltantes);
+        ctx.setVariable("tipoTramite", tipoTramite);
 
         String html = templateEngine.process("mail/datos-faltantes-matricula", ctx);
 
@@ -92,12 +108,12 @@ public class EmailService {
         MimeMessageHelper helper = new MimeMessageHelper(mensaje, true, "UTF-8");
         helper.setFrom(remitenteEmail, remitenteNombre + " (" + direccionNombre + ")");
         helper.setTo(destinatarioEmail);
-        helper.setSubject("Datos pendientes de matrícula — " + estudianteNombre + " (" + anioMatricula + ")");
+        helper.setSubject("Datos pendientes de " + tipoTramite + " — " + estudianteNombre + " (" + anioMatricula + ")");
         helper.setText(html, true);
 
         mailSender.send(mensaje);
-        log.info("Correo de datos faltantes de matrícula enviado: estudiante={}, destinatario={}",
-                estudianteNombre, destinatarioEmail);
+        log.info("Correo de datos faltantes de {} enviado: estudiante={}, destinatario={}",
+                tipoTramite, estudianteNombre, destinatarioEmail);
     }
 
     private void forzarCodificacionBase64(MimeMessage mensaje, String nombreArchivoAdjunto) throws MessagingException {

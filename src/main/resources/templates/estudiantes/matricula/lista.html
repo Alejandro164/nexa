@@ -31,9 +31,11 @@
                         <span th:if="${r.anioMatricula == null}" style="color:#94a3b8;">—</span>
                     </td>
                     <td>
-                        <span th:if="${r.estado.name() == 'PREMATRICULA'}" class="badge-xs badge-estudiante"
+                        <span th:if="${r.esPrematriculaCompleta()}" class="badge-xs badge-estudiante"
                               th:text="${r.esRenovacion() ? 'PREMATRÍCULA · RENOVACIÓN' : 'PREMATRÍCULA'}">PREMATRÍCULA</span>
-                        <span th:if="${r.estado.name() != 'PREMATRICULA'}" class="est-periodo-badge"
+                        <span th:if="${r.esBorradorPrematricula()}" class="est-periodo-badge"
+                              th:text="${r.esRenovacion() ? 'PREMATRÍCULA · BORRADOR · RENOVACIÓN' : 'PREMATRÍCULA · BORRADOR'}">PREMATRÍCULA · BORRADOR</span>
+                        <span th:if="${r.esBorradorMatricula()}" class="est-periodo-badge"
                               th:text="${r.esRenovacion() ? 'MATRÍCULA · RENOVACIÓN' : 'MATRÍCULA · BORRADOR'}">MATRÍCULA · BORRADOR</span>
                     </td>
                     <td>
@@ -64,7 +66,7 @@
                                         th:disabled="${r.activo != true}"
                                         aria-label="Desactivar"
                                         onclick="abrirConfirmacionDesactivar(this)"
-                                        th:attr="data-delete-url=@{/estudiantes/matricula/{id}(id=${r.id}, q=${!#strings.isEmpty(q) ? q : null}, campo=${campo != null and campo != 'todas' ? campo : null}, tipo=${!#strings.isEmpty(tipo) ? tipo : null}, periodo=${periodo}, pagina=${pagina}, tamano=${tamano})},data-delete-target='#matricula-dir-content',data-delete-title=${r.estado.name() == 'PREMATRICULA' ? 'Desactivar prematrícula' : 'Desactivar borrador'},data-delete-confirm-label='Desactivar',data-delete-message='¿Deseas desactivar el registro de ' + ${r.nombre} + '? Pasará a estado inactivo.'">🗑️</button>
+                                        th:attr="data-delete-url=@{/estudiantes/matricula/{id}(id=${r.id}, q=${!#strings.isEmpty(q) ? q : null}, campo=${campo != null and campo != 'todas' ? campo : null}, tipo=${!#strings.isEmpty(tipo) ? tipo : null}, periodo=${periodo}, pagina=${pagina}, tamano=${tamano})},data-delete-target='#matricula-dir-content',data-delete-title=${r.esPrematriculaCompleta() ? 'Desactivar prematrícula' : (r.esBorradorPrematricula() ? 'Desactivar borrador de prematrícula' : 'Desactivar borrador de matrícula')},data-delete-confirm-label='Desactivar',data-delete-message='¿Deseas desactivar el registro de ' + ${r.nombre} + '? Pasará a estado inactivo.'">🗑️</button>
                             </span>
                         </div>
                     </td>

@@ -16,7 +16,8 @@
         <div class="modal-dialog est-min-dialog" style="max-width:540px;">
             <div class="est-min-header">
                 <div>
-                    <h3 class="est-min-title">Borrador guardado</h3>
+                    <h3 class="est-min-title"
+                        th:text="${desdeFicha == true ? 'Notificar datos faltantes' : (registro.esBorradorPrematricula() ? 'Borrador de prematrícula guardado' : 'Borrador de matrícula guardado')}">Borrador guardado</h3>
                     <p class="est-min-subtitle"
                        th:text="${registro.nombre + (registro.cedula != null ? ' · ' + registro.cedula : '') + ' · ' + registro.anioMatricula}">
                         Estudiante · Cédula · 2026

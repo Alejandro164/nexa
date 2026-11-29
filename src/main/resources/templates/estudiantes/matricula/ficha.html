@@ -59,7 +59,7 @@
                 <div>
                     <h3 class="est-min-title" th:text="${registro != null ? registro.nombre : 'Registro no encontrado'}">Detalle</h3>
                     <p th:if="${registro != null}" class="est-min-subtitle"
-                       th:text="${(esPrematricula ? 'Prematrícula' : 'Matrícula en borrador') + (registro.esRenovacion() ? ' · Renovación de expediente' : '') + ' · ' + (registro.activo == true ? 'Activo' : 'Inactivo')}">
+                       th:text="${(esPrematricula ? 'Prematrícula' : (esBorradorPrematricula ? 'Prematrícula en borrador' : 'Matrícula en borrador')) + (registro.esRenovacion() ? ' · Renovación de expediente' : '') + ' · ' + (registro.activo == true ? 'Activo' : 'Inactivo')}">
                         Prematrícula
                     </p>
                 </div>
@@ -672,32 +672,6 @@
                         </div>
                     </form>
 
-                    <!-- Acciones de transición (cuando no se está editando un campo) -->
-                    <div class="est-min-footer est-min-footer-inline"
-                         th:if="${puedeEditar and registro.activo == true}"
-                         x-show="(tab === 'general' || tab === 'academica') && campoEditando === null" x-cloak>
-                        <button th:if="${esPrematricula}"
-                                type="button" class="est-btn-outline"
-                                th:attr="hx-post='/estudiantes/matricula/' + ${registro.id} + '/borrador'"
-                                hx-target="#matricula-ficha-container"
-                                hx-swap="innerHTML"
-                                hx-disabled-elt="this"
-                                hx-on:htmx:confirm="ocuparBotonEstudiantes(event)"
-                                hx-on:htmx:after-request="liberarBotonEstudiantes(event)">
-                            Guardar como borrador
-                        </button>
-                        <button type="button" class="est-btn-solid"
-                                th:attr="hx-post='/estudiantes/matricula/' + ${registro.id} + '/completar'"
-                                hx-target="#matricula-ficha-container"
-                                hx-swap="innerHTML"
-                                hx-disabled-elt="this"
-                                hx-on:htmx:confirm="ocuparBotonEstudiantes(event)"
-                                hx-on:htmx:after-request="liberarBotonEstudiantes(event)"
-                                th:text="${esPrematricula ? 'Completar prematrícula' : 'Completar matrícula'}">
-                            Completar matrícula
-                        </button>
-                    </div>
-
                     <div x-show="tab === 'padres'" x-cloak>
                         <div th:if="${puedeEditar}" id="matricula-padres-panel">
                             <p class="est-min-hint">Cargando encargados...</p>
@@ -766,6 +740,28 @@
                                 </table>
                             </div>
                         </th:block>
+                    </div>
+
+                    <!-- Acciones de transición (cuando no se está editando un campo) -->
+                    <div class="est-min-footer est-min-footer-inline"
+                         th:if="${puedeEditar and registro.activo == true}"
+                         x-show="campoEditando === null" x-cloak>
+                        <button th:if="${esBorrador}"
+                                type="button" class="est-btn-outline"
+                                th:attr="data-id=${registro.id}"
+                                onclick="document.body.dispatchEvent(new CustomEvent('abrirModalFaltantesBorrador', { detail: { id: this.dataset.id, desdeFicha: true } }))">
+                            Notificar datos faltantes
+                        </button>
+                        <button type="button" class="est-btn-solid"
+                                th:attr="hx-post='/estudiantes/matricula/' + ${registro.id} + '/completar'"
+                                hx-target="#matricula-ficha-container"
+                                hx-swap="innerHTML"
+                                hx-disabled-elt="this"
+                                hx-on:htmx:confirm="ocuparBotonEstudiantes(event)"
+                                hx-on:htmx:after-request="liberarBotonEstudiantes(event)"
+                                th:text="${esBorradorPrematricula ? 'Completar prematrícula' : 'Completar matrícula'}">
+                            Completar matrícula
+                        </button>
                     </div>
                 </th:block>
 

@@ -165,7 +165,8 @@ public class NotificacionMatriculaService {
                         m.getNombre(),
                         m.getCedula(),
                         m.getAnioMatricula(),
-                        faltantes);
+                        faltantes,
+                        m.esBorradorPrematricula());
             } catch (Exception e) {
                 log.error("Error enviando correo de datos faltantes a {}: {}", correo, e.getMessage(), e);
                 throw new IllegalArgumentException("No se pudo enviar el correo a " + correo + ": " + e.getMessage());
@@ -220,8 +221,9 @@ public class NotificacionMatriculaService {
         String institucion = m.getDireccion() != null && m.getDireccion().getNombre() != null
                 ? m.getDireccion().getNombre()
                 : "Institución Educativa";
+        String tipoTramite = m.esBorradorPrematricula() ? "prematrícula" : "matrícula";
         StringBuilder sb = new StringBuilder();
-        sb.append("*").append(institucion).append(" — Datos pendientes de matrícula*\n\n");
+        sb.append("*").append(institucion).append(" — Datos pendientes de ").append(tipoTramite).append("*\n\n");
         sb.append("Estudiante: ").append(m.getNombre()).append("\n");
         if (m.getCedula() != null && !m.getCedula().isBlank()) {
             sb.append("Cédula: ").append(m.getCedula()).append("\n");
@@ -229,7 +231,7 @@ public class NotificacionMatriculaService {
         if (m.getAnioMatricula() != null) {
             sb.append("Período: ").append(m.getAnioMatricula()).append("\n");
         }
-        sb.append("\nDatos faltantes para completar la matrícula:\n");
+        sb.append("\nDatos faltantes para completar la ").append(tipoTramite).append(":\n");
         for (String campo : faltantes) {
             sb.append("• ").append(campo).append("\n");
         }
