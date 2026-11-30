@@ -9,11 +9,11 @@
 <body>
 
     <h2 layout:fragment="page-title">Configuración Institucional</h2>
-    <p layout:fragment="page-subtitle">Jornada, componentes, tipos de materia, escala de notas y lecciones bloqueadas o reservadas por tipo</p>
+    <p layout:fragment="page-subtitle">Jornada, componentes, tipos de materia, escala de notas, carga de estudiantes y lecciones bloqueadas o reservadas por tipo</p>
 
     <th:block th:fragment="htmx-content">
     <h2 id="topbar-page-title" hx-swap-oob="true">Configuración Institucional</h2>
-    <p id="topbar-page-subtitle" hx-swap-oob="true">Jornada, componentes, tipos de materia, escala de notas y lecciones bloqueadas o reservadas por tipo</p>
+    <p id="topbar-page-subtitle" hx-swap-oob="true">Jornada, componentes, tipos de materia, escala de notas, carga de estudiantes y lecciones bloqueadas o reservadas por tipo</p>
     <main layout:fragment="content">
         <style>
             .config-tabs-container {
@@ -395,6 +395,10 @@
                             @click="activeTab = 'escala-notas'">
                         Escala notas
                     </button>
+                    <button class="config-tab-btn" :class="{ 'active': activeTab === 'cargas' }"
+                            @click="activeTab = 'cargas'">
+                        Carga estudiantes
+                    </button>
                 </div>
             </div>
 
@@ -409,6 +413,14 @@
             </div>
             <div x-show="activeTab === 'escala-notas'" class="tab-pane" x-cloak>
                 <div th:replace="~{configuracion-institucional/escala-notas/escala-notas :: content}"></div>
+            </div>
+            <div x-show="activeTab === 'cargas'" class="tab-pane" x-cloak>
+                <div id="cargas-estudiantes-panel"
+                     hx-get="/configuracion-institucional/cargas-estudiantes"
+                     hx-trigger="load"
+                     hx-swap="innerHTML">
+                    <p class="academic-help">Cargando el historial de cargas…</p>
+                </div>
             </div>
         </div>
 
@@ -877,6 +889,77 @@
             }
             activarPanelInstitucional('institucional-jornada-panel', 'pintarBloques');
             activarPanelInstitucional('institucional-escala-notas-panel', 'prepararEnvio');
+
+            if (!window.cargaEstudiantesEventos) {
+                document.addEventListener('descargarErroresCarga', function (event) {
+                    const id = event.detail && event.detail.id;
+                    if (!id) {
+                        return;
+                    }
+                    const enlace = document.createElement('a');
+                    enlace.href = '/configuracion-institucional/cargas-estudiantes/' + id + '/errores';
+                    document.body.appendChild(enlace);
+                    enlace.click();
+                    enlace.remove();
+                });
+                window.cargaEstudiantesEventos = true;
+            }
+
+            function validarArchivoCargaEstudiantes(form) {
+                const aviso = form.querySelector('[data-carga-aviso-local]');
+                const input = form.querySelector('input[type="file"]');
+                const archivo = input && input.files && input.files[0];
+                const mostrar = function (texto) {
+                    if (!aviso) {
+                        return;
+                    }
+                    aviso.textContent = texto;
+                    aviso.hidden = !texto;
+                };
+                if (!archivo) {
+                    mostrar('Selecciona la plantilla de Excel para importar.');
+                    return false;
+                }
+                if (!archivo.name.toLowerCase().endsWith('.xlsx')) {
+                    mostrar('El archivo tiene que ser Excel .xlsx. Descarga la plantilla y llena esa.');
+                    return false;
+                }
+                mostrar('');
+                return true;
+            }
+
+            function abrirDeshacerCarga(trigger) {
+                const modal = document.getElementById('carga-deshacer-modal');
+                if (!modal) {
+                    return;
+                }
+                const texto = document.getElementById('carga-deshacer-texto');
+                if (texto) {
+                    texto.textContent = trigger.dataset.mensaje || '';
+                }
+                modal.dataset.url = trigger.dataset.url || '';
+                modal.style.display = 'flex';
+            }
+
+            function cerrarDeshacerCarga() {
+                const modal = document.getElementById('carga-deshacer-modal');
+                if (modal) {
+                    modal.style.display = 'none';
+                }
+            }
+
+            function confirmarDeshacerCarga() {
+                const modal = document.getElementById('carga-deshacer-modal');
+                if (!modal || !modal.dataset.url) {
+                    return;
+                }
+                const url = modal.dataset.url;
+                cerrarDeshacerCarga();
+                htmx.ajax('POST', url, {
+                    target: '#cargas-estudiantes-panel',
+                    swap: 'innerHTML'
+                });
+            }
         </script>
     </main>
     </th:block>

@@ -40,6 +40,11 @@ public class MatriculaEstudiante {
     @Column(name = "borrador_prematricula")
     private Boolean borradorPrematricula = false;
 
+    /** Carga de Excel que creó este borrador. Nulo si se registró a mano. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "carga_estudiantes_id")
+    private CargaEstudiantes cargaEstudiantes;
+
     @Column(nullable = false, length = 100)
     private String nombre;
 
@@ -197,6 +202,14 @@ public class MatriculaEstudiante {
 
     public void setBorradorPrematricula(Boolean borradorPrematricula) {
         this.borradorPrematricula = borradorPrematricula;
+    }
+
+    public CargaEstudiantes getCargaEstudiantes() {
+        return cargaEstudiantes;
+    }
+
+    public void setCargaEstudiantes(CargaEstudiantes cargaEstudiantes) {
+        this.cargaEstudiantes = cargaEstudiantes;
     }
 
     public boolean esBorrador() {

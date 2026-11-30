@@ -1,0 +1,82 @@
+<div th:fragment="form-content" xmlns:th="http://www.thymeleaf.org">
+    <div class="modal-backdrop" onclick="if (event.target === this) cerrarModalInstitucional()">
+        <div class="modal-dialog" style="max-width:760px;background:#ffffff;border:1px solid #e2e8f0;">
+            <div class="modal-header">
+                <div>
+                    <h3 class="modal-title" th:text="'Carga ' + ${detalle.id}">Carga 1</h3>
+                    <p class="academic-help" style="margin:0.2rem 0 0;"
+                       th:text="${detalle.fecha + ' · ' + detalle.archivo}">Fecha</p>
+                </div>
+                <button type="button" class="close-btn" onclick="cerrarModalInstitucional()" aria-label="Cerrar">&times;</button>
+            </div>
+            <div class="modal-body" style="max-height:70vh;overflow:auto;">
+                <p class="academic-help" style="margin-top:0;" th:text="${detalle.nota}">Nota</p>
+                <p th:if="${detalle.resumenDeshacer != null}" class="academic-help" th:text="${detalle.resumenDeshacer}">Resumen</p>
+
+                <div style="display:flex;flex-wrap:wrap;gap:1.25rem;margin:0.85rem 0 1.1rem;font-size:0.875rem;color:#334155;">
+                    <span>Exitosos: <strong th:text="${detalle.exitosos}">0</strong></span>
+                    <span>Fallidos: <strong th:text="${detalle.fallidos}">0</strong></span>
+                    <span>Estado: <strong th:text="${detalle.estado}">Aplicada</strong></span>
+                    <span>Hecha por: <strong th:text="${detalle.realizadoPor}">—</strong></span>
+                </div>
+
+                <h4 style="margin:0 0 0.4rem;font-size:0.82rem;letter-spacing:0.04em;text-transform:uppercase;color:#64748b;">Estudiantes</h4>
+                <div class="table-container" style="margin-bottom:1.1rem;">
+                    <table class="table">
+                        <thead>
+                            <tr>
+                                <th>Nombre</th>
+                                <th>Cédula</th>
+                                <th>Período</th>
+                                <th>Situación</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr th:if="${detalle.estudiantes.isEmpty()}">
+                                <td colspan="4" class="table-empty">Ningún estudiante se guardó en esta carga.</td>
+                            </tr>
+                            <tr th:each="linea : ${detalle.estudiantes}">
+                                <td th:text="${linea.nombre}">Nombre</td>
+                                <td th:text="${linea.cedula}">—</td>
+                                <td th:text="${linea.extra}">2026</td>
+                                <td th:text="${linea.situacion}">En borrador</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <h4 style="margin:0 0 0.4rem;font-size:0.82rem;letter-spacing:0.04em;text-transform:uppercase;color:#64748b;">Encargados creados</h4>
+                <div class="table-container">
+                    <table class="table">
+                        <thead>
+                            <tr>
+                                <th>Nombre</th>
+                                <th>Cédula</th>
+                                <th>Situación</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr th:if="${detalle.encargados.isEmpty()}">
+                                <td colspan="3" class="table-empty">Esta carga no creó encargados.</td>
+                            </tr>
+                            <tr th:each="linea : ${detalle.encargados}">
+                                <td th:text="${linea.nombre}">Nombre</td>
+                                <td th:text="${linea.cedula}">—</td>
+                                <td th:text="${linea.situacion}">Registrado</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="modal-footer" style="flex-wrap:wrap;">
+                    <button type="button" class="btn btn-secondary" onclick="cerrarModalInstitucional()">Cerrar</button>
+                    <a th:if="${detalle.archivoErroresDisponible}" class="btn btn-primary"
+                       th:href="@{/configuracion-institucional/cargas-estudiantes/{id}/errores(id=${detalle.id})}">Descargar archivo de errores</a>
+                    <button th:if="${detalle.puedeDeshacer}" type="button" class="btn btn-secondary"
+                            th:attr="data-url=@{/configuracion-institucional/cargas-estudiantes/{id}/deshacer(id=${detalle.id})},data-mensaje=${detalle.mensajeConfirmar}"
+                            onclick="cerrarModalInstitucional(); abrirDeshacerCarga(this)">Deshacer carga</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

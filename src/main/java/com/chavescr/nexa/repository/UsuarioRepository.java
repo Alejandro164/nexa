@@ -21,6 +21,20 @@ public interface UsuarioRepository extends JpaRepository<Usuario, Long> {
 
        Optional<Usuario> findByUsuario(String usuario);
 
+       @Query("SELECT u FROM Usuario u WHERE LOWER(u.email) = LOWER(:email)")
+       Optional<Usuario> findByEmailIgnoreCase(@Param("email") String email);
+
+       @Query("SELECT u FROM Usuario u WHERE LOWER(u.usuario) = LOWER(:usuario)")
+       Optional<Usuario> findByUsuarioIgnoreCase(@Param("usuario") String usuario);
+
+       @Query(value = "SELECT u.id FROM usuarios u WHERE u.cedula IS NOT NULL "
+               + "AND regexp_replace(lower(u.cedula), '[^0-9a-z]', '', 'g') = :compacta LIMIT 1",
+               nativeQuery = true)
+       Optional<Long> findIdByCedulaCompacta(@Param("compacta") String compacta);
+
+       @Query("SELECT COUNT(e) FROM Usuario u JOIN u.estudiantes e WHERE u.id = :padreId")
+       long contarEstudiantesDePadre(@Param("padreId") Long padreId);
+
        @Query("SELECT COUNT(u) FROM Usuario u JOIN u.direcciones i WHERE i.id = :direccionId")
        long countByDireccionId(@Param("direccionId") Long direccionId);
 

@@ -45,4 +45,7 @@ public interface MatriculaEstudianteRepository extends JpaRepository<MatriculaEs
             Long direccionId, Long estudianteId, Integer anioMatricula, EstadoMatricula estado);
 
     long countByDireccionId(Long direccionId);
+
+    @Query("SELECT COUNT(m) FROM MatriculaEstudiante m JOIN m.padres p WHERE p.id = :padreId")
+    long contarPorPadreId(@Param("padreId") Long padreId);
 }
