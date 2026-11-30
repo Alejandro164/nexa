@@ -1,7 +1,6 @@
 <div th:fragment="form-content" xmlns:th="http://www.thymeleaf.org">
     <div class="modal-backdrop"
          x-data="cargaImportarModal()"
-         @click="if ($event.target === $el && !enviando) cerrarModalInstitucional()"
          @keydown.escape.window="if (!enviando) cerrarModalInstitucional()">
         <div class="modal-dialog carga-min-dialog" style="max-width:560px;">
             <div class="carga-min-header">
