@@ -35,7 +35,7 @@ docker compose up    # app http://localhost:8082  debug :5005  Mailpit http://lo
 - Si la sesión no tiene dirección, lanza `DireccionNoSeleccionadaException`. No redirijas a mano.
 - Quien resuelve la sesión es `SesionDireccionService` (login y `GET /`). No inventes otra forma de elegir dirección.
 - `ROLE_SYSTEM_CONFIG` ve todas las instituciones. `ROLE_ADMIN` puede entrar sin dirección: el menú queda en Inicio + Administración (`sinDireccionAdmin`).
-- Otras claves de sesión: `SESSION_DIRECCION_NOMBRE`, `SESSION_USUARIO_ID`, `SESSION_PUEDE_CAMBIAR_INSTITUCION`, `SESSION_GESTION_MATERIA_ID`. Los atributos del `Model` no llevan prefijo `SESSION_`.
+- Otras claves de sesión: `SESSION_DIRECCION_NOMBRE`, `SESSION_USUARIO_ID`, `SESSION_PUEDE_CAMBIAR_INSTITUCION`, `SESSION_GESTION_MATERIA_ID`, `SESSION_GESTION_NIVEL_ID`. Los atributos del `Model` no llevan prefijo `SESSION_`.
 - El principal de Spring Security es `CustomUserDetails`, no `Usuario`. `Usuario` también implementa `UserDetails`, pero el login devuelve el wrapper.
 
 ## Seguridad

@@ -7,7 +7,8 @@
             </div>
             <div class="modal-header">
                 <h3 class="modal-title"
-                    th:text="${rubro.id == null ? vista.botonNuevo : 'Editar ' + vista.etiqueta}">Rubro</h3>
+                    th:with="accion=${rubro.id == null ? 'Agregar ' : 'Editar '}"
+                    th:text="${nombreRubro != null ? accion + #strings.toLowerCase(nombreRubro) : (rubro.id == null ? vista.botonNuevo : 'Editar ' + vista.etiqueta)}">Rubro</h3>
                 <button type="button" class="close-btn" onclick="cerrarModalAcademico()">&times;</button>
             </div>
             <div class="modal-body">
@@ -20,7 +21,8 @@
                     <input type="hidden" name="materiaId" th:value="${materiaId}">
 
                     <div class="form-group">
-                        <label class="form-label" th:text="${vista.etiqueta} + ' *'">Nombre *</label>
+                        <label class="form-label"
+                               th:text="${(nombreRubro != null ? nombreRubro : vista.etiqueta) + ' *'}">Nombre *</label>
                         <input class="form-input" type="text" name="titulo" required maxlength="200"
                                th:value="${rubro.titulo}">
                     </div>
