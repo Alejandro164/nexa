@@ -62,6 +62,7 @@ La sesión trabaja con una dirección a la vez:
 | `SESSION_USUARIO_ID` | Id del usuario autenticado. |
 | `SESSION_PUEDE_CAMBIAR_INSTITUCION` | El shell lo recuerda para no repetir la consulta en cada fragmento HTMX. |
 | `SESSION_GESTION_MATERIA_ID` | Materia elegida en Gestión Académica. |
+| `SESSION_GESTION_NIVEL_ID` | Sección elegida en Gestión Académica. |
 
 Los atributos del `Model` no usan el prefijo `SESSION_`.
 

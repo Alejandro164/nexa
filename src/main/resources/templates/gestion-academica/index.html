@@ -19,7 +19,7 @@
     <p id="topbar-page-subtitle" hx-swap-oob="true">Controla la asistencia, trabajo cotidiano, tareas, proyectos y exámenes</p>
     <!-- hx-history="false": las pestañas dependen del componente de la materia, que se cambia en otras pantallas.
          Sin copia en el historial, "Atrás" vuelve a pedir la vista en vez de mostrar pestañas viejas. -->
-    <main layout:fragment="content" hx-history="false">
+    <main layout:fragment="content" hx-history="false" th:attr="x-data=|{ activeTab: '${tabInicial}' }|">
         <style>
             .config-tabs-container {
                 margin-bottom: 2rem;
@@ -90,25 +90,51 @@
             }
 
             .ga-materia-bar {
-                display: flex;
-                flex-wrap: wrap;
-                align-items: center;
-                gap: 0.5rem 0.75rem;
                 margin-bottom: 1rem;
+            }
+            .ga-materia-fila {
+                display: flex;
+                align-items: center;
+                flex-wrap: nowrap;
+                gap: 0.75rem;
+                width: 100%;
             }
             .ga-materia-label {
                 margin: 0;
+                flex: 0 0 auto;
                 font-size: 0.85rem;
                 font-weight: 700;
                 color: var(--text-primary);
             }
-            .ga-materia-bar .form-input {
-                max-width: 280px;
+            .ga-materia-par {
+                display: flex;
+                align-items: center;
+                gap: 0.5rem;
+                flex: 1 1 0;
+                min-width: 0;
+                max-width: 320px;
             }
-            .ga-materia-ayuda {
-                margin: 0;
-                font-size: 0.8rem;
-                color: var(--text-secondary);
+            /* .academic-select es width:100% en el shell. Aquí el par tiene tope
+               y el select cede espacio para que el botón quepa en la misma fila. */
+            .ga-materia-bar .form-input,
+            .ga-materia-bar .academic-select {
+                width: 100%;
+                min-width: 0;
+                max-width: none;
+                flex: 1 1 auto;
+            }
+            .ga-materia-bar .academic-select-trigger {
+                width: 100%;
+            }
+            .ga-materia-accion {
+                margin-left: auto;
+                flex: 0 0 auto;
+            }
+            .ga-nuevo-componente {
+                height: 38px;
+                padding-top: 0;
+                padding-bottom: 0;
+                white-space: nowrap;
             }
 
             .reg-tabs {
@@ -145,18 +171,40 @@
         </style>
 
         <div class="ga-materia-bar">
-            <label class="ga-materia-label" for="ga-materia">Materia</label>
-            <select id="ga-materia" class="form-input" name="materiaId"
-                    th:disabled="${materias == null or materias.empty}"
-                    hx-get="/gestion-academica" hx-target=".content-area" hx-swap="innerHTML"
-                    hx-include="#ga-tab-activa">
-                <option value="" th:if="${materias == null or materias.empty}" disabled selected>Sin materias</option>
-                <option th:each="m : ${materias}" th:value="${m.id}" th:text="${m.nombre}"
-                        th:selected="${materiaId != null and materiaId == m.id}"></option>
-            </select>
-            <p class="ga-materia-ayuda" th:if="${materiaId != null}">
-                Las pestañas son los rubros que califica el componente de evaluación de esta materia.
-            </p>
+            <div class="ga-materia-fila">
+                <div class="ga-materia-par">
+                    <label class="ga-materia-label" for="ga-materia">Materia</label>
+                    <select id="ga-materia" class="form-input" name="materiaId"
+                            th:disabled="${materias == null or materias.empty}"
+                            hx-get="/gestion-academica" hx-target=".content-area" hx-swap="innerHTML"
+                            hx-include="#ga-seccion, #ga-tab-activa">
+                        <option value="" th:if="${materias == null or materias.empty}" disabled selected>Sin materias</option>
+                        <option th:each="m : ${materias}" th:value="${m.id}" th:text="${m.nombre}"
+                                th:selected="${materiaId != null and materiaId == m.id}"></option>
+                    </select>
+                </div>
+                <div class="ga-materia-par">
+                    <label class="ga-materia-label" for="ga-seccion">Sección</label>
+                    <select id="ga-seccion" class="form-input" name="nivelId"
+                            th:disabled="${secciones == null or secciones.empty}"
+                            hx-get="/gestion-academica" hx-target=".content-area" hx-swap="innerHTML"
+                            hx-include="#ga-materia, #ga-tab-activa">
+                        <option value="" th:if="${secciones == null or secciones.empty}" disabled selected>Sin secciones</option>
+                        <option th:each="s : ${secciones}" th:value="${s.id}" th:text="${s.nombreCompleto}"
+                                th:selected="${nivelId != null and nivelId == s.id}"></option>
+                    </select>
+                </div>
+                <div class="ga-materia-accion"
+                     th:if="${materiaId != null and nivelId != null and pestanas != null and !pestanas.empty}">
+                    <button type="button" class="btn btn-primary ga-nuevo-componente" th:each="p : ${pestanas}"
+                            x-cloak x-show="activeTab === $el.dataset.tab"
+                            th:data-tab="${p.id}"
+                            th:text="|Agregar ${#strings.toLowerCase(p.nombre)}|"
+                            th:hx-get="@{${p.url + '/form'}(nivelId=${nivelId},materiaId=${materiaId})}"
+                            hx-target="#modal-container" hx-swap="innerHTML"
+                            onclick="abrirModalAcademico()">Agregar</button>
+                </div>
+            </div>
         </div>
 
         <div th:if="${materias == null or materias.empty}" class="card">
@@ -165,7 +213,7 @@
             </div>
         </div>
 
-        <div th:if="${materiaId != null}" th:attr="x-data=|{ activeTab: '${tabInicial}' }|">
+        <div th:if="${materiaId != null}">
             <input type="hidden" id="ga-tab-activa" name="tab" :value="activeTab" th:value="${tabInicial}">
             <div class="config-tabs-container">
                 <div class="config-tabs">
@@ -177,7 +225,7 @@
                     <button th:each="p : ${pestanas}" type="button" class="config-tab-btn"
                         th:data-tab="${p.id}"
                         th:title="|${p.nombre}: ${p.porcentaje}% de la nota|"
-                        th:hx-get="${p.id != tabInicial ? p.url + '?materiaId=' + materiaId : null}"
+                        th:hx-get="${p.id == tabInicial} ? null : @{${p.url}(materiaId=${materiaId},nivelId=${nivelId})}"
                         th:hx-target="${p.id != tabInicial ? '#' + p.panelId : null}"
                         th:hx-trigger="${p.id != tabInicial ? 'click once' : null}"
                         hx-swap="innerHTML"
@@ -186,7 +234,7 @@
                         th:text="${p.etiqueta}">Rubro</button>
                     <button type="button" class="config-tab-btn" :class="{ 'active': activeTab === 'promedio' }"
                         @click="activeTab = 'promedio'"
-                        th:hx-get="${tabInicial != 'promedio' ? '/gestion-academica/promedio?materiaId=' + materiaId : null}"
+                        th:hx-get="${tabInicial == 'promedio'} ? null : @{/gestion-academica/promedio(materiaId=${materiaId},nivelId=${nivelId})}"
                         th:hx-trigger="${tabInicial != 'promedio' ? 'click once' : null}"
                         hx-target="#promedio-panel" hx-swap="innerHTML">
                         ✅ Promedio
@@ -196,7 +244,8 @@
 
             <!-- Asistencia conserva su selector: sus materias dependen del horario del día. Abre en la materia elegida. -->
             <div x-show="activeTab === 'asistencia'" class="tab-pane">
-                <div id="asistencia-panel" th:hx-get="|/gestion-academica/asistencia?materiaId=${materiaId}|"
+                <div id="asistencia-panel"
+                     th:hx-get="@{/gestion-academica/asistencia(materiaId=${materiaId},nivelId=${nivelId})}"
                      hx-trigger="load" hx-swap="innerHTML">
                     <div class="card">
                         <div style="padding: 2rem; text-align:center; color: var(--text-secondary);">Cargando asistencia…</div>
@@ -208,7 +257,7 @@
                  th:data-tab="${p.id}"
                  x-show="activeTab === $el.dataset.tab">
                 <div th:id="${p.panelId}"
-                     th:hx-get="${p.id == tabInicial ? p.url + '?materiaId=' + materiaId : null}"
+                     th:hx-get="${p.id == tabInicial} ? @{${p.url}(materiaId=${materiaId},nivelId=${nivelId})} : null"
                      th:hx-trigger="${p.id == tabInicial ? 'load' : null}" hx-swap="innerHTML">
                     <div class="card"><div style="padding: 2rem; text-align:center; color: var(--text-secondary);">Cargando…</div></div>
                 </div>
@@ -217,7 +266,7 @@
             <!-- Promedio -->
             <div x-show="activeTab === 'promedio'" class="tab-pane" x-cloak>
                 <div id="promedio-panel"
-                     th:hx-get="${tabInicial == 'promedio' ? '/gestion-academica/promedio?materiaId=' + materiaId : null}"
+                     th:hx-get="${tabInicial == 'promedio'} ? @{/gestion-academica/promedio(materiaId=${materiaId},nivelId=${nivelId})} : null"
                      th:hx-trigger="${tabInicial == 'promedio' ? 'load' : null}" hx-swap="innerHTML">
                     <div class="card">
                         <div style="padding: 2rem; text-align:center; color: var(--text-secondary);">Cargando promedios…</div>

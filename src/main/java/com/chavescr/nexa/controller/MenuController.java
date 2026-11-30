@@ -10,6 +10,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 
 import com.chavescr.nexa.dto.PestanaRubro;
 import com.chavescr.nexa.entity.Materia;
+import com.chavescr.nexa.entity.NivelAcademico;
 import com.chavescr.nexa.exception.DireccionNoSeleccionadaException;
 import com.chavescr.nexa.service.EscalaNotasService;
 import com.chavescr.nexa.service.GestionAcademicaService;
@@ -42,21 +43,29 @@ public class MenuController {
     }
 
     /**
-     * Primero se elige la materia; las pestañas son los rubros que califica su componente de evaluación.
-     * La materia queda en sesión para volver a ella; {@code tab} conserva la pestaña al cambiar de materia.
+     * Primero se eligen la materia y la sección; las pestañas son los rubros que califica el componente
+     * de esa materia. Ambas quedan en sesión para volver a ellas; {@code tab} conserva la pestaña al cambiar.
      */
     @GetMapping("/gestion-academica")
     public String gestionAcademica(@RequestHeader(value = "HX-Request", required = false) boolean htmxRequest,
-            @RequestParam(required = false) Long materiaId, @RequestParam(required = false) String tab,
+            @RequestParam(required = false) Long materiaId, @RequestParam(required = false) Long nivelId,
+            @RequestParam(required = false) String tab,
             Model model, HttpSession session, HttpServletRequest request) {
         Long direccionId = (Long) session.getAttribute("SESSION_DIRECCION_ID");
+        Long docenteId = docenteIdSiAplica(request, session);
         List<Materia> materias = direccionId == null ? List.of()
-                : gestionAcademicaService.materias(direccionId, docenteIdSiAplica(request, session));
-        Object recordada = session.getAttribute("SESSION_GESTION_MATERIA_ID");
+                : gestionAcademicaService.materias(direccionId, docenteId);
         Long elegida = gestionAcademicaService.elegirMateria(materias, materiaId,
-                recordada instanceof Long id ? id : null);
+                longDeSesion(session, "SESSION_GESTION_MATERIA_ID"));
         if (elegida != null) {
             session.setAttribute("SESSION_GESTION_MATERIA_ID", elegida);
+        }
+        List<NivelAcademico> secciones = direccionId == null ? List.of()
+                : gestionAcademicaService.secciones(direccionId, docenteId);
+        Long seccionElegida = gestionAcademicaService.elegirSeccion(secciones, nivelId,
+                longDeSesion(session, "SESSION_GESTION_NIVEL_ID"));
+        if (seccionElegida != null) {
+            session.setAttribute("SESSION_GESTION_NIVEL_ID", seccionElegida);
         }
         List<PestanaRubro> pestanas = direccionId == null ? List.of()
                 : gestionAcademicaService.pestanas(direccionId, elegida);
@@ -65,9 +74,16 @@ public class MenuController {
                 || pestanas.stream().anyMatch(p -> p.getId().equals(tab));
         model.addAttribute("materias", materias);
         model.addAttribute("materiaId", elegida);
+        model.addAttribute("secciones", secciones);
+        model.addAttribute("nivelId", seccionElegida);
         model.addAttribute("pestanas", pestanas);
         model.addAttribute("tabInicial", tabValida ? tab : "asistencia");
         return htmxRequest ? "gestion-academica/index :: htmx-content" : "gestion-academica/index";
+    }
+
+    private static Long longDeSesion(HttpSession session, String clave) {
+        Object valor = session.getAttribute(clave);
+        return valor instanceof Long id ? id : null;
     }
 
     /** Un docente (sin rol de director ni admin) solo ve las materias de su horario. */
