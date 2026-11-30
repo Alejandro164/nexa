@@ -56,6 +56,9 @@ public class CargaEstudiantes {
     @Column(name = "resumen_deshacer", length = 1000)
     private String resumenDeshacer;
 
+    @Column(name = "fecha_deshecha")
+    private LocalDateTime fechaDeshecha;
+
     public Long getId() {
         return id;
     }
@@ -142,5 +145,13 @@ public class CargaEstudiantes {
 
     public void setResumenDeshacer(String resumenDeshacer) {
         this.resumenDeshacer = resumenDeshacer;
+    }
+
+    public LocalDateTime getFechaDeshecha() {
+        return fechaDeshecha;
+    }
+
+    public void setFechaDeshecha(LocalDateTime fechaDeshecha) {
+        this.fechaDeshecha = fechaDeshecha;
     }
 }

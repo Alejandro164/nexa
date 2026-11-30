@@ -24,18 +24,23 @@ public final class CargaEstudiantesVistas {
             int exitosos,
             int fallidos,
             String estado,
+            String estadoCodigo,
+            String fechaDeshecha,
             boolean puedeDeshacer,
+            boolean archivoErroresDisponible,
             String mensajeConfirmar) {
     }
 
     public record Detalle(
             Long id,
             String fecha,
+            String fechaDeshecha,
             String archivo,
             String realizadoPor,
             int exitosos,
             int fallidos,
             String estado,
+            String estadoCodigo,
             boolean puedeDeshacer,
             boolean archivoErroresDisponible,
             String nota,

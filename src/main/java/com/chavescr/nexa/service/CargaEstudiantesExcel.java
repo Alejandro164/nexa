@@ -160,6 +160,24 @@ public final class CargaEstudiantesExcel {
         }
     }
 
+    public static byte[] ejemplo(int periodo, Integer grado1, String seccion1, Integer grado2, String seccion2)
+            throws IOException {
+        try (XSSFWorkbook libro = new XSSFWorkbook(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            Sheet estudiantes = libro.createSheet(HOJA);
+            escribirTitulos(libro, estudiantes, false);
+            escribirFilasEjemplo(estudiantes, 1, filasEjemplo(periodo, grado1, seccion1, grado2, seccion2));
+            aplicarListas(estudiantes);
+            anchos(estudiantes);
+            estudiantes.createFreezePane(0, 1);
+
+            Sheet instrucciones = libro.createSheet("Instrucciones");
+            escribirInstrucciones(libro, instrucciones);
+
+            libro.write(out);
+            return out.toByteArray();
+        }
+    }
+
     public static byte[] errores(List<Fila> filas) throws IOException {
         try (XSSFWorkbook libro = new XSSFWorkbook(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
             Sheet hoja = libro.createSheet(HOJA);
@@ -350,9 +368,10 @@ public final class CargaEstudiantesExcel {
         Row nota = ejemplo.createRow(0);
         nota.setHeightInPoints(32);
         Cell aviso = nota.createCell(0);
-        aviso.setCellValue("Esta hoja es solo un ejemplo. No se importa. Copia la fila de datos a la hoja Estudiantes y cambia los datos.");
+        aviso.setCellValue("Esta hoja es solo un ejemplo. No se importa. Copia las filas de datos a la hoja Estudiantes y cambia los datos.");
         ejemplo.addMergedRegion(new CellRangeAddress(0, 0, 0, 6));
         Row titulos = ejemplo.createRow(1);
+        titulos.setHeightInPoints(32);
         CellStyle estilo = estiloTitulo(libro);
         int col = 0;
         for (Columna columna : COLUMNAS) {
@@ -360,45 +379,172 @@ public final class CargaEstudiantesExcel {
             cell.setCellValue(columna.titulo());
             cell.setCellStyle(estilo);
         }
-        Map<String, String> muestra = new LinkedHashMap<>();
-        muestra.put(PRIMER_NOMBRE, "Camila");
-        muestra.put(SEGUNDO_NOMBRE, "Elena");
-        muestra.put(PRIMER_APELLIDO, "Herrera");
-        muestra.put(SEGUNDO_APELLIDO, "Solís");
-        muestra.put(CEDULA, "1-2345-6789");
-        muestra.put(PERIODO, "2026");
-        muestra.put(FECHA_NACIMIENTO, "2014-03-12");
-        muestra.put(GENERO, "Mujer");
-        muestra.put(NACIONALIDAD, "Costa Rica");
-        muestra.put(CELULAR, "8888-0000");
-        muestra.put(CORREO, "camila.herrera@ejemplo.com");
-        muestra.put(USUARIO, "camila.herrera");
-        muestra.put(CONTRASENA, "clave-temporal");
-        muestra.put(PROVINCIA, "San José");
-        muestra.put(CANTON, "Escazú");
-        muestra.put(DISTRITO, "San Rafael");
-        muestra.put(DIRECCION, "200 metros norte de la iglesia");
-        muestra.put(NIVEL, "7");
-        muestra.put(SECCION, "A");
-        muestra.put(PRUEBA, "Sí");
-        muestra.put(PLAN_NACIONAL, "Sí");
-        muestra.put(CENTRO, "Escuela Central");
-        muestra.put(IMAGEN, "Sí");
-        muestra.put(APOYO, "No");
-        muestra.put(BECADO, "No");
-        muestra.put(ENC1_NOMBRE, "Laura Soto Monge");
-        muestra.put(ENC1_CEDULA, "2-3456-7890");
-        muestra.put(ENC1_CORREO, "laura.soto@ejemplo.com");
-        muestra.put(ENC1_USUARIO, "laura.soto");
-        muestra.put(ENC1_CONTRASENA, "clave-temporal");
-        muestra.put(ENC1_TELEFONO, "8888-1111");
-        muestra.put(ENC1_TIPO, "Celular");
-        Row datos = ejemplo.createRow(2);
-        col = 0;
-        for (Columna columna : COLUMNAS) {
-            datos.createCell(col++).setCellValue(muestra.getOrDefault(columna.clave(), ""));
-        }
+        escribirFilasEjemplo(ejemplo, 2, filasEjemplo(2026, 7, "A", 8, "A"));
         anchos(ejemplo);
+        ejemplo.createFreezePane(0, 2);
+    }
+
+    private static void escribirFilasEjemplo(Sheet hoja, int filaInicial, List<Map<String, String>> filas) {
+        int indiceFila = filaInicial;
+        for (Map<String, String> muestra : filas) {
+            Row datos = hoja.createRow(indiceFila++);
+            int col = 0;
+            for (Columna columna : COLUMNAS) {
+                datos.createCell(col++).setCellValue(muestra.getOrDefault(columna.clave(), ""));
+            }
+        }
+    }
+
+    private static List<Map<String, String>> filasEjemplo(
+            int periodo, Integer grado1, String seccion1, Integer grado2, String seccion2) {
+        String anio = String.valueOf(periodo);
+        String nivel1 = grado1 != null ? String.valueOf(grado1) : "7";
+        String sec1 = seccion1 != null ? seccion1 : "";
+        String nivel2 = grado2 != null ? String.valueOf(grado2) : "8";
+        String sec2 = seccion2 != null ? seccion2 : "";
+
+        // 1. Registro completo con datos médicos, póliza y 1 encargado
+        Map<String, String> ej1 = new LinkedHashMap<>();
+        ej1.put(PRIMER_NOMBRE, "Camila");
+        ej1.put(SEGUNDO_NOMBRE, "Elena");
+        ej1.put(PRIMER_APELLIDO, "Herrera");
+        ej1.put(SEGUNDO_APELLIDO, "Solís");
+        ej1.put(CEDULA, "1-2345-6789");
+        ej1.put(PERIODO, anio);
+        ej1.put(FECHA_NACIMIENTO, "2014-03-12");
+        ej1.put(GENERO, "Mujer");
+        ej1.put(NACIONALIDAD, "Costa Rica");
+        ej1.put(CELULAR, "8888-0001");
+        ej1.put(CORREO, "camila.herrera@ejemplo.com");
+        ej1.put(USUARIO, "camila.herrera");
+        ej1.put(CONTRASENA, "clave-temporal");
+        ej1.put(PROVINCIA, "San José");
+        ej1.put(CANTON, "Escazú");
+        ej1.put(DISTRITO, "San Rafael");
+        ej1.put(DIRECCION, "200 metros norte de la iglesia");
+        ej1.put(NIVEL, nivel1);
+        ej1.put(SECCION, sec1);
+        ej1.put(PRUEBA, "Sí");
+        ej1.put(PLAN_NACIONAL, "Sí");
+        ej1.put(CENTRO, "Escuela Central");
+        ej1.put(IMAGEN, "Sí");
+        ej1.put(APOYO, "No");
+        ej1.put(BECADO, "No");
+        ej1.put(ENFERMEDAD, "Asma leve");
+        ej1.put(MEDICAMENTOS, "Inhalador de rescate");
+        ej1.put(POLIZA, "POL-" + anio + "-001");
+        ej1.put(POLIZA_RIGE, anio + "-01-15");
+        ej1.put(POLIZA_VENCE, anio + "-12-31");
+        ej1.put(ENC1_NOMBRE, "Laura Soto Monge");
+        ej1.put(ENC1_CEDULA, "1-1456-7890");
+        ej1.put(ENC1_CORREO, "laura.soto@ejemplo.com");
+        ej1.put(ENC1_USUARIO, "laura.soto");
+        ej1.put(ENC1_CONTRASENA, "clave-temporal");
+        ej1.put(ENC1_TELEFONO, "8888-1111");
+        ej1.put(ENC1_TIPO, "Celular");
+
+        // 2. Estudiante becado con 2 encargados
+        Map<String, String> ej2 = new LinkedHashMap<>();
+        ej2.put(PRIMER_NOMBRE, "Mateo");
+        ej2.put(SEGUNDO_NOMBRE, "Andrés");
+        ej2.put(PRIMER_APELLIDO, "Vargas");
+        ej2.put(SEGUNDO_APELLIDO, "Mora");
+        ej2.put(CEDULA, "2-3456-7891");
+        ej2.put(PERIODO, anio);
+        ej2.put(FECHA_NACIMIENTO, "2013-08-24");
+        ej2.put(GENERO, "Hombre");
+        ej2.put(NACIONALIDAD, "Costa Rica");
+        ej2.put(CELULAR, "8888-0002");
+        ej2.put(CORREO, "mateo.vargas@ejemplo.com");
+        ej2.put(USUARIO, "mateo.vargas");
+        ej2.put(CONTRASENA, "clave-temporal");
+        ej2.put(PROVINCIA, "Alajuela");
+        ej2.put(CANTON, "Alajuela");
+        ej2.put(DISTRITO, "San Rafael");
+        ej2.put(DIRECCION, "150 metros oeste del parque");
+        ej2.put(NIVEL, nivel2);
+        ej2.put(SECCION, sec2);
+        ej2.put(PRUEBA, "Sí");
+        ej2.put(PLAN_NACIONAL, "Sí");
+        ej2.put(CENTRO, "Escuela San Rafael");
+        ej2.put(IMAGEN, "Sí");
+        ej2.put(APOYO, "No");
+        ej2.put(BECADO, "Sí");
+        ej2.put(ENC1_NOMBRE, "Carlos Vargas Rojas");
+        ej2.put(ENC1_CEDULA, "2-2345-6781");
+        ej2.put(ENC1_CORREO, "carlos.vargas@ejemplo.com");
+        ej2.put(ENC1_USUARIO, "carlos.vargas");
+        ej2.put(ENC1_CONTRASENA, "clave-temporal");
+        ej2.put(ENC1_TELEFONO, "2440-1200");
+        ej2.put(ENC1_TIPO, "Trabajo");
+        ej2.put(ENC2_NOMBRE, "Ana Mora Jiménez");
+        ej2.put(ENC2_CEDULA, "2-2345-6782");
+        ej2.put(ENC2_CORREO, "ana.mora@ejemplo.com");
+        ej2.put(ENC2_USUARIO, "ana.mora");
+        ej2.put(ENC2_CONTRASENA, "clave-temporal");
+        ej2.put(ENC2_TELEFONO, "8888-2222");
+        ej2.put(ENC2_TIPO, "Emergencia");
+
+        // 3. Mínimo requerido (solo campos obligatorios)
+        Map<String, String> ej3 = new LinkedHashMap<>();
+        ej3.put(PRIMER_NOMBRE, "Valeria");
+        ej3.put(PRIMER_APELLIDO, "Castro");
+        ej3.put(CEDULA, "3-4567-8912");
+        ej3.put(PERIODO, anio);
+
+        // 4. Sin sección ni encargados, con apoyo curricular y prueba "No aplica"
+        Map<String, String> ej4 = new LinkedHashMap<>();
+        ej4.put(PRIMER_NOMBRE, "Sebastián");
+        ej4.put(SEGUNDO_NOMBRE, "Josué");
+        ej4.put(PRIMER_APELLIDO, "Brenes");
+        ej4.put(SEGUNDO_APELLIDO, "Quesada");
+        ej4.put(CEDULA, "4-5678-9123");
+        ej4.put(PERIODO, anio);
+        ej4.put(FECHA_NACIMIENTO, "2012-11-05");
+        ej4.put(GENERO, "Hombre");
+        ej4.put(NACIONALIDAD, "Costa Rica");
+        ej4.put(PROVINCIA, "Heredia");
+        ej4.put(CANTON, "Heredia");
+        ej4.put(DISTRITO, "Mercedes");
+        ej4.put(DIRECCION, "Residencial Los Robles, casa 14");
+        ej4.put(NIVEL, nivel1);
+        ej4.put(PRUEBA, "No aplica");
+        ej4.put(PLAN_NACIONAL, "No");
+        ej4.put(IMAGEN, "No");
+        ej4.put(APOYO, "Sí");
+        ej4.put(BECADO, "No");
+
+        // 5. Fecha dd/mm/aaaa, otra nacionalidad y 1 encargado sin cédula
+        Map<String, String> ej5 = new LinkedHashMap<>();
+        ej5.put(PRIMER_NOMBRE, "Sofía");
+        ej5.put(SEGUNDO_NOMBRE, "Alejandra");
+        ej5.put(PRIMER_APELLIDO, "Mendoza");
+        ej5.put(SEGUNDO_APELLIDO, "Ruiz");
+        ej5.put(CEDULA, "5-6789-1234");
+        ej5.put(PERIODO, anio);
+        ej5.put(FECHA_NACIMIENTO, "18/07/2013");
+        ej5.put(GENERO, "Mujer");
+        ej5.put(NACIONALIDAD, "Nicaragua");
+        ej5.put(CELULAR, "8888-0005");
+        ej5.put(PROVINCIA, "Cartago");
+        ej5.put(CANTON, "Cartago");
+        ej5.put(DISTRITO, "Oriental");
+        ej5.put(DIRECCION, "100 metros sur de la estación");
+        ej5.put(NIVEL, nivel2);
+        ej5.put(SECCION, sec2);
+        ej5.put(PRUEBA, "No");
+        ej5.put(PLAN_NACIONAL, "Sí");
+        ej5.put(IMAGEN, "Sí");
+        ej5.put(APOYO, "No");
+        ej5.put(BECADO, "Sí");
+        ej5.put(ENC1_NOMBRE, "Roberto Mendoza Pérez");
+        ej5.put(ENC1_CORREO, "roberto.mendoza@ejemplo.com");
+        ej5.put(ENC1_USUARIO, "roberto.mendoza");
+        ej5.put(ENC1_CONTRASENA, "clave-temporal");
+        ej5.put(ENC1_TELEFONO, "2551-3344");
+        ej5.put(ENC1_TIPO, "Casa");
+
+        return List.of(ej1, ej2, ej3, ej4, ej5);
     }
 
     private static void aplicarListas(Sheet hoja) {

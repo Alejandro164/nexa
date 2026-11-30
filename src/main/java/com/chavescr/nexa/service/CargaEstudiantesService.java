@@ -114,6 +114,26 @@ public class CargaEstudiantesService {
     }
 
     @Transactional(readOnly = true, rollbackFor = Exception.class)
+    public byte[] ejemplo(Long direccionId) throws IOException {
+        Integer activo = estudiantePeriodoService.anioActivo(direccionId);
+        List<Integer> anios = estudiantePeriodoService.listarAniosConfigurados(direccionId);
+        int periodo = activo != null ? activo
+                : (anios.isEmpty() ? java.time.Year.now().getValue() : anios.get(0));
+        List<NivelAcademico> activos = nivelRepository.findByDireccionIdOrderByGradoAscSeccionAsc(direccionId)
+                .stream()
+                .filter(n -> Boolean.TRUE.equals(n.getActivo()))
+                .toList();
+        NivelAcademico primero = activos.isEmpty() ? null : activos.get(0);
+        NivelAcademico segundo = activos.size() > 1 ? activos.get(1) : primero;
+        return CargaEstudiantesExcel.ejemplo(
+                periodo,
+                primero != null ? primero.getGrado() : 7,
+                primero != null ? primero.getSeccion() : "",
+                segundo != null ? segundo.getGrado() : 8,
+                segundo != null ? segundo.getSeccion() : "");
+    }
+
+    @Transactional(readOnly = true, rollbackFor = Exception.class)
     public Historial listar(Long direccionId, int pagina, int tamano) {
         int size = tamanoPermitido(tamano);
         int pedida = Math.max(pagina, 1);
@@ -128,6 +148,9 @@ public class CargaEstudiantesService {
         List<Fila> filas = new ArrayList<>();
         for (CargaEstudiantes carga : page.getContent()) {
             boolean puede = vigentes.getOrDefault(carga.getId(), 0L) > 0;
+            String fechaDeshecha = carga.getFechaDeshecha() != null
+                    ? carga.getFechaDeshecha().format(FECHA_HORA)
+                    : null;
             filas.add(new Fila(
                     carga.getId(),
                     carga.getFecha().format(FECHA_HORA),
@@ -135,7 +158,10 @@ public class CargaEstudiantesService {
                     carga.getExitosos(),
                     carga.getFallidos(),
                     carga.getEstado().getEtiqueta(),
+                    carga.getEstado().name(),
+                    fechaDeshecha,
                     puede,
+                    archivoErroresDisponible(carga),
                     mensajeConfirmar(carga)));
         }
         int desde = total == 0 ? 0 : (paginaSegura - 1) * size + 1;
@@ -164,14 +190,19 @@ public class CargaEstudiantesService {
         for (CargaEstudianteEncargado link : encargadoRepository.findByCargaIdOrderByIdAsc(cargaId)) {
             encargados.add(new Linea(link.getNombre(), mostrar(link.getCedula()), "", situacionEncargado(link)));
         }
+        String fechaDeshecha = carga.getFechaDeshecha() != null
+                ? carga.getFechaDeshecha().format(FECHA_HORA)
+                : null;
         return new Detalle(
                 carga.getId(),
                 carga.getFecha().format(FECHA_HORA),
+                fechaDeshecha,
                 carga.getNombreArchivo(),
                 quien,
                 carga.getExitosos(),
                 carga.getFallidos(),
                 carga.getEstado().getEtiqueta(),
+                carga.getEstado().name(),
                 puede,
                 archivo,
                 nota(carga, puede, archivo),
@@ -354,6 +385,7 @@ public class CargaEstudiantesService {
             encargadosQuitados++;
         }
         carga.setEstado(conservados > 0 ? EstadoCargaEstudiantes.PARCIAL : EstadoCargaEstudiantes.DESHECHA);
+        carga.setFechaDeshecha(LocalDateTime.now());
         String resumen = resumenDeshacer(quitados, conservados, encargadosQuitados, encargadosConservados);
         carga.setResumenDeshacer(cortar(resumen, 1000));
         cargaRepository.save(carga);
@@ -1125,28 +1157,27 @@ public class CargaEstudiantesService {
 
     private static String nota(CargaEstudiantes carga, boolean puedeDeshacer, boolean archivo) {
         if (carga.getEstado() == EstadoCargaEstudiantes.DESHECHA) {
-            return "Esta carga ya se deshizo. Los borradores que seguían en Matrícula se quitaron.";
+            return "Carga deshecha: se eliminaron los borradores que seguían en Matrícula.";
         }
         if (carga.getEstado() == EstadoCargaEstudiantes.PARCIAL) {
-            return "Se deshizo lo que seguía en borrador. Lo que ya pasó a Expedientes se conservó.";
+            return "Deshecha parcialmente: se conservaron los estudiantes que ya pasaron a Expedientes.";
         }
         if (puedeDeshacer) {
-            return "Los estudiantes quedaron como matrícula en borrador. Deshacer los quita mientras sigan en Matrícula.";
+            return "Los estudiantes quedaron en borrador de Matrícula.";
         }
         if (carga.getExitosos() != null && carga.getExitosos() == 0) {
             return archivo
-                    ? "No se guardó ningún estudiante. Corrige el archivo de errores y vuelve a importarlo."
-                    : "No se guardó ningún estudiante.";
+                    ? "No se importó ningún estudiante. Revisa el archivo de errores y vuelve a subirlo."
+                    : "No se importó ningún estudiante.";
         }
-        return "Los estudiantes de esta carga ya no están en borrador de matrícula.";
+        return "Todos los estudiantes de esta carga ya salieron de borrador.";
     }
 
     private static String mensajeConfirmar(CargaEstudiantes carga) {
-        return "Se quitarán los borradores de matrícula de la carga " + carga.getId()
-                + " (" + carga.getNombreArchivo() + ") que sigan en Matrícula. "
-                + "Si un estudiante ya pasó a Expedientes, se conserva. "
-                + "Los encargados creados en esta carga se eliminan solo si no quedaron ligados a otro estudiante. "
-                + "Esta acción no se puede deshacer.";
+        return "Se eliminarán los borradores de matrícula de la carga #" + carga.getId()
+                + " (" + carga.getNombreArchivo() + ") que sigan en Matrícula, "
+                + "junto con los encargados creados sin otros vínculos. "
+                + "Los registros que ya pasaron a Expedientes se conservan. Esta acción no se puede deshacer.";
     }
 
     private static String resumenDeshacer(int quitados, int conservados, int encargadosQuitados, int encargadosConservados) {
@@ -1176,19 +1207,18 @@ public class CargaEstudiantesService {
 
     private static String mensajeImportacion(int exitosos, int fallidos, boolean archivoListo) {
         if (fallidos > 0 && !archivoListo) {
-            return "La carga terminó, pero no se pudo crear el archivo de errores. Revisa la cédula de la institución e inténtalo de nuevo con las filas que faltaron.";
+            return "La carga terminó, pero no se pudo generar el archivo de errores.";
         }
         if (exitosos == 0) {
-            return "No se guardó ningún estudiante. Se descargó el archivo de errores: corrige esas filas y vuelve a importarlo. La columna Errores se ignora al subirlo.";
+            return "No se guardó ningún estudiante. Revisa el detalle para descargar los errores.";
         }
         if (fallidos == 0) {
             return exitosos == 1
-                    ? "Se guardó 1 matrícula en borrador. La ves en Estudiantes, pestaña Matrícula."
-                    : "Se guardaron " + exitosos + " matrículas en borrador. Las ves en Estudiantes, pestaña Matrícula.";
+                    ? "Se importó 1 estudiante en borrador."
+                    : "Se importaron " + exitosos + " estudiantes en borrador.";
         }
-        return "Se guardaron " + exitosos + " matrículas en borrador. "
-                + fallidos + (fallidos == 1 ? " fila no entró" : " filas no entraron")
-                + " y van en el archivo de errores para que las corrijas. La columna Errores se ignora si vuelves a subir ese archivo.";
+        return "Se importaron " + exitosos + " en borrador y "
+                + fallidos + (fallidos == 1 ? " fila tuvo errores." : " filas tuvieron errores.");
     }
 
     private static String mensajeDe(RuntimeException e) {

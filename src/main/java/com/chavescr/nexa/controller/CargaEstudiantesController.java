@@ -41,8 +41,18 @@ public class CargaEstudiantesController {
             @RequestParam(defaultValue = "10") int tamano,
             Model model,
             HttpSession session) {
-        cargar(model, requerirDireccion(session), pagina, tamano, null);
+        cargar(model, requerirDireccion(session), pagina, tamano);
         return "configuracion-institucional/cargas-estudiantes/panel :: content";
+    }
+
+    @GetMapping("/importar")
+    public String modalImportar(
+            @RequestParam(defaultValue = "10") int tamano,
+            Model model,
+            HttpSession session) {
+        requerirDireccion(session);
+        model.addAttribute("tamano", tamano);
+        return "configuracion-institucional/cargas-estudiantes/importar :: form-content";
     }
 
     @GetMapping("/plantilla")
@@ -50,9 +60,15 @@ public class CargaEstudiantesController {
         return excel(cargaEstudiantesService.plantilla(), "plantilla-carga-estudiantes.xlsx");
     }
 
+    @GetMapping("/ejemplo")
+    public ResponseEntity<byte[]> ejemplo(HttpSession session) throws IOException {
+        return excel(cargaEstudiantesService.ejemplo(requerirDireccion(session)),
+                "ejemplo-carga-estudiantes.xlsx");
+    }
+
     @PostMapping
     public String importar(
-            @RequestParam("archivo") MultipartFile archivo,
+            @RequestParam(value = "archivo", required = false) MultipartFile archivo,
             @RequestParam(defaultValue = "10") int tamano,
             Model model,
             HttpSession session,
@@ -61,13 +77,15 @@ public class CargaEstudiantesController {
         try {
             Resultado resultado = cargaEstudiantesService.importar(
                     direccionId, usuarioId(session), archivo);
-            cargar(model, direccionId, 1, tamano, resultado.mensaje());
+            if (resultado.cargaId() == null) {
+                return errorEnModal(model, response, resultado.mensaje());
+            }
+            cargar(model, direccionId, 1, tamano);
             response.setHeader("HX-Trigger", trigger(resultado));
+            return "configuracion-institucional/cargas-estudiantes/panel :: content";
         } catch (IllegalArgumentException e) {
-            cargar(model, direccionId, 1, tamano, e.getMessage());
-            response.setHeader("HX-Trigger", error(e.getMessage()));
+            return errorEnModal(model, response, e.getMessage());
         }
-        return "configuracion-institucional/cargas-estudiantes/panel :: content";
     }
 
     @GetMapping("/{id}")
@@ -97,19 +115,25 @@ public class CargaEstudiantesController {
         Long direccionId = requerirDireccion(session);
         try {
             String mensaje = cargaEstudiantesService.deshacer(direccionId, id);
-            cargar(model, direccionId, pagina, tamano, mensaje);
+            cargar(model, direccionId, pagina, tamano);
             response.setHeader("HX-Trigger",
                     "{\"institucionalGuardado\":{\"mensaje\":\"" + escapar(mensaje) + "\"}}");
         } catch (IllegalArgumentException e) {
-            cargar(model, direccionId, pagina, tamano, e.getMessage());
+            cargar(model, direccionId, pagina, tamano);
             response.setHeader("HX-Trigger", error(e.getMessage()));
         }
         return "configuracion-institucional/cargas-estudiantes/panel :: content";
     }
 
-    private void cargar(Model model, Long direccionId, int pagina, int tamano, String aviso) {
+    private void cargar(Model model, Long direccionId, int pagina, int tamano) {
         model.addAttribute("historial", cargaEstudiantesService.listar(direccionId, pagina, tamano));
-        model.addAttribute("aviso", aviso);
+    }
+
+    private String errorEnModal(Model model, HttpServletResponse response, String mensaje) {
+        model.addAttribute("errorImportar", mensaje);
+        response.setHeader("HX-Retarget", "#carga-importar-error");
+        response.setHeader("HX-Reswap", "innerHTML");
+        return "configuracion-institucional/cargas-estudiantes/importar :: error-linea";
     }
 
     private ResponseEntity<byte[]> excel(byte[] bytes, String nombre) {
@@ -127,8 +151,8 @@ public class CargaEstudiantesController {
         StringBuilder json = new StringBuilder();
         json.append("{\"").append(evento).append("\":{\"mensaje\":\"")
                 .append(escapar(resultado.mensaje())).append("\"}");
-        if (resultado.descargarErrores() && resultado.cargaId() != null) {
-            json.append(",\"descargarErroresCarga\":{\"id\":").append(resultado.cargaId()).append("}");
+        if (resultado.cargaId() != null) {
+            json.append(",\"abrirDetalleCarga\":{\"id\":").append(resultado.cargaId()).append("}");
         }
         json.append("}");
         return json.toString();

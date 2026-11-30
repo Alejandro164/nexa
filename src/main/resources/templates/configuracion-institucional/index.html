@@ -14,7 +14,7 @@
     <th:block th:fragment="htmx-content">
     <h2 id="topbar-page-title" hx-swap-oob="true">Configuración Institucional</h2>
     <p id="topbar-page-subtitle" hx-swap-oob="true">Jornada, componentes, tipos de materia, escala de notas, carga de estudiantes y lecciones bloqueadas o reservadas por tipo</p>
-    <main layout:fragment="content">
+    <main layout:fragment="content" hx-history="false">
         <style>
             .config-tabs-container {
                 margin-bottom: 2rem;
@@ -374,35 +374,747 @@
                     max-height: min(520px, 70vh);
                 }
             }
+
+            /* ── Carga de estudiantes: tabla, paginación, modales minimalistas y selector de archivo ── */
+            .carga-card-header {
+                flex-wrap: wrap;
+                gap: 1rem;
+            }
+            .carga-header-actions {
+                display: inline-flex;
+                align-items: center;
+                gap: 0.55rem;
+                flex-wrap: wrap;
+            }
+            .carga-btn-outline,
+            .carga-btn-solid {
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                gap: 0.45rem;
+                padding: 8px 14px;
+                border-radius: 8px;
+                font-family: inherit;
+                font-size: 0.84rem;
+                font-weight: 500;
+                line-height: 1.25;
+                text-decoration: none;
+                cursor: pointer;
+                white-space: nowrap;
+                transition: border-color 0.15s, color 0.15s, background-color 0.15s, filter 0.15s;
+            }
+            .carga-btn-outline {
+                border: 1px solid #cbd5e1;
+                background: #ffffff;
+                color: #334155;
+            }
+            .carga-btn-outline:hover:not(:disabled) {
+                border-color: #94a3b8;
+                color: #0f172a;
+                background: #f8fafc;
+            }
+            .carga-btn-solid {
+                border: 1px solid var(--primary);
+                background: var(--primary);
+                color: #ffffff;
+            }
+            .carga-btn-solid:hover:not(:disabled) {
+                filter: brightness(1.08);
+            }
+            .carga-btn-outline:disabled,
+            .carga-btn-solid:disabled {
+                opacity: 0.5;
+                cursor: not-allowed;
+            }
+            .carga-table th.carga-col-num,
+            .carga-table td.carga-col-num {
+                text-align: right;
+                font-variant-numeric: tabular-nums;
+                white-space: nowrap;
+            }
+            .carga-id {
+                font-variant-numeric: tabular-nums;
+                font-size: 0.82rem;
+                font-weight: 600;
+                color: #64748b;
+            }
+            .carga-date {
+                font-variant-numeric: tabular-nums;
+                white-space: nowrap;
+                color: #475569;
+                font-size: 0.84rem;
+            }
+            .carga-filename {
+                display: inline-block;
+                max-width: 280px;
+                overflow: hidden;
+                text-overflow: ellipsis;
+                white-space: nowrap;
+                vertical-align: bottom;
+                font-weight: 500;
+                color: #0f172a;
+            }
+            .carga-num {
+                font-variant-numeric: tabular-nums;
+                font-weight: 600;
+                color: #0f172a;
+            }
+            .carga-num.is-muted {
+                font-weight: 400;
+                color: #94a3b8;
+            }
+            .carga-num.is-fail {
+                color: #b91c1c;
+            }
+            .carga-empty-cell {
+                padding: 2.5rem 1.5rem !important;
+            }
+            .carga-empty-title {
+                font-size: 0.9rem;
+                font-weight: 600;
+                color: #334155;
+            }
+            .carga-empty-sub {
+                margin-top: 4px;
+                font-size: 0.82rem;
+                color: #94a3b8;
+            }
+            .carga-tip {
+                position: relative;
+                display: inline-flex;
+            }
+            .carga-tip::after {
+                content: attr(data-tooltip);
+                position: absolute;
+                bottom: calc(100% + 7px);
+                right: 0;
+                background: #1e293b;
+                color: #ffffff;
+                font-size: 0.74rem;
+                font-weight: 500;
+                line-height: 1.3;
+                padding: 5px 9px;
+                border-radius: 6px;
+                white-space: nowrap;
+                box-shadow: 0 6px 16px rgba(15, 23, 42, 0.22);
+                opacity: 0;
+                visibility: hidden;
+                transform: translateY(4px);
+                transition: opacity 0.14s ease, transform 0.14s ease, visibility 0s linear 0.14s;
+                pointer-events: none;
+                z-index: 40;
+            }
+            .carga-tip:hover::after,
+            .carga-tip:focus-within::after {
+                opacity: 1;
+                visibility: visible;
+                transform: translateY(0);
+                transition: opacity 0.14s ease, transform 0.14s ease, visibility 0s;
+            }
+            .carga-action {
+                position: relative;
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                padding: 6px 8px;
+                border-radius: 7px;
+                color: #475569;
+                text-decoration: none;
+            }
+            .carga-action:hover {
+                color: var(--primary);
+            }
+            .carga-paginacion {
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                flex-wrap: wrap;
+                gap: 0.85rem;
+                padding: 0.85rem 1.5rem;
+                border-top: 1px solid #e2e8f0;
+                background: #f8fafc;
+            }
+            .carga-paginacion-info {
+                font-size: 0.82rem;
+                color: #64748b;
+                font-variant-numeric: tabular-nums;
+            }
+            .carga-paginacion-info strong {
+                color: #1e293b;
+                font-weight: 600;
+            }
+            .carga-paginacion-right {
+                display: flex;
+                align-items: center;
+                gap: 1rem;
+                flex-wrap: wrap;
+            }
+            .carga-page-size {
+                display: inline-flex;
+                align-items: center;
+                gap: 0.4rem;
+                font-size: 0.8rem;
+                color: #64748b;
+            }
+            .carga-page-size-select {
+                border: 1px solid #cbd5e1;
+                border-radius: 8px;
+                background: #ffffff;
+                color: #1e293b;
+                font-family: inherit;
+                font-size: 0.82rem;
+                font-weight: 600;
+                padding: 5px 10px;
+                cursor: pointer;
+                outline: none;
+            }
+            .carga-page-size-select:focus {
+                border-color: var(--primary);
+                box-shadow: 0 0 0 3px rgba(45, 90, 135, 0.12);
+            }
+            .carga-paginacion-controles {
+                display: inline-flex;
+                align-items: center;
+                gap: 0.4rem;
+            }
+            .carga-page-btn {
+                padding: 5px 11px;
+                border-radius: 7px;
+                border: 1px solid #cbd5e1;
+                background: #ffffff;
+                color: #334155;
+                font-family: inherit;
+                font-size: 0.8rem;
+                font-weight: 500;
+                cursor: pointer;
+                transition: border-color 0.15s, color 0.15s;
+            }
+            .carga-page-btn:hover:not(:disabled) {
+                border-color: var(--primary);
+                color: var(--primary);
+            }
+            .carga-page-btn:disabled {
+                opacity: 0.45;
+                cursor: not-allowed;
+            }
+            .carga-page-indicator {
+                font-size: 0.8rem;
+                font-weight: 600;
+                color: #475569;
+                font-variant-numeric: tabular-nums;
+                padding: 0 4px;
+            }
+
+            /* ── Modales minimalistas de Carga de estudiantes ── */
+            .carga-min-dialog {
+                background: #ffffff;
+                border: 1px solid #e2e8f0;
+                border-radius: 12px;
+                box-shadow: 0 12px 32px rgba(15, 23, 42, 0.12);
+                overflow: hidden;
+                width: 100%;
+            }
+            .carga-min-header {
+                display: flex;
+                align-items: flex-start;
+                justify-content: space-between;
+                gap: 1rem;
+                padding: 1.2rem 1.5rem 0.95rem;
+                border-bottom: 1px solid #f1f5f9;
+            }
+            .carga-min-title {
+                font-size: 1.02rem;
+                font-weight: 600;
+                color: #0f172a;
+                margin: 0;
+                line-height: 1.35;
+            }
+            .carga-min-subtitle {
+                font-size: 0.8rem;
+                color: #64748b;
+                margin: 3px 0 0;
+            }
+            .carga-min-close {
+                background: none;
+                border: none;
+                color: #94a3b8;
+                font-size: 1.4rem;
+                line-height: 1;
+                cursor: pointer;
+                padding: 2px 4px;
+                border-radius: 6px;
+                transition: color 0.15s;
+            }
+            .carga-min-close:hover:not(:disabled) {
+                color: #0f172a;
+            }
+            .carga-min-close:disabled {
+                opacity: 0.4;
+                cursor: not-allowed;
+            }
+            .carga-min-body {
+                padding: 1.2rem 1.5rem;
+            }
+            .carga-min-text {
+                font-size: 0.88rem;
+                color: #475569;
+                line-height: 1.55;
+                margin: 0;
+            }
+            .carga-min-error {
+                font-size: 0.82rem;
+                color: #b91c1c;
+                margin: 0 0 0.9rem;
+                padding: 2px 0 2px 0.7rem;
+                border-left: 2px solid #dc2626;
+                line-height: 1.45;
+            }
+            .carga-min-footer {
+                display: flex;
+                justify-content: flex-end;
+                align-items: center;
+                gap: 0.5rem;
+                padding: 0.95rem 1.5rem;
+                border-top: 1px solid #f1f5f9;
+                background: #ffffff;
+                flex-wrap: wrap;
+            }
+            .carga-min-footer-between {
+                justify-content: space-between;
+            }
+            .carga-min-footer-actions {
+                display: inline-flex;
+                align-items: center;
+                gap: 0.5rem;
+                margin-left: auto;
+            }
+            .carga-uploading-hint {
+                font-size: 0.78rem;
+                color: #64748b;
+            }
+            .carga-guide {
+                padding-bottom: 1rem;
+                margin-bottom: 1rem;
+                border-bottom: 1px solid #f1f5f9;
+            }
+            .carga-guide-head {
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                flex-wrap: wrap;
+                gap: 0.5rem 0.75rem;
+                margin-bottom: 0.55rem;
+            }
+            .carga-guide-links {
+                display: inline-flex;
+                align-items: center;
+                gap: 0.5rem;
+                flex-wrap: wrap;
+            }
+            .carga-guide-sep {
+                color: #cbd5e1;
+                user-select: none;
+            }
+            .carga-guide-title {
+                font-size: 0.72rem;
+                font-weight: 600;
+                letter-spacing: 0.04em;
+                text-transform: uppercase;
+                color: #64748b;
+            }
+            .carga-guide-link {
+                display: inline-flex;
+                align-items: center;
+                gap: 5px;
+                font-size: 0.8rem;
+                font-weight: 600;
+                color: var(--primary);
+                text-decoration: none;
+            }
+            .carga-guide-link:hover {
+                text-decoration: underline;
+            }
+            .carga-guide-list {
+                margin: 0;
+                padding-left: 1.1rem;
+                display: grid;
+                gap: 0.35rem;
+                font-size: 0.82rem;
+                color: #475569;
+                line-height: 1.45;
+            }
+            .carga-guide-list strong {
+                color: #1e293b;
+                font-weight: 600;
+            }
+            .carga-field {
+                display: flex;
+                flex-direction: column;
+                gap: 6px;
+            }
+            .carga-field-label {
+                font-size: 0.78rem;
+                font-weight: 500;
+                color: #475569;
+            }
+
+            /* ── Selector de archivo Excel ── */
+            .carga-file-picker {
+                position: relative;
+            }
+            .carga-file-native {
+                position: absolute;
+                width: 1px;
+                height: 1px;
+                bottom: 0;
+                left: 50%;
+                opacity: 0;
+                pointer-events: none;
+            }
+            .carga-file-dropzone {
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+                justify-content: center;
+                gap: 6px;
+                padding: 1.4rem 1rem;
+                border: 1.5px dashed #cbd5e1;
+                border-radius: 10px;
+                background: #f8fafc;
+                color: #475569;
+                text-align: center;
+                cursor: pointer;
+                transition: border-color 0.16s ease, background-color 0.16s ease, box-shadow 0.16s ease;
+                user-select: none;
+            }
+            .carga-file-dropzone:hover,
+            .carga-file-dropzone.is-dragging {
+                border-color: var(--primary);
+                background: rgba(45, 90, 135, 0.04);
+            }
+            .carga-file-picker:focus-within .carga-file-dropzone {
+                border-color: var(--primary);
+                box-shadow: 0 0 0 3px rgba(45, 90, 135, 0.1);
+            }
+            .carga-file-drop-icon {
+                width: 36px;
+                height: 36px;
+                border-radius: 8px;
+                border: 1px solid #e2e8f0;
+                background: #ffffff;
+                color: #64748b;
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                transition: border-color 0.16s ease, color 0.16s ease;
+            }
+            .carga-file-dropzone:hover .carga-file-drop-icon,
+            .carga-file-dropzone.is-dragging .carga-file-drop-icon {
+                border-color: rgba(45, 90, 135, 0.3);
+                color: var(--primary);
+            }
+            .carga-file-drop-title {
+                font-size: 0.84rem;
+                color: #334155;
+                line-height: 1.35;
+            }
+            .carga-file-drop-action {
+                color: var(--primary);
+                font-weight: 600;
+            }
+            .carga-file-drop-hint {
+                font-size: 0.74rem;
+                color: #94a3b8;
+            }
+            .carga-file-selected {
+                display: flex;
+                align-items: center;
+                gap: 0.75rem;
+                padding: 0.75rem 0.9rem;
+                border: 1px solid #cbd5e1;
+                border-radius: 10px;
+                background: #ffffff;
+                transition: border-color 0.16s ease, background-color 0.16s ease;
+            }
+            .carga-file-selected.is-dragging {
+                border-color: var(--primary);
+                border-style: dashed;
+                background: rgba(45, 90, 135, 0.04);
+            }
+            .carga-file-ext-badge {
+                min-width: 40px;
+                height: 38px;
+                padding: 0 6px;
+                border-radius: 8px;
+                border: 1px solid #e2e8f0;
+                background: #f8fafc;
+                color: var(--primary);
+                font-size: 0.68rem;
+                font-weight: 700;
+                letter-spacing: 0.03em;
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                flex-shrink: 0;
+            }
+            .carga-file-meta {
+                flex: 1;
+                min-width: 0;
+            }
+            .carga-file-name {
+                font-size: 0.84rem;
+                font-weight: 500;
+                color: #0f172a;
+                white-space: nowrap;
+                overflow: hidden;
+                text-overflow: ellipsis;
+            }
+            .carga-file-size {
+                font-size: 0.74rem;
+                color: #64748b;
+                margin-top: 1px;
+            }
+            .carga-file-actions {
+                display: inline-flex;
+                align-items: center;
+                gap: 4px;
+                flex-shrink: 0;
+            }
+            .carga-file-change-btn {
+                padding: 4px 10px;
+                border-radius: 6px;
+                border: 1px solid #cbd5e1;
+                background: #ffffff;
+                color: #334155;
+                font-family: inherit;
+                font-size: 0.75rem;
+                font-weight: 500;
+                cursor: pointer;
+                transition: border-color 0.15s, color 0.15s, background-color 0.15s;
+            }
+            .carga-file-change-btn:hover:not(:disabled) {
+                border-color: var(--primary);
+                color: var(--primary);
+                background: rgba(45, 90, 135, 0.04);
+            }
+            .carga-file-clear-btn {
+                width: 26px;
+                height: 26px;
+                border-radius: 6px;
+                border: none;
+                background: transparent;
+                color: #64748b;
+                font-size: 1.05rem;
+                line-height: 1;
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                cursor: pointer;
+                transition: background-color 0.15s, color 0.15s;
+            }
+            .carga-file-clear-btn:hover:not(:disabled) {
+                background: #f1f5f9;
+                color: #0f172a;
+            }
+
+            /* ── Detalle de carga ── */
+            .carga-detail-title-row {
+                display: flex;
+                align-items: center;
+                gap: 0.55rem;
+                flex-wrap: wrap;
+            }
+            .carga-detail-body {
+                max-height: 70vh;
+                overflow-y: auto;
+            }
+            .carga-detail-stats {
+                display: grid;
+                grid-template-columns: 110px 110px minmax(0, 1fr);
+                gap: 0.65rem;
+                margin-bottom: 0.9rem;
+            }
+            .carga-stat {
+                padding: 0.6rem 0.8rem;
+                border: 1px solid #f1f5f9;
+                border-radius: 8px;
+                background: #fafafa;
+            }
+            .carga-stat-label {
+                display: block;
+                font-size: 0.7rem;
+                font-weight: 600;
+                text-transform: uppercase;
+                letter-spacing: 0.03em;
+                color: #64748b;
+                margin-bottom: 2px;
+            }
+            .carga-stat-value {
+                font-size: 1rem;
+                font-weight: 700;
+                color: #0f172a;
+                font-variant-numeric: tabular-nums;
+            }
+            .carga-stat-value.is-fail {
+                color: #b91c1c;
+            }
+            .carga-stat-text {
+                font-size: 0.88rem;
+                font-weight: 600;
+            }
+            .carga-detail-note {
+                margin: 0 0 0.85rem;
+                font-size: 0.82rem;
+                color: #64748b;
+                line-height: 1.45;
+            }
+            .carga-detail-section + .carga-detail-section {
+                margin-top: 1.1rem;
+            }
+            .carga-detail-section-head {
+                display: flex;
+                align-items: center;
+                gap: 0.45rem;
+                margin-bottom: 0.45rem;
+            }
+            .carga-detail-section-head h4 {
+                margin: 0;
+                font-size: 0.74rem;
+                font-weight: 600;
+                letter-spacing: 0.04em;
+                text-transform: uppercase;
+                color: #64748b;
+            }
+            .carga-count-pill {
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                min-width: 20px;
+                height: 18px;
+                padding: 0 6px;
+                border-radius: 999px;
+                background: #f1f5f9;
+                color: #475569;
+                font-size: 0.7rem;
+                font-weight: 600;
+                font-variant-numeric: tabular-nums;
+            }
+            .carga-mini-table-wrap {
+                border: 1px solid #e2e8f0;
+                border-radius: 8px;
+                overflow-x: auto;
+                background: #ffffff;
+            }
+            .carga-mini-table {
+                width: 100%;
+                border-collapse: collapse;
+                font-size: 0.83rem;
+                text-align: left;
+            }
+            .carga-mini-table th {
+                padding: 7px 12px;
+                font-size: 0.7rem;
+                font-weight: 600;
+                color: #64748b;
+                text-transform: uppercase;
+                letter-spacing: 0.03em;
+                border-bottom: 1px solid #e2e8f0;
+                background: #ffffff;
+            }
+            .carga-mini-table td {
+                padding: 8px 12px;
+                color: #334155;
+                border-bottom: 1px solid #f1f5f9;
+                vertical-align: middle;
+            }
+            .carga-mini-table tbody tr:last-child td {
+                border-bottom: none;
+            }
+            .carga-mini-table-empty {
+                text-align: center;
+                color: #94a3b8;
+                padding: 1.1rem 1rem !important;
+            }
+            @media (max-width: 640px) {
+                .carga-detail-stats {
+                    grid-template-columns: 1fr 1fr;
+                }
+                .carga-stat-wide {
+                    grid-column: span 2;
+                }
+                .carga-filename {
+                    max-width: 160px;
+                }
+            }
         </style>
 
-        <div x-data="{ activeTab: 'jornada' }">
+        <div th:data-tab-inicial="${tabInicial != null ? tabInicial : 'jornada'}"
+             x-data="{
+                 activeTab: $el.dataset.tabInicial || 'jornada',
+                 tabsValidas: ['jornada', 'componentes', 'tipos-materia', 'escala-notas', 'cargas'],
+                 _onPopState: null,
+                 init() {
+                     const params = new URLSearchParams(window.location.search);
+                     if (window.location.pathname === '/configuracion-institucional' && (!params.has('tab') || params.get('tab') !== this.activeTab)) {
+                         window.history.replaceState(window.history.state, '', '/configuracion-institucional?tab=' + encodeURIComponent(this.activeTab));
+                     }
+                     this._onPopState = () => {
+                         if (window.location.pathname !== '/configuracion-institucional') return;
+                         const tab = (new URLSearchParams(window.location.search).get('tab') || 'jornada').trim().toLowerCase();
+                         this.activeTab = this.tabsValidas.includes(tab) ? tab : 'jornada';
+                     };
+                     window.addEventListener('popstate', this._onPopState);
+                 },
+                 destroy() {
+                     if (this._onPopState) {
+                         window.removeEventListener('popstate', this._onPopState);
+                     }
+                 },
+                 cambiarTab(tab) {
+                     if (!this.tabsValidas.includes(tab)) return;
+                     this.activeTab = tab;
+                     const url = '/configuracion-institucional?tab=' + encodeURIComponent(tab);
+                     if (window.location.pathname + window.location.search !== url) {
+                         window.history.pushState({ configuracionInstitucionalTab: tab }, '', url);
+                     }
+                 }
+             }">
             <div class="config-tabs-container">
-                <div class="config-tabs">
-                    <button class="config-tab-btn" :class="{ 'active': activeTab === 'jornada' }"
-                            @click="activeTab = 'jornada'">
+                <div class="config-tabs" role="tablist">
+                    <a href="/configuracion-institucional?tab=jornada" class="config-tab-btn" role="tab"
+                       :aria-selected="activeTab === 'jornada'"
+                       :class="{ 'active': activeTab === 'jornada' }"
+                       @click.prevent="cambiarTab('jornada')">
                         Jornada
-                    </button>
-                    <button class="config-tab-btn" :class="{ 'active': activeTab === 'componentes' }"
-                            @click="activeTab = 'componentes'">
+                    </a>
+                    <a href="/configuracion-institucional?tab=componentes" class="config-tab-btn" role="tab"
+                       :aria-selected="activeTab === 'componentes'"
+                       :class="{ 'active': activeTab === 'componentes' }"
+                       @click.prevent="cambiarTab('componentes')">
                         Componentes
-                    </button>
-                    <button class="config-tab-btn" :class="{ 'active': activeTab === 'tipos-materia' }"
-                            @click="activeTab = 'tipos-materia'">
+                    </a>
+                    <a href="/configuracion-institucional?tab=tipos-materia" class="config-tab-btn" role="tab"
+                       :aria-selected="activeTab === 'tipos-materia'"
+                       :class="{ 'active': activeTab === 'tipos-materia' }"
+                       @click.prevent="cambiarTab('tipos-materia')">
                         Tipos de materia
-                    </button>
-                    <button class="config-tab-btn" :class="{ 'active': activeTab === 'escala-notas' }"
-                            @click="activeTab = 'escala-notas'">
+                    </a>
+                    <a href="/configuracion-institucional?tab=escala-notas" class="config-tab-btn" role="tab"
+                       :aria-selected="activeTab === 'escala-notas'"
+                       :class="{ 'active': activeTab === 'escala-notas' }"
+                       @click.prevent="cambiarTab('escala-notas')">
                         Escala notas
-                    </button>
-                    <button class="config-tab-btn" :class="{ 'active': activeTab === 'cargas' }"
-                            @click="activeTab = 'cargas'">
+                    </a>
+                    <a href="/configuracion-institucional?tab=cargas" class="config-tab-btn" role="tab"
+                       :aria-selected="activeTab === 'cargas'"
+                       :class="{ 'active': activeTab === 'cargas' }"
+                       @click.prevent="cambiarTab('cargas')">
                         Carga estudiantes
-                    </button>
+                    </a>
                 </div>
             </div>
 
-            <div x-show="activeTab === 'jornada'" class="tab-pane">
+            <div x-show="activeTab === 'jornada'" class="tab-pane" x-cloak>
                 <div th:replace="~{configuracion-institucional/jornada/jornada :: content}"></div>
             </div>
             <div x-show="activeTab === 'componentes'" class="tab-pane" x-cloak>
@@ -891,41 +1603,145 @@
             activarPanelInstitucional('institucional-escala-notas-panel', 'prepararEnvio');
 
             if (!window.cargaEstudiantesEventos) {
-                document.addEventListener('descargarErroresCarga', function (event) {
+                document.addEventListener('abrirDetalleCarga', function (event) {
                     const id = event.detail && event.detail.id;
                     if (!id) {
                         return;
                     }
-                    const enlace = document.createElement('a');
-                    enlace.href = '/configuracion-institucional/cargas-estudiantes/' + id + '/errores';
-                    document.body.appendChild(enlace);
-                    enlace.click();
-                    enlace.remove();
+                    htmx.ajax('GET', '/configuracion-institucional/cargas-estudiantes/' + id, {
+                        target: '#modal-container',
+                        swap: 'innerHTML'
+                    }).then(function () {
+                        abrirModalInstitucional();
+                    });
+                });
+                document.addEventListener('keydown', function (event) {
+                    if (event.key === 'Escape') {
+                        cerrarDeshacerCarga();
+                    }
                 });
                 window.cargaEstudiantesEventos = true;
             }
 
-            function validarArchivoCargaEstudiantes(form) {
-                const aviso = form.querySelector('[data-carga-aviso-local]');
-                const input = form.querySelector('input[type="file"]');
-                const archivo = input && input.files && input.files[0];
-                const mostrar = function (texto) {
-                    if (!aviso) {
-                        return;
+            function formatearTamanoCarga(bytes) {
+                if (!bytes || bytes <= 0) {
+                    return '0 B';
+                }
+                if (bytes < 1024) {
+                    return bytes + ' B';
+                }
+                if (bytes < 1024 * 1024) {
+                    return Math.max(1, Math.round(bytes / 1024)) + ' KB';
+                }
+                return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
+            }
+
+            function asignarArchivoCarga(input, archivo) {
+                if (!input || !archivo || typeof DataTransfer === 'undefined') {
+                    return false;
+                }
+                try {
+                    const transfer = new DataTransfer();
+                    transfer.items.add(archivo);
+                    input.files = transfer.files;
+                    return true;
+                } catch (e) {
+                    return false;
+                }
+            }
+
+            function cargaImportarModal() {
+                const MAX_BYTES = 5 * 1024 * 1024;
+                return {
+                    archivoNombre: '',
+                    archivoTamano: '',
+                    dragging: false,
+                    enviando: false,
+                    errorLocal: '',
+                    limpiarErrorServidor() {
+                        const slot = document.getElementById('carga-importar-error');
+                        if (slot) {
+                            slot.innerHTML = '';
+                        }
+                    },
+                    seleccionarArchivo(input) {
+                        this.limpiarErrorServidor();
+                        const archivo = input && input.files && input.files[0];
+                        if (!archivo) {
+                            this.archivoNombre = '';
+                            this.archivoTamano = '';
+                            this.errorLocal = '';
+                            return;
+                        }
+                        if (!archivo.name.toLowerCase().endsWith('.xlsx')) {
+                            if (input) input.value = '';
+                            this.archivoNombre = '';
+                            this.archivoTamano = '';
+                            this.errorLocal = 'El archivo debe tener formato Excel (.xlsx).';
+                            return;
+                        }
+                        if (archivo.size > MAX_BYTES) {
+                            if (input) input.value = '';
+                            this.archivoNombre = '';
+                            this.archivoTamano = '';
+                            this.errorLocal = 'El archivo supera el límite de 5 MB.';
+                            return;
+                        }
+                        this.errorLocal = '';
+                        this.archivoNombre = archivo.name;
+                        this.archivoTamano = formatearTamanoCarga(archivo.size);
+                    },
+                    soltarArchivo(event, input) {
+                        this.dragging = false;
+                        const archivo = event && event.dataTransfer && event.dataTransfer.files && event.dataTransfer.files[0];
+                        if (!archivo) {
+                            return;
+                        }
+                        if (asignarArchivoCarga(input, archivo)) {
+                            this.seleccionarArchivo(input);
+                        }
+                    },
+                    limpiarArchivo(input) {
+                        if (input) {
+                            input.value = '';
+                        }
+                        this.archivoNombre = '';
+                        this.archivoTamano = '';
+                        this.errorLocal = '';
+                        this.limpiarErrorServidor();
+                    },
+                    validarAntesDeEnviar(event, input) {
+                        this.limpiarErrorServidor();
+                        const archivo = input && input.files && input.files[0];
+                        if (!archivo) {
+                            this.errorLocal = 'Selecciona un archivo Excel (.xlsx) para importar.';
+                            event.preventDefault();
+                            return;
+                        }
+                        if (!archivo.name.toLowerCase().endsWith('.xlsx')) {
+                            this.errorLocal = 'El archivo debe tener formato Excel (.xlsx).';
+                            event.preventDefault();
+                            return;
+                        }
+                        if (archivo.size > MAX_BYTES) {
+                            this.errorLocal = 'El archivo supera el límite de 5 MB.';
+                            event.preventDefault();
+                            return;
+                        }
+                        this.errorLocal = '';
+                        this.enviando = true;
+                    },
+                    despuesDeEnviar(event) {
+                        this.enviando = false;
+                        const xhr = event && event.detail && event.detail.xhr;
+                        if (event && event.detail && event.detail.successful && xhr && !xhr.getResponseHeader('HX-Retarget')) {
+                            const trigger = xhr.getResponseHeader('HX-Trigger') || '';
+                            if (!trigger.includes('abrirDetalleCarga')) {
+                                cerrarModalInstitucional();
+                            }
+                        }
                     }
-                    aviso.textContent = texto;
-                    aviso.hidden = !texto;
                 };
-                if (!archivo) {
-                    mostrar('Selecciona la plantilla de Excel para importar.');
-                    return false;
-                }
-                if (!archivo.name.toLowerCase().endsWith('.xlsx')) {
-                    mostrar('El archivo tiene que ser Excel .xlsx. Descarga la plantilla y llena esa.');
-                    return false;
-                }
-                mostrar('');
-                return true;
             }
 
             function abrirDeshacerCarga(trigger) {
