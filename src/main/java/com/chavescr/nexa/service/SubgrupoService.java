@@ -22,9 +22,11 @@ import org.springframework.transaction.annotation.Transactional;
 import com.chavescr.nexa.dto.VistaSubgrupos;
 import com.chavescr.nexa.dto.VistaSubgrupos.Alumno;
 import com.chavescr.nexa.dto.VistaSubgrupos.Franja;
+import com.chavescr.nexa.dto.VistaSubgrupos.MateriaEspecial;
 import com.chavescr.nexa.dto.VistaSubgrupos.Opcion;
 import com.chavescr.nexa.entity.DiaLaboral;
 import com.chavescr.nexa.entity.HorarioLeccion;
+import com.chavescr.nexa.entity.Materia;
 import com.chavescr.nexa.entity.NivelAcademico;
 import com.chavescr.nexa.entity.PeriodoAcademico;
 import com.chavescr.nexa.entity.SubgrupoEstudiante;
@@ -240,12 +242,13 @@ public class SubgrupoService {
         List<HorarioLeccion> lecciones = horarioRepository.findConsultaPorNivel(direccionId, periodoId, nivelId);
         List<Franja> franjas = new ArrayList<>();
         for (Map.Entry<String, List<List<HorarioLeccion>>> combinacion : combinaciones(lecciones, dias).entrySet()) {
-            franjas.add(franja(combinacion.getKey(), combinacion.getValue(), estudiantes, leccionesPorEstudiante));
+            franjas.add(franja(direccionId, combinacion.getKey(), combinacion.getValue(), estudiantes,
+                    leccionesPorEstudiante));
         }
         return franjas;
     }
 
-    private Franja franja(String clave, List<List<HorarioLeccion>> slots, List<Usuario> estudiantes,
+    private Franja franja(Long direccionId, String clave, List<List<HorarioLeccion>> slots, List<Usuario> estudiantes,
             Map<Long, Set<Long>> leccionesPorEstudiante) {
         Map<Long, OpcionBuilder> porMateria = new LinkedHashMap<>();
         List<String> horarios = new ArrayList<>();
@@ -276,7 +279,8 @@ public class SubgrupoService {
         List<Alumno> pendientes = new ArrayList<>();
         for (Usuario estudiante : estudiantes) {
             Long leccionId = materiaElegida(estudiante.getId(), slots, leccionesPorEstudiante, leccionDeMateria);
-            Alumno alumno = new Alumno(estudiante.getId(), estudiante.getNombre(), leccionId);
+            List<MateriaEspecial> especiales = materiasEspecialesDe(estudiante, direccionId, leccionDeMateria.keySet());
+            Alumno alumno = new Alumno(estudiante.getId(), estudiante.getNombre(), leccionId, especiales);
             if (leccionId == null) {
                 pendientes.add(alumno);
             } else {
@@ -285,6 +289,28 @@ public class SubgrupoService {
         }
         return new Franja(clave, titulo(opciones), horarios, estudiantes.size(),
                 estudiantes.size() - pendientes.size(), columnas, pendientes);
+    }
+
+    private static List<MateriaEspecial> materiasEspecialesDe(Usuario estudiante, Long direccionId,
+            Set<Long> materiasDelBloque) {
+        if (estudiante == null || estudiante.getMateriasEspeciales() == null || estudiante.getMateriasEspeciales().isEmpty()) {
+            return List.of();
+        }
+        return estudiante.getMateriasEspeciales().stream()
+                .filter(m -> m.getDireccion() != null && direccionId.equals(m.getDireccion().getId()))
+                .map(m -> new MateriaEspecial(
+                        m.getId(),
+                        m.getNombre(),
+                        colorSeguro(m),
+                        materiasDelBloque.contains(m.getId())))
+                .sorted(Comparator.comparing(MateriaEspecial::enBloque).reversed()
+                        .thenComparing(MateriaEspecial::nombre, String.CASE_INSENSITIVE_ORDER))
+                .toList();
+    }
+
+    private static String colorSeguro(Materia materia) {
+        String color = materia != null ? materia.getColor() : null;
+        return color != null && color.matches("^#[0-9a-fA-F]{6}$") ? color : "#2d5a87";
     }
 
     private static Long materiaElegida(Long estudianteId, List<List<HorarioLeccion>> slots,
