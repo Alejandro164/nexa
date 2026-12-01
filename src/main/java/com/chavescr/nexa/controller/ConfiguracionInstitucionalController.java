@@ -5,6 +5,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.format.annotation.DateTimeFormat;
@@ -62,15 +63,22 @@ public class ConfiguracionInstitucionalController {
     @Autowired
     private RebajaConductaService rebajaConductaService;
 
+    private static final Set<String> TABS_CONFIGURACION = Set.of(
+            "jornada", "componentes", "tipos-materia", "escala-notas", "cargas");
+
     private static final ObjectMapper JSON = new ObjectMapper();
 
     @GetMapping
-    public String index(Model model, HttpServletRequest request, HttpSession session) {
+    public String index(@RequestParam(required = false) String tab,
+            Model model, HttpServletRequest request, HttpSession session) {
         Long direccionId = requerirDireccion(session);
         cargarJornada(model, direccionId);
         cargarComponentes(model, direccionId);
         cargarTiposMateria(model, direccionId);
         cargarEscala(model, direccionId, null);
+        String solicitada = tab == null ? "" : tab.trim().toLowerCase();
+        String tabNormalizada = TABS_CONFIGURACION.contains(solicitada) ? solicitada : "jornada";
+        model.addAttribute("tabInicial", tabNormalizada);
         if ("true".equals(request.getHeader("HX-Request"))) {
             return "configuracion-institucional/index :: htmx-content";
         }

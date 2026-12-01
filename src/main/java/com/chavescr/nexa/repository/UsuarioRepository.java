@@ -21,6 +21,20 @@ public interface UsuarioRepository extends JpaRepository<Usuario, Long> {
 
        Optional<Usuario> findByUsuario(String usuario);
 
+       @Query("SELECT u FROM Usuario u WHERE LOWER(u.email) = LOWER(:email)")
+       Optional<Usuario> findByEmailIgnoreCase(@Param("email") String email);
+
+       @Query("SELECT u FROM Usuario u WHERE LOWER(u.usuario) = LOWER(:usuario)")
+       Optional<Usuario> findByUsuarioIgnoreCase(@Param("usuario") String usuario);
+
+       @Query(value = "SELECT u.id FROM usuarios u WHERE u.cedula IS NOT NULL "
+               + "AND regexp_replace(lower(u.cedula), '[^0-9a-z]', '', 'g') = :compacta LIMIT 1",
+               nativeQuery = true)
+       Optional<Long> findIdByCedulaCompacta(@Param("compacta") String compacta);
+
+       @Query("SELECT COUNT(e) FROM Usuario u JOIN u.estudiantes e WHERE u.id = :padreId")
+       long contarEstudiantesDePadre(@Param("padreId") Long padreId);
+
        @Query("SELECT COUNT(u) FROM Usuario u JOIN u.direcciones i WHERE i.id = :direccionId")
        long countByDireccionId(@Param("direccionId") Long direccionId);
 
@@ -94,6 +108,14 @@ public interface UsuarioRepository extends JpaRepository<Usuario, Long> {
                      "WHERE i.id = :direccionId AND r.nombre = :rolNombre ORDER BY u.nombre")
        List<Usuario> findAllByDireccionIdAndRol(@Param("direccionId") Long direccionId,
                      @Param("rolNombre") String rolNombre);
+
+       @Query("SELECT DISTINCT u FROM Usuario u JOIN u.direcciones d JOIN u.roles r LEFT JOIN FETCH u.nivelAcademico "
+                     + "WHERE d.institucion.id = :institucionId AND r.nombre = 'ROLE_ESTUDIANTE'")
+       List<Usuario> findEstudiantesPorInstitucion(@Param("institucionId") Long institucionId);
+
+       @Query("SELECT DISTINCT u FROM Usuario u JOIN u.direcciones d JOIN u.roles r "
+                     + "WHERE d.institucion.id = :institucionId AND r.nombre = 'ROLE_PADRE'")
+       List<Usuario> findPadresPorInstitucion(@Param("institucionId") Long institucionId);
 
        @Query("SELECT u FROM Usuario u JOIN u.direcciones i " +
                      "WHERE u.id = :usuarioId AND i.id = :direccionId AND u.activo = true")

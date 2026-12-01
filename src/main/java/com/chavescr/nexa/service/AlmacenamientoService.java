@@ -74,6 +74,21 @@ public class AlmacenamientoService {
         return relativa.append('/').append(nombre).toString();
     }
 
+    /** Igual que {@link #guardar}, para un archivo generado en el servidor (por ejemplo el Excel de errores). */
+    @Transactional(rollbackFor = Exception.class)
+    public String guardarBytes(byte[] contenido, String nombreArchivo, Direccion direccion, String... subcarpetas)
+            throws IOException {
+        StringBuilder relativa = new StringBuilder(carpetaInstitucion(direccion));
+        for (String subcarpeta : subcarpetas) {
+            relativa.append('/').append(sanitizar(subcarpeta));
+        }
+        Path directorio = resolver(relativa.toString());
+        Files.createDirectories(directorio);
+        String nombre = UUID.randomUUID() + "_" + nombreSeguro(nombreArchivo);
+        Files.write(directorio.resolve(nombre), contenido);
+        return relativa.append('/').append(nombre).toString();
+    }
+
     // Resuelve una ruta relativa guardada en BD, sin permitir salir de ruta.recursos (../).
     public Path resolver(String rutaRelativa) {
         Path raiz = Paths.get(rutaRecursos).toAbsolutePath().normalize();

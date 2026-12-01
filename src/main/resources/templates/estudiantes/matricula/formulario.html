@@ -1,0 +1,484 @@
+<div th:fragment="form-content" xmlns:th="http://www.thymeleaf.org">
+    <div class="modal-backdrop"
+         th:data-tipo-registro="${tipoRegistro != null ? tipoRegistro : 'MATRICULA'}"
+         th:data-prematricula-id="${prematriculaId != null ? prematriculaId : ''}"
+         th:data-estudiante-id="${estudianteId != null ? estudianteId : ''}"
+         th:data-primer-nombre="${registro.primerNombre != null ? registro.primerNombre : ''}"
+         th:data-segundo-nombre="${registro.segundoNombre != null ? registro.segundoNombre : ''}"
+         th:data-primer-apellido="${registro.primerApellido != null ? registro.primerApellido : ''}"
+         th:data-segundo-apellido="${registro.segundoApellido != null ? registro.segundoApellido : ''}"
+         th:data-cedula="${registro.cedula != null ? registro.cedula : ''}"
+         th:data-email="${registro.email != null ? registro.email : ''}"
+         th:data-usuario="${registro.usuario != null ? registro.usuario : ''}"
+         th:data-nivel-id="${nivelIdSeleccionado != null ? nivelIdSeleccionado : ''}"
+         th:data-grado-ingreso="${registro.gradoIngreso != null ? registro.gradoIngreso : ''}"
+         th:data-anio-matricula="${registro.anioMatricula != null ? registro.anioMatricula : anioActual}"
+         th:data-anio-actual="${anioActual}"
+         th:data-anios-periodo="${aniosPeriodo != null ? #strings.listJoin(aniosPeriodo, ',') : ''}"
+         th:data-fecha-nacimiento="${registro.fechaNacimiento != null ? registro.fechaNacimiento : ''}"
+         th:data-genero="${registro.genero != null ? registro.genero : ''}"
+         th:data-nacionalidad="${registro.nacionalidad != null ? registro.nacionalidad : 'Costa Rica'}"
+         th:data-telefono="${registro.telefono != null ? registro.telefono : ''}"
+         th:data-provincia="${registro.provincia != null ? registro.provincia : ''}"
+         th:data-canton="${registro.canton != null ? registro.canton : ''}"
+         th:data-distrito="${registro.distrito != null ? registro.distrito : ''}"
+         th:data-direccion-exacta="${registro.direccionExacta != null ? registro.direccionExacta : ''}"
+         th:data-aprobo-prueba-estandarizada="${registro.aproboPruebaEstandarizada != null ? registro.aproboPruebaEstandarizada : ''}"
+         th:data-es-plan-nacional="${registro.esPlanNacional != null ? registro.esPlanNacional : ''}"
+         th:data-centro-procedencia="${registro.centroProcedencia != null ? registro.centroProcedencia : ''}"
+         th:data-autoriza-uso-imagen="${registro.autorizaUsoImagen != null ? registro.autorizaUsoImagen : ''}"
+         th:data-posee-apoyo-curricular="${registro.poseeApoyoCurricular != null ? registro.poseeApoyoCurricular : ''}"
+         th:data-becado="${registro.becado != null ? registro.becado : ''}"
+         th:data-enfermedad="${registro.enfermedad != null ? registro.enfermedad : ''}"
+         th:data-medicamentos="${registro.medicamentos != null ? registro.medicamentos : ''}"
+         th:data-numero-poliza="${registro.numeroPoliza != null ? registro.numeroPoliza : ''}"
+         th:data-poliza-rige="${registro.polizaRige != null ? registro.polizaRige : ''}"
+         th:data-poliza-vence="${registro.polizaVence != null ? registro.polizaVence : ''}"
+         th:data-padres-json="${padresInicialesJson != null ? padresInicialesJson : '[]'}"
+         th:data-docs-json="${documentosInicialesJson != null ? documentosInicialesJson : '[]'}"
+         th:data-origen-consulta="${origenConsulta != null ? origenConsulta : ''}"
+         th:data-tiene-password="${tienePassword != null and tienePassword}"
+         @est-envio-libre="guardando = false"
+         x-data="crearEstadoFormularioMatricula($el)">
+
+        <span class="est-nivel-item" th:each="n : ${niveles}"
+              th:data-id="${n.id}" th:data-grado="${n.grado}" th:data-label="${n.nombreCompleto}" hidden></span>
+
+        <datalist id="mat-nacionalidades-list">
+            <option value="Costa Rica"></option>
+            <option value="Nicaragua"></option>
+            <option value="Colombia"></option>
+            <option value="Venezuela"></option>
+            <option value="Panamá"></option>
+            <option value="Estados Unidos"></option>
+            <option value="El Salvador"></option>
+            <option value="Honduras"></option>
+            <option value="Guatemala"></option>
+            <option value="México"></option>
+            <option value="España"></option>
+        </datalist>
+
+        <div class="modal-dialog est-min-dialog" style="max-width:660px;">
+            <div class="est-min-header">
+                <div>
+                    <h3 class="est-min-title" x-text="tipoRegistro === 'PREMATRICULA' ? 'Nueva prematrícula' : 'Nueva matrícula'">Nuevo registro</h3>
+                    <p class="est-min-subtitle"
+                       x-text="tipoRegistro === 'PREMATRICULA'
+                           ? 'Guarda en borrador si te faltan datos o guarda la prematrícula completa.'
+                           : 'Guarda en borrador si te faltan datos o completa la matrícula para pasar a Expedientes.'"></p>
+                </div>
+                <button type="button" class="est-min-close"
+                        onclick="window.dispatchEvent(new CustomEvent('close-matricula-modal'))" aria-label="Cerrar">&times;</button>
+            </div>
+
+            <div class="est-min-body">
+                <!-- Indicador de modo separado de los botones de guardado (mantiene los datos escritos al cambiar) -->
+                <div class="est-mode-row">
+                    <span class="est-min-label" style="margin:0;">Tipo de registro</span>
+                    <div class="est-mode-switch" role="radiogroup" aria-label="Seleccionar tipo de registro">
+                        <button type="button" class="est-mode-btn"
+                                :class="{ 'is-active': tipoRegistro === 'PREMATRICULA' }"
+                                :aria-checked="tipoRegistro === 'PREMATRICULA'"
+                                role="radio"
+                                @click="cambiarTipoRegistro('PREMATRICULA')">
+                            Prematrícula
+                        </button>
+                        <button type="button" class="est-mode-btn"
+                                :class="{ 'is-active': tipoRegistro === 'MATRICULA' }"
+                                :aria-checked="tipoRegistro === 'MATRICULA'"
+                                role="radio"
+                                @click="cambiarTipoRegistro('MATRICULA')">
+                            Matrícula
+                        </button>
+                    </div>
+                </div>
+
+                <div class="est-min-tabs">
+                    <button type="button" class="est-min-tab" :class="{active: tab === 'general'}" @click="tab = 'general'">
+                        Personal y ubicación
+                    </button>
+                    <button type="button" class="est-min-tab" :class="{active: tab === 'academica'}" @click="tab = 'academica'">
+                        Académica y salud
+                    </button>
+                    <button type="button" class="est-min-tab" :class="{active: tab === 'padres'}" @click="tab = 'padres'">
+                        Padres / Encargados (<span x-text="padresSeleccionados.length">0</span>)
+                    </button>
+                    <button type="button" class="est-min-tab" :class="{active: tab === 'documentos'}" @click="tab = 'documentos'">
+                        Documentos (<span x-text="documentosSeleccionados.length">0</span>)
+                    </button>
+                </div>
+
+                <form hx-post="/estudiantes/matricula"
+                      hx-include="#matricula-filtros-form, #mat-pagina-actual"
+                      hx-target="#matricula-dir-content"
+                      hx-swap="innerHTML"
+                      hx-disabled-elt="button[type=submit]"
+                      @submit="validarPolizaAntesDeEnviar($event)"
+                      @invalid.capture="enfocarTabInvalido($event)"
+                      hx-on:htmx:after-request="liberarEnvioEstudiantes(event); if(event.detail.successful && !event.detail.xhr.getResponseHeader('HX-Retarget')) window.dispatchEvent(new CustomEvent('close-matricula-modal'))">
+
+                    <input type="hidden" name="tipoRegistro" :value="tipoRegistro">
+                    <template x-if="prematriculaId">
+                        <input type="hidden" name="prematriculaId" :value="prematriculaId">
+                    </template>
+                    <template x-if="estudianteId">
+                        <input type="hidden" name="estudianteId" :value="estudianteId">
+                    </template>
+                    <template x-for="p in padresSeleccionados" :key="'mat-hid-' + p.id">
+                        <input type="hidden" name="padreIds" :value="p.id">
+                    </template>
+                    <template x-for="d in documentosSeleccionados" :key="'mat-doc-hid-' + d.id">
+                        <input type="hidden" name="documentoIds" :value="d.id">
+                    </template>
+
+                    <p th:if="${error}" class="est-min-error" th:text="${error}"></p>
+                    <p x-show="errorLocal" x-cloak class="est-min-error" x-text="errorLocal"></p>
+
+                    <!-- Tab 1: Personal y ubicación -->
+                    <div x-show="tab === 'general'" data-form-tab="general">
+                        <!-- Consulta de expediente existente por cédula (renovación anual) -->
+                        <div class="est-lookup-section">
+                            <label class="est-min-label" for="mat-consulta-cedula">
+                                Consultar expediente existente por cédula (renovación)
+                            </label>
+                            <div class="est-lookup-row">
+                                <input id="mat-consulta-cedula" type="text" class="est-min-input"
+                                       x-model="cedulaConsulta"
+                                       placeholder="Ej. 1-1912-0415"
+                                       @keydown.enter.prevent="consultarPrematricula()">
+                                <button type="button" class="est-btn-outline"
+                                        :disabled="buscando"
+                                        @click="consultarPrematricula()"
+                                        x-text="buscando ? 'Consultando...' : 'Consultar'">Consultar</button>
+                                <button type="button" class="est-btn-outline"
+                                        x-show="estudianteId" x-cloak
+                                        @click="limpiarVinculoExistente()">Desvincular</button>
+                            </div>
+                            <p x-show="mensajeConsulta" x-cloak class="est-min-hint" style="margin:6px 0 0;"
+                               x-text="mensajeConsulta"></p>
+                        </div>
+
+                        <div class="est-min-form-grid">
+                            <div class="est-section-divider is-first">Datos personales y cuenta</div>
+
+                            <div class="est-min-field">
+                                <label class="est-min-label">Primer nombre *</label>
+                                <input class="est-min-input" type="text" name="primerNombre" required maxlength="50"
+                                       x-model="primerNombre" placeholder="Ej. Camila">
+                            </div>
+                            <div class="est-min-field">
+                                <label class="est-min-label">Segundo nombre</label>
+                                <input class="est-min-input" type="text" name="segundoNombre" maxlength="50"
+                                       x-model="segundoNombre" placeholder="Opcional">
+                            </div>
+                            <div class="est-min-field">
+                                <label class="est-min-label">Primer apellido *</label>
+                                <input class="est-min-input" type="text" name="primerApellido" required maxlength="50"
+                                       x-model="primerApellido" placeholder="Ej. Herrera">
+                            </div>
+                            <div class="est-min-field">
+                                <label class="est-min-label">Segundo apellido</label>
+                                <input class="est-min-input" type="text" name="segundoApellido" maxlength="50"
+                                       x-model="segundoApellido" placeholder="Opcional">
+                            </div>
+                            <div class="est-min-field">
+                                <label class="est-min-label">
+                                    Cédula <span style="color:#94a3b8;font-weight:400;">(requerida en borrador)</span>
+                                </label>
+                                <input class="est-min-input" type="text" name="cedula" maxlength="30"
+                                       x-model="cedula" @input="alEditarCedula()" placeholder="1-2345-6789">
+                            </div>
+                            <div class="est-min-field">
+                                <label class="est-min-label">Período (Año) *</label>
+                                <select class="est-min-input" name="anioMatricula" required x-model="anioMatricula">
+                                    <option value="" disabled>Seleccione</option>
+                                    <template x-if="anioMatricula && !aniosPeriodoLista.includes(String(anioMatricula))">
+                                        <option :value="anioMatricula" x-text="anioMatricula"></option>
+                                    </template>
+                                    <option th:each="anio : ${aniosPeriodo}"
+                                            th:value="${anio}"
+                                            th:text="${anio}">2027</option>
+                                </select>
+                            </div>
+                            <div class="est-min-field">
+                                <label class="est-min-label">Fecha de nacimiento</label>
+                                <input class="est-min-input" type="date" name="fechaNacimiento"
+                                       x-model="fechaNacimiento">
+                            </div>
+                            <div class="est-min-field">
+                                <label class="est-min-label">Género</label>
+                                <select class="est-min-input" name="genero" x-model="genero">
+                                    <option value="">Seleccione</option>
+                                    <option value="Hombre">Hombre</option>
+                                    <option value="Mujer">Mujer</option>
+                                    <option value="Otro">Otro</option>
+                                </select>
+                            </div>
+                            <div class="est-min-field">
+                                <label class="est-min-label">Nacionalidad</label>
+                                <input class="est-min-input" type="text" name="nacionalidad" maxlength="80"
+                                       list="mat-nacionalidades-list"
+                                       x-model="nacionalidad" placeholder="Costa Rica">
+                            </div>
+                            <div class="est-min-field">
+                                <label class="est-min-label">Número celular del estudiante</label>
+                                <input class="est-min-input" type="text" name="telefono" maxlength="30"
+                                       x-model="telefono" placeholder="Ej. 8726-5493">
+                            </div>
+                            <div class="est-min-field est-detail-span-2">
+                                <label class="est-min-label">Correo electrónico</label>
+                                <input class="est-min-input" type="email" name="email" maxlength="150"
+                                       x-model="email" placeholder="correo@est.mep.go.cr">
+                            </div>
+                            <div class="est-min-field">
+                                <label class="est-min-label">Usuario</label>
+                                <input class="est-min-input" type="text" name="usuario" maxlength="60"
+                                       x-model="usuario" placeholder="camila.herrera">
+                            </div>
+                            <div class="est-min-field">
+                                <div class="est-pass-label-row">
+                                    <label class="est-min-label">Contraseña</label>
+                                    <button type="button" class="est-pass-gen-btn"
+                                            title="Generar contraseña segura"
+                                            @click="generarPasswordEstudiante()">
+                                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+                                            <path stroke-linecap="round" stroke-linejoin="round" d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"/>
+                                        </svg>
+                                        <span>Generar segura</span>
+                                    </button>
+                                </div>
+                                <div class="est-pass-input-wrap">
+                                    <input class="est-min-input" :type="mostrarPasswordEst ? 'text' : 'password'"
+                                           name="password" autocomplete="new-password"
+                                           x-model="passwordEstudiante"
+                                           :placeholder="estudianteId ? 'Conservada del expediente (opcional)' : 'Contraseña de acceso'">
+                                    <div class="est-pass-actions">
+                                        <button type="button" class="est-pass-icon-btn"
+                                                x-show="passwordEstudiante" x-cloak
+                                                :class="{ 'is-copied': passwordEstCopiada }"
+                                                :title="passwordEstCopiada ? 'Copiada' : 'Copiar contraseña'"
+                                                :aria-label="passwordEstCopiada ? 'Contraseña copiada' : 'Copiar contraseña'"
+                                                @click="copiarPasswordEstudiante()">
+                                            <svg x-show="!passwordEstCopiada" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                                                <rect x="9" y="9" width="13" height="13" rx="2" ry="2"/>
+                                                <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
+                                            </svg>
+                                            <svg x-show="passwordEstCopiada" x-cloak width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true">
+                                                <polyline stroke-linecap="round" stroke-linejoin="round" points="20 6 9 17 4 12"/>
+                                            </svg>
+                                        </button>
+                                        <button type="button" class="est-pass-icon-btn"
+                                                :title="mostrarPasswordEst ? 'Ocultar contraseña' : 'Mostrar contraseña'"
+                                                :aria-label="mostrarPasswordEst ? 'Ocultar contraseña' : 'Mostrar contraseña'"
+                                                @click="mostrarPasswordEst = !mostrarPasswordEst">
+                                            <svg x-show="!mostrarPasswordEst" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                                                <path stroke-linecap="round" stroke-linejoin="round" d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
+                                                <circle cx="12" cy="12" r="3"/>
+                                            </svg>
+                                            <svg x-show="mostrarPasswordEst" x-cloak width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                                                <path stroke-linecap="round" stroke-linejoin="round" d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/>
+                                                <line stroke-linecap="round" stroke-linejoin="round" x1="1" y1="1" x2="23" y2="23"/>
+                                            </svg>
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="est-section-divider">Ubicación</div>
+
+                            <div class="est-min-field">
+                                <label class="est-min-label">Provincia</label>
+                                <select class="est-min-input" name="provincia"
+                                        x-model="provincia" @change="onProvinciaChange()">
+                                    <option value="">Seleccione</option>
+                                    <template x-for="p in provinciasCR" :key="'mp-' + p">
+                                        <option :value="p" :selected="p === provincia" x-text="p"></option>
+                                    </template>
+                                </select>
+                                <p x-show="provincia && (canton || distrito)" x-cloak class="est-min-hint" style="margin:4px 0 0;">
+                                    Si cambias la provincia, se limpiarán el cantón y el distrito que ya no correspondan.
+                                </p>
+                            </div>
+                            <div class="est-min-field">
+                                <label class="est-min-label">Cantón</label>
+                                <select class="est-min-input" name="canton"
+                                        x-model="canton" :disabled="!provincia" @change="onCantonChange()">
+                                    <option value="" x-text="provincia ? 'Seleccione' : 'Elige primero la provincia'"></option>
+                                    <template x-for="c in cantonesCR" :key="'mc-' + c">
+                                        <option :value="c" :selected="c === canton" x-text="c"></option>
+                                    </template>
+                                </select>
+                                <p x-show="!provincia" x-cloak class="est-min-hint" style="margin:4px 0 0;">
+                                    El cantón se habilita cuando eliges la provincia.
+                                </p>
+                            </div>
+                            <div class="est-min-field est-detail-span-2">
+                                <label class="est-min-label">Distrito</label>
+                                <select class="est-min-input" name="distrito"
+                                        x-model="distrito" :disabled="!canton">
+                                    <option value="" x-text="canton ? 'Seleccione' : 'Elige primero el cantón'"></option>
+                                    <template x-for="d in distritosCR" :key="'md-' + d">
+                                        <option :value="d" :selected="d === distrito" x-text="d"></option>
+                                    </template>
+                                </select>
+                                <p x-show="provincia && !canton" x-cloak class="est-min-hint" style="margin:4px 0 0;">
+                                    El distrito se habilita cuando eliges el cantón.
+                                </p>
+                            </div>
+                            <div class="est-min-field est-detail-span-2">
+                                <label class="est-min-label">Dirección exacta</label>
+                                <textarea class="est-min-input est-min-textarea" name="direccionExacta"
+                                          maxlength="300" rows="2"
+                                          x-model="direccionExacta"
+                                          placeholder="Ej. 400 metros sur de la escuela, casa a mano izquierda"></textarea>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Tab 2: Académica y salud -->
+                    <div x-show="tab === 'academica'" x-cloak data-form-tab="academica">
+                        <div class="est-min-form-grid">
+                            <div class="est-section-divider is-first">Información académica</div>
+
+                            <div class="est-min-field">
+                                <label class="est-min-label">Nivel al que ingresará</label>
+                                <select class="est-min-input" name="gradoIngreso"
+                                        x-model="gradoIngreso" @change="onGradoChange()">
+                                    <option value="">Seleccione</option>
+                                    <option th:each="g : ${gradosDisponibles}" th:value="${g}"
+                                            th:text="${g + '°'}">7°</option>
+                                </select>
+                            </div>
+                            <div class="est-min-field">
+                                <label class="est-min-label">Sección</label>
+                                <select class="est-min-input" name="nivelId"
+                                        x-model="nivelId" @change="onSeccionChange()">
+                                    <option value="">Sin asignar todavía</option>
+                                    <template x-for="n in seccionesFiltradas" :key="'mn-' + n.id">
+                                        <option :value="n.id" :selected="String(n.id) === String(nivelId)" x-text="n.label"></option>
+                                    </template>
+                                </select>
+                                <span x-show="gradoIngreso && seccionesFiltradas.length === 0" x-cloak
+                                      class="est-min-hint" style="margin:4px 0 0;">
+                                    No hay secciones activas para este nivel. Puedes dejarla sin asignar, elegir otro nivel o crearla en Configuración académica.
+                                </span>
+                            </div>
+                            <div class="est-min-field">
+                                <label class="est-min-label">¿Aprobó prueba estandarizada?</label>
+                                <select class="est-min-input" name="aproboPruebaEstandarizada"
+                                        x-model="aproboPruebaEstandarizada">
+                                    <option value="">Seleccione</option>
+                                    <option value="Sí">Sí</option>
+                                    <option value="No">No</option>
+                                    <option value="No aplica">No aplica</option>
+                                </select>
+                            </div>
+                            <div class="est-min-field">
+                                <label class="est-min-label">¿Es plan nacional?</label>
+                                <select class="est-min-input" name="esPlanNacional" x-model="esPlanNacional">
+                                    <option value="">Seleccione</option>
+                                    <option value="true">Sí</option>
+                                    <option value="false">No</option>
+                                </select>
+                            </div>
+                            <div class="est-min-field est-detail-span-2">
+                                <label class="est-min-label">Centro educativo de procedencia</label>
+                                <input class="est-min-input" type="text" name="centroProcedencia" maxlength="150"
+                                       x-model="centroProcedencia" placeholder="Ej. Escuela Puente Piedra">
+                            </div>
+
+                            <div class="est-section-divider">Información adicional y salud</div>
+
+                            <div class="est-min-field">
+                                <label class="est-min-label">Autorizo el uso de imagen</label>
+                                <select class="est-min-input" name="autorizaUsoImagen" x-model="autorizaUsoImagen">
+                                    <option value="">Seleccione</option>
+                                    <option value="true">Sí</option>
+                                    <option value="false">No</option>
+                                </select>
+                            </div>
+                            <div class="est-min-field">
+                                <label class="est-min-label">Posee apoyo curricular (adecuación)</label>
+                                <select class="est-min-input" name="poseeApoyoCurricular" x-model="poseeApoyoCurricular">
+                                    <option value="">Seleccione</option>
+                                    <option value="false">No</option>
+                                    <option value="true">Sí</option>
+                                </select>
+                            </div>
+                            <div class="est-min-field est-detail-span-2">
+                                <label class="est-min-label">Becado</label>
+                                <select class="est-min-input" name="becado" x-model="becado">
+                                    <option value="">Seleccione</option>
+                                    <option value="false">No</option>
+                                    <option value="true">Sí</option>
+                                </select>
+                            </div>
+                            <div class="est-min-field">
+                                <label class="est-min-label">¿Padece alguna enfermedad? Indique cuál</label>
+                                <textarea class="est-min-input est-min-textarea" name="enfermedad"
+                                          maxlength="300" rows="2"
+                                          x-model="enfermedad" placeholder="Opcional"></textarea>
+                            </div>
+                            <div class="est-min-field">
+                                <label class="est-min-label">Medicamentos</label>
+                                <textarea class="est-min-input est-min-textarea" name="medicamentos"
+                                          maxlength="300" rows="2"
+                                          x-model="medicamentos" placeholder="Opcional"></textarea>
+                            </div>
+
+                            <div class="est-section-divider">Datos opcionales de póliza</div>
+
+                            <div class="est-min-field est-detail-span-2">
+                                <label class="est-min-label">N° de póliza</label>
+                                <input class="est-min-input" type="text" name="numeroPoliza" maxlength="60"
+                                       x-model="numeroPoliza" placeholder="Opcional">
+                            </div>
+                            <div class="est-min-field">
+                                <label class="est-min-label">Rige</label>
+                                <input class="est-min-input" type="date" name="polizaRige" x-model="polizaRige">
+                            </div>
+                            <div class="est-min-field">
+                                <label class="est-min-label">Vence</label>
+                                <input class="est-min-input" type="date" name="polizaVence" x-model="polizaVence">
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Tab 3: Padres / Encargados -->
+                    <div x-show="tab === 'padres'" x-cloak data-form-tab="padres">
+                        <div th:replace="~{estudiantes/components/padres-selector :: selector}"></div>
+                    </div>
+
+                    <!-- Tab 4: Documentos -->
+                    <div x-show="tab === 'documentos'" x-cloak data-form-tab="documentos">
+                        <div th:replace="~{estudiantes/components/documentos-selector :: selector}"></div>
+                    </div>
+
+                    <div class="est-min-footer est-min-footer-inline">
+                        <button type="button" class="est-btn-outline" style="margin-right:auto;"
+                                onclick="window.dispatchEvent(new CustomEvent('close-matricula-modal'))">Cancelar</button>
+
+                        <button type="submit" name="accion" value="borrador" class="est-btn-outline"
+                                :disabled="guardando"
+                                @mousedown="prepararPrematricula()"
+                                @click="prepararBorrador($event)"
+                                x-text="guardando ? 'Guardando...' : 'Guardar en borrador'">Guardar en borrador</button>
+
+                        <template x-if="tipoRegistro === 'PREMATRICULA'">
+                            <button type="submit" name="accion" value="prematricula" class="est-btn-solid"
+                                    :disabled="guardando"
+                                    @mousedown="prepararPrematricula()"
+                                    x-text="guardando ? 'Guardando...' : 'Guardar prematrícula'">Guardar prematrícula</button>
+                        </template>
+                        <template x-if="tipoRegistro === 'MATRICULA'">
+                            <button type="submit" name="accion" value="completar" class="est-btn-solid"
+                                    :disabled="guardando"
+                                    @mousedown="prepararCompletar()"
+                                    x-text="guardando ? 'Guardando...' : 'Completar matrícula'">Completar matrícula</button>
+                        </template>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>

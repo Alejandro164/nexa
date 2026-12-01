@@ -1,0 +1,177 @@
+<div th:fragment="content" xmlns:th="http://www.thymeleaf.org">
+    <div class="card">
+        <div class="card-header carga-card-header">
+            <div>
+                <h3 class="card-title">Carga de estudiantes</h3>
+                <p class="academic-help">Importa estudiantes en lote desde Excel y consulta el historial de cargas.</p>
+            </div>
+            <div class="carga-header-actions">
+                <a class="carga-btn-outline"
+                   href="/configuracion-institucional/cargas-estudiantes/plantilla"
+                   download="plantilla-carga-estudiantes.xlsx">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                        <polyline stroke-linecap="round" stroke-linejoin="round" points="7 10 12 15 17 10"/>
+                        <line stroke-linecap="round" stroke-linejoin="round" x1="12" y1="15" x2="12" y2="3"/>
+                    </svg>
+                    Descargar plantilla
+                </a>
+                <button type="button"
+                        class="carga-btn-solid"
+                        th:attr="hx-get=@{/configuracion-institucional/cargas-estudiantes/importar(tamano=${historial.tamano})}"
+                        hx-target="#modal-container"
+                        hx-swap="innerHTML"
+                        hx-on:htmx:after-request="if (event.detail.successful) abrirModalInstitucional()">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                        <polyline stroke-linecap="round" stroke-linejoin="round" points="17 8 12 3 7 8"/>
+                        <line stroke-linecap="round" stroke-linejoin="round" x1="12" y1="3" x2="12" y2="15"/>
+                    </svg>
+                    Importar estudiantes
+                </button>
+            </div>
+        </div>
+
+        <div class="table-container">
+            <table class="table carga-table">
+                <thead>
+                    <tr>
+                        <th style="width:72px;">#</th>
+                        <th>Fecha</th>
+                        <th>Archivo</th>
+                        <th class="carga-col-num">Exitosos</th>
+                        <th class="carga-col-num">Fallidos</th>
+                        <th>Estado</th>
+                        <th>Deshecha</th>
+                        <th style="text-align:right;">Acciones</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr th:if="${historial.filas.isEmpty()}">
+                        <td colspan="8" class="table-empty carga-empty-cell">
+                            <div class="carga-empty-title">No hay cargas registradas todavía.</div>
+                            <div class="carga-empty-sub">Descarga la plantilla e importa un archivo Excel para comenzar.</div>
+                        </td>
+                    </tr>
+                    <tr th:each="fila : ${historial.filas}">
+                        <td><span class="carga-id" th:text="'#' + ${fila.id}">#1</span></td>
+                        <td class="carga-date" th:text="${fila.fecha}">29/11/2026 10:00</td>
+                        <td>
+                            <span class="carga-filename" th:text="${fila.archivo}" th:title="${fila.archivo}">lista.xlsx</span>
+                        </td>
+                        <td class="carga-col-num">
+                            <span class="carga-num"
+                                  th:classappend="${fila.exitosos > 0 ? ' is-ok' : ' is-muted'}"
+                                  th:text="${fila.exitosos}">0</span>
+                        </td>
+                        <td class="carga-col-num">
+                            <span class="carga-num"
+                                  th:classappend="${fila.fallidos > 0 ? ' is-fail' : ' is-muted'}"
+                                  th:text="${fila.fallidos}">0</span>
+                        </td>
+                        <td>
+                            <span class="badge"
+                                  th:classappend="${fila.estadoCodigo == 'APLICADA' ? ' badge-success' : (fila.estadoCodigo == 'PARCIAL' ? ' badge-warning' : ' badge-secondary')}"
+                                  th:text="${fila.estado}">Aplicada</span>
+                        </td>
+                        <td class="carga-date">
+                            <span th:if="${fila.fechaDeshecha != null}" th:text="${fila.fechaDeshecha}">29/11/2026 10:15</span>
+                            <span th:if="${fila.fechaDeshecha == null}" class="carga-num is-muted">—</span>
+                        </td>
+                        <td style="text-align:right;">
+                            <div class="table-actions" style="justify-content:flex-end;">
+                                <span class="carga-tip" data-tooltip="Ver detalle">
+                                    <button type="button" class="btn-xs btn-ghost carga-action"
+                                            th:attr="hx-get=@{/configuracion-institucional/cargas-estudiantes/{id}(id=${fila.id})}"
+                                            hx-target="#modal-container"
+                                            hx-swap="innerHTML"
+                                            hx-on:htmx:after-request="if (event.detail.successful) abrirModalInstitucional()"
+                                            aria-label="Ver detalle">
+                                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                                            <path stroke-linecap="round" stroke-linejoin="round" d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/>
+                                            <circle cx="12" cy="12" r="3"/>
+                                        </svg>
+                                    </button>
+                                </span>
+                                <span class="carga-tip" data-tooltip="Descargar errores" th:if="${fila.archivoErroresDisponible}">
+                                    <a class="btn-xs btn-ghost carga-action"
+                                       th:href="@{/configuracion-institucional/cargas-estudiantes/{id}/errores(id=${fila.id})}"
+                                       download
+                                       aria-label="Descargar archivo de errores">
+                                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                                            <path stroke-linecap="round" stroke-linejoin="round" d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                                            <polyline stroke-linecap="round" stroke-linejoin="round" points="7 10 12 15 17 10"/>
+                                            <line stroke-linecap="round" stroke-linejoin="round" x1="12" y1="15" x2="12" y2="3"/>
+                                        </svg>
+                                    </a>
+                                </span>
+                                <span class="carga-tip" data-tooltip="Deshacer carga" th:if="${fila.puedeDeshacer}">
+                                    <button type="button" class="btn-xs btn-ghost carga-action"
+                                            th:attr="data-url=@{/configuracion-institucional/cargas-estudiantes/{id}/deshacer(id=${fila.id}, pagina=${historial.pagina}, tamano=${historial.tamano})},data-mensaje=${fila.mensajeConfirmar}"
+                                            onclick="abrirDeshacerCarga(this)"
+                                            aria-label="Deshacer carga">
+                                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                                            <polyline stroke-linecap="round" stroke-linejoin="round" points="9 14 4 9 9 4"/>
+                                            <path stroke-linecap="round" stroke-linejoin="round" d="M20 20v-7a4 4 0 0 0-4-4H4"/>
+                                        </svg>
+                                    </button>
+                                </span>
+                            </div>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <div class="carga-paginacion" th:if="${historial.total > 0}">
+            <div class="carga-paginacion-info">
+                Mostrando <strong th:text="${historial.desde}">1</strong>–<strong th:text="${historial.hasta}">10</strong>
+                de <strong th:text="${historial.total}">0</strong>
+            </div>
+            <div class="carga-paginacion-right">
+                <label class="carga-page-size">
+                    <span>Mostrar</span>
+                    <select class="carga-page-size-select"
+                            aria-label="Filas por página"
+                            th:attr="data-tamano=${historial.tamano}"
+                            onchange="htmx.ajax('GET', '/configuracion-institucional/cargas-estudiantes?pagina=1&tamano=' + encodeURIComponent(this.value), {target: '#cargas-estudiantes-panel', swap: 'innerHTML'})">
+                        <option value="10" th:selected="${historial.tamano == 10}">10</option>
+                        <option value="25" th:selected="${historial.tamano == 25}">25</option>
+                        <option value="50" th:selected="${historial.tamano == 50}">50</option>
+                    </select>
+                </label>
+                <div class="carga-paginacion-controles" th:if="${historial.totalPaginas > 1}">
+                    <button type="button" class="carga-page-btn"
+                            th:disabled="${historial.pagina <= 1}"
+                            th:attr="hx-get=@{/configuracion-institucional/cargas-estudiantes(pagina=${historial.pagina - 1}, tamano=${historial.tamano})}"
+                            hx-target="#cargas-estudiantes-panel"
+                            hx-swap="innerHTML">Anterior</button>
+                    <span class="carga-page-indicator">
+                        <span th:text="${historial.pagina}">1</span> / <span th:text="${historial.totalPaginas}">1</span>
+                    </span>
+                    <button type="button" class="carga-page-btn"
+                            th:disabled="${historial.pagina >= historial.totalPaginas}"
+                            th:attr="hx-get=@{/configuracion-institucional/cargas-estudiantes(pagina=${historial.pagina + 1}, tamano=${historial.tamano})}"
+                            hx-target="#cargas-estudiantes-panel"
+                            hx-swap="innerHTML">Siguiente</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="carga-deshacer-modal" class="modal-backdrop" style="display:none;z-index:10080;">
+        <div class="modal-dialog carga-min-dialog" style="max-width:440px;">
+            <div class="carga-min-header">
+                <h3 class="carga-min-title">Deshacer carga</h3>
+                <button type="button" class="carga-min-close" onclick="cerrarDeshacerCarga()" aria-label="Cerrar">&times;</button>
+            </div>
+            <div class="carga-min-body">
+                <p id="carga-deshacer-texto" class="carga-min-text"></p>
+            </div>
+            <div class="carga-min-footer">
+                <button type="button" class="carga-btn-outline" onclick="cerrarDeshacerCarga()">Cancelar</button>
+                <button type="button" class="carga-btn-solid" onclick="confirmarDeshacerCarga()">Deshacer carga</button>
+            </div>
+        </div>
+    </div>
+</div>

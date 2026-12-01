@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title th:text="'Datos faltantes para completar ' + ${tipoTramite != null ? tipoTramite : 'matrícula'}">Datos faltantes para completar matrícula</title>
+</head>
+<body style="margin:0;padding:0;background-color:#f8fafc;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#1e293b;">
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color:#f8fafc;padding:32px 16px;">
+        <tr>
+            <td align="center">
+                <table role="presentation" width="100%" cellspacing="0" cellpadding="0"
+                       style="max-width:600px;background-color:#ffffff;border:1px solid #e2e8f0;border-radius:12px;overflow:hidden;">
+                    <tr>
+                        <td style="padding:24px 28px;border-bottom:1px solid #f1f5f9;">
+                            <div style="font-size:12px;font-weight:600;letter-spacing:0.05em;text-transform:uppercase;color:#2d5a87;margin-bottom:6px;"
+                                 th:text="${direccionNombre}">Institución Educativa</div>
+                            <h1 style="margin:0;font-size:20px;font-weight:600;color:#0f172a;line-height:1.35;"
+                                th:text="'Datos pendientes para completar la ' + ${tipoTramite != null ? tipoTramite : 'matrícula'}">
+                                Datos pendientes para completar la matrícula
+                            </h1>
+                        </td>
+                    </tr>
+
+                    <tr>
+                        <td style="padding:24px 28px;">
+                            <p style="margin:0 0 14px;font-size:14px;line-height:1.6;color:#334155;">
+                                Estimado(a) <strong th:text="${destinatarioNombre}" style="color:#0f172a;">Encargado(a)</strong>,
+                            </p>
+                            <p style="margin:0 0 18px;font-size:14px;line-height:1.6;color:#334155;">
+                                Le informamos que la <span th:text="${tipoTramite != null ? tipoTramite : 'matrícula'}">matrícula</span> del estudiante fue registrada en estado de
+                                <strong>borrador</strong> y requiere los siguientes datos pendientes para poder completarla:
+                            </p>
+
+                            <table role="presentation" width="100%" cellspacing="0" cellpadding="0"
+                                   style="background-color:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;margin-bottom:20px;">
+                                <tr>
+                                    <td style="padding:14px 16px;font-size:13px;line-height:1.6;color:#334155;">
+                                        <div><span style="color:#64748b;">Estudiante:</span> <strong style="color:#0f172a;" th:text="${estudianteNombre}">Nombre del estudiante</strong></div>
+                                        <div><span style="color:#64748b;">Cédula:</span> <strong style="color:#0f172a;" th:text="${estudianteCedula}">1-0000-0000</strong></div>
+                                        <div><span style="color:#64748b;">Período lectivo:</span> <strong style="color:#0f172a;" th:text="${anioMatricula}">2026</strong></div>
+                                    </td>
+                                </tr>
+                            </table>
+
+                            <div style="font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:0.04em;color:#64748b;margin-bottom:10px;">
+                                Información faltante
+                            </div>
+
+                            <ul style="margin:0 0 22px;padding-left:20px;font-size:14px;line-height:1.7;color:#0f172a;">
+                                <li th:each="campo : ${datosFaltantes}" th:text="${campo}" style="margin-bottom:4px;">Dato faltante</li>
+                            </ul>
+
+                            <p style="margin:0;font-size:13px;line-height:1.6;color:#475569;">
+                                Por favor, remita esta información a la administración del centro educativo para finalizar el proceso de <span th:text="${tipoTramite != null ? tipoTramite : 'matrícula'}">matrícula</span>.
+                            </p>
+                        </td>
+                    </tr>
+
+                    <tr>
+                        <td style="padding:16px 28px;border-top:1px solid #f1f5f9;background-color:#ffffff;font-size:12px;color:#94a3b8;line-height:1.5;">
+                            Este es un mensaje generado automáticamente por <strong>Nexa</strong> en nombre de
+                            <span th:text="${direccionNombre}">la institución</span>. Por favor no responda a esta dirección.
+                        </td>
+                    </tr>
+                </table>
+            </td>
+        </tr>
+    </table>
+</body>
+</html>

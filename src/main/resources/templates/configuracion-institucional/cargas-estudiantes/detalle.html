@@ -1,0 +1,123 @@
+<div th:fragment="form-content" xmlns:th="http://www.thymeleaf.org">
+    <div class="modal-backdrop"
+         x-data
+         @keydown.escape.window="cerrarModalInstitucional()">
+        <div class="modal-dialog carga-min-dialog" style="max-width:740px;">
+            <div class="carga-min-header">
+                <div>
+                    <div class="carga-detail-title-row">
+                        <h3 class="carga-min-title" th:text="'Carga #' + ${detalle.id}">Carga #1</h3>
+                        <span class="badge"
+                              th:classappend="${detalle.estadoCodigo == 'APLICADA' ? ' badge-success' : (detalle.estadoCodigo == 'PARCIAL' ? ' badge-warning' : ' badge-secondary')}"
+                              th:text="${detalle.estado}">Aplicada</span>
+                    </div>
+                    <p class="carga-min-subtitle">
+                        <span th:text="${detalle.fecha + ' · ' + detalle.archivo}">Fecha · Archivo</span>
+                        <span th:if="${detalle.fechaDeshecha != null}"
+                              th:text="${' · Deshecha: ' + detalle.fechaDeshecha}"> · Deshecha</span>
+                    </p>
+                </div>
+                <button type="button" class="carga-min-close" onclick="cerrarModalInstitucional()" aria-label="Cerrar">&times;</button>
+            </div>
+
+            <div class="carga-min-body carga-detail-body">
+                <div class="carga-detail-stats">
+                    <div class="carga-stat">
+                        <span class="carga-stat-label">Exitosos</span>
+                        <span class="carga-stat-value" th:text="${detalle.exitosos}">0</span>
+                    </div>
+                    <div class="carga-stat">
+                        <span class="carga-stat-label">Fallidos</span>
+                        <span class="carga-stat-value"
+                              th:classappend="${detalle.fallidos > 0 ? ' is-fail' : ''}"
+                              th:text="${detalle.fallidos}">0</span>
+                    </div>
+                    <div class="carga-stat carga-stat-wide">
+                        <span class="carga-stat-label">Realizado por</span>
+                        <span class="carga-stat-value carga-stat-text" th:text="${detalle.realizadoPor}">—</span>
+                    </div>
+                </div>
+
+                <p class="carga-detail-note" th:if="${detalle.nota != null and !#strings.isEmpty(detalle.nota)}"
+                   th:text="${detalle.nota}">Nota</p>
+                <p class="carga-detail-note" th:if="${detalle.resumenDeshacer != null and !#strings.isEmpty(detalle.resumenDeshacer)}"
+                   th:text="${detalle.resumenDeshacer}">Resumen</p>
+
+                <div class="carga-detail-section">
+                    <div class="carga-detail-section-head">
+                        <h4>Estudiantes</h4>
+                        <span class="carga-count-pill" th:text="${#lists.size(detalle.estudiantes)}">0</span>
+                    </div>
+                    <div class="carga-mini-table-wrap">
+                        <table class="carga-mini-table">
+                            <thead>
+                                <tr>
+                                    <th>Nombre</th>
+                                    <th>Cédula</th>
+                                    <th>Período</th>
+                                    <th>Situación</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr th:if="${detalle.estudiantes.isEmpty()}">
+                                    <td colspan="4" class="carga-mini-table-empty">Sin estudiantes registrados en esta carga.</td>
+                                </tr>
+                                <tr th:each="linea : ${detalle.estudiantes}">
+                                    <td th:text="${linea.nombre}">Nombre</td>
+                                    <td th:text="${linea.cedula}">—</td>
+                                    <td th:text="${linea.extra}">2026</td>
+                                    <td th:text="${linea.situacion}">En borrador</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <div class="carga-detail-section">
+                    <div class="carga-detail-section-head">
+                        <h4>Encargados creados</h4>
+                        <span class="carga-count-pill" th:text="${#lists.size(detalle.encargados)}">0</span>
+                    </div>
+                    <div class="carga-mini-table-wrap">
+                        <table class="carga-mini-table">
+                            <thead>
+                                <tr>
+                                    <th>Nombre</th>
+                                    <th>Cédula</th>
+                                    <th>Situación</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr th:if="${detalle.encargados.isEmpty()}">
+                                    <td colspan="3" class="carga-mini-table-empty">No se crearon encargados en esta carga.</td>
+                                </tr>
+                                <tr th:each="linea : ${detalle.encargados}">
+                                    <td th:text="${linea.nombre}">Nombre</td>
+                                    <td th:text="${linea.cedula}">—</td>
+                                    <td th:text="${linea.situacion}">Registrado</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <div class="carga-min-footer">
+                <button type="button" class="carga-btn-outline" onclick="cerrarModalInstitucional()">Cerrar</button>
+                <button th:if="${detalle.puedeDeshacer}" type="button" class="carga-btn-outline"
+                        th:attr="data-url=@{/configuracion-institucional/cargas-estudiantes/{id}/deshacer(id=${detalle.id})},data-mensaje=${detalle.mensajeConfirmar}"
+                        onclick="cerrarModalInstitucional(); abrirDeshacerCarga(this)">Deshacer carga</button>
+                <a th:if="${detalle.archivoErroresDisponible}" class="carga-btn-solid"
+                   th:href="@{/configuracion-institucional/cargas-estudiantes/{id}/errores(id=${detalle.id})}"
+                   download>
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                        <polyline stroke-linecap="round" stroke-linejoin="round" points="7 10 12 15 17 10"/>
+                        <line stroke-linecap="round" stroke-linejoin="round" x1="12" y1="15" x2="12" y2="3"/>
+                    </svg>
+                    Descargar errores
+                </a>
+            </div>
+        </div>
+    </div>
+</div>

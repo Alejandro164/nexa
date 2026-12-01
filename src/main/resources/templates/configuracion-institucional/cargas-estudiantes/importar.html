@@ -1,0 +1,149 @@
+<div th:fragment="form-content" xmlns:th="http://www.thymeleaf.org">
+    <div class="modal-backdrop"
+         x-data="cargaImportarModal()"
+         @keydown.escape.window="if (!enviando) cerrarModalInstitucional()">
+        <div class="modal-dialog carga-min-dialog" style="max-width:560px;">
+            <div class="carga-min-header">
+                <div>
+                    <h3 class="carga-min-title">Importar estudiantes</h3>
+                    <p class="carga-min-subtitle">Carga masiva en borrador desde la plantilla Excel (.xlsx).</p>
+                </div>
+                <button type="button" class="carga-min-close"
+                        :disabled="enviando"
+                        @click="if (!enviando) cerrarModalInstitucional()"
+                        aria-label="Cerrar">&times;</button>
+            </div>
+
+            <form hx-post="/configuracion-institucional/cargas-estudiantes"
+                  hx-encoding="multipart/form-data"
+                  hx-target="#cargas-estudiantes-panel"
+                  hx-swap="innerHTML"
+                  hx-disabled-elt="find button[type=submit]"
+                  @htmx:confirm="validarAntesDeEnviar($event, $refs.archivoInput)"
+                  @htmx:after-request="despuesDeEnviar($event)"
+                  @htmx:send-error="enviando = false"
+                  @htmx:response-error="enviando = false">
+                <input type="hidden" name="tamano" th:value="${tamano != null ? tamano : 10}">
+
+                <div class="carga-min-body">
+                    <div class="carga-guide">
+                        <div class="carga-guide-head">
+                            <span class="carga-guide-title">Indicaciones</span>
+                            <div class="carga-guide-links">
+                                <a class="carga-guide-link"
+                                   href="/configuracion-institucional/cargas-estudiantes/plantilla"
+                                   download="plantilla-carga-estudiantes.xlsx">
+                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                                        <polyline stroke-linecap="round" stroke-linejoin="round" points="7 10 12 15 17 10"/>
+                                        <line stroke-linecap="round" stroke-linejoin="round" x1="12" y1="15" x2="12" y2="3"/>
+                                    </svg>
+                                    Plantilla
+                                </a>
+                                <span class="carga-guide-sep" aria-hidden="true">·</span>
+                                <a class="carga-guide-link"
+                                   href="/configuracion-institucional/cargas-estudiantes/ejemplo"
+                                   download="ejemplo-carga-estudiantes.xlsx">
+                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                                        <polyline stroke-linecap="round" stroke-linejoin="round" points="14 2 14 8 20 8"/>
+                                        <line stroke-linecap="round" stroke-linejoin="round" x1="8" y1="13" x2="16" y2="13"/>
+                                        <line stroke-linecap="round" stroke-linejoin="round" x1="8" y1="17" x2="16" y2="17"/>
+                                    </svg>
+                                    Ejemplo
+                                </a>
+                            </div>
+                        </div>
+                        <ul class="carga-guide-list">
+                            <li><strong>Obligatorios:</strong> primer nombre, primer apellido, cédula y período.</li>
+                            <li><strong>Límite:</strong> hasta 500 filas (5 MB); se guardan en Matrícula en borrador.</li>
+                            <li><strong>Encargados:</strong> hasta 2 por fila; si lo comparten varios, regístralo solo en el primero.</li>
+                            <li><strong>Errores:</strong> las filas rechazadas quedan disponibles para descargar en el detalle.</li>
+                        </ul>
+                    </div>
+
+                    <p class="carga-min-error" x-show="errorLocal" x-cloak x-text="errorLocal"></p>
+                    <div id="carga-importar-error"></div>
+
+                    <div class="carga-field">
+                        <label class="carga-field-label" for="carga-archivo-input">Archivo Excel *</label>
+                        <div class="carga-file-picker"
+                             @dragover.prevent="if (!enviando) dragging = true"
+                             @dragleave.prevent="if (!$el.contains($event.relatedTarget)) dragging = false"
+                             @drop.prevent="if (!enviando) soltarArchivo($event, $refs.archivoInput)">
+                            <input id="carga-archivo-input"
+                                   x-ref="archivoInput"
+                                   class="carga-file-native"
+                                   type="file"
+                                   name="archivo"
+                                   accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                                   @change="seleccionarArchivo($refs.archivoInput)">
+
+                            <div class="carga-file-dropzone"
+                                 x-show="!archivoNombre"
+                                 :class="{ 'is-dragging': dragging }"
+                                 role="button"
+                                 tabindex="0"
+                                 @click="if (!enviando) $refs.archivoInput.click()"
+                                 @keydown.enter.prevent="if (!enviando) $refs.archivoInput.click()"
+                                 @keydown.space.prevent="if (!enviando) $refs.archivoInput.click()">
+                                <span class="carga-file-drop-icon" aria-hidden="true">
+                                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                                        <polyline stroke-linecap="round" stroke-linejoin="round" points="17 8 12 3 7 8"/>
+                                        <line stroke-linecap="round" stroke-linejoin="round" x1="12" y1="3" x2="12" y2="15"/>
+                                    </svg>
+                                </span>
+                                <span class="carga-file-drop-title">
+                                    <span class="carga-file-drop-action">Seleccionar archivo</span> o arrastra y suelta aquí
+                                </span>
+                                <span class="carga-file-drop-hint">Excel (.xlsx) · Máximo 5 MB</span>
+                            </div>
+
+                            <div class="carga-file-selected"
+                                 x-show="archivoNombre"
+                                 x-cloak
+                                 :class="{ 'is-dragging': dragging }">
+                                <span class="carga-file-ext-badge">XLSX</span>
+                                <div class="carga-file-meta">
+                                    <div class="carga-file-name" x-text="archivoNombre" :title="archivoNombre"></div>
+                                    <div class="carga-file-size" x-text="archivoTamano"></div>
+                                </div>
+                                <div class="carga-file-actions">
+                                    <button type="button" class="carga-file-change-btn"
+                                            :disabled="enviando"
+                                            @click="$refs.archivoInput.click()">Cambiar</button>
+                                    <button type="button" class="carga-file-clear-btn"
+                                            :disabled="enviando"
+                                            title="Quitar archivo"
+                                            aria-label="Quitar archivo"
+                                            @click="limpiarArchivo($refs.archivoInput)">&times;</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="carga-min-footer carga-min-footer-between">
+                    <span class="carga-uploading-hint" x-show="enviando" x-cloak>
+                        Procesando archivo… no cierres esta ventana.
+                    </span>
+                    <div class="carga-min-footer-actions">
+                        <button type="button" class="carga-btn-outline"
+                                :disabled="enviando"
+                                @click="cerrarModalInstitucional()">Cancelar</button>
+                        <button type="submit" class="carga-btn-solid"
+                                :disabled="enviando || !archivoNombre"
+                                x-text="enviando ? 'Importando…' : 'Importar'">Importar</button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<th:block th:fragment="error-linea" xmlns:th="http://www.thymeleaf.org">
+    <p th:if="${errorImportar != null and !#strings.isEmpty(errorImportar)}"
+       class="carga-min-error"
+       th:text="${errorImportar}">Error</p>
+</th:block>

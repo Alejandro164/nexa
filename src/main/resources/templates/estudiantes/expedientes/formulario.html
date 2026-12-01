@@ -1,139 +1,410 @@
 <div th:fragment="form-content" xmlns:th="http://www.thymeleaf.org">
-    <style>
-        .modal-tabs {
-            display: flex;
-            gap: 6px;
-            margin-bottom: 1.25rem;
-            border-bottom: 1px solid #e2e8f0;
-        }
-        .modal-tab-btn {
-            padding: 8px 14px;
-            font-size: 0.85rem;
-            font-weight: 600;
-            color: #64748b;
-            background: none;
-            border: none;
-            border-bottom: 2px solid transparent;
-            cursor: pointer;
-            font-family: inherit;
-        }
-        .modal-tab-btn.active {
-            color: var(--primary);
-            border-bottom-color: var(--primary);
-        }
-        .modal-tab-btn:disabled {
-            color: #cbd5e1;
-            cursor: not-allowed;
-        }
-    </style>
-    <div class="modal-backdrop" @click.self="$dispatch('close-modal')" x-data="{ tab: 'general' }">
-        <div class="modal-dialog">
-            <div class="modal-header">
-                <h3 class="modal-title" th:text="${usuario.id == null ? 'Agregar Estudiante' : 'Editar Estudiante'}">Estudiante</h3>
-                <button type="button" class="close-btn" @click="$dispatch('close-modal')">&times;</button>
-            </div>
-            <div class="modal-body">
+    <div class="modal-backdrop"
+         th:data-provincia="${usuario.provincia != null ? usuario.provincia : ''}"
+         th:data-canton="${usuario.canton != null ? usuario.canton : ''}"
+         th:data-distrito="${usuario.distrito != null ? usuario.distrito : ''}"
+         th:data-grado-ingreso="${usuario.gradoIngreso != null ? usuario.gradoIngreso : (usuario.nivelAcademico != null ? usuario.nivelAcademico.grado : '')}"
+         th:data-nivel-id="${nivelIdSeleccionado != null ? nivelIdSeleccionado : (usuario.nivelAcademico != null ? usuario.nivelAcademico.id : '')}"
+         th:data-padres-json="${padresInicialesJson != null ? padresInicialesJson : '[]'}"
+         th:data-docs-json="${documentosInicialesJson != null ? documentosInicialesJson : '[]'}"
+         @est-envio-libre="guardando = false"
+         x-data="crearEstadoFormularioEstudiantes($el)">
 
-                <div class="modal-tabs">
-                    <button type="button" class="modal-tab-btn" :class="{active: tab === 'general'}" @click="tab = 'general'">
-                        Información General
+        <span class="est-nivel-item" th:each="n : ${niveles}"
+              th:data-id="${n.id}" th:data-grado="${n.grado}" th:data-label="${n.nombreCompleto}" hidden></span>
+
+        <datalist id="est-nacionalidades-list">
+            <option value="Costa Rica"></option>
+            <option value="Nicaragua"></option>
+            <option value="Colombia"></option>
+            <option value="Venezuela"></option>
+            <option value="Panamá"></option>
+            <option value="Estados Unidos"></option>
+            <option value="El Salvador"></option>
+            <option value="Honduras"></option>
+            <option value="Guatemala"></option>
+            <option value="México"></option>
+            <option value="España"></option>
+        </datalist>
+
+        <div class="modal-dialog est-min-dialog" style="max-width:660px;">
+            <div class="est-min-header">
+                <h3 class="est-min-title" th:text="${usuario.id == null ? 'Agregar estudiante' : 'Editar estudiante'}">Estudiante</h3>
+                <button type="button" class="est-min-close" @click="$dispatch('close-modal')" aria-label="Cerrar">&times;</button>
+            </div>
+            <div class="est-min-body">
+                <div class="est-min-tabs">
+                    <button type="button" class="est-min-tab" :class="{active: tab === 'general'}" @click="tab = 'general'">
+                        Personal y ubicación
                     </button>
-                    <button type="button" class="modal-tab-btn" :class="{active: tab === 'padres'}"
+                    <button type="button" class="est-min-tab" :class="{active: tab === 'academica'}" @click="tab = 'academica'">
+                        Académica y salud
+                    </button>
+                    <button type="button" class="est-min-tab" :class="{active: tab === 'padres'}"
+                            th:if="${usuario.id == null}"
+                            @click="tab = 'padres'">
+                        Padres / Encargados (<span x-text="padresSeleccionados.length">0</span>)
+                    </button>
+                    <button type="button" class="est-min-tab" :class="{active: tab === 'padres'}"
                             th:if="${usuario.id != null}"
                             th:attr="hx-get='/estudiantes/expedientes/' + ${usuario.id} + '/padres'"
                             hx-target="#estudiante-padres-panel" hx-swap="innerHTML"
                             @click="tab = 'padres'">
-                        Padres
+                        Padres / Encargados
                     </button>
-                    <button type="button" class="modal-tab-btn" disabled title="Guarda los datos generales primero"
-                            th:if="${usuario.id == null}">
-                        Padres
+                    <button type="button" class="est-min-tab" :class="{active: tab === 'documentos'}"
+                            th:if="${usuario.id == null}"
+                            @click="tab = 'documentos'">
+                        Documentos (<span x-text="documentosSeleccionados.length">0</span>)
+                    </button>
+                    <button type="button" class="est-min-tab" :class="{active: tab === 'documentos'}"
+                            th:if="${usuario.id != null}"
+                            th:attr="hx-get='/estudiantes/expedientes/' + ${usuario.id} + '/documentos'"
+                            hx-target="#estudiante-documentos-panel" hx-swap="innerHTML"
+                            @click="tab = 'documentos'">
+                        Documentos
                     </button>
                 </div>
 
-                <div x-show="tab === 'general'">
-                    <form th:action="@{/estudiantes/expedientes}" method="post"
-                          hx-post="/estudiantes/expedientes"
-                          hx-target="#estudiantes-dir-content" hx-swap="innerHTML"
-                          hx-on:htmx:after-request="if(event.detail.successful) this.dispatchEvent(new CustomEvent('close-modal',{bubbles:true}))">
-                        <input type="hidden" name="id" th:value="${usuario.id}">
+                <form th:action="@{/estudiantes/expedientes}" method="post"
+                      hx-post="/estudiantes/expedientes"
+                      hx-include="#estudiantes-filtros-form, #est-pagina-actual"
+                      hx-target="#estudiantes-dir-content" hx-swap="innerHTML"
+                      hx-disabled-elt="button[type=submit]"
+                      @submit="guardando = true"
+                      @invalid.capture="enfocarTabInvalido($event)"
+                      hx-on:htmx:after-request="liberarEnvioEstudiantes(event); if(event.detail.successful && !event.detail.xhr.getResponseHeader('HX-Retarget')) this.dispatchEvent(new CustomEvent('close-modal',{bubbles:true}))">
+                    <input type="hidden" name="id" th:value="${usuario.id}">
+                    <template x-for="p in padresSeleccionados" :key="'hid-' + p.id">
+                        <input type="hidden" name="padreIds" :value="p.id">
+                    </template>
+                    <template x-for="d in documentosSeleccionados" :key="'est-doc-hid-' + d.id">
+                        <input type="hidden" name="documentoIds" :value="d.id">
+                    </template>
 
-                        <div th:if="${error}" class="form-alert-error" th:text="${error}"></div>
+                    <p th:if="${error}" class="est-min-error" th:text="${error}"></p>
 
-                        <div class="form-row">
-                            <div class="form-group" style="flex:2;">
-                                <label class="form-label">Nombre completo *</label>
-                                <input class="form-input" type="text" name="nombre" required maxlength="100"
-                                       th:value="${usuario.nombre}" placeholder="Ej. Sofía Alpízar Soto">
+                    <!-- Tab 1: Personal y ubicación -->
+                    <div x-show="tab === 'general'" data-form-tab="general">
+                        <div class="est-min-form-grid">
+                            <div class="est-section-divider is-first">Datos personales y cuenta</div>
+
+                            <div class="est-min-field">
+                                <label class="est-min-label">Primer nombre *</label>
+                                <input class="est-min-input" type="text" name="primerNombre" required maxlength="50"
+                                       th:value="${usuario.primerNombre}" placeholder="Ej. Sofía">
                             </div>
-                            <div class="form-group" style="flex:1;">
-                                <label class="form-label">Cédula</label>
-                                <input class="form-input" type="text" name="cedula" maxlength="30"
+                            <div class="est-min-field">
+                                <label class="est-min-label">Segundo nombre</label>
+                                <input class="est-min-input" type="text" name="segundoNombre" maxlength="50"
+                                       th:value="${usuario.segundoNombre}" placeholder="Opcional">
+                            </div>
+                            <div class="est-min-field">
+                                <label class="est-min-label">Primer apellido *</label>
+                                <input class="est-min-input" type="text" name="primerApellido" required maxlength="50"
+                                       th:value="${usuario.primerApellido}" placeholder="Ej. Alpízar">
+                            </div>
+                            <div class="est-min-field">
+                                <label class="est-min-label">Segundo apellido</label>
+                                <input class="est-min-input" type="text" name="segundoApellido" maxlength="50"
+                                       th:value="${usuario.segundoApellido}" placeholder="Opcional">
+                            </div>
+                            <div class="est-min-field">
+                                <label class="est-min-label">Cédula</label>
+                                <input class="est-min-input" type="text" name="cedula" maxlength="30"
                                        th:value="${usuario.cedula}" placeholder="1-2345-6789">
                             </div>
-                        </div>
-
-                        <div class="form-group">
-                            <label class="form-label">Correo electrónico *</label>
-                            <input class="form-input" type="email" name="email" required maxlength="150"
-                                   th:value="${usuario.email}" placeholder="correo@ejemplo.com">
-                        </div>
-
-                        <div class="form-row">
-                            <div class="form-group">
-                                <label class="form-label">Nombre de usuario *</label>
-                                <input class="form-input" type="text" name="usuario" required maxlength="60"
+                            <div class="est-min-field">
+                                <label class="est-min-label">Período (Año) *</label>
+                                <select class="est-min-input" name="anioMatricula" required>
+                                    <option value="" disabled th:selected="${anioSeleccionado == null}">Seleccione</option>
+                                    <option th:each="anio : ${aniosPeriodo}"
+                                            th:value="${anio}"
+                                            th:text="${anio}"
+                                            th:selected="${anioSeleccionado != null and anioSeleccionado == anio}">2027</option>
+                                </select>
+                            </div>
+                            <div class="est-min-field">
+                                <label class="est-min-label">Fecha de nacimiento</label>
+                                <input class="est-min-input" type="date" name="fechaNacimiento"
+                                       th:value="${usuario.fechaNacimiento}">
+                            </div>
+                            <div class="est-min-field">
+                                <label class="est-min-label">Género</label>
+                                <select class="est-min-input" name="genero">
+                                    <option value="" th:selected="${usuario.genero == null or #strings.isEmpty(usuario.genero)}">Seleccione</option>
+                                    <option value="Hombre" th:selected="${usuario.genero == 'Hombre'}">Hombre</option>
+                                    <option value="Mujer" th:selected="${usuario.genero == 'Mujer'}">Mujer</option>
+                                    <option value="Otro" th:selected="${usuario.genero == 'Otro'}">Otro</option>
+                                </select>
+                            </div>
+                            <div class="est-min-field">
+                                <label class="est-min-label">Nacionalidad</label>
+                                <input class="est-min-input" type="text" name="nacionalidad" maxlength="80"
+                                       list="est-nacionalidades-list"
+                                       th:value="${usuario.nacionalidad != null ? usuario.nacionalidad : 'Costa Rica'}"
+                                       placeholder="Costa Rica">
+                            </div>
+                            <div class="est-min-field">
+                                <label class="est-min-label">Número celular del estudiante</label>
+                                <input class="est-min-input" type="text" name="telefono" maxlength="30"
+                                       th:value="${usuario.telefono}" placeholder="Ej. 8726-5493">
+                            </div>
+                            <div class="est-min-field est-detail-span-2">
+                                <label class="est-min-label">Correo electrónico *</label>
+                                <input class="est-min-input" type="email" name="email" required maxlength="150"
+                                       th:value="${usuario.email}" placeholder="correo@est.mep.go.cr">
+                            </div>
+                            <div class="est-min-field">
+                                <label class="est-min-label">Usuario *</label>
+                                <input class="est-min-input" type="text" name="usuario" required maxlength="60"
                                        th:value="${usuario.usuario}" placeholder="sofia.alpizar">
                             </div>
-                            <div class="form-group">
-                                <label class="form-label"
-                                       th:text="${usuario.id == null ? 'Contraseña *' : 'Contraseña'}">Contraseña</label>
-                                <input class="form-input" type="password" name="password"
-                                       th:required="${usuario.id == null}"
-                                       th:placeholder="${usuario.id == null ? 'Contraseña inicial' : 'Dejar vacío para no cambiar'}">
+                            <div class="est-min-field">
+                                <div class="est-pass-label-row">
+                                    <label class="est-min-label"
+                                           th:text="${usuario.id == null ? 'Contraseña *' : 'Contraseña'}">Contraseña</label>
+                                    <button type="button" class="est-pass-gen-btn"
+                                            title="Generar contraseña segura"
+                                            @click="generarPasswordEstudiante()">
+                                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+                                            <path stroke-linecap="round" stroke-linejoin="round" d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"/>
+                                        </svg>
+                                        <span>Generar segura</span>
+                                    </button>
+                                </div>
+                                <div class="est-pass-input-wrap">
+                                    <input class="est-min-input" :type="mostrarPasswordEst ? 'text' : 'password'"
+                                           name="password" autocomplete="new-password"
+                                           x-model="passwordEstudiante"
+                                           th:required="${usuario.id == null}"
+                                           th:placeholder="${usuario.id == null ? 'Contraseña inicial' : 'Dejar vacío para no cambiar'}">
+                                    <div class="est-pass-actions">
+                                        <button type="button" class="est-pass-icon-btn"
+                                                x-show="passwordEstudiante" x-cloak
+                                                :class="{ 'is-copied': passwordEstCopiada }"
+                                                :title="passwordEstCopiada ? 'Copiada' : 'Copiar contraseña'"
+                                                :aria-label="passwordEstCopiada ? 'Contraseña copiada' : 'Copiar contraseña'"
+                                                @click="copiarPasswordEstudiante()">
+                                            <svg x-show="!passwordEstCopiada" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                                                <rect x="9" y="9" width="13" height="13" rx="2" ry="2"/>
+                                                <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
+                                            </svg>
+                                            <svg x-show="passwordEstCopiada" x-cloak width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true">
+                                                <polyline stroke-linecap="round" stroke-linejoin="round" points="20 6 9 17 4 12"/>
+                                            </svg>
+                                        </button>
+                                        <button type="button" class="est-pass-icon-btn"
+                                                :title="mostrarPasswordEst ? 'Ocultar contraseña' : 'Mostrar contraseña'"
+                                                :aria-label="mostrarPasswordEst ? 'Ocultar contraseña' : 'Mostrar contraseña'"
+                                                @click="mostrarPasswordEst = !mostrarPasswordEst">
+                                            <svg x-show="!mostrarPasswordEst" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                                                <path stroke-linecap="round" stroke-linejoin="round" d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
+                                                <circle cx="12" cy="12" r="3"/>
+                                            </svg>
+                                            <svg x-show="mostrarPasswordEst" x-cloak width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                                                <path stroke-linecap="round" stroke-linejoin="round" d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/>
+                                                <line stroke-linecap="round" stroke-linejoin="round" x1="1" y1="1" x2="23" y2="23"/>
+                                            </svg>
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="est-section-divider">Ubicación</div>
+
+                            <div class="est-min-field">
+                                <label class="est-min-label">Provincia</label>
+                                <select class="est-min-input" name="provincia"
+                                        x-model="provincia" @change="onProvinciaChange()">
+                                    <option value="">Seleccione</option>
+                                    <template x-for="p in provinciasCR" :key="'ep-' + p">
+                                        <option :value="p" :selected="p === provincia" x-text="p"></option>
+                                    </template>
+                                </select>
+                                <p x-show="provincia && (canton || distrito)" x-cloak class="est-min-hint" style="margin:4px 0 0;">
+                                    Si cambias la provincia, se limpiarán el cantón y el distrito que ya no correspondan.
+                                </p>
+                            </div>
+                            <div class="est-min-field">
+                                <label class="est-min-label">Cantón</label>
+                                <select class="est-min-input" name="canton"
+                                        x-model="canton" :disabled="!provincia" @change="onCantonChange()">
+                                    <option value="" x-text="provincia ? 'Seleccione' : 'Elige primero la provincia'"></option>
+                                    <template x-for="c in cantonesCR" :key="'ec-' + c">
+                                        <option :value="c" :selected="c === canton" x-text="c"></option>
+                                    </template>
+                                </select>
+                                <p x-show="!provincia" x-cloak class="est-min-hint" style="margin:4px 0 0;">
+                                    El cantón se habilita cuando eliges la provincia.
+                                </p>
+                            </div>
+                            <div class="est-min-field est-detail-span-2">
+                                <label class="est-min-label">Distrito</label>
+                                <select class="est-min-input" name="distrito"
+                                        x-model="distrito" :disabled="!canton">
+                                    <option value="" x-text="canton ? 'Seleccione' : 'Elige primero el cantón'"></option>
+                                    <template x-for="d in distritosCR" :key="'ed-' + d">
+                                        <option :value="d" :selected="d === distrito" x-text="d"></option>
+                                    </template>
+                                </select>
+                                <p x-show="provincia && !canton" x-cloak class="est-min-hint" style="margin:4px 0 0;">
+                                    El distrito se habilita cuando eliges el cantón.
+                                </p>
+                            </div>
+                            <div class="est-min-field est-detail-span-2">
+                                <label class="est-min-label">Dirección exacta</label>
+                                <textarea class="est-min-input est-min-textarea" name="direccionExacta"
+                                          maxlength="300" rows="2"
+                                          th:text="${usuario.direccionExacta}"
+                                          placeholder="Ej. 400 metros sur de la escuela, casa a mano izquierda"></textarea>
+                            </div>
+
+                            <div class="est-min-field est-detail-span-2">
+                                <label class="est-min-check">
+                                    <input type="checkbox" name="activo" value="true"
+                                           th:checked="${usuario.activo == null or usuario.activo == true}">
+                                    <span>Estudiante activo</span>
+                                </label>
                             </div>
                         </div>
+                    </div>
 
-                        <div class="form-group">
-                            <label class="form-label">Sección *</label>
-                            <select class="form-input" name="nivelId" required>
-                                <option value="" disabled th:selected="${usuario.nivelAcademico == null}">Seleccione una sección</option>
-                                <option th:each="nivel : ${niveles}" th:value="${nivel.id}"
-                                        th:text="${nivel.nombreCompleto}"
-                                        th:selected="${usuario.nivelAcademico != null and usuario.nivelAcademico.id == nivel.id}"></option>
-                            </select>
-                            <p th:if="${niveles == null or niveles.empty}" style="font-size:0.8rem; color:var(--text-light); margin-top:4px;">
-                                No hay secciones activas configuradas. Créalas en Configuración Académica.
-                            </p>
+                    <!-- Tab 2: Académica y salud -->
+                    <div x-show="tab === 'academica'" x-cloak data-form-tab="academica">
+                        <div class="est-min-form-grid">
+                            <div class="est-section-divider is-first">Información académica</div>
+
+                            <div class="est-min-field">
+                                <label class="est-min-label">Nivel al que ingresará</label>
+                                <select class="est-min-input" name="gradoIngreso"
+                                        x-model="gradoIngreso" @change="onGradoChange()">
+                                    <option value="">Seleccione</option>
+                                    <option th:each="g : ${gradosDisponibles}" th:value="${g}"
+                                            th:text="${g + '°'}">7°</option>
+                                </select>
+                            </div>
+                            <div class="est-min-field">
+                                <label class="est-min-label">Sección *</label>
+                                <select class="est-min-input" name="nivelId" required
+                                        x-model="nivelId" @change="onSeccionChange()">
+                                    <option value="" disabled>Seleccione una sección</option>
+                                    <template x-for="n in seccionesFiltradas" :key="'en-' + n.id">
+                                        <option :value="n.id" :selected="String(n.id) === String(nivelId)" x-text="n.label"></option>
+                                    </template>
+                                </select>
+                                <p th:if="${niveles == null or niveles.empty}" class="est-min-hint" style="margin-top:4px;">
+                                    No hay secciones activas configuradas. Créalas en Configuración académica antes de guardar el expediente.
+                                </p>
+                                <p x-show="gradoIngreso && seccionesFiltradas.length === 0 && nivelesCatalogo.length > 0" x-cloak
+                                   class="est-min-hint" style="margin-top:4px;">
+                                    No hay secciones activas para este nivel. Elige otro nivel o créala en Configuración académica.
+                                </p>
+                            </div>
+                            <div class="est-min-field">
+                                <label class="est-min-label">¿Aprobó prueba estandarizada?</label>
+                                <select class="est-min-input" name="aproboPruebaEstandarizada">
+                                    <option value="" th:selected="${usuario.aproboPruebaEstandarizada == null or #strings.isEmpty(usuario.aproboPruebaEstandarizada)}">Seleccione</option>
+                                    <option value="Sí" th:selected="${usuario.aproboPruebaEstandarizada == 'Sí'}">Sí</option>
+                                    <option value="No" th:selected="${usuario.aproboPruebaEstandarizada == 'No'}">No</option>
+                                    <option value="No aplica" th:selected="${usuario.aproboPruebaEstandarizada == 'No aplica'}">No aplica</option>
+                                </select>
+                            </div>
+                            <div class="est-min-field">
+                                <label class="est-min-label">¿Es plan nacional?</label>
+                                <select class="est-min-input" name="esPlanNacional">
+                                    <option value="" th:selected="${usuario.esPlanNacional == null}">Seleccione</option>
+                                    <option value="true" th:selected="${usuario.esPlanNacional == true}">Sí</option>
+                                    <option value="false" th:selected="${usuario.esPlanNacional == false}">No</option>
+                                </select>
+                            </div>
+                            <div class="est-min-field est-detail-span-2">
+                                <label class="est-min-label">Centro educativo de procedencia</label>
+                                <input class="est-min-input" type="text" name="centroProcedencia" maxlength="150"
+                                       th:value="${usuario.centroProcedencia}" placeholder="Ej. Escuela Puente Piedra">
+                            </div>
+
+                            <div class="est-section-divider">Información adicional y salud</div>
+
+                            <div class="est-min-field">
+                                <label class="est-min-label">Autorizo el uso de imagen</label>
+                                <select class="est-min-input" name="autorizaUsoImagen">
+                                    <option value="" th:selected="${usuario.autorizaUsoImagen == null}">Seleccione</option>
+                                    <option value="true" th:selected="${usuario.autorizaUsoImagen == true}">Sí</option>
+                                    <option value="false" th:selected="${usuario.autorizaUsoImagen == false}">No</option>
+                                </select>
+                            </div>
+                            <div class="est-min-field">
+                                <label class="est-min-label">Posee apoyo curricular (adecuación)</label>
+                                <select class="est-min-input" name="poseeApoyoCurricular">
+                                    <option value="" th:selected="${usuario.poseeApoyoCurricular == null}">Seleccione</option>
+                                    <option value="false" th:selected="${usuario.poseeApoyoCurricular == false}">No</option>
+                                    <option value="true" th:selected="${usuario.poseeApoyoCurricular == true}">Sí</option>
+                                </select>
+                            </div>
+                            <div class="est-min-field est-detail-span-2">
+                                <label class="est-min-label">Becado</label>
+                                <select class="est-min-input" name="becado">
+                                    <option value="" th:selected="${usuario.becado == null}">Seleccione</option>
+                                    <option value="false" th:selected="${usuario.becado == false}">No</option>
+                                    <option value="true" th:selected="${usuario.becado == true}">Sí</option>
+                                </select>
+                            </div>
+                            <div class="est-min-field">
+                                <label class="est-min-label">¿Padece alguna enfermedad? Indique cuál</label>
+                                <textarea class="est-min-input est-min-textarea" name="enfermedad"
+                                          maxlength="300" rows="2"
+                                          th:text="${usuario.enfermedad}" placeholder="Opcional"></textarea>
+                            </div>
+                            <div class="est-min-field">
+                                <label class="est-min-label">Medicamentos</label>
+                                <textarea class="est-min-input est-min-textarea" name="medicamentos"
+                                          maxlength="300" rows="2"
+                                          th:text="${usuario.medicamentos}" placeholder="Opcional"></textarea>
+                            </div>
+
+                            <div class="est-section-divider">Datos opcionales de póliza</div>
+
+                            <div class="est-min-field est-detail-span-2">
+                                <label class="est-min-label">N° de póliza</label>
+                                <input class="est-min-input" type="text" name="numeroPoliza" maxlength="60"
+                                       th:value="${usuario.numeroPoliza}" placeholder="Opcional">
+                            </div>
+                            <div class="est-min-field">
+                                <label class="est-min-label">Rige</label>
+                                <input class="est-min-input" type="date" name="polizaRige"
+                                       th:value="${usuario.polizaRige}">
+                            </div>
+                            <div class="est-min-field">
+                                <label class="est-min-label">Vence</label>
+                                <input class="est-min-input" type="date" name="polizaVence"
+                                       th:value="${usuario.polizaVence}">
+                            </div>
                         </div>
+                    </div>
 
-                        <div class="form-group">
-                            <label class="form-label">Rol</label>
-                            <div><span class="badge-xs badge-estudiante">ESTUDIANTE</span></div>
-                        </div>
+                    <div x-show="tab === 'padres'" x-cloak th:if="${usuario.id == null}" data-form-tab="padres">
+                        <div th:replace="~{estudiantes/components/padres-selector :: selector}"></div>
+                    </div>
 
-                        <div class="form-group">
-                            <label class="checkbox-label">
-                                <input type="checkbox" class="custom-checkbox" name="activo" value="true"
-                                       th:checked="${usuario.activo == null or usuario.activo}">
-                                <span class="custom-checkbox-control">
-                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3">
-                                        <polyline points="20 6 9 17 4 12"></polyline>
-                                    </svg>
-                                </span>
-                                <span>Estudiante activo</span>
-                            </label>
-                        </div>
+                    <div x-show="tab === 'documentos'" x-cloak th:if="${usuario.id == null}" data-form-tab="documentos">
+                        <div th:replace="~{estudiantes/components/documentos-selector :: selector}"></div>
+                    </div>
 
-                        <div class="modal-footer">
-                            <button type="button" class="btn-secondary" @click="$dispatch('close-modal')">Cancelar</button>
-                            <button type="submit" class="btn-primary">Guardar</button>
-                        </div>
-                    </form>
-                </div>
+                    <div class="est-min-footer est-min-footer-inline" th:if="${usuario.id == null}" x-show="tab === 'general' || tab === 'academica' || tab === 'padres' || tab === 'documentos'">
+                        <button type="button" class="est-btn-outline" @click="$dispatch('close-modal')">Cancelar</button>
+                        <button type="submit" class="est-btn-solid" :disabled="guardando"
+                                x-text="guardando ? 'Guardando...' : 'Guardar'">Guardar</button>
+                    </div>
+                    <div class="est-min-footer est-min-footer-inline" th:if="${usuario.id != null}" x-show="tab === 'general' || tab === 'academica'">
+                        <button type="button" class="est-btn-outline" @click="$dispatch('close-modal')">Cancelar</button>
+                        <button type="submit" class="est-btn-solid" :disabled="guardando"
+                                x-text="guardando ? 'Guardando...' : 'Guardar'">Guardar</button>
+                    </div>
+                </form>
 
-                <div x-show="tab === 'padres'" id="estudiante-padres-panel"></div>
-
+                <div x-show="tab === 'padres'" x-cloak th:if="${usuario.id != null}" id="estudiante-padres-panel"></div>
+                <div x-show="tab === 'documentos'" x-cloak th:if="${usuario.id != null}" id="estudiante-documentos-panel"></div>
             </div>
         </div>
     </div>

@@ -211,6 +211,7 @@ CREATE TABLE public.periodos_academicos (
     descripcion character varying(150) NOT NULL,
     fecha_fin date NOT NULL,
     fecha_inicio date NOT NULL,
+    anio integer,
     direccion_id bigint NOT NULL
 );
 
@@ -1707,6 +1708,20 @@ ALTER TABLE ONLY public.miembros_plan_trabajo
 ALTER TABLE ONLY public.usuario_roles
     ADD CONSTRAINT fkuu9tea04xb29m2km5lwe46ua FOREIGN KEY (usuario_id) REFERENCES public.usuarios(id);
 
+
+-- El volcado no trae periodos_academicos.anio. Se completa con el año de la
+-- fecha de inicio para que la columna quede obligatoria, igual que la migración.
+UPDATE public.periodos_academicos
+SET anio = EXTRACT(YEAR FROM fecha_inicio)::integer
+WHERE anio IS NULL
+  AND fecha_inicio IS NOT NULL;
+
+ALTER TABLE public.periodos_academicos
+    ALTER COLUMN anio SET NOT NULL;
+
+ALTER TABLE public.periodos_academicos DROP CONSTRAINT IF EXISTS periodos_academicos_anio_check;
+ALTER TABLE public.periodos_academicos ADD CONSTRAINT periodos_academicos_anio_check
+    CHECK (anio BETWEEN 1990 AND 2100);
 
 --
 -- PostgreSQL database dump complete

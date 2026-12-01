@@ -16,7 +16,7 @@
          (fuera de ese contenedor) se sincroniza aparte para que no se quede con el de la página anterior. -->
     <h2 id="topbar-page-title" hx-swap-oob="true">Módulo de Estudiantes</h2>
     <p id="topbar-page-subtitle" hx-swap-oob="true">Administra los expedientes estudiantiles, matrículas, encargados y adecuaciones especiales</p>
-    <main layout:fragment="content">
+    <main layout:fragment="content" hx-history="false">
         <style>
             .config-tabs-container {
                 margin-bottom: 2rem;
@@ -71,79 +71,1032 @@
                 from { opacity: 0; transform: translateY(6px); }
                 to { opacity: 1; transform: translateY(0); }
             }
+
+            /* ── Toolbar, tabla, paginación y tooltips compartidos (Expedientes / Prematrícula / Matrícula) ── */
+            .est-toolbar {
+                display: flex;
+                align-items: center;
+                gap: 0.75rem;
+                flex-wrap: wrap;
+                padding: 1rem 1.5rem;
+                background: #f8fafc;
+                border-bottom: 1px solid #e2e8f0;
+            }
+            .est-search-group {
+                flex: 1 1 340px;
+                max-width: 580px;
+                display: flex;
+                align-items: center;
+                background: #ffffff;
+                border: 1px solid #cbd5e1;
+                border-radius: 10px;
+                min-height: 40px;
+                transition: border-color 0.2s, box-shadow 0.2s;
+                overflow: hidden;
+            }
+            .est-search-group:focus-within {
+                border-color: var(--primary);
+                box-shadow: 0 0 0 3px rgba(45, 90, 135, 0.12);
+            }
+            .est-campo-wrap {
+                position: relative;
+                display: flex;
+                align-items: center;
+                flex-shrink: 0;
+                background: #f1f5f9;
+                border-right: 1px solid #e2e8f0;
+                align-self: stretch;
+            }
+            .est-campo-select {
+                appearance: none;
+                -webkit-appearance: none;
+                border: none;
+                background: transparent;
+                color: #334155;
+                font-family: inherit;
+                font-size: 0.82rem;
+                font-weight: 600;
+                padding: 0 28px 0 12px;
+                height: 100%;
+                min-height: 38px;
+                cursor: pointer;
+                outline: none;
+            }
+            .est-campo-select:hover {
+                color: var(--primary);
+            }
+            .est-select-chevron {
+                position: absolute;
+                right: 9px;
+                pointer-events: none;
+                color: #64748b;
+                width: 14px;
+                height: 14px;
+            }
+            .est-input-wrap {
+                position: relative;
+                flex: 1;
+                display: flex;
+                align-items: center;
+                min-width: 0;
+            }
+            .est-search-icon {
+                position: absolute;
+                left: 11px;
+                width: 16px;
+                height: 16px;
+                color: #94a3b8;
+                pointer-events: none;
+                flex-shrink: 0;
+            }
+            .est-search-input {
+                width: 100%;
+                border: none;
+                background: transparent;
+                color: var(--text-primary);
+                font-family: inherit;
+                font-size: 0.86rem;
+                padding: 8px 34px 8px 34px;
+                outline: none;
+                min-width: 0;
+            }
+            .est-search-input::placeholder {
+                color: #94a3b8;
+            }
+            .est-clear-btn {
+                position: absolute;
+                right: 8px;
+                width: 22px;
+                height: 22px;
+                border: none;
+                border-radius: 50%;
+                background: #e2e8f0;
+                color: #475569;
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                cursor: pointer;
+                font-size: 0.9rem;
+                line-height: 1;
+                padding: 0;
+                transition: background 0.15s, color 0.15s;
+            }
+            .est-clear-btn:hover {
+                background: #cbd5e1;
+                color: #0f172a;
+            }
+            .est-periodo-group {
+                display: inline-flex;
+                align-items: center;
+                gap: 0.45rem;
+                background: #ffffff;
+                border: 1px solid #cbd5e1;
+                border-radius: 10px;
+                padding: 0 10px 0 12px;
+                min-height: 40px;
+                position: relative;
+                transition: border-color 0.2s, box-shadow 0.2s, background-color 0.2s;
+            }
+            .est-periodo-group:focus-within {
+                border-color: var(--primary);
+                box-shadow: 0 0 0 3px rgba(45, 90, 135, 0.12);
+            }
+            .est-periodo-group.is-active {
+                border-color: var(--primary);
+                background: rgba(45, 90, 135, 0.04);
+            }
+            .est-filter-label {
+                display: inline-flex;
+                align-items: center;
+                gap: 5px;
+                font-size: 0.8rem;
+                font-weight: 600;
+                color: #64748b;
+                white-space: nowrap;
+                margin: 0;
+                cursor: pointer;
+            }
+            .est-periodo-group.is-active .est-filter-label {
+                color: var(--primary);
+            }
+            .est-periodo-select {
+                appearance: none;
+                -webkit-appearance: none;
+                border: none;
+                background: transparent;
+                color: #0f172a;
+                font-family: inherit;
+                font-size: 0.84rem;
+                font-weight: 600;
+                padding: 6px 22px 6px 4px;
+                cursor: pointer;
+                outline: none;
+                min-width: 78px;
+            }
+            .est-reset-btn {
+                display: inline-flex;
+                align-items: center;
+                gap: 5px;
+                padding: 8px 12px;
+                min-height: 40px;
+                border-radius: 10px;
+                border: 1px solid #e2e8f0;
+                background: #ffffff;
+                color: #475569;
+                font-family: inherit;
+                font-size: 0.82rem;
+                font-weight: 600;
+                cursor: pointer;
+                transition: all 0.15s;
+                white-space: nowrap;
+            }
+            .est-reset-btn:hover {
+                border-color: #cbd5e1;
+                background: #f1f5f9;
+                color: #0f172a;
+            }
+            .est-add-btn {
+                margin-left: auto;
+                min-height: 40px;
+                font-size: 0.85rem;
+                padding: 8px 16px;
+                white-space: nowrap;
+            }
+            .est-periodo-badge {
+                display: inline-flex;
+                align-items: center;
+                padding: 2px 8px;
+                border-radius: 6px;
+                background: #f1f5f9;
+                color: #334155;
+                font-size: 0.78rem;
+                font-weight: 600;
+                font-variant-numeric: tabular-nums;
+                white-space: nowrap;
+            }
+            .est-action-btn {
+                position: relative;
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                gap: 5px;
+                padding: 5px 8px;
+                border-radius: 7px;
+                font-size: 0.95rem;
+                font-weight: 600;
+                line-height: 1;
+            }
+            .est-deactivate-btn:disabled {
+                opacity: 0.42;
+                cursor: not-allowed;
+            }
+            .est-tooltip-wrap {
+                position: relative;
+                display: inline-flex;
+            }
+            .est-tooltip-wrap::after {
+                content: attr(data-tooltip);
+                position: absolute;
+                bottom: calc(100% + 7px);
+                right: 0;
+                background: #1e293b;
+                color: #ffffff;
+                font-size: 0.74rem;
+                font-weight: 500;
+                line-height: 1.3;
+                padding: 5px 9px;
+                border-radius: 6px;
+                white-space: nowrap;
+                box-shadow: 0 6px 16px rgba(15, 23, 42, 0.22);
+                opacity: 0;
+                visibility: hidden;
+                transform: translateY(4px);
+                transition: opacity 0.14s ease, transform 0.14s ease, visibility 0s linear 0.14s;
+                pointer-events: none;
+                z-index: 40;
+            }
+            .est-tooltip-wrap::before {
+                content: '';
+                position: absolute;
+                bottom: calc(100% + 2px);
+                right: 11px;
+                border: 5px solid transparent;
+                border-top-color: #1e293b;
+                opacity: 0;
+                visibility: hidden;
+                transform: translateY(4px);
+                transition: opacity 0.14s ease, transform 0.14s ease, visibility 0s linear 0.14s;
+                pointer-events: none;
+                z-index: 40;
+            }
+            .est-tooltip-wrap:hover::after,
+            .est-tooltip-wrap:hover::before,
+            .est-tooltip-wrap:focus-within::after,
+            .est-tooltip-wrap:focus-within::before {
+                opacity: 1;
+                visibility: visible;
+                transform: translateY(0);
+                transition: opacity 0.14s ease, transform 0.14s ease, visibility 0s;
+            }
+            .est-pagination-bar {
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                gap: 1rem;
+                flex-wrap: wrap;
+                padding: 0.85rem 1.5rem;
+                border-top: 1px solid #e2e8f0;
+                background: #f8fafc;
+            }
+            .est-pagination-info {
+                font-size: 0.82rem;
+                color: #64748b;
+                font-variant-numeric: tabular-nums;
+            }
+            .est-pagination-info strong {
+                color: #1e293b;
+                font-weight: 600;
+            }
+            .est-pagination-controls {
+                display: flex;
+                align-items: center;
+                gap: 1rem;
+                flex-wrap: wrap;
+            }
+            .est-page-size {
+                display: inline-flex;
+                align-items: center;
+                gap: 0.4rem;
+                font-size: 0.8rem;
+                color: #64748b;
+            }
+            .est-page-size-select {
+                border: 1px solid #cbd5e1;
+                border-radius: 8px;
+                background: #ffffff;
+                color: #1e293b;
+                font-family: inherit;
+                font-size: 0.82rem;
+                font-weight: 600;
+                padding: 5px 10px;
+                cursor: pointer;
+                outline: none;
+            }
+            .est-page-size-select:focus {
+                border-color: var(--primary);
+                box-shadow: 0 0 0 3px rgba(45, 90, 135, 0.12);
+            }
+            .est-pagination-nav {
+                display: inline-flex;
+                align-items: center;
+                gap: 0.25rem;
+                margin-top: 0;
+            }
+            .est-pagination-nav .pagination-item {
+                min-width: 34px;
+                height: 34px;
+                font-size: 0.82rem;
+                border-color: #cbd5e1;
+            }
+            .est-pagination-ellipsis {
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                min-width: 28px;
+                height: 34px;
+                color: #94a3b8;
+                font-size: 0.85rem;
+                user-select: none;
+            }
+            .est-table-wrap {
+                transition: opacity 0.15s ease;
+            }
+            .est-table-wrap.htmx-request {
+                opacity: 0.55;
+            }
+
+            /* ── Modales minimalistas (sin fondos ni colores innecesarios) ── */
+            .est-min-dialog {
+                background: #ffffff;
+                border: 1px solid #e2e8f0;
+                border-radius: 12px;
+                box-shadow: 0 12px 32px rgba(15, 23, 42, 0.12);
+                overflow: hidden;
+                width: 100%;
+            }
+            .est-min-header {
+                display: flex;
+                align-items: flex-start;
+                justify-content: space-between;
+                gap: 1rem;
+                padding: 1.25rem 1.5rem 1rem;
+                border-bottom: 1px solid #f1f5f9;
+            }
+            .est-min-title {
+                font-size: 1.05rem;
+                font-weight: 600;
+                color: #0f172a;
+                margin: 0;
+                line-height: 1.35;
+            }
+            .est-min-subtitle {
+                font-size: 0.8rem;
+                color: #64748b;
+                margin: 3px 0 0;
+            }
+            .est-min-close {
+                background: none;
+                border: none;
+                color: #94a3b8;
+                font-size: 1.4rem;
+                line-height: 1;
+                cursor: pointer;
+                padding: 2px 4px;
+                border-radius: 6px;
+                transition: color 0.15s;
+            }
+            .est-min-close:hover {
+                color: #0f172a;
+            }
+            .est-min-body {
+                padding: 1.25rem 1.5rem;
+                max-height: 78vh;
+                overflow-y: auto;
+            }
+            .est-min-text {
+                font-size: 0.9rem;
+                color: #475569;
+                line-height: 1.55;
+                margin: 0;
+            }
+            .est-min-hint {
+                font-size: 0.78rem;
+                color: #64748b;
+                margin: 0 0 0.85rem;
+            }
+            .est-min-error {
+                font-size: 0.82rem;
+                color: #b91c1c;
+                margin: 0 0 0.9rem;
+                padding-left: 0.65rem;
+                border-left: 2px solid #dc2626;
+            }
+            .est-min-tabs {
+                display: flex;
+                gap: 1rem;
+                box-shadow: inset 0 -1px 0 #e2e8f0;
+                margin-bottom: 1rem;
+                overflow-x: auto;
+                overflow-y: hidden;
+                scrollbar-width: none;
+            }
+            .est-min-tabs::-webkit-scrollbar {
+                display: none;
+            }
+            .est-min-tab {
+                background: none;
+                border: none;
+                border-bottom: 2px solid transparent;
+                padding: 0 2px 8px;
+                font-family: inherit;
+                font-size: 0.84rem;
+                font-weight: 600;
+                color: #64748b;
+                cursor: pointer;
+                white-space: nowrap;
+                transition: color 0.15s, border-color 0.15s;
+            }
+            .est-min-tab.active {
+                color: var(--primary);
+                border-bottom-color: var(--primary);
+            }
+            .est-detail-grid {
+                display: grid;
+                grid-template-columns: 1fr 1fr;
+                gap: 0.65rem 1rem;
+            }
+            .est-detail-span-2 {
+                grid-column: span 2;
+            }
+            .est-detail-field {
+                padding: 0.55rem 0.65rem;
+                border: 1px solid transparent;
+                border-bottom-color: #f1f5f9;
+                border-radius: 8px;
+                transition: border-color 0.15s, background-color 0.15s;
+            }
+            .est-detail-field.is-editable {
+                cursor: pointer;
+            }
+            .est-detail-field.is-editable:hover {
+                border-color: #e2e8f0;
+                background: #fafafa;
+            }
+            .est-detail-field.is-editing {
+                cursor: default;
+                border-color: #cbd5e1;
+                background: #ffffff;
+            }
+            .est-detail-label {
+                display: block;
+                font-size: 0.72rem;
+                font-weight: 500;
+                color: #64748b;
+                margin-bottom: 4px;
+            }
+            .est-detail-value {
+                font-size: 0.9rem;
+                font-weight: 500;
+                color: #0f172a;
+                word-break: break-word;
+                min-height: 22px;
+            }
+            .est-detail-value.is-muted {
+                color: #94a3b8;
+                font-weight: 400;
+            }
+            .est-min-form-grid {
+                display: grid;
+                grid-template-columns: 1fr 1fr;
+                gap: 0.85rem 1rem;
+            }
+            .est-section-divider {
+                grid-column: span 2;
+                margin: 0.55rem 0 0.1rem;
+                padding-top: 0.8rem;
+                border-top: 1px solid #f1f5f9;
+                font-size: 0.72rem;
+                font-weight: 600;
+                letter-spacing: 0.04em;
+                text-transform: uppercase;
+                color: #64748b;
+            }
+            .est-section-divider.is-first {
+                margin-top: 0;
+                padding-top: 0;
+                border-top: none;
+            }
+            .est-min-textarea {
+                resize: vertical;
+                min-height: 64px;
+                line-height: 1.45;
+            }
+            .est-min-field {
+                display: flex;
+                flex-direction: column;
+                gap: 4px;
+            }
+            .est-min-label {
+                font-size: 0.78rem;
+                font-weight: 500;
+                color: #475569;
+            }
+            .est-min-input {
+                width: 100%;
+                padding: 8px 10px;
+                border: 1px solid #cbd5e1;
+                border-radius: 8px;
+                background: #ffffff;
+                color: #0f172a;
+                font-family: inherit;
+                font-size: 0.875rem;
+                outline: none;
+                transition: border-color 0.15s;
+            }
+            .est-min-input:focus {
+                border-color: var(--primary);
+                box-shadow: 0 0 0 3px rgba(45, 90, 135, 0.1);
+            }
+            .est-min-check {
+                display: inline-flex;
+                align-items: center;
+                gap: 8px;
+                font-size: 0.85rem;
+                color: #334155;
+                cursor: pointer;
+            }
+            .est-lookup-section {
+                padding-bottom: 1rem;
+                margin-bottom: 1rem;
+                border-bottom: 1px solid #f1f5f9;
+            }
+            .est-lookup-row {
+                display: flex;
+                gap: 0.5rem;
+                margin-top: 4px;
+            }
+            .est-parent-row {
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                padding: 0.65rem 0;
+                border-bottom: 1px solid #f1f5f9;
+            }
+            .est-padres-bar {
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                gap: 0.75rem;
+                margin-bottom: 0.75rem;
+            }
+            .est-mini-table-wrap {
+                border: 1px solid #e2e8f0;
+                border-radius: 8px;
+                overflow-x: auto;
+                background: #ffffff;
+            }
+            .est-mini-table {
+                width: 100%;
+                border-collapse: collapse;
+                font-size: 0.84rem;
+                text-align: left;
+            }
+            .est-mini-table th {
+                padding: 8px 12px;
+                font-size: 0.72rem;
+                font-weight: 600;
+                color: #64748b;
+                text-transform: uppercase;
+                letter-spacing: 0.03em;
+                border-bottom: 1px solid #e2e8f0;
+                background: #ffffff;
+            }
+            .est-mini-table td {
+                padding: 9px 12px;
+                color: #334155;
+                border-bottom: 1px solid #f1f5f9;
+                vertical-align: middle;
+            }
+            .est-mini-table tbody tr:last-child td {
+                border-bottom: none;
+            }
+            .est-mini-table-empty {
+                text-align: center;
+                color: #94a3b8;
+                padding: 1.25rem 1rem !important;
+                font-size: 0.84rem;
+            }
+            .est-btn-sm {
+                padding: 6px 12px;
+                font-size: 0.8rem;
+            }
+            .est-mode-row {
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                gap: 0.75rem;
+                flex-wrap: wrap;
+                padding-bottom: 0.9rem;
+                margin-bottom: 0.9rem;
+                border-bottom: 1px solid #f1f5f9;
+            }
+            .est-mode-switch {
+                display: inline-flex;
+                background: #f1f5f9;
+                border: 1px solid #e2e8f0;
+                border-radius: 8px;
+                padding: 3px;
+                gap: 3px;
+            }
+            .est-mode-btn {
+                border: none;
+                background: transparent;
+                color: #64748b;
+                font-family: inherit;
+                font-size: 0.8rem;
+                font-weight: 600;
+                padding: 6px 12px;
+                border-radius: 6px;
+                cursor: pointer;
+                transition: background-color 0.15s, color 0.15s;
+            }
+            .est-mode-btn:hover {
+                color: #0f172a;
+            }
+            .est-mode-btn.is-active {
+                background: var(--primary);
+                color: #ffffff;
+            }
+            .est-min-footer {
+                display: flex;
+                justify-content: flex-end;
+                align-items: center;
+                gap: 0.5rem;
+                padding: 1rem 1.5rem;
+                border-top: 1px solid #f1f5f9;
+                background: #ffffff;
+            }
+            .est-min-footer-inline {
+                padding: 1rem 0 0;
+                margin-top: 1.15rem;
+            }
+            .est-btn-outline {
+                padding: 8px 14px;
+                border-radius: 8px;
+                border: 1px solid #cbd5e1;
+                background: #ffffff;
+                color: #334155;
+                font-family: inherit;
+                font-size: 0.84rem;
+                font-weight: 500;
+                cursor: pointer;
+                transition: border-color 0.15s, color 0.15s;
+                white-space: nowrap;
+            }
+            .est-btn-outline:hover {
+                border-color: #94a3b8;
+                color: #0f172a;
+            }
+            .est-btn-outline:disabled {
+                opacity: 0.5;
+                cursor: not-allowed;
+            }
+            .est-btn-solid {
+                padding: 8px 16px;
+                border-radius: 8px;
+                border: 1px solid var(--primary);
+                background: var(--primary);
+                color: #ffffff;
+                font-family: inherit;
+                font-size: 0.84rem;
+                font-weight: 500;
+                cursor: pointer;
+                transition: filter 0.15s;
+                white-space: nowrap;
+            }
+            .est-btn-solid:hover {
+                filter: brightness(1.08);
+            }
+
+            /* ── Selector personalizado de documentos ── */
+            .est-file-picker {
+                position: relative;
+            }
+            .est-file-native {
+                position: absolute;
+                width: 1px;
+                height: 1px;
+                bottom: 0;
+                left: 50%;
+                opacity: 0;
+                pointer-events: none;
+            }
+            .est-file-dropzone {
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+                justify-content: center;
+                gap: 6px;
+                padding: 1.15rem 1rem;
+                border: 1.5px dashed #cbd5e1;
+                border-radius: 10px;
+                background: #f8fafc;
+                color: #475569;
+                text-align: center;
+                cursor: pointer;
+                transition: border-color 0.16s ease, background-color 0.16s ease, box-shadow 0.16s ease;
+                user-select: none;
+            }
+            .est-file-dropzone:hover,
+            .est-file-dropzone.is-dragging {
+                border-color: var(--primary);
+                background: rgba(45, 90, 135, 0.04);
+            }
+            .est-file-picker:focus-within .est-file-dropzone {
+                border-color: var(--primary);
+                box-shadow: 0 0 0 3px rgba(45, 90, 135, 0.1);
+            }
+            .est-file-drop-icon {
+                width: 34px;
+                height: 34px;
+                border-radius: 8px;
+                border: 1px solid #e2e8f0;
+                background: #ffffff;
+                color: #64748b;
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                transition: border-color 0.16s ease, color 0.16s ease;
+            }
+            .est-file-dropzone:hover .est-file-drop-icon,
+            .est-file-dropzone.is-dragging .est-file-drop-icon {
+                border-color: rgba(45, 90, 135, 0.3);
+                color: var(--primary);
+            }
+            .est-file-drop-title {
+                font-size: 0.84rem;
+                color: #334155;
+                line-height: 1.35;
+            }
+            .est-file-drop-action {
+                color: var(--primary);
+                font-weight: 600;
+            }
+            .est-file-drop-hint {
+                font-size: 0.74rem;
+                color: #94a3b8;
+            }
+            .est-file-selected {
+                display: flex;
+                align-items: center;
+                gap: 0.75rem;
+                padding: 0.7rem 0.85rem;
+                border: 1px solid #cbd5e1;
+                border-radius: 10px;
+                background: #ffffff;
+                transition: border-color 0.16s ease, background-color 0.16s ease;
+            }
+            .est-file-selected.is-dragging {
+                border-color: var(--primary);
+                border-style: dashed;
+                background: rgba(45, 90, 135, 0.04);
+            }
+            .est-file-ext-badge {
+                min-width: 38px;
+                height: 38px;
+                padding: 0 6px;
+                border-radius: 8px;
+                border: 1px solid #e2e8f0;
+                background: #f8fafc;
+                color: var(--primary);
+                font-size: 0.68rem;
+                font-weight: 700;
+                letter-spacing: 0.03em;
+                text-transform: uppercase;
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                flex-shrink: 0;
+            }
+            .est-file-meta {
+                flex: 1;
+                min-width: 0;
+            }
+            .est-file-name {
+                font-size: 0.84rem;
+                font-weight: 500;
+                color: #0f172a;
+                white-space: nowrap;
+                overflow: hidden;
+                text-overflow: ellipsis;
+            }
+            .est-file-size {
+                font-size: 0.74rem;
+                color: #64748b;
+                margin-top: 1px;
+            }
+            .est-file-actions {
+                display: inline-flex;
+                align-items: center;
+                gap: 4px;
+                flex-shrink: 0;
+            }
+            .est-file-change-btn {
+                padding: 4px 9px;
+                border-radius: 6px;
+                border: 1px solid #cbd5e1;
+                background: #ffffff;
+                color: #334155;
+                font-family: inherit;
+                font-size: 0.75rem;
+                font-weight: 500;
+                cursor: pointer;
+                transition: border-color 0.15s, color 0.15s, background-color 0.15s;
+            }
+            .est-file-change-btn:hover {
+                border-color: var(--primary);
+                color: var(--primary);
+                background: rgba(45, 90, 135, 0.04);
+            }
+            .est-file-clear-btn {
+                width: 26px;
+                height: 26px;
+                border-radius: 6px;
+                border: none;
+                background: transparent;
+                color: #64748b;
+                font-size: 1.05rem;
+                line-height: 1;
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                cursor: pointer;
+                transition: background-color 0.15s, color 0.15s;
+            }
+            .est-file-clear-btn:hover {
+                background: #f1f5f9;
+                color: #0f172a;
+            }
+
+            /* ── Campo de contraseña con generador seguro ── */
+            .est-pass-label-row {
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                gap: 0.4rem;
+            }
+            .est-pass-gen-btn {
+                display: inline-flex;
+                align-items: center;
+                gap: 4px;
+                padding: 2px 7px;
+                border-radius: 6px;
+                border: 1px solid transparent;
+                background: transparent;
+                color: var(--primary);
+                font-family: inherit;
+                font-size: 0.73rem;
+                font-weight: 600;
+                line-height: 1.3;
+                cursor: pointer;
+                white-space: nowrap;
+                transition: background-color 0.15s, border-color 0.15s;
+            }
+            .est-pass-gen-btn:hover {
+                background: rgba(45, 90, 135, 0.07);
+                border-color: rgba(45, 90, 135, 0.2);
+            }
+            .est-pass-input-wrap {
+                position: relative;
+                display: flex;
+                align-items: center;
+            }
+            .est-pass-input-wrap .est-min-input {
+                padding-right: 62px;
+            }
+            .est-pass-actions {
+                position: absolute;
+                right: 5px;
+                display: inline-flex;
+                align-items: center;
+                gap: 2px;
+            }
+            .est-pass-icon-btn {
+                width: 26px;
+                height: 26px;
+                border: none;
+                border-radius: 6px;
+                background: transparent;
+                color: #64748b;
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                cursor: pointer;
+                padding: 0;
+                transition: background-color 0.15s, color 0.15s;
+            }
+            .est-pass-icon-btn:hover {
+                background: #f1f5f9;
+                color: #0f172a;
+            }
+            .est-pass-icon-btn.is-copied {
+                color: var(--primary);
+            }
+
+            @media (max-width: 640px) {
+                .est-toolbar,
+                .est-pagination-bar {
+                    padding: 0.85rem 1rem;
+                }
+                .est-search-group {
+                    flex-basis: 100%;
+                    max-width: none;
+                }
+                .est-periodo-group {
+                    flex: 1;
+                    justify-content: space-between;
+                }
+                .est-add-btn {
+                    width: 100%;
+                    margin-left: 0;
+                    justify-content: center;
+                }
+                .est-detail-grid,
+                .est-min-form-grid {
+                    grid-template-columns: 1fr;
+                }
+                .est-detail-span-2,
+                .est-section-divider {
+                    grid-column: span 1;
+                }
+            }
         </style>
 
-        <div x-data="{ activeTab: 'expedientes' }">
+        <div th:data-tab-inicial="${tabInicial != null ? tabInicial : 'expedientes'}"
+             x-data="{
+                 activeTab: $el.dataset.tabInicial || 'expedientes',
+                 tabsValidas: ['expedientes', 'matricula', 'consolidar', 'familiares', 'adecuaciones'],
+                 _onPopState: null,
+                 init() {
+                     const params = new URLSearchParams(window.location.search);
+                     if (window.location.pathname === '/estudiantes' && !params.has('tab')) {
+                         window.history.replaceState(window.history.state, '', '/estudiantes?tab=' + encodeURIComponent(this.activeTab));
+                     }
+                     this._onPopState = () => {
+                         if (window.location.pathname !== '/estudiantes') return;
+                         let tab = new URLSearchParams(window.location.search).get('tab') || 'expedientes';
+                         if (tab === 'prematricula') tab = 'matricula';
+                         this.activeTab = this.tabsValidas.includes(tab) ? tab : 'expedientes';
+                     };
+                     window.addEventListener('popstate', this._onPopState);
+                 },
+                 destroy() {
+                     if (this._onPopState) {
+                         window.removeEventListener('popstate', this._onPopState);
+                     }
+                 },
+                 cambiarTab(tab) {
+                     if (!this.tabsValidas.includes(tab)) return;
+                     this.activeTab = tab;
+                     const url = '/estudiantes?tab=' + encodeURIComponent(tab);
+                     if (window.location.pathname + window.location.search !== url) {
+                         window.history.pushState({ estudiantesTab: tab }, '', url);
+                     }
+                 }
+             }">
             <div class="config-tabs-container">
-                <div class="config-tabs">
-                    <button class="config-tab-btn" :class="{ 'active': activeTab === 'expedientes' }" @click="activeTab = 'expedientes'">
+                <div class="config-tabs" role="tablist">
+                    <a href="/estudiantes?tab=expedientes" class="config-tab-btn" role="tab"
+                       :aria-selected="activeTab === 'expedientes'"
+                       :class="{ 'active': activeTab === 'expedientes' }"
+                       @click.prevent="cambiarTab('expedientes')">
                         📁 Expedientes
-                    </button>
-                    <button class="config-tab-btn" :class="{ 'active': activeTab === 'prematricula' }" @click="activeTab = 'prematricula'">
-                        📝 Prematrícula
-                    </button>
-                    <button class="config-tab-btn" :class="{ 'active': activeTab === 'matricula' }" @click="activeTab = 'matricula'">
+                    </a>
+                    <a href="/estudiantes?tab=matricula" class="config-tab-btn" role="tab"
+                       :aria-selected="activeTab === 'matricula'"
+                       :class="{ 'active': activeTab === 'matricula' }"
+                       @click.prevent="cambiarTab('matricula')">
                         🎓 Matrícula
-                    </button>
-                    <button class="config-tab-btn" :class="{ 'active': activeTab === 'consolidar' }" @click="activeTab = 'consolidar'">
+                    </a>
+                    <a href="/estudiantes?tab=consolidar" class="config-tab-btn" role="tab"
+                       :aria-selected="activeTab === 'consolidar'"
+                       :class="{ 'active': activeTab === 'consolidar' }"
+                       @click.prevent="cambiarTab('consolidar')">
                         👥 Consolidar Grupos
-                    </button>
-                    <button class="config-tab-btn" :class="{ 'active': activeTab === 'familiares' }" @click="activeTab = 'familiares'">
+                    </a>
+                    <a href="/estudiantes?tab=familiares" class="config-tab-btn" role="tab"
+                       :aria-selected="activeTab === 'familiares'"
+                       :class="{ 'active': activeTab === 'familiares' }"
+                       @click.prevent="cambiarTab('familiares')">
                         👨‍👩‍👧 Relaciones Familiares
-                    </button>
-                    <button class="config-tab-btn" :class="{ 'active': activeTab === 'adecuaciones' }" @click="activeTab = 'adecuaciones'">
+                    </a>
+                    <a href="/estudiantes?tab=adecuaciones" class="config-tab-btn" role="tab"
+                       :aria-selected="activeTab === 'adecuaciones'"
+                       :class="{ 'active': activeTab === 'adecuaciones' }"
+                       @click.prevent="cambiarTab('adecuaciones')">
                         ♿ Adecuaciones
-                    </button>
+                    </a>
                 </div>
             </div>
 
             <!-- Expedientes -->
-            <div x-show="activeTab === 'expedientes'" class="tab-pane">
+            <div x-show="activeTab === 'expedientes'" class="tab-pane" x-cloak>
                 <div hx-get="/estudiantes/expedientes" hx-trigger="load" hx-swap="innerHTML"></div>
             </div>
 
-            <!-- Prematrícula -->
-            <div x-show="activeTab === 'prematricula'" class="tab-pane" x-cloak>
-                <div class="card">
-                    <div class="card-header">
-                        <h3 class="card-title">Pre-solicitudes de Ingreso</h3>
-                        <button class="btn btn-primary">Configurar Periodo</button>
-                    </div>
-                    <div style="padding: 2rem; text-align: center;">
-                        <h4 style="color: var(--text-secondary); margin-bottom: 1rem;">No hay solicitudes pendientes en el ciclo actual</h4>
-                        <p style="font-size:0.9rem; color: var(--text-light);">El periodo de prematrícula abrirá el 1 de Octubre.</p>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Matrícula -->
+            <!-- Matrícula (unificada: Prematrícula + Matrícula en borrador) -->
             <div x-show="activeTab === 'matricula'" class="tab-pane" x-cloak>
-                <div class="card" style="max-width: 700px; margin: 0 auto;">
-                    <div class="card-header">
-                        <h3 class="card-title font-medium">Asistente de Matrícula Oficial</h3>
-                    </div>
-                    <div style="padding: 2rem;">
-                        <div class="form-group">
-                            <label class="form-label">Estudiante Solicitante (Cédula/Nombre)</label>
-                            <input type="text" class="form-input" style="padding-left:0.75rem;" placeholder="Escriba para buscar...">
-                        </div>
-                        <div class="form-group">
-                            <label class="form-label">Año Lectivo de Matrícula</label>
-                            <select class="form-input" style="padding-left:0.75rem;">
-                                <option>Año Lectivo Actual (2026)</option>
-                                <option>Próximo Año Lectivo (2027)</option>
-                            </select>
-                        </div>
-                        <div class="form-group">
-                            <label class="form-label">Asignar Grupo</label>
-                            <select class="form-input" style="padding-left:0.75rem;">
-                                <option>Sección 7-1 (Cupos: 28/30)</option>
-                                <option>Sección 7-2 (Cupos: 15/30)</option>
-                            </select>
-                        </div>
-                        <button class="btn btn-primary" style="width:100%; margin-top:1rem;">Confirmar Matrícula</button>
-                    </div>
-                </div>
+                <div hx-get="/estudiantes/matricula" hx-trigger="load" hx-swap="innerHTML"></div>
             </div>
 
             <!-- Consolidar Grupos -->
@@ -237,7 +1190,1460 @@
 
         </div>
 
+        <div th:replace="~{estudiantes/components/confirmar-desactivar :: modal}"></div>
         <div th:replace="~{configuracion-academica/components/confirmar-eliminacion :: modal}"></div>
+
+        <script>
+            function abrirModalEstudiantes(id) {
+                const el = document.getElementById(id);
+                if (!el) return;
+                el.style.display = 'block';
+                setTimeout(() => {
+                    void el.offsetWidth;
+                    el.classList.remove('dir-modal-closing');
+                    el.classList.add('dir-modal-visible');
+                }, 0);
+            }
+
+            function cerrarModalEstudiantes(id) {
+                const el = document.getElementById(id);
+                if (!el || el.style.display === 'none') return;
+                el.classList.remove('dir-modal-visible');
+                el.classList.add('dir-modal-closing');
+                setTimeout(() => {
+                    el.style.display = 'none';
+                    el.classList.remove('dir-modal-closing');
+                }, 180);
+            }
+
+            function cerrarModalesPorEscape() {
+                if (document.querySelector('.est-submodal-open')) return;
+                for (let i = 0; i < arguments.length; i++) {
+                    cerrarModalEstudiantes(arguments[i]);
+                }
+            }
+
+            function agregarOpcionPeriodo(selectId, anio) {
+                const select = document.getElementById(selectId);
+                if (!select || !anio) return;
+                const valor = String(anio);
+                const existe = Array.from(select.options).some(o => o.value === valor);
+                if (existe) return;
+                const opt = document.createElement('option');
+                opt.value = valor;
+                opt.textContent = valor;
+                let insertado = false;
+                for (let i = 1; i < select.options.length; i++) {
+                    if (Number(select.options[i].value) < Number(anio)) {
+                        select.insertBefore(opt, select.options[i]);
+                        insertado = true;
+                        break;
+                    }
+                }
+                if (!insertado) {
+                    select.appendChild(opt);
+                }
+            }
+
+            function refrescarTablaEstudiantes(form, paginaInputId, urlBase, targetSelector) {
+                if (!window.htmx || !form) return;
+                const params = new URLSearchParams(new FormData(form));
+                const pagInput = document.getElementById(paginaInputId);
+                if (pagInput && pagInput.value) {
+                    params.set('pagina', pagInput.value);
+                }
+                window.htmx.ajax('GET', urlBase + '?' + params.toString(), {
+                    target: targetSelector,
+                    swap: 'innerHTML'
+                });
+            }
+
+            function abrirConfirmacionAccion(opts) {
+                window.estDeactivateRequest = {
+                    url: opts.url || null,
+                    target: opts.target || null,
+                    swap: opts.swap || 'innerHTML',
+                    onConfirm: typeof opts.onConfirm === 'function' ? opts.onConfirm : null
+                };
+                const titleEl = document.getElementById('est-deactivate-title');
+                const msgEl = document.getElementById('est-deactivate-message');
+                const btnEl = document.getElementById('est-deactivate-confirm-btn');
+                if (titleEl) titleEl.textContent = opts.title || 'Confirmar acción';
+                if (msgEl) msgEl.textContent = opts.message || '¿Deseas continuar?';
+                if (btnEl) btnEl.textContent = opts.confirmLabel || 'Confirmar';
+                const modal = document.getElementById('est-deactivate-modal');
+                if (modal) {
+                    modal.classList.add('est-submodal-open');
+                    modal.style.display = 'flex';
+                }
+            }
+
+            function abrirConfirmacionDesactivar(trigger) {
+                abrirConfirmacionAccion({
+                    url: trigger.dataset.deleteUrl,
+                    target: trigger.dataset.deleteTarget,
+                    swap: trigger.dataset.deleteSwap || 'innerHTML',
+                    title: trigger.dataset.deleteTitle || 'Desactivar registro',
+                    message: trigger.dataset.deleteMessage || '¿Deseas desactivar este registro?',
+                    confirmLabel: trigger.dataset.deleteConfirmLabel || 'Desactivar'
+                });
+            }
+
+            function cerrarConfirmacionDesactivar() {
+                const modal = document.getElementById('est-deactivate-modal');
+                if (modal) {
+                    modal.style.display = 'none';
+                    modal.classList.remove('est-submodal-open');
+                }
+                window.estDeactivateRequest = null;
+                window.estDeactivateOcupado = false;
+                const btn = document.getElementById('est-deactivate-confirm-btn');
+                if (btn) btn.disabled = false;
+            }
+
+            document.addEventListener('keydown', (event) => {
+                if (event.key !== 'Escape') return;
+                const modal = document.getElementById('est-deactivate-modal');
+                if (!modal || modal.style.display === 'none' || !modal.classList.contains('est-submodal-open')) return;
+                event.preventDefault();
+                event.stopPropagation();
+                cerrarConfirmacionDesactivar();
+            }, true);
+
+            function confirmarDesactivacion() {
+                const req = window.estDeactivateRequest;
+                if (!req || window.estDeactivateOcupado) {
+                    if (!req) cerrarConfirmacionDesactivar();
+                    return;
+                }
+                const btn = document.getElementById('est-deactivate-confirm-btn');
+                window.estDeactivateOcupado = true;
+                if (btn) {
+                    btn.disabled = true;
+                    btn.textContent = 'Procesando...';
+                }
+                if (typeof req.onConfirm === 'function') {
+                    const cb = req.onConfirm;
+                    cerrarConfirmacionDesactivar();
+                    cb();
+                    return;
+                }
+                if (!req.url || !req.target) {
+                    cerrarConfirmacionDesactivar();
+                    return;
+                }
+                window.htmx.ajax('DELETE', req.url, { target: req.target, swap: req.swap })
+                    .then(() => cerrarConfirmacionDesactivar())
+                    .catch(() => {
+                        window.estDeactivateOcupado = false;
+                        if (btn) {
+                            btn.disabled = false;
+                            btn.textContent = 'Confirmar';
+                        }
+                        window.dispatchEvent(new CustomEvent('notify', {
+                            detail: { type: 'error', message: 'No se pudo completar la acción. Intenta de nuevo.' }
+                        }));
+                    });
+            }
+
+            function estadoAlpineDesde(el) {
+                let nodo = el;
+                while (nodo) {
+                    if (nodo._x_dataStack && nodo._x_dataStack.length) return nodo._x_dataStack[0];
+                    nodo = nodo.parentElement;
+                }
+                return null;
+            }
+
+            function liberarEnvioEstudiantes(event) {
+                const nodo = event && event.target ? event.target : null;
+                if (!nodo || typeof nodo.dispatchEvent !== 'function') return;
+                nodo.dispatchEvent(new CustomEvent('est-envio-libre', { bubbles: true }));
+            }
+
+            function ocuparBotonEstudiantes(event) {
+                const btn = event.target && event.target.closest ? event.target.closest('button') : null;
+                if (!btn) return;
+                if (btn.dataset.ocupado === '1') {
+                    event.preventDefault();
+                    return;
+                }
+                btn.dataset.ocupado = '1';
+                btn.setAttribute('disabled', 'disabled');
+            }
+
+            function liberarBotonEstudiantes(event) {
+                const btn = event.target && event.target.closest ? event.target.closest('button') : event.target;
+                if (!btn || !btn.dataset) return;
+                btn.dataset.ocupado = '0';
+                btn.removeAttribute('disabled');
+            }
+
+            function cargarCatalogoUbicacionesCR() {
+                if (!window.__crUbicacionesPromise) {
+                    window.__crUbicacionesPromise = fetch('/data/cr-ubicaciones.json')
+                        .then(r => (r.ok ? r.json() : { provincias: [] }))
+                        .catch(() => ({ provincias: [] }));
+                }
+                return window.__crUbicacionesPromise;
+            }
+
+            function normalizarZonaCR(texto) {
+                return (texto || '')
+                    .normalize('NFD')
+                    .replace(/[\u0300-\u036f]/g, '')
+                    .trim()
+                    .toLowerCase();
+            }
+
+            function compactarCedula(valor) {
+                return (valor || '').toString()
+                    .normalize('NFD')
+                    .replace(/[\u0300-\u036f]/g, '')
+                    .replace(/[\s-]/g, '')
+                    .toLowerCase();
+            }
+
+            function parseJsonLista(texto) {
+                if (!texto) return [];
+                try {
+                    const data = JSON.parse(texto);
+                    return Array.isArray(data) ? data : [];
+                } catch (e) {
+                    return [];
+                }
+            }
+
+            function telefonoValidoCR(valor) {
+                const compacto = (valor || '').replace(/[\s().-]/g, '');
+                return /^(?:\+?506)?[2-8]\d{7}$/.test(compacto);
+            }
+
+            function generarContrasenaSeguraEst(longitud) {
+                const largo = Math.max(10, Number(longitud) || 12);
+                const mayus = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+                const minus = 'abcdefghijkmnopqrstuvwxyz';
+                const digitos = '23456789';
+                const simbolos = '!@#$%&*?-';
+                const todos = mayus + minus + digitos + simbolos;
+                const randIndex = (max) => {
+                    if (window.crypto && window.crypto.getRandomValues) {
+                        const limite = Math.floor(0x100000000 / max) * max;
+                        const buf = new Uint32Array(1);
+                        let val;
+                        do {
+                            window.crypto.getRandomValues(buf);
+                            val = buf[0];
+                        } while (val >= limite);
+                        return val % max;
+                    }
+                    return Math.floor(Math.random() * max);
+                };
+                const chars = [
+                    mayus[randIndex(mayus.length)],
+                    mayus[randIndex(mayus.length)],
+                    minus[randIndex(minus.length)],
+                    minus[randIndex(minus.length)],
+                    digitos[randIndex(digitos.length)],
+                    digitos[randIndex(digitos.length)],
+                    simbolos[randIndex(simbolos.length)],
+                    simbolos[randIndex(simbolos.length)]
+                ];
+                while (chars.length < largo) {
+                    chars.push(todos[randIndex(todos.length)]);
+                }
+                for (let i = chars.length - 1; i > 0; i--) {
+                    const j = randIndex(i + 1);
+                    const tmp = chars[i];
+                    chars[i] = chars[j];
+                    chars[j] = tmp;
+                }
+                return chars.join('');
+            }
+
+            function copiarTextoEst(texto, onCopied) {
+                const valor = (texto || '').toString();
+                if (!valor) return;
+                const finalizar = () => {
+                    if (typeof onCopied === 'function') onCopied();
+                    window.dispatchEvent(new CustomEvent('notify', {
+                        detail: { type: 'success', message: 'Contraseña copiada al portapapeles' }
+                    }));
+                };
+                if (navigator.clipboard && navigator.clipboard.writeText) {
+                    navigator.clipboard.writeText(valor).then(finalizar).catch(() => {
+                        copiarTextoFallbackEst(valor, finalizar);
+                    });
+                } else {
+                    copiarTextoFallbackEst(valor, finalizar);
+                }
+            }
+
+            function copiarTextoFallbackEst(valor, finalizar) {
+                const ta = document.createElement('textarea');
+                ta.value = valor;
+                ta.setAttribute('readonly', '');
+                ta.style.position = 'fixed';
+                ta.style.top = '-9999px';
+                document.body.appendChild(ta);
+                ta.select();
+                try {
+                    document.execCommand('copy');
+                    finalizar();
+                } catch (e) {
+                    // sin soporte de portapapeles
+                } finally {
+                    document.body.removeChild(ta);
+                }
+            }
+
+            function formatearTamanoArchivoEst(bytes) {
+                const num = Number(bytes);
+                if (!Number.isFinite(num) || num < 0) return '';
+                if (num < 1024) return num + ' B';
+                if (num < 1024 * 1024) return (num / 1024).toFixed(1).replace(/\.0$/, '') + ' KB';
+                return (num / (1024 * 1024)).toFixed(2).replace(/\.00$/, '') + ' MB';
+            }
+
+            function describirArchivoEst(archivo) {
+                if (!archivo) return { nombre: '', tamano: '', ext: '' };
+                const nombre = archivo.name || 'archivo';
+                const idx = nombre.lastIndexOf('.');
+                const ext = idx > 0 && idx < nombre.length - 1
+                    ? nombre.slice(idx + 1).toUpperCase().slice(0, 5)
+                    : 'DOC';
+                return {
+                    nombre,
+                    tamano: formatearTamanoArchivoEst(archivo.size),
+                    ext
+                };
+            }
+
+            function asignarArchivoAInputEst(fileInput, archivo) {
+                if (!fileInput || !archivo) return false;
+                try {
+                    const dt = new DataTransfer();
+                    dt.items.add(archivo);
+                    fileInput.files = dt.files;
+                    return true;
+                } catch (e) {
+                    return false;
+                }
+            }
+
+            function buscarProvinciaCR(catalogo, nombreProvincia) {
+                if (!catalogo || !Array.isArray(catalogo.provincias) || !nombreProvincia) return null;
+                const buscada = normalizarZonaCR(nombreProvincia);
+                return catalogo.provincias.find(p => normalizarZonaCR(p.nombre) === buscada) || null;
+            }
+
+            function obtenerCantonesCR(catalogo, nombreProvincia) {
+                const prov = buscarProvinciaCR(catalogo, nombreProvincia);
+                return prov && Array.isArray(prov.cantones) ? prov.cantones.map(c => c.nombre) : [];
+            }
+
+            function obtenerDistritosCR(catalogo, nombreProvincia, nombreCanton) {
+                const prov = buscarProvinciaCR(catalogo, nombreProvincia);
+                if (!prov || !Array.isArray(prov.cantones) || !nombreCanton) return [];
+                const buscado = normalizarZonaCR(nombreCanton);
+                const canton = prov.cantones.find(c => normalizarZonaCR(c.nombre) === buscado);
+                return canton && Array.isArray(canton.distritos) ? canton.distritos : [];
+            }
+
+            function leerNivelesCatalogo(el) {
+                if (!el) return [];
+                return Array.from(el.querySelectorAll('.est-nivel-item')).map(n => ({
+                    id: String(n.dataset.id || ''),
+                    grado: String(n.dataset.grado || ''),
+                    label: n.dataset.label || ''
+                }));
+            }
+
+            function crearEstadoFormularioEstudiantes(el) {
+                const ds = el ? el.dataset : {};
+                const nivelesCatalogo = leerNivelesCatalogo(el);
+                return {
+                    tab: 'general',
+                    ubicacionesCR: null,
+                    nivelesCatalogo,
+                    provincia: ds.provincia || '',
+                    canton: ds.canton || '',
+                    distrito: ds.distrito || '',
+                    gradoIngreso: ds.gradoIngreso || '',
+                    nivelId: ds.nivelId || '',
+                    guardando: false,
+                    requerirCompletar: false,
+                    errorLocal: '',
+                    passwordEstudiante: '',
+                    mostrarPasswordEst: false,
+                    passwordEstCopiada: false,
+                    modalPadreAbierto: false,
+                    padresSeleccionados: parseJsonLista(ds.padresJson),
+                    padreBusquedaCedula: '',
+                    padreEstado: 'inicial',
+                    padreEncontrado: null,
+                    padreError: '',
+                    padreAviso: '',
+                    creandoPadre: false,
+                    mostrarPasswordPadre: false,
+                    passwordPadreCopiada: false,
+                    nuevoPadre: { nombre: '', cedula: '', email: '', usuario: '', password: '', telefonos: [{ etiqueta: 'Celular', numero: '' }] },
+                    modalTelPadreAbierto: false,
+                    guardandoTelPadre: false,
+                    telPadreError: '',
+                    telPadreEdit: { id: null, nombre: '', telefonos: [{ etiqueta: 'Celular', numero: '' }] },
+                    documentosSeleccionados: parseJsonLista(ds.docsJson),
+                    modalDocSubirAbierto: false,
+                    modalDocEditarAbierto: false,
+                    subiendoDoc: false,
+                    docError: '',
+                    nuevoDocNombre: '',
+                    nuevoDocArchivoNombre: '',
+                    nuevoDocArchivoTamano: '',
+                    nuevoDocArchivoExt: '',
+                    nuevoDocDragging: false,
+                    editarDocArchivoNombre: '',
+                    editarDocArchivoTamano: '',
+                    editarDocArchivoExt: '',
+                    editarDocDragging: false,
+                    docEditando: { id: null, nombre: '', nombreArchivo: '', tamanoLegible: '' },
+                    init() {
+                        if (!this.gradoIngreso && this.nivelId) {
+                            const match = this.nivelesCatalogo.find(n => n.id === String(this.nivelId));
+                            if (match) this.gradoIngreso = match.grado;
+                        }
+                        cargarCatalogoUbicacionesCR().then(data => {
+                            this.ubicacionesCR = data;
+                            this.sincronizarNombresUbicacion();
+                        });
+                    },
+                    sincronizarNombresUbicacion() {
+                        if (!this.ubicacionesCR) return;
+                        if (this.provincia) {
+                            const prov = buscarProvinciaCR(this.ubicacionesCR, this.provincia);
+                            if (prov) this.provincia = prov.nombre;
+                        }
+                        if (this.provincia && this.canton) {
+                            const cantones = obtenerCantonesCR(this.ubicacionesCR, this.provincia);
+                            const matchC = cantones.find(c => normalizarZonaCR(c) === normalizarZonaCR(this.canton));
+                            if (matchC) this.canton = matchC;
+                        }
+                        if (this.provincia && this.canton && this.distrito) {
+                            const distritos = obtenerDistritosCR(this.ubicacionesCR, this.provincia, this.canton);
+                            const matchD = distritos.find(d => normalizarZonaCR(d) === normalizarZonaCR(this.distrito));
+                            if (matchD) this.distrito = matchD;
+                        }
+                    },
+                    get provinciasCR() {
+                        const lista = this.ubicacionesCR && Array.isArray(this.ubicacionesCR.provincias)
+                            ? this.ubicacionesCR.provincias.map(p => p.nombre)
+                            : [];
+                        if (this.provincia && !lista.includes(this.provincia)) {
+                            return [this.provincia, ...lista];
+                        }
+                        return lista;
+                    },
+                    get cantonesCR() {
+                        const lista = obtenerCantonesCR(this.ubicacionesCR, this.provincia);
+                        if (this.canton && !lista.includes(this.canton)) {
+                            return [this.canton, ...lista];
+                        }
+                        return lista;
+                    },
+                    get distritosCR() {
+                        const lista = obtenerDistritosCR(this.ubicacionesCR, this.provincia, this.canton);
+                        if (this.distrito && !lista.includes(this.distrito)) {
+                            return [this.distrito, ...lista];
+                        }
+                        return lista;
+                    },
+                    onProvinciaChange() {
+                        if (!this.provincia) {
+                            this.canton = '';
+                            this.distrito = '';
+                            return;
+                        }
+                        if (!this.ubicacionesCR) return;
+                        const cantones = obtenerCantonesCR(this.ubicacionesCR, this.provincia);
+                        if (!cantones.includes(this.canton)) {
+                            this.canton = '';
+                            this.distrito = '';
+                        }
+                    },
+                    onCantonChange() {
+                        const distritos = obtenerDistritosCR(this.ubicacionesCR, this.provincia, this.canton);
+                        if (!distritos.includes(this.distrito)) {
+                            this.distrito = '';
+                        }
+                    },
+                    get seccionesFiltradas() {
+                        if (!this.gradoIngreso) return this.nivelesCatalogo;
+                        return this.nivelesCatalogo.filter(n => n.grado === String(this.gradoIngreso));
+                    },
+                    onGradoChange() {
+                        if (!this.nivelId) return;
+                        const actual = this.nivelesCatalogo.find(n => n.id === String(this.nivelId));
+                        if (actual && this.gradoIngreso && actual.grado !== String(this.gradoIngreso)) {
+                            this.nivelId = '';
+                        }
+                    },
+                    onSeccionChange() {
+                        if (!this.nivelId) return;
+                        const actual = this.nivelesCatalogo.find(n => n.id === String(this.nivelId));
+                        if (actual && !this.gradoIngreso) {
+                            this.gradoIngreso = actual.grado;
+                        }
+                    },
+                    enfocarTabInvalido(event) {
+                        const field = event && event.target;
+                        if (!field || typeof field.closest !== 'function') return;
+                        if (this._invalidLock) {
+                            event.preventDefault();
+                            return;
+                        }
+                        const pane = field.closest('[data-form-tab]');
+                        const tab = pane && pane.dataset.formTab ? pane.dataset.formTab : 'general';
+                        const oculto = pane && (pane.offsetParent === null);
+                        if (this.tab === tab && !oculto) return;
+                        event.preventDefault();
+                        this._invalidLock = true;
+                        this.tab = tab;
+                        this.$nextTick(() => {
+                            if (typeof field.focus === 'function') field.focus();
+                            if (typeof field.reportValidity === 'function') field.reportValidity();
+                            this._invalidLock = false;
+                        });
+                    },
+                    generarPasswordEstudiante() {
+                        this.passwordEstudiante = generarContrasenaSeguraEst(12);
+                        this.mostrarPasswordEst = true;
+                        this.passwordEstCopiada = false;
+                    },
+                    copiarPasswordEstudiante() {
+                        copiarTextoEst(this.passwordEstudiante, () => {
+                            this.passwordEstCopiada = true;
+                            setTimeout(() => { this.passwordEstCopiada = false; }, 1800);
+                        });
+                    },
+                    generarPasswordPadre() {
+                        this.nuevoPadre.password = generarContrasenaSeguraEst(12);
+                        this.mostrarPasswordPadre = true;
+                        this.passwordPadreCopiada = false;
+                        this.padreError = '';
+                    },
+                    copiarPasswordPadre() {
+                        copiarTextoEst(this.nuevoPadre.password, () => {
+                            this.passwordPadreCopiada = true;
+                            setTimeout(() => { this.passwordPadreCopiada = false; }, 1800);
+                        });
+                    },
+                    abrirModalPadre() {
+                        this.padreBusquedaCedula = '';
+                        this.padreEstado = 'inicial';
+                        this.padreEncontrado = null;
+                        this.padreError = '';
+                        this.padreAviso = '';
+                        this.mostrarPasswordPadre = false;
+                        this.passwordPadreCopiada = false;
+                        this.nuevoPadre = { nombre: '', cedula: '', email: '', usuario: '', password: '', telefonos: [{ etiqueta: 'Celular', numero: '' }] };
+                        this.modalPadreAbierto = true;
+                    },
+                    cerrarModalPadre() {
+                        this.modalPadreAbierto = false;
+                        this.padreError = '';
+                        this.padreAviso = '';
+                        this.mostrarPasswordPadre = false;
+                        this.passwordPadreCopiada = false;
+                    },
+                    agregarTelefonoNuevoPadre() {
+                        this.nuevoPadre.telefonos.push({ etiqueta: 'Celular', numero: '' });
+                    },
+                    quitarTelefonoNuevoPadre(idx) {
+                        if (this.nuevoPadre.telefonos.length <= 1) {
+                            this.nuevoPadre.telefonos[0].numero = '';
+                            return;
+                        }
+                        this.nuevoPadre.telefonos.splice(idx, 1);
+                    },
+                    abrirModalTelPadre(padre) {
+                        this.telPadreError = '';
+                        this.guardandoTelPadre = false;
+                        const existentes = Array.isArray(padre.telefonos) && padre.telefonos.length > 0
+                            ? padre.telefonos.map(t => ({ etiqueta: t.etiqueta || 'Celular', numero: t.numero || '' }))
+                            : [{ etiqueta: 'Celular', numero: '' }];
+                        this.telPadreEdit = { id: padre.id, nombre: padre.nombre || '', telefonos: existentes };
+                        this.modalTelPadreAbierto = true;
+                    },
+                    cerrarModalTelPadre() {
+                        this.modalTelPadreAbierto = false;
+                        this.telPadreError = '';
+                        this.guardandoTelPadre = false;
+                    },
+                    agregarTelPadreEdit() {
+                        this.telPadreEdit.telefonos.push({ etiqueta: 'Celular', numero: '' });
+                    },
+                    quitarTelPadreEdit(idx) {
+                        if (this.telPadreEdit.telefonos.length <= 1) {
+                            this.telPadreEdit.telefonos[0].numero = '';
+                            return;
+                        }
+                        this.telPadreEdit.telefonos.splice(idx, 1);
+                    },
+                    guardarTelPadreRapido() {
+                        this.telPadreError = '';
+                        this.guardandoTelPadre = true;
+                        const headers = Object.assign(
+                            { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' },
+                            this.csrfHeaders()
+                        );
+                        const body = new URLSearchParams();
+                        (this.telPadreEdit.telefonos || []).forEach(t => {
+                            if ((t.numero || '').trim()) {
+                                body.append('telefonos', t.numero.trim());
+                                body.append('etiquetasTelefono', (t.etiqueta || 'Celular').trim());
+                            }
+                        });
+                        fetch('/estudiantes/padres/' + encodeURIComponent(this.telPadreEdit.id) + '/telefonos-rapido', {
+                            method: 'POST', headers, body
+                        })
+                            .then(r => r.json())
+                            .then(data => {
+                                if (!data.ok) {
+                                    this.telPadreError = data.error || 'No se pudieron actualizar los teléfonos.';
+                                    return;
+                                }
+                                this.padresSeleccionados = this.padresSeleccionados.map(p =>
+                                    String(p.id) === String(data.id)
+                                        ? Object.assign({}, p, { telefonos: Array.isArray(data.telefonos) ? data.telefonos : [] })
+                                        : p
+                                );
+                                this.cerrarModalTelPadre();
+                                window.dispatchEvent(new CustomEvent('notify', {
+                                    detail: { type: 'success', message: 'Teléfonos actualizados correctamente' }
+                                }));
+                            })
+                            .catch(() => {
+                                this.telPadreError = 'Error al guardar los teléfonos. Intenta de nuevo.';
+                            })
+                            .finally(() => {
+                                this.guardandoTelPadre = false;
+                            });
+                    },
+                    buscarPadrePorCedula() {
+                        const cedula = (this.nuevoPadre.cedula || '').trim();
+                        this.padreError = '';
+                        this.padreAviso = '';
+                        this.padreEncontrado = null;
+                        if (!cedula) {
+                            this.padreEstado = 'inicial';
+                            return;
+                        }
+                        this.padreEstado = 'buscando';
+                        fetch('/estudiantes/buscar-padre?cedula=' + encodeURIComponent(cedula))
+                            .then(r => r.json())
+                            .then(data => {
+                                if (data.encontrado) {
+                                    this.padreEncontrado = {
+                                        id: data.padreId,
+                                        nombre: data.nombre || '',
+                                        email: data.email || '',
+                                        cedula: data.cedula || cedula,
+                                        telefonos: Array.isArray(data.telefonos) ? data.telefonos : []
+                                    };
+                                    this.padreEstado = 'encontrado-local';
+                                    return;
+                                }
+                                fetch('/estudiantes/buscar-hacienda?identificacion=' + encodeURIComponent(cedula))
+                                    .then(r => r.json())
+                                    .then(h => {
+                                        if (h.encontrado && h.nombre) {
+                                            this.nuevoPadre.nombre = h.nombre;
+                                        } else {
+                                            this.padreAviso = 'No se encontró la cédula registrada. Ingresa el nombre manualmente.';
+                                        }
+                                        this.padreEstado = 'inicial';
+                                    })
+                                    .catch(() => {
+                                        this.padreAviso = 'No se encontró la cédula registrada. Ingresa el nombre manualmente.';
+                                        this.padreEstado = 'inicial';
+                                    });
+                            })
+                            .catch(() => {
+                                this.padreEstado = 'inicial';
+                                this.padreError = 'Error al buscar. Intenta de nuevo.';
+                            });
+                    },
+                    agregarPadreEncontrado() {
+                        if (!this.padreEncontrado) return;
+                        if (!this.padresSeleccionados.some(p => String(p.id) === String(this.padreEncontrado.id))) {
+                            this.padresSeleccionados.push(this.padreEncontrado);
+                        }
+                        this.cerrarModalPadre();
+                    },
+                    crearYAgregarPadre() {
+                        this.padreError = '';
+                        const n = this.nuevoPadre;
+                        const faltantes = [];
+                        if (!(n.nombre || '').trim()) faltantes.push('Nombre completo');
+                        if (!(n.email || '').trim()) faltantes.push('Correo electrónico');
+                        if (!(n.usuario || '').trim()) faltantes.push('Usuario');
+                        if (!(n.password || '').trim()) faltantes.push('Contraseña');
+                        if (faltantes.length > 0) {
+                            this.padreError = faltantes.length === 1
+                                ? 'Falta completar el campo: ' + faltantes[0] + '.'
+                                : 'Faltan por completar: ' + faltantes.join(', ') + '.';
+                            return;
+                        }
+                        if (!n.email.trim().includes('@')) {
+                            this.padreError = 'Ingresa un correo electrónico válido.';
+                            return;
+                        }
+                        this.creandoPadre = true;
+                        const headers = Object.assign(
+                            { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' },
+                            this.csrfHeaders()
+                        );
+                        const body = new URLSearchParams({
+                            nombre: n.nombre.trim(),
+                            cedula: (n.cedula || '').trim(),
+                            email: n.email.trim(),
+                            usuario: n.usuario.trim(),
+                            password: n.password
+                        });
+                        (n.telefonos || []).forEach(t => {
+                            if ((t.numero || '').trim()) {
+                                body.append('telefonos', t.numero.trim());
+                                body.append('etiquetasTelefono', (t.etiqueta || 'Celular').trim());
+                            }
+                        });
+                        fetch('/estudiantes/padres/crear-rapido', { method: 'POST', headers, body })
+                            .then(r => r.json())
+                            .then(data => {
+                                if (!data.ok) {
+                                    this.padreError = data.error || 'No se pudo crear el encargado.';
+                                    return;
+                                }
+                                if (!this.padresSeleccionados.some(p => String(p.id) === String(data.id))) {
+                                    this.padresSeleccionados.push({
+                                        id: data.id,
+                                        nombre: data.nombre || '',
+                                        email: data.email || '',
+                                        cedula: data.cedula || '',
+                                        telefonos: Array.isArray(data.telefonos) ? data.telefonos : []
+                                    });
+                                }
+                                this.cerrarModalPadre();
+                            })
+                            .catch(() => {
+                                this.padreError = 'Error al crear el encargado. Intenta de nuevo.';
+                            })
+                            .finally(() => {
+                                this.creandoPadre = false;
+                            });
+                    },
+                    quitarPadre(id) {
+                        this.padresSeleccionados = this.padresSeleccionados.filter(p => String(p.id) !== String(id));
+                    },
+                    csrfHeaders() {
+                        const headers = {};
+                        const tokenMeta = document.querySelector('meta[name="_csrf"]');
+                        const headerMeta = document.querySelector('meta[name="_csrf_header"]');
+                        if (tokenMeta && headerMeta) {
+                            headers[headerMeta.getAttribute('content')] = tokenMeta.getAttribute('content');
+                        }
+                        return headers;
+                    },
+                    abrirModalSubirDoc() {
+                        this.docError = '';
+                        this.nuevoDocNombre = '';
+                        this.nuevoDocArchivoNombre = '';
+                        this.nuevoDocArchivoTamano = '';
+                        this.nuevoDocArchivoExt = '';
+                        this.nuevoDocDragging = false;
+                        this.subiendoDoc = false;
+                        this.modalDocSubirAbierto = true;
+                        this.$nextTick(() => {
+                            if (this.$refs && this.$refs.nuevoDocArchivo) {
+                                this.$refs.nuevoDocArchivo.value = '';
+                            }
+                        });
+                    },
+                    cerrarModalSubirDoc() {
+                        this.modalDocSubirAbierto = false;
+                        this.docError = '';
+                        this.nuevoDocArchivoNombre = '';
+                        this.nuevoDocArchivoTamano = '';
+                        this.nuevoDocArchivoExt = '';
+                        this.nuevoDocDragging = false;
+                        this.subiendoDoc = false;
+                    },
+                    seleccionarArchivoDoc(modo, fileInput) {
+                        const archivo = fileInput && fileInput.files && fileInput.files[0];
+                        const info = describirArchivoEst(archivo);
+                        if (modo === 'nuevo') {
+                            this.nuevoDocArchivoNombre = info.nombre;
+                            this.nuevoDocArchivoTamano = info.tamano;
+                            this.nuevoDocArchivoExt = info.ext;
+                        } else {
+                            this.editarDocArchivoNombre = info.nombre;
+                            this.editarDocArchivoTamano = info.tamano;
+                            this.editarDocArchivoExt = info.ext;
+                        }
+                        this.docError = '';
+                    },
+                    soltarArchivoDoc(modo, event, fileInput) {
+                        if (modo === 'nuevo') {
+                            this.nuevoDocDragging = false;
+                        } else {
+                            this.editarDocDragging = false;
+                        }
+                        const archivo = event && event.dataTransfer && event.dataTransfer.files && event.dataTransfer.files[0];
+                        if (!archivo || !asignarArchivoAInputEst(fileInput, archivo)) return;
+                        this.seleccionarArchivoDoc(modo, fileInput);
+                    },
+                    limpiarArchivoDoc(modo, fileInput) {
+                        if (fileInput) fileInput.value = '';
+                        if (modo === 'nuevo') {
+                            this.nuevoDocArchivoNombre = '';
+                            this.nuevoDocArchivoTamano = '';
+                            this.nuevoDocArchivoExt = '';
+                        } else {
+                            this.editarDocArchivoNombre = '';
+                            this.editarDocArchivoTamano = '';
+                            this.editarDocArchivoExt = '';
+                        }
+                        this.docError = '';
+                    },
+                    subirDocRapido(fileInput) {
+                        this.docError = '';
+                        const nombre = (this.nuevoDocNombre || '').trim();
+                        if (!nombre) {
+                            this.docError = 'Debes indicar el nombre del documento antes de subirlo.';
+                            return;
+                        }
+                        const archivo = fileInput && fileInput.files && fileInput.files[0];
+                        if (!archivo) {
+                            this.docError = 'Debes seleccionar un archivo para subir.';
+                            return;
+                        }
+                        this.subiendoDoc = true;
+                        const fd = new FormData();
+                        fd.append('nombre', nombre);
+                        fd.append('archivo', archivo);
+                        fetch('/estudiantes/documentos/subir-rapido', {
+                            method: 'POST',
+                            headers: this.csrfHeaders(),
+                            body: fd
+                        })
+                            .then(r => r.json())
+                            .then(data => {
+                                if (!data.ok) {
+                                    this.docError = data.error || 'No se pudo subir el documento.';
+                                    return;
+                                }
+                                this.documentosSeleccionados.unshift({
+                                    id: data.id,
+                                    nombre: data.nombre || nombre,
+                                    nombreArchivo: data.nombreArchivo || archivo.name,
+                                    extension: data.extension || '',
+                                    tamanoLegible: data.tamanoLegible || ''
+                                });
+                                this.cerrarModalSubirDoc();
+                                window.dispatchEvent(new CustomEvent('notify', {
+                                    detail: { type: 'success', message: 'Documento subido correctamente' }
+                                }));
+                            })
+                            .catch(() => {
+                                this.docError = 'Error al subir el documento. Intenta de nuevo.';
+                            })
+                            .finally(() => {
+                                this.subiendoDoc = false;
+                            });
+                    },
+                    abrirModalEditarDoc(doc) {
+                        this.docError = '';
+                        this.editarDocArchivoNombre = '';
+                        this.editarDocArchivoTamano = '';
+                        this.editarDocArchivoExt = '';
+                        this.editarDocDragging = false;
+                        this.subiendoDoc = false;
+                        this.docEditando = {
+                            id: doc.id,
+                            nombre: doc.nombre || '',
+                            nombreArchivo: doc.nombreArchivo || '',
+                            tamanoLegible: doc.tamanoLegible || ''
+                        };
+                        this.modalDocEditarAbierto = true;
+                        this.$nextTick(() => {
+                            if (this.$refs && this.$refs.editarDocArchivo) {
+                                this.$refs.editarDocArchivo.value = '';
+                            }
+                        });
+                    },
+                    cerrarModalEditarDoc() {
+                        this.modalDocEditarAbierto = false;
+                        this.docError = '';
+                        this.editarDocArchivoNombre = '';
+                        this.editarDocArchivoTamano = '';
+                        this.editarDocArchivoExt = '';
+                        this.editarDocDragging = false;
+                        this.subiendoDoc = false;
+                    },
+                    guardarEdicionDocRapido(fileInput) {
+                        this.docError = '';
+                        const nombre = (this.docEditando.nombre || '').trim();
+                        if (!nombre) {
+                            this.docError = 'El nombre del documento es obligatorio.';
+                            return;
+                        }
+                        this.subiendoDoc = true;
+                        const fd = new FormData();
+                        fd.append('nombre', nombre);
+                        const archivo = fileInput && fileInput.files && fileInput.files[0];
+                        if (archivo) {
+                            fd.append('archivo', archivo);
+                        }
+                        fetch('/estudiantes/documentos/' + encodeURIComponent(this.docEditando.id) + '/editar-rapido', {
+                            method: 'POST',
+                            headers: this.csrfHeaders(),
+                            body: fd
+                        })
+                            .then(r => r.json())
+                            .then(data => {
+                                if (!data.ok) {
+                                    this.docError = data.error || 'No se pudo actualizar el documento.';
+                                    return;
+                                }
+                                this.documentosSeleccionados = this.documentosSeleccionados.map(item =>
+                                    String(item.id) === String(data.id)
+                                        ? {
+                                            id: data.id,
+                                            nombre: data.nombre || nombre,
+                                            nombreArchivo: data.nombreArchivo || item.nombreArchivo,
+                                            extension: data.extension || '',
+                                            tamanoLegible: data.tamanoLegible || ''
+                                        }
+                                        : item
+                                );
+                                this.cerrarModalEditarDoc();
+                                window.dispatchEvent(new CustomEvent('notify', {
+                                    detail: { type: 'success', message: 'Documento actualizado correctamente' }
+                                }));
+                            })
+                            .catch(() => {
+                                this.docError = 'Error al actualizar el documento. Intenta de nuevo.';
+                            })
+                            .finally(() => {
+                                this.subiendoDoc = false;
+                            });
+                    },
+                    solicitarEliminarDoc(doc) {
+                        abrirConfirmacionAccion({
+                            title: 'Eliminar documento',
+                            message: '¿Deseas eliminar el documento «' + (doc.nombre || doc.nombreArchivo) + '»? El archivo se borrará de forma permanente.',
+                            confirmLabel: 'Eliminar',
+                            onConfirm: () => {
+                                fetch('/estudiantes/documentos/' + encodeURIComponent(doc.id) + '/rapido', {
+                                    method: 'DELETE',
+                                    headers: this.csrfHeaders()
+                                })
+                                    .then(r => r.json())
+                                    .then(data => {
+                                        if (!data.ok) {
+                                            window.dispatchEvent(new CustomEvent('notify', {
+                                                detail: { type: 'error', message: data.error || 'No se pudo eliminar el documento.' }
+                                            }));
+                                            return;
+                                        }
+                                        this.documentosSeleccionados = this.documentosSeleccionados.filter(
+                                            item => String(item.id) !== String(doc.id)
+                                        );
+                                        window.dispatchEvent(new CustomEvent('notify', {
+                                            detail: { type: 'success', message: 'Documento eliminado' }
+                                        }));
+                                    })
+                                    .catch(() => {
+                                        window.dispatchEvent(new CustomEvent('notify', {
+                                            detail: { type: 'error', message: 'No se pudo eliminar el documento. Intenta de nuevo.' }
+                                        }));
+                                    });
+                            }
+                        });
+                    }
+                };
+            }
+
+            function crearEstadoFormularioMatricula(el) {
+                const base = crearEstadoFormularioEstudiantes(el);
+                const ds = el ? el.dataset : {};
+                return Object.assign(base, {
+                    tipoRegistro: ds.tipoRegistro || 'MATRICULA',
+                    cedulaConsulta: ds.cedula || '',
+                    buscando: false,
+                    mensajeConsulta: '',
+                    origenConsulta: ds.origenConsulta || (ds.estudianteId ? 'EXPEDIENTE' : (ds.prematriculaId ? 'PREMATRICULA' : '')),
+                    prematriculaId: ds.prematriculaId || '',
+                    estudianteId: ds.estudianteId || '',
+                    tienePassword: ds.tienePassword === 'true' || !!ds.estudianteId,
+                    cedulaVinculada: (ds.estudianteId || ds.prematriculaId) ? (ds.cedula || '') : '',
+                    primerNombre: ds.primerNombre || '',
+                    segundoNombre: ds.segundoNombre || '',
+                    primerApellido: ds.primerApellido || '',
+                    segundoApellido: ds.segundoApellido || '',
+                    cedula: ds.cedula || '',
+                    email: ds.email || '',
+                    usuario: ds.usuario || '',
+                    anioMatricula: ds.anioMatricula || ds.anioActual || '',
+                    anioActual: ds.anioActual || '',
+                    aniosPeriodoLista: (ds.aniosPeriodo || '').split(',').map(v => v.trim()).filter(Boolean),
+                    fechaNacimiento: ds.fechaNacimiento || '',
+                    genero: ds.genero || '',
+                    nacionalidad: ds.nacionalidad || 'Costa Rica',
+                    telefono: ds.telefono || '',
+                    direccionExacta: ds.direccionExacta || '',
+                    aproboPruebaEstandarizada: ds.aproboPruebaEstandarizada || '',
+                    esPlanNacional: ds.esPlanNacional || '',
+                    centroProcedencia: ds.centroProcedencia || '',
+                    autorizaUsoImagen: ds.autorizaUsoImagen || '',
+                    poseeApoyoCurricular: ds.poseeApoyoCurricular || '',
+                    becado: ds.becado || '',
+                    enfermedad: ds.enfermedad || '',
+                    medicamentos: ds.medicamentos || '',
+                    numeroPoliza: ds.numeroPoliza || '',
+                    polizaRige: ds.polizaRige || '',
+                    polizaVence: ds.polizaVence || '',
+                    cambiarTipoRegistro(nuevoTipo) {
+                        if (this.tipoRegistro === nuevoTipo) return;
+                        this.tipoRegistro = nuevoTipo;
+                        this.requerirCompletar = false;
+                        this.errorLocal = '';
+                        if (this.prematriculaId || this.estudianteId) {
+                            this.mensajeConsulta = this.describirVinculo();
+                        }
+                    },
+                    describirVinculo() {
+                        if (this.origenConsulta === 'EXPEDIENTE' || this.estudianteId) {
+                            return 'Expediente vinculado para renovación.';
+                        }
+                        return '';
+                    },
+                    prepararPrematricula() {
+                        this.requerirCompletar = false;
+                        this.errorLocal = '';
+                    },
+                    prepararBorrador(event) {
+                        this.requerirCompletar = false;
+                        this.errorLocal = '';
+                        if ((this.cedula || '').trim()) return;
+                        event.preventDefault();
+                        this.tab = 'general';
+                        this.$nextTick(() => {
+                            const input = this.$root.querySelector('[name="cedula"]');
+                            if (!input) return;
+                            input.focus();
+                            input.setCustomValidity('Para guardar en borrador indica la cédula del estudiante.');
+                            input.reportValidity();
+                            input.addEventListener('input', () => input.setCustomValidity(''), { once: true });
+                        });
+                    },
+                    prepararCompletar() {
+                        this.requerirCompletar = true;
+                        this.errorLocal = '';
+                    },
+                    validarPolizaAntesDeEnviar(event) {
+                        if (this.polizaRige && this.polizaVence && this.polizaVence < this.polizaRige) {
+                            event.preventDefault();
+                            this.guardando = false;
+                            this.tab = 'academica';
+                            this.errorLocal = 'La fecha de vencimiento de la póliza no puede ser anterior a la fecha de inicio.';
+                            return false;
+                        }
+                        this.errorLocal = '';
+                        this.guardando = true;
+                        return true;
+                    },
+                    alEditarCedula() {
+                        if (!this.estudianteId && !this.prematriculaId) return;
+                        if (compactarCedula(this.cedula) === compactarCedula(this.cedulaVinculada)) return;
+                        this.prematriculaId = '';
+                        this.estudianteId = '';
+                        this.origenConsulta = '';
+                        this.tienePassword = false;
+                        this.cedulaVinculada = '';
+                        this.mensajeConsulta = 'Cédula modificada: se desvinculó el expediente anterior.';
+                    },
+                    limpiarVinculoExistente() {
+                        this.prematriculaId = '';
+                        this.estudianteId = '';
+                        this.origenConsulta = '';
+                        this.tienePassword = false;
+                        this.cedulaVinculada = '';
+                        this.mensajeConsulta = 'Expediente desvinculado.';
+                    },
+                    consultarPrematricula() {
+                        const ced = this.cedulaConsulta.trim();
+                        if (!ced) {
+                            this.mensajeConsulta = 'Ingresa una cédula para consultar.';
+                            return;
+                        }
+                        this.buscando = true;
+                        this.mensajeConsulta = '';
+                        fetch('/estudiantes/matricula/buscar-prematricula?cedula=' + encodeURIComponent(ced))
+                            .then(r => r.json())
+                            .then(data => {
+                                if (data.encontrado) {
+                                    this.origenConsulta = data.origen || 'PREMATRICULA';
+                                    this.prematriculaId = data.id ? String(data.id) : '';
+                                    this.estudianteId = data.estudianteId ? String(data.estudianteId) : '';
+                                    this.primerNombre = data.primerNombre || '';
+                                    this.segundoNombre = data.segundoNombre || '';
+                                    this.primerApellido = data.primerApellido || '';
+                                    this.segundoApellido = data.segundoApellido || '';
+                                    this.cedula = data.cedula || ced;
+                                    this.email = data.email || '';
+                                    this.usuario = data.usuario || '';
+                                    this.gradoIngreso = data.gradoIngreso ? String(data.gradoIngreso) : '';
+                                    this.nivelId = data.nivelId ? String(data.nivelId) : '';
+                                    this.anioMatricula = data.anioMatricula ? String(data.anioMatricula) : this.anioActual;
+                                    this.tienePassword = !!data.tienePassword;
+                                    this.passwordEstudiante = '';
+                                    this.mostrarPasswordEst = false;
+                                    this.passwordEstCopiada = false;
+                                    this.fechaNacimiento = data.fechaNacimiento || '';
+                                    this.genero = data.genero || '';
+                                    this.nacionalidad = data.nacionalidad || 'Costa Rica';
+                                    this.telefono = data.telefono || '';
+                                    this.provincia = data.provincia || '';
+                                    this.canton = data.canton || '';
+                                    this.distrito = data.distrito || '';
+                                    this.direccionExacta = data.direccionExacta || '';
+                                    this.aproboPruebaEstandarizada = data.aproboPruebaEstandarizada || '';
+                                    this.esPlanNacional = data.esPlanNacional || '';
+                                    this.centroProcedencia = data.centroProcedencia || '';
+                                    this.autorizaUsoImagen = data.autorizaUsoImagen || '';
+                                    this.poseeApoyoCurricular = data.poseeApoyoCurricular || '';
+                                    this.becado = data.becado || '';
+                                    this.enfermedad = data.enfermedad || '';
+                                    this.medicamentos = data.medicamentos || '';
+                                    this.numeroPoliza = data.numeroPoliza || '';
+                                    this.polizaRige = data.polizaRige || '';
+                                    this.polizaVence = data.polizaVence || '';
+                                    this.sincronizarNombresUbicacion();
+                                    this.cedulaVinculada = this.cedula;
+                                    this.padresSeleccionados = Array.isArray(data.padres) ? data.padres : [];
+                                    this.documentosSeleccionados = Array.isArray(data.documentos) ? data.documentos : [];
+                                    if (this.origenConsulta === 'EXPEDIENTE') {
+                                        const detallePrevio = [
+                                            data.anioAnterior ? String(data.anioAnterior) : '',
+                                            data.seccionAnterior || ''
+                                        ].filter(Boolean).join(' · ');
+                                        this.mensajeConsulta = 'Expediente encontrado'
+                                            + (detallePrevio ? ' (' + detallePrevio + ')' : '')
+                                            + '. Datos cargados para renovación.';
+                                    } else {
+                                        this.mensajeConsulta = this.describirVinculo();
+                                    }
+                                } else {
+                                    this.prematriculaId = '';
+                                    this.estudianteId = '';
+                                    this.origenConsulta = '';
+                                    this.tienePassword = false;
+                                    this.cedulaVinculada = '';
+                                    if (!this.cedula) this.cedula = ced;
+                                    this.mensajeConsulta = 'No se encontró un expediente con esa cédula.';
+                                }
+                            })
+                            .catch(() => {
+                                this.mensajeConsulta = 'No se pudo consultar la cédula. Intenta de nuevo.';
+                            })
+                            .finally(() => {
+                                this.buscando = false;
+                            });
+                    }
+                });
+            }
+
+            function crearEstadoFichaEstudiante(el, inputPrefix, closeEventName) {
+                const ds = el ? el.dataset : {};
+                const nivelesCatalogo = leerNivelesCatalogo(el);
+                return {
+                    tab: ds.tabActiva || 'general',
+                    puedeEditar: ds.puedeEditar === 'true',
+                    campoEditando: ds.campoError || null,
+                    valorEditado: ds.campoError ? (ds.valorError || '') : '',
+                    guardandoCampo: false,
+                    mostrarPasswordFicha: false,
+                    passwordCopiadaFicha: false,
+                    avisoDependencia: '',
+                    ubicacionesCR: null,
+                    nivelesCatalogo,
+                    originales: {
+                        primerNombre: ds.primerNombre || '',
+                        segundoNombre: ds.segundoNombre || '',
+                        primerApellido: ds.primerApellido || '',
+                        segundoApellido: ds.segundoApellido || '',
+                        cedula: ds.cedula || '',
+                        email: ds.email || '',
+                        usuario: ds.usuario || '',
+                        nivelId: ds.nivelId || '',
+                        gradoIngreso: ds.gradoIngreso || '',
+                        anioMatricula: ds.anioMatricula || '',
+                        activo: ds.activo || 'true',
+                        password: '',
+                        fechaNacimiento: ds.fechaNacimiento || '',
+                        genero: ds.genero || '',
+                        nacionalidad: ds.nacionalidad || '',
+                        telefono: ds.telefono || '',
+                        provincia: ds.provincia || '',
+                        canton: ds.canton || '',
+                        distrito: ds.distrito || '',
+                        direccionExacta: ds.direccionExacta || '',
+                        aproboPruebaEstandarizada: ds.aproboPruebaEstandarizada || '',
+                        esPlanNacional: ds.esPlanNacional || '',
+                        centroProcedencia: ds.centroProcedencia || '',
+                        autorizaUsoImagen: ds.autorizaUsoImagen || '',
+                        poseeApoyoCurricular: ds.poseeApoyoCurricular || '',
+                        becado: ds.becado || '',
+                        enfermedad: ds.enfermedad || '',
+                        medicamentos: ds.medicamentos || '',
+                        numeroPoliza: ds.numeroPoliza || '',
+                        polizaRige: ds.polizaRige || '',
+                        polizaVence: ds.polizaVence || ''
+                    },
+                    init() {
+                        cargarCatalogoUbicacionesCR().then(data => {
+                            this.ubicacionesCR = data;
+                        });
+                        if (this.campoEditando) {
+                            this.enfocarCampo(this.campoEditando);
+                        }
+                    },
+                    get provinciasCR() {
+                        const lista = this.ubicacionesCR && Array.isArray(this.ubicacionesCR.provincias)
+                            ? this.ubicacionesCR.provincias.map(p => p.nombre)
+                            : [];
+                        const actual = this.originales.provincia;
+                        if (actual && !lista.includes(actual)) {
+                            return [actual, ...lista];
+                        }
+                        return lista;
+                    },
+                    get cantonesCR() {
+                        const lista = obtenerCantonesCR(this.ubicacionesCR, this.originales.provincia);
+                        const actual = this.originales.canton;
+                        if (actual && !lista.includes(actual)) {
+                            return [actual, ...lista];
+                        }
+                        return lista;
+                    },
+                    get distritosCR() {
+                        const lista = obtenerDistritosCR(this.ubicacionesCR, this.originales.provincia, this.originales.canton);
+                        const actual = this.originales.distrito;
+                        if (actual && !lista.includes(actual)) {
+                            return [actual, ...lista];
+                        }
+                        return lista;
+                    },
+                    get seccionesSugeridas() {
+                        const grado = this.originales.gradoIngreso;
+                        if (!grado) return this.nivelesCatalogo;
+                        const filtradas = this.nivelesCatalogo.filter(n => n.grado === String(grado));
+                        return filtradas;
+                    },
+                    editarCampo(campo) {
+                        if (!this.puedeEditar || this.guardandoCampo || this.campoEditando === campo) return;
+                        if (campo === 'canton' && !(this.originales.provincia || '').trim()) {
+                            this.avisoDependencia = 'Selecciona primero la provincia. Después podrás elegir el cantón.';
+                            return;
+                        }
+                        if (campo === 'distrito' && !(this.originales.canton || '').trim()) {
+                            this.avisoDependencia = 'Selecciona primero el cantón. Después podrás elegir el distrito.';
+                            return;
+                        }
+                        this.avisoDependencia = '';
+                        this.campoEditando = campo;
+                        this.valorEditado = this.originales[campo] ?? '';
+                        this.mostrarPasswordFicha = false;
+                        this.passwordCopiadaFicha = false;
+                        this.enfocarCampo(campo);
+                    },
+                    valorActualCambio() {
+                        const campo = this.campoEditando;
+                        if (!campo) return false;
+                        const actual = String(this.valorEditado ?? '').trim();
+                        if (campo === 'password') {
+                            return actual.length > 0;
+                        }
+                        const original = String(this.originales[campo] ?? '').trim();
+                        return actual !== original;
+                    },
+                    guardarSiCambio() {
+                        if (!this.campoEditando || this.guardandoCampo) return;
+                        if (!this.valorActualCambio()) {
+                            this.cancelarEdicion();
+                            return;
+                        }
+                        const form = this.$refs.fichaForm;
+                        if (!form) return;
+                        if (!form.reportValidity()) return;
+                        this.guardandoCampo = true;
+                        form.requestSubmit();
+                    },
+                    alSalirDelCampo(event) {
+                        if (!this.campoEditando || this.guardandoCampo) return;
+                        const target = event.target;
+                        if (!target || target.name !== 'valorEditar') return;
+                        const field = target.closest('.est-detail-field');
+                        if (field && event.relatedTarget && field.contains(event.relatedTarget)) {
+                            return;
+                        }
+                        this.guardarSiCambio();
+                    },
+                    alCambiarCampo(event) {
+                        if (!this.campoEditando || this.guardandoCampo) return;
+                        const target = event.target;
+                        if (!target || target.name !== 'valorEditar' || target.tagName !== 'SELECT') return;
+                        this.guardarSiCambio();
+                    },
+                    alEnviarFicha(event) {
+                        if (!this.campoEditando) {
+                            event.preventDefault();
+                            return;
+                        }
+                        if (this.guardandoCampo) return;
+                        if (!this.valorActualCambio()) {
+                            event.preventDefault();
+                            this.cancelarEdicion();
+                            return;
+                        }
+                        this.guardandoCampo = true;
+                    },
+                    generarPasswordFicha() {
+                        this.valorEditado = generarContrasenaSeguraEst(12);
+                        this.mostrarPasswordFicha = true;
+                        this.passwordCopiadaFicha = false;
+                    },
+                    copiarPasswordFicha() {
+                        copiarTextoEst(this.valorEditado, () => {
+                            this.passwordCopiadaFicha = true;
+                            setTimeout(() => { this.passwordCopiadaFicha = false; }, 1800);
+                        });
+                    },
+                    enfocarCampo(campo) {
+                        this.$nextTick(() => {
+                            const input = document.getElementById(inputPrefix + campo);
+                            if (input) {
+                                input.focus();
+                                if (input.tagName === 'INPUT' && input.type !== 'password' && input.type !== 'date' && typeof input.select === 'function') {
+                                    input.select();
+                                }
+                            }
+                        });
+                    },
+                    cancelarEdicion() {
+                        if (this.guardandoCampo) return;
+                        this.campoEditando = null;
+                        this.valorEditado = '';
+                        this.mostrarPasswordFicha = false;
+                        this.passwordCopiadaFicha = false;
+                        this.avisoDependencia = '';
+                    },
+                    cerrar() {
+                        window.dispatchEvent(new CustomEvent(closeEventName));
+                    }
+                };
+            }
+
+            function crearEstadoNotificarFaltantes(el) {
+                const ds = el ? el.dataset : {};
+                const correos = el
+                    ? Array.from(el.querySelectorAll('.est-faltante-correo-item')).map(n => n.dataset.email).filter(Boolean)
+                    : [];
+                const telefonos = el
+                    ? Array.from(el.querySelectorAll('.est-faltante-tel-item')).map(n => n.dataset.numero).filter(Boolean)
+                    : [];
+                return {
+                    matriculaId: ds.matriculaId || '',
+                    canal: 'EMAIL',
+                    correosSeleccionados: correos,
+                    correoManual: '',
+                    telefonosSeleccionados: telefonos,
+                    telefonoManual: '',
+                    enviando: false,
+                    error: '',
+                    cambiarCanal(nuevo) {
+                        this.canal = nuevo;
+                        this.error = '';
+                    },
+                    cerrar() {
+                        window.dispatchEvent(new CustomEvent('close-matricula-faltantes'));
+                    },
+                    enviar() {
+                        this.error = '';
+                        const body = new URLSearchParams();
+                        body.append('canal', this.canal);
+                        if (this.canal === 'EMAIL') {
+                            (this.correosSeleccionados || []).forEach(c => body.append('correos', c));
+                            const manual = (this.correoManual || '').trim();
+                            if (manual) body.append('correoManual', manual);
+                            const destinos = (this.correosSeleccionados || []).concat(manual ? [manual] : []);
+                            if (destinos.length === 0) {
+                                this.error = 'Debes seleccionar o indicar al menos un correo electrónico.';
+                                return;
+                            }
+                            const invalido = destinos.find(c => !c.includes('@') || c.startsWith('@') || c.endsWith('@'));
+                            if (invalido) {
+                                this.error = 'El correo «' + invalido + '» no es válido.';
+                                return;
+                            }
+                        } else {
+                            (this.telefonosSeleccionados || []).forEach(t => body.append('telefonos', t));
+                            const manual = (this.telefonoManual || '').trim();
+                            if (manual) body.append('telefonoManual', manual);
+                            const destinos = (this.telefonosSeleccionados || []).concat(manual ? [manual] : []);
+                            if (destinos.length === 0) {
+                                this.error = 'Debes seleccionar o indicar al menos un número de teléfono.';
+                                return;
+                            }
+                            const invalido = destinos.find(t => !telefonoValidoCR(t));
+                            if (invalido) {
+                                this.error = 'El número «' + invalido + '» no es válido. Usa 8 dígitos, por ejemplo 8841-2390.';
+                                return;
+                            }
+                        }
+                        this.enviando = true;
+                        const headers = { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' };
+                        const tokenMeta = document.querySelector('meta[name="_csrf"]');
+                        const headerMeta = document.querySelector('meta[name="_csrf_header"]');
+                        if (tokenMeta && headerMeta) {
+                            headers[headerMeta.getAttribute('content')] = tokenMeta.getAttribute('content');
+                        }
+                        fetch('/estudiantes/matricula/' + encodeURIComponent(this.matriculaId) + '/notificar-faltantes', {
+                            method: 'POST',
+                            headers,
+                            body
+                        })
+                            .then(r => r.json())
+                            .then(data => {
+                                if (!data.ok) {
+                                    this.error = data.error || 'No se pudo enviar la notificación.';
+                                    return;
+                                }
+                                this.cerrar();
+                                window.dispatchEvent(new CustomEvent('notify', {
+                                    detail: { type: 'success', message: data.message || 'Notificación enviada correctamente' }
+                                }));
+                            })
+                            .catch(() => {
+                                this.error = 'Error al enviar la notificación. Intenta de nuevo.';
+                            })
+                            .finally(() => {
+                                this.enviando = false;
+                            });
+                    }
+                };
+            }
+        </script>
     </main>
     </th:block>
 

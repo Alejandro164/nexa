@@ -1,6 +1,7 @@
 package com.chavescr.nexa.config;
 
 import java.text.Normalizer;
+import java.time.Year;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
@@ -20,8 +21,10 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.chavescr.nexa.entity.Direccion;
+import com.chavescr.nexa.entity.EstadoMatricula;
 import com.chavescr.nexa.entity.Institucion;
 import com.chavescr.nexa.entity.Materia;
+import com.chavescr.nexa.entity.MatriculaEstudiante;
 import com.chavescr.nexa.entity.NivelAcademico;
 import com.chavescr.nexa.entity.Rol;
 import com.chavescr.nexa.entity.TipoMateria;
@@ -29,10 +32,12 @@ import com.chavescr.nexa.entity.Usuario;
 import com.chavescr.nexa.repository.DireccionRepository;
 import com.chavescr.nexa.repository.InstitucionRepository;
 import com.chavescr.nexa.repository.MateriaRepository;
+import com.chavescr.nexa.repository.MatriculaEstudianteRepository;
 import com.chavescr.nexa.repository.NivelAcademicoRepository;
 import com.chavescr.nexa.repository.RolRepository;
 import com.chavescr.nexa.repository.TipoMateriaRepository;
 import com.chavescr.nexa.repository.UsuarioRepository;
+import com.chavescr.nexa.service.EstudiantePeriodoService;
 
 /**
  * Inicializa datos de ejemplo al arrancar en perfil "dev".
@@ -71,20 +76,26 @@ public class DataInitializer implements ApplicationRunner {
     private final UsuarioRepository usuarioRepository;
     private final NivelAcademicoRepository nivelAcademicoRepository;
     private final InstitucionRepository institucionRepository;
+    private final MatriculaEstudianteRepository matriculaEstudianteRepository;
     private final PasswordEncoder passwordEncoder;
+    private final EstudiantePeriodoService estudiantePeriodoService;
 
     public DataInitializer(RolRepository rolRepository,
             DireccionRepository direccionRepository,
             UsuarioRepository usuarioRepository,
             NivelAcademicoRepository nivelAcademicoRepository,
             InstitucionRepository institucionRepository,
-            PasswordEncoder passwordEncoder) {
+            MatriculaEstudianteRepository matriculaEstudianteRepository,
+            PasswordEncoder passwordEncoder,
+            EstudiantePeriodoService estudiantePeriodoService) {
         this.rolRepository = rolRepository;
         this.direccionRepository = direccionRepository;
         this.usuarioRepository = usuarioRepository;
         this.nivelAcademicoRepository = nivelAcademicoRepository;
         this.institucionRepository = institucionRepository;
+        this.matriculaEstudianteRepository = matriculaEstudianteRepository;
         this.passwordEncoder = passwordEncoder;
+        this.estudiantePeriodoService = estudiantePeriodoService;
     }
 
     @Override
@@ -195,19 +206,25 @@ public class DataInitializer implements ApplicationRunner {
                 "9-5678-9012", "user1234", true,
                 Set.of(rolEstudiante), Set.of(instGamma));
 
-        // ── 3.1 Secciones de los estudiantes creados a mano ───────────────────
+        // ── 3.1 Secciones y período de matrícula de los estudiantes creados a mano ──
         List<NivelAcademico> nivelesAlpha = nivelAcademicoRepository
                 .findByDireccionIdAndActivoTrueOrderByGradoAscSeccionAsc(instAlpha.getId());
         asignarSeccionFaltante(sofia, nivelesAlpha, 0);
+        asignarAnioMatriculaFaltante(instAlpha, sofia, 0);
         asignarSeccionFaltante(diego, nivelesAlpha, 1);
+        asignarAnioMatriculaFaltante(instAlpha, diego, 2);
         List<NivelAcademico> nivelesBeta = nivelAcademicoRepository
                 .findByDireccionIdAndActivoTrueOrderByGradoAscSeccionAsc(instBeta.getId());
         asignarSeccionFaltante(valeria, nivelesBeta, 0);
+        asignarAnioMatriculaFaltante(instBeta, valeria, 0);
         asignarSeccionFaltante(kevin, nivelesBeta, 1);
+        asignarAnioMatriculaFaltante(instBeta, kevin, 2);
         List<NivelAcademico> nivelesGamma = nivelAcademicoRepository
                 .findByDireccionIdAndActivoTrueOrderByGradoAscSeccionAsc(instGamma.getId());
         asignarSeccionFaltante(fernanda, nivelesGamma, 0);
+        asignarAnioMatriculaFaltante(instGamma, fernanda, 0);
         asignarSeccionFaltante(andres, nivelesGamma, 1);
+        asignarAnioMatriculaFaltante(instGamma, andres, 2);
 
         // ── 3.2 Docentes con más de una dirección asociada ──────────────────
         // Un docente puede impartir materias en varios colegios a la vez.
@@ -248,8 +265,72 @@ public class DataInitializer implements ApplicationRunner {
         List<Usuario> todosLosEstudiantes = new ArrayList<>(List.of(sofia, diego, valeria, kevin, fernanda, andres));
         todosLosEstudiantes.addAll(estudiantesGenerados);
         asignarPadresFaltantes(todosLosEstudiantes, todosLosPadres);
+        asignarNombresSeparadosEstudiantes(todosLosEstudiantes);
+
+        // ── 8. Prematrículas y borradores de matrícula de ejemplo ────────────
+        sembrarPrematriculasYBorradores(instAlpha, nivelesAlpha);
 
         log.info("=== [DataInitializer] Datos iniciales listos ===");
+    }
+
+    private void asignarNombresSeparadosEstudiantes(List<Usuario> estudiantes) {
+        for (Usuario e : estudiantes) {
+            if (e.getPrimerNombre() != null || e.getNombre() == null || e.getNombre().isBlank()) {
+                continue;
+            }
+            String[] partes = com.chavescr.nexa.service.PersonalService.descomponerNombre(e.getNombre());
+            e.setPrimerNombre(partes[0]);
+            e.setSegundoNombre(partes[1]);
+            e.setPrimerApellido(partes[2]);
+            e.setSegundoApellido(partes[3]);
+            usuarioRepository.save(e);
+        }
+    }
+
+    private void sembrarPrematriculasYBorradores(Direccion direccion, List<NivelAcademico> niveles) {
+        if (matriculaEstudianteRepository.countByDireccionId(direccion.getId()) > 0) {
+            return;
+        }
+        int anioActual = Year.now().getValue();
+        NivelAcademico primero = niveles.isEmpty() ? null : niveles.get(0);
+        NivelAcademico segundo = niveles.size() > 1 ? niveles.get(1) : primero;
+
+        crearRegistroMatricula(direccion, EstadoMatricula.PREMATRICULA,
+                "Camila Herrera Vindas", "1-9001-0001", "camila.herrera@ejemplo.com", "camila.herrera",
+                primero, anioActual);
+        crearRegistroMatricula(direccion, EstadoMatricula.PREMATRICULA,
+                "Sebastián Mora Campos", "1-9002-0002", "sebastian.mora@ejemplo.com", "sebastian.mora",
+                segundo, anioActual + 1);
+        crearRegistroMatricula(direccion, EstadoMatricula.PREMATRICULA,
+                "Luciana Castro Araya", "1-9003-0003", null, null,
+                null, anioActual);
+
+        crearRegistroMatricula(direccion, EstadoMatricula.BORRADOR,
+                "Mateo Quirós Vargas", "1-9004-0004", "mateo.quiros@ejemplo.com", "mateo.quiros",
+                primero, anioActual);
+        crearRegistroMatricula(direccion, EstadoMatricula.BORRADOR,
+                "Isabella Solís Brenes", "1-9005-0005", null, null,
+                null, anioActual);
+    }
+
+    private void crearRegistroMatricula(Direccion direccion, EstadoMatricula estado, String nombre,
+            String cedula, String email, String usuario, NivelAcademico nivel, int anio) {
+        MatriculaEstudiante m = new MatriculaEstudiante();
+        m.setDireccion(direccion);
+        m.setEstado(estado);
+        String[] partes = com.chavescr.nexa.service.PersonalService.descomponerNombre(nombre);
+        m.setPrimerNombre(partes[0]);
+        m.setSegundoNombre(partes[1]);
+        m.setPrimerApellido(partes[2]);
+        m.setSegundoApellido(partes[3]);
+        m.setNombre(nombre);
+        m.setCedula(cedula);
+        m.setEmail(email);
+        m.setUsuario(usuario);
+        m.setNivelAcademico(nivel);
+        m.setAnioMatricula(anio);
+        m.setActivo(true);
+        matriculaEstudianteRepository.save(m);
     }
 
     // ── Helpers ───────────────────────────────────────────────────────────────
@@ -366,9 +447,33 @@ public class DataInitializer implements ApplicationRunner {
         for (int i = 0; i < cantidad; i++) {
             Usuario estudiante = generarPersona(offset + i, rolEstudiante, Set.of(direccion));
             asignarSeccionFaltante(estudiante, niveles, i);
+            asignarAnioMatriculaFaltante(direccion, estudiante, i);
             generados.add(estudiante);
         }
         return generados;
+    }
+
+    /**
+     * Asocia un año de ejemplo a los estudiantes que aún no tienen período,
+     * repartiendo entre el año actual y los dos anteriores si esos años existen
+     * en Configuración académica.
+     */
+    private void asignarAnioMatriculaFaltante(Direccion direccion, Usuario estudiante, int indice) {
+        if (estudiante.getId() == null
+                || !estudiantePeriodoService.aniosDe(direccion.getId(), estudiante.getId()).isEmpty()) {
+            return;
+        }
+        int anioActual = Year.now().getValue();
+        int[] anios = { anioActual, anioActual, anioActual - 1, anioActual - 2 };
+        int elegido = anios[indice % anios.length];
+        if (!estudiantePeriodoService.existeAnioConfigurado(direccion.getId(), elegido)) {
+            Integer activo = estudiantePeriodoService.anioActivo(direccion.getId());
+            if (activo == null) {
+                return;
+            }
+            elegido = activo;
+        }
+        estudiantePeriodoService.asociar(direccion.getId(), estudiante, elegido);
     }
 
     /**
