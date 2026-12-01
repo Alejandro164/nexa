@@ -743,8 +743,11 @@
 
             function recargarHorarioAcademico() {
                 var panel = document.getElementById('horario-panel');
-                var periodo = panel ? panel.querySelector('[name="periodoId"]') : null;
-                var nivel = panel ? panel.querySelector('[name="nivelId"]') : null;
+                if (!panel) {
+                    return;
+                }
+                var periodo = panel.querySelector('[name="periodoId"]');
+                var nivel = panel.querySelector('[name="nivelId"]');
                 var parametros = new URLSearchParams();
 
                 if (periodo && periodo.value) {
@@ -758,12 +761,15 @@
                 if (parametros.toString()) {
                     url += '?' + parametros.toString();
                 }
-                htmx.ajax('GET', url, {target: '#horario-panel', swap: 'outerHTML'});
+                htmx.ajax('GET', url, { source: panel, target: '#horario-panel', swap: 'outerHTML' });
             }
 
             function recargarSubgruposAcademico() {
                 const panel = document.getElementById('subgrupos-panel');
-                const formulario = panel ? panel.querySelector('#subgrupos-filtros') : null;
+                if (!panel) {
+                    return;
+                }
+                const formulario = panel.querySelector('#subgrupos-filtros');
                 const periodo = formulario ? formulario.querySelector('[name="periodoId"]') : null;
                 const nivel = formulario ? formulario.querySelector('[name="nivelId"]') : null;
                 const parametros = new URLSearchParams();
@@ -777,7 +783,7 @@
                 if (parametros.toString()) {
                     url += '?' + parametros.toString();
                 }
-                htmx.ajax('GET', url, {target: '#subgrupos-panel', swap: 'outerHTML'});
+                htmx.ajax('GET', url, { source: panel, target: '#subgrupos-panel', swap: 'outerHTML' });
             }
 
             function abrirSelectorColorAcademico(trigger) {
@@ -868,7 +874,9 @@
                     return;
                 }
 
+                var destino = document.querySelector(request.target);
                 htmx.ajax('DELETE', request.url, {
+                    source: destino || undefined,
                     target: request.target,
                     swap: request.swap
                 }).then(function () {

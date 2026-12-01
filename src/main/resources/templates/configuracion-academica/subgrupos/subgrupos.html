@@ -309,7 +309,7 @@
         </div>
     </div>
     <script>
-        let subgrupoArrastre = null;
+        window.subgrupoArrastre = null;
 
         function filtrarSubgrupo(texto) {
             const consulta = texto.trim().toLocaleLowerCase('es');
@@ -322,15 +322,15 @@
         }
 
         function arrastrarSubgrupo(evento) {
-            subgrupoArrastre = evento.currentTarget.dataset;
+            window.subgrupoArrastre = evento.currentTarget.dataset;
             evento.dataTransfer.effectAllowed = 'move';
-            evento.dataTransfer.setData('text/plain', subgrupoArrastre.estudiante);
+            evento.dataTransfer.setData('text/plain', window.subgrupoArrastre.estudiante);
         }
 
         function soltarSubgrupo(evento) {
             evento.preventDefault();
-            const origen = subgrupoArrastre;
-            subgrupoArrastre = null;
+            const origen = window.subgrupoArrastre;
+            window.subgrupoArrastre = null;
             if (!origen) {
                 return;
             }
@@ -338,6 +338,7 @@
             if ((origen.leccion || '') === destino) {
                 return;
             }
+            const panel = document.getElementById('subgrupos-panel');
             const filtros = document.getElementById('subgrupos-filtros');
             const valores = {
                 periodoId: filtros.elements.periodoId.value,
@@ -349,6 +350,7 @@
                 valores.leccionId = destino;
             }
             htmx.ajax('POST', '/configuracion-academica/subgrupos/asignar', {
+                source: panel || undefined,
                 target: '#subgrupos-panel',
                 swap: 'outerHTML',
                 values: valores
