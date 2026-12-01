@@ -21,19 +21,24 @@
                         <th>Tipo</th>
                         <th>Capacidad</th>
                         <th>Ubicación</th>
+                        <th>Uso</th>
                         <th>Estado</th>
                         <th>Acciones</th>
                     </tr>
                 </thead>
                 <tbody>
                     <tr th:if="${aulas == null or aulas.empty}">
-                        <td colspan="6" class="table-empty">No hay aulas registradas.</td>
+                        <td colspan="7" class="table-empty">No hay aulas registradas.</td>
                     </tr>
                     <tr th:each="aula : ${aulas}">
                         <td><strong th:text="${aula.nombre}">Aula 101</strong></td>
                         <td th:text="${aula.tipoAula != null ? aula.tipoAula.nombre : aula.tipo}">Regular</td>
                         <td th:text="${aula.capacidad}">30</td>
                         <td th:text="${aula.ubicacion != null and !aula.ubicacion.isBlank() ? aula.ubicacion : '—'}">Pabellón A</td>
+                        <td>
+                            <span th:if="${aula.compartido}" class="badge badge-primary">Compartida</span>
+                            <span th:unless="${aula.compartido}" class="badge badge-secondary">Exclusiva</span>
+                        </td>
                         <td>
                             <span th:if="${aula.activo}" class="badge badge-success">Activa</span>
                             <span th:unless="${aula.activo}" class="badge badge-secondary">Inactiva</span>

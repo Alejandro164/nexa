@@ -1,5 +1,7 @@
 package com.chavescr.nexa.entity;
 
+import org.hibernate.annotations.ColumnDefault;
+
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
@@ -40,6 +42,10 @@ public class Aula {
 
     @Column(length = 120)
     private String ubicacion;
+
+    @ColumnDefault("false")
+    @Column(nullable = false)
+    private Boolean compartido = false;
 
     @Column(nullable = false)
     private Boolean activo = true;
@@ -98,6 +104,14 @@ public class Aula {
 
     public void setUbicacion(String ubicacion) {
         this.ubicacion = ubicacion;
+    }
+
+    public Boolean getCompartido() {
+        return compartido;
+    }
+
+    public void setCompartido(Boolean compartido) {
+        this.compartido = compartido;
     }
 
     public Boolean getActivo() {

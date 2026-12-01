@@ -273,6 +273,32 @@ public class ConfiguracionAcademicaService {
         return aulaRepository.findByDireccionIdAndActivoTrueOrderByNombreAsc(direccionId);
     }
 
+    /**
+     * Aulas activas disponibles para un bloque de horario. Las aulas marcadas como compartidas siempre
+     * permanecen disponibles; las no compartidas se excluyen si ya están asignadas en el mismo período,
+     * día y número de lección. Si se edita una lección, su aula actual siempre se conserva en la lista.
+     */
+    @Transactional(readOnly = true)
+    public List<Aula> listarAulasDisponibles(Long direccionId, Long aulaSeleccionadaId,
+            Long periodoId, String dia, Integer numeroLeccion, Long leccionId) {
+        List<Aula> aulas = new ArrayList<>(listarAulasActivas(direccionId));
+        if (aulaSeleccionadaId != null
+                && aulas.stream().noneMatch(aula -> aula.getId().equals(aulaSeleccionadaId))) {
+            aulaRepository.findByIdAndDireccionId(aulaSeleccionadaId, direccionId)
+                    .ifPresent(aula -> aulas.add(0, aula));
+        }
+        if (periodoId == null || dia == null || numeroLeccion == null) {
+            return aulas;
+        }
+        Set<Long> ocupadas = new HashSet<>(horarioRepository.findAulaIdsEnBloque(
+                direccionId, periodoId, dia, numeroLeccion, leccionId));
+        return aulas.stream()
+                .filter(a -> Objects.equals(a.getId(), aulaSeleccionadaId)
+                        || Boolean.TRUE.equals(a.getCompartido())
+                        || !ocupadas.contains(a.getId()))
+                .toList();
+    }
+
     @Transactional(readOnly = true)
     public List<TipoAula> listarTiposAulaActivos() {
         return tipoAulaRepository.findByActivoTrueOrderByOrdenAscNombreAsc();
@@ -297,6 +323,7 @@ public class ConfiguracionAcademicaService {
         aula.setTipo(tipoAula.getNombre());
         aula.setUbicacion(datos.getUbicacion() != null && !datos.getUbicacion().isBlank()
                 ? datos.getUbicacion().trim() : null);
+        aula.setCompartido(Boolean.TRUE.equals(datos.getCompartido()));
         aula.setActivo(Boolean.TRUE.equals(datos.getActivo()));
         return aulaRepository.save(aula);
     }
@@ -429,6 +456,20 @@ public class ConfiguracionAcademicaService {
         if (docenteBloqueoService.estaBloqueado(direccionId, periodoId, docenteId, dia, numeroLeccion)) {
             throw new IllegalArgumentException("El docente no está disponible en esta lección");
         }
+        Aula aula = obtenerAula(direccionId, aulaId);
+        if (!Boolean.TRUE.equals(aula.getCompartido())) {
+            horarioRepository
+                    .findByDireccionIdAndPeriodoIdAndAulaIdAndDiaAndNumeroLeccion(
+                            direccionId, periodoId, aulaId, dia, numeroLeccion)
+                    .stream()
+                    .filter(e -> !e.getId().equals(id))
+                    .findFirst()
+                    .ifPresent(otra -> {
+                        throw new IllegalArgumentException(
+                                "El aula " + aula.getNombre() + " ya está ocupada en este horario por "
+                                        + otra.getNivel().getNombreCompleto() + " (" + otra.getMateria().getNombre() + ")");
+                    });
+        }
         NivelAcademico nivel = obtenerNivel(direccionId, nivelId);
 
         HorarioLeccion leccion;
@@ -455,7 +496,7 @@ public class ConfiguracionAcademicaService {
         leccion.setMateria(materia);
         leccion.setDocente(usuarioRepository.findActivoByIdAndDireccionId(docenteId, direccionId)
                 .orElseThrow(() -> new IllegalArgumentException("Docente no válido para la dirección")));
-        leccion.setAula(obtenerAula(direccionId, aulaId));
+        leccion.setAula(aula);
         leccion.setDia(dia);
         leccion.setNumeroLeccion(numeroLeccion);
         var jornada = config.jornada();

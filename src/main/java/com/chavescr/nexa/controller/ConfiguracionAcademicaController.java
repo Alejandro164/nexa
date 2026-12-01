@@ -175,7 +175,13 @@ public class ConfiguracionAcademicaController {
     public String guardarAula(@ModelAttribute Aula aula, Model model,
             HttpSession session, HttpServletResponse response) {
         Long direccionId = requerirDireccion(session);
-        service.guardarAula(direccionId, aula);
+        try {
+            service.guardarAula(direccionId, aula);
+        } catch (IllegalArgumentException e) {
+            model.addAttribute("aulas", service.listarAulas(direccionId));
+            notificarError(response, e.getMessage());
+            return "configuracion-academica/aulas/aulas :: content";
+        }
         model.addAttribute("aulas", service.listarAulas(direccionId));
         notificarGuardado(response, "Aula guardada correctamente");
         return "configuracion-academica/aulas/aulas :: content";
@@ -245,7 +251,10 @@ public class ConfiguracionAcademicaController {
                 direccionId, materiaId, docenteId, periodoId, dia, numeroLeccion, id));
         model.addAttribute("docentesAsociadosVacios",
                 service.listarDocentesPorMateria(direccionId, materiaId, docenteId).isEmpty());
-        model.addAttribute("aulas", service.listarAulasActivas(direccionId));
+        Long aulaId = leccion.getAula() != null ? leccion.getAula().getId() : null;
+        model.addAttribute("aulas", service.listarAulasDisponibles(
+                direccionId, aulaId, periodoId, dia, numeroLeccion, id));
+        model.addAttribute("aulasActivasVacias", service.listarAulasActivas(direccionId).isEmpty());
         return "configuracion-academica/horario/form :: form-content";
     }
 
@@ -372,10 +381,17 @@ public class ConfiguracionAcademicaController {
     }
 
     private void notificarGuardado(HttpServletResponse response, String mensaje) {
-        response.setHeader("HX-Trigger", "{\"academicoGuardado\":{\"mensaje\":\"" + mensaje + "\"}}");
+        response.setHeader("HX-Trigger", "{\"academicoGuardado\":{\"mensaje\":\"" + escaparJson(mensaje) + "\"}}");
     }
 
     private void notificarError(HttpServletResponse response, String mensaje) {
-        response.setHeader("HX-Trigger", "{\"academicoError\":{\"mensaje\":\"" + mensaje + "\"}}");
+        response.setHeader("HX-Trigger", "{\"academicoError\":{\"mensaje\":\"" + escaparJson(mensaje) + "\"}}");
+    }
+
+    private String escaparJson(String texto) {
+        if (texto == null) {
+            return "";
+        }
+        return texto.replace("\\", "\\\\").replace("\"", "\\\"");
     }
 }
