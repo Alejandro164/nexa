@@ -18,6 +18,7 @@ import com.chavescr.nexa.dto.NombresRubros;
 import com.chavescr.nexa.dto.PestanaRubro;
 import com.chavescr.nexa.entity.ClaveComponente;
 import com.chavescr.nexa.entity.Materia;
+import com.chavescr.nexa.entity.NivelAcademico;
 import com.chavescr.nexa.entity.TipoComponente;
 
 @ExtendWith(MockitoExtension.class)
@@ -99,6 +100,24 @@ class GestionAcademicaServiceTest {
         assertNull(service.elegirMateria(List.of(), 7L, 9L));
     }
 
+    @Test
+    void lasSeccionesSonLasVisiblesParaElDocente() {
+        List<NivelAcademico> secciones = List.of(nivel(1L));
+        when(alcanceDocenteService.nivelesVisibles(DIRECCION, 8L)).thenReturn(secciones);
+
+        assertEquals(secciones, service.secciones(DIRECCION, 8L));
+    }
+
+    @Test
+    void eligeLaSeccionPedidaLaRecordadaOLaPrimera() {
+        List<NivelAcademico> secciones = List.of(nivel(1L), nivel(2L), nivel(3L));
+
+        assertEquals(2L, service.elegirSeccion(secciones, 2L, 3L));
+        assertEquals(3L, service.elegirSeccion(secciones, 99L, 3L));
+        assertEquals(1L, service.elegirSeccion(secciones, null, 55L));
+        assertNull(service.elegirSeccion(List.of(), 2L, 3L));
+    }
+
     private static TipoComponente tipo(ClaveComponente clave, String nombre, String emoji) {
         TipoComponente tipo = new TipoComponente();
         tipo.setClave(clave);
@@ -111,5 +130,11 @@ class GestionAcademicaServiceTest {
         Materia materia = new Materia();
         materia.setId(id);
         return materia;
+    }
+
+    private static NivelAcademico nivel(Long id) {
+        NivelAcademico nivel = new NivelAcademico();
+        nivel.setId(id);
+        return nivel;
     }
 }

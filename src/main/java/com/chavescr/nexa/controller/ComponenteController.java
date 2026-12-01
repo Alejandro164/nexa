@@ -17,7 +17,6 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 
 import com.chavescr.nexa.dto.FilaRubro;
-import com.chavescr.nexa.dto.NombresRubros;
 import com.chavescr.nexa.dto.VistaComponente;
 import com.chavescr.nexa.entity.AccionHistorial;
 import com.chavescr.nexa.entity.ClaveComponente;
@@ -326,11 +325,10 @@ public class ComponenteController {
         model.addAttribute("periodoActivo", periodoActivo);
         model.addAttribute("totalEstudiantesSeccion", totalEstudiantesSeccion);
         model.addAttribute("vista", perfil.vista());
-        // El componente de evaluación de la materia puede haber renombrado este rubro.
+        // El encabezado de la tabla usa el nombre del rubro en el componente de esta materia.
         String nombreRubro = materiaId == null ? null
                 : componenteEvaluacionService.nombresDeMateria(direccionId, materiaId).de(perfil.clave());
-        model.addAttribute("nombreRubro",
-                nombreRubro != null && !nombreRubro.equals(NombresRubros.predeterminado(perfil.clave())) ? nombreRubro : null);
+        model.addAttribute("nombreRubro", nombreRubro);
         model.addAttribute("rubros", componentes.stream()
                 .map(c -> new FilaRubro(c.getId(), c.getTitulo(), c.getFecha(), c.isPonderado(),
                         c.getPuntosTotales(), promedios.get(c.getId()), pesosEfectivos.get(c.getId()),
@@ -360,6 +358,8 @@ public class ComponenteController {
         model.addAttribute("sinCupoPorcentaje", sumaFijosOtros >= 100);
         model.addAttribute("pesoPonderadoEstimado",
                 nPonderados == 0 ? 0.0 : Math.max(0, 100 - sumaFijosOtros) / (double) nPonderados);
+        model.addAttribute("nombreRubro",
+                componenteEvaluacionService.nombresDeMateria(direccionId, materiaId).de(perfil.clave()));
     }
 
     private Perfil perfil(HttpServletRequest request) {

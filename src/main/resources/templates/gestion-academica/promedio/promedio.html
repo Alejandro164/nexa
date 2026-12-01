@@ -1,39 +1,5 @@
 <div th:fragment="content" xmlns:th="http://www.thymeleaf.org">
     <style>
-        #promedio-panel .promedio-filtros {
-            display: flex;
-            gap: 0.75rem;
-            align-items: center;
-            flex-wrap: wrap;
-        }
-        /* El custom select usa width:100% y, dentro de un flex, el ancho mínimo
-           cae a la palabra más larga. max-content deja que crezca con el texto. */
-        #promedio-panel .promedio-filtros .academic-select {
-            width: max-content;
-            max-width: 100%;
-            flex: 0 0 auto;
-        }
-        #promedio-panel .promedio-filtros .academic-select-trigger {
-            width: max-content;
-            max-width: 100%;
-        }
-        #promedio-panel .promedio-filtros .academic-select-trigger > span:first-child {
-            white-space: nowrap;
-        }
-        #promedio-panel .promedio-filtros .academic-select-options {
-            width: max-content;
-            min-width: 100%;
-            right: auto;
-        }
-        #promedio-panel .promedio-filtros .academic-select-option {
-            white-space: nowrap;
-        }
-        @media (max-width: 640px) {
-            #promedio-panel .promedio-filtros .academic-select,
-            #promedio-panel .promedio-filtros .academic-select-trigger {
-                width: 100%;
-            }
-        }
         #promedio-panel .promedio-leyenda {
             display: flex;
             flex-wrap: wrap;
@@ -82,18 +48,9 @@
     <div class="card">
         <div class="card-header" style="justify-content: flex-start;">
             <h3 class="card-title">Promedio de Componentes</h3>
-            <div class="promedio-filtros">
-                <!-- La materia se elige arriba de las pestañas de Gestión Académica. -->
-                <input type="hidden" name="materiaId" th:value="${materiaId}">
-                <select class="form-input" name="nivelId"
-                        hx-get="/gestion-academica/promedio"
-                        hx-target="#promedio-panel" hx-swap="innerHTML"
-                        hx-include="closest .promedio-filtros">
-                    <option value="" th:if="${niveles == null or niveles.empty}" disabled selected>Sin secciones</option>
-                    <option th:each="n : ${niveles}" th:value="${n.id}" th:text="'Sección ' + ${n.nombreCompleto}"
-                            th:selected="${nivelId != null and nivelId == n.id}"></option>
-                </select>
-            </div>
+            <!-- Materia y sección se eligen arriba de las pestañas. -->
+            <input type="hidden" name="materiaId" th:value="${materiaId}">
+            <input type="hidden" name="nivelId" th:value="${nivelId}">
         </div>
 
         <div th:if="${nivelId == null or materiaId == null}"

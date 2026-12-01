@@ -1,6 +1,8 @@
 package com.chavescr.nexa.controller;
 
 import java.time.LocalTime;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -32,6 +34,8 @@ import com.chavescr.nexa.service.EscalaEvaluacionService;
 import com.chavescr.nexa.service.EscalaNotasService;
 import com.chavescr.nexa.service.RebajaConductaService;
 import com.chavescr.nexa.service.TipoMateriaService;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -61,6 +65,8 @@ public class ConfiguracionInstitucionalController {
 
     private static final Set<String> TABS_CONFIGURACION = Set.of(
             "jornada", "componentes", "tipos-materia", "escala-notas", "cargas");
+
+    private static final ObjectMapper JSON = new ObjectMapper();
 
     @GetMapping
     public String index(@RequestParam(required = false) String tab,
@@ -113,13 +119,7 @@ public class ConfiguracionInstitucionalController {
 
     @GetMapping("/componentes/form")
     public String nuevoComponente(Model model, HttpSession session) {
-        ComponenteEvaluacion componente = new ComponenteEvaluacion();
-        componente.setCotidiano(ComponenteEvaluacion.PESOS_POR_DEFECTO[0]);
-        componente.setTareas(ComponenteEvaluacion.PESOS_POR_DEFECTO[1]);
-        componente.setProyecto(ComponenteEvaluacion.PESOS_POR_DEFECTO[2]);
-        componente.setPruebas(ComponenteEvaluacion.PESOS_POR_DEFECTO[3]);
-        componente.setAsistencia(ComponenteEvaluacion.PESOS_POR_DEFECTO[4]);
-        cargarFormularioComponente(model, requerirDireccion(session), componente);
+        cargarFormularioComponente(model, requerirDireccion(session), new ComponenteEvaluacion());
         return "configuracion-institucional/componentes/formulario :: form-content";
     }
 
@@ -263,6 +263,7 @@ public class ConfiguracionInstitucionalController {
 
     private void cargarFormularioComponente(Model model, Long direccionId, ComponenteEvaluacion componente) {
         model.addAttribute("componente", componente);
+        model.addAttribute("rubrosInicialesJson", rubrosInicialesJson(componente));
         model.addAttribute("materiasDelComponente", componente.getId() == null ? 0L
                 : componenteEvaluacionService.contarMaterias(direccionId).getOrDefault(componente.getId(), 0L));
         model.addAttribute("asistenciaCuenta", rebajaConductaService.asistenciaRebajaComponente(direccionId));
@@ -287,6 +288,58 @@ public class ConfiguracionInstitucionalController {
         model.addAttribute("escalaNotas", escalaNotasService.obtener(direccionId, seleccionado));
         model.addAttribute("rebajaConducta", rebajaConductaService.obtener(direccionId));
         model.addAttribute("tablaAsistencia", CalculoRebaja.tramosAsistencia());
+    }
+
+    /**
+     * El cupo 1 es la asistencia y conserva el nombre. Al crear solo va esa fila.
+     * Al editar, después van los cupos 2 a 7 que ya tienen porcentaje.
+     */
+    private String rubrosInicialesJson(ComponenteEvaluacion componente) {
+        List<Map<String, Object>> rubros = new ArrayList<>();
+        Map<String, Object> asistencia = new LinkedHashMap<>();
+        asistencia.put("slot", "asistencia");
+        asistencia.put("campo", "asistencia");
+        asistencia.put("campoEmoji", "emojiAsistencia");
+        asistencia.put("fijo", true);
+        asistencia.put("emoji", componente.getEmojiAsistencia() == null ? "" : componente.getEmojiAsistencia());
+        asistencia.put("porcentaje", componente.getId() == null ? null : componente.getAsistencia());
+        rubros.add(asistencia);
+        if (componente.getId() != null) {
+            fila(rubros, "componente2", "nombreComponente2", "emojiComponente2", componente.getComponente2(),
+                    componente.getNombreComponente2(), componente.getEmojiComponente2());
+            fila(rubros, "componente3", "nombreComponente3", "emojiComponente3", componente.getComponente3(),
+                    componente.getNombreComponente3(), componente.getEmojiComponente3());
+            fila(rubros, "componente4", "nombreComponente4", "emojiComponente4", componente.getComponente4(),
+                    componente.getNombreComponente4(), componente.getEmojiComponente4());
+            fila(rubros, "componente5", "nombreComponente5", "emojiComponente5", componente.getComponente5(),
+                    componente.getNombreComponente5(), componente.getEmojiComponente5());
+            fila(rubros, "componente6", "nombreComponente6", "emojiComponente6", componente.getComponente6(),
+                    componente.getNombreComponente6(), componente.getEmojiComponente6());
+            fila(rubros, "componente7", "nombreComponente7", "emojiComponente7", componente.getComponente7(),
+                    componente.getNombreComponente7(), componente.getEmojiComponente7());
+        }
+        try {
+            return JSON.writeValueAsString(rubros);
+        } catch (JsonProcessingException e) {
+            throw new IllegalStateException("No se pudo preparar el formulario del componente", e);
+        }
+    }
+
+    private static void fila(List<Map<String, Object>> rubros, String slot, String campoNombre, String campoEmoji,
+            Integer porcentaje, String nombre, String emoji) {
+        if (porcentaje == null || porcentaje <= 0) {
+            return;
+        }
+        Map<String, Object> fila = new LinkedHashMap<>();
+        fila.put("slot", slot);
+        fila.put("campo", slot);
+        fila.put("campoNombre", campoNombre);
+        fila.put("campoEmoji", campoEmoji);
+        fila.put("fijo", false);
+        fila.put("nombre", nombre == null ? "" : nombre);
+        fila.put("emoji", emoji == null ? "" : emoji);
+        fila.put("porcentaje", porcentaje);
+        rubros.add(fila);
     }
 
     private Long requerirDireccion(HttpSession session) {

@@ -1,5 +1,6 @@
 package com.chavescr.nexa.service;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -110,33 +111,46 @@ public class ComponenteEvaluacionService {
         if (repetido) {
             throw new IllegalArgumentException("Ya existe un componente con ese nombre");
         }
-        String nombreCotidiano = nombreRubro(datos.getNombreCotidiano(), NombresRubros.COTIDIANO);
-        String nombreTareas = nombreRubro(datos.getNombreTareas(), NombresRubros.TAREAS);
-        String nombreProyecto = nombreRubro(datos.getNombreProyecto(), NombresRubros.PROYECTO);
-        String nombrePruebas = nombreRubro(datos.getNombrePruebas(), NombresRubros.PRUEBAS);
-        String nombreAsistencia = nombreRubro(datos.getNombreAsistencia(), NombresRubros.ASISTENCIA);
-        NombresRubros nombres = new NombresRubros(nombreCotidiano, nombreTareas, nombreProyecto, nombrePruebas,
-                nombreAsistencia);
-        validarNombresDistintos(nombres);
-        String emojiCotidiano = emojiRubro(datos.getEmojiCotidiano(), NombresRubros.EMOJI_COTIDIANO,
+        String nombreComponente2 = nombreRubro(datos.getNombreComponente2(), NombresRubros.COTIDIANO);
+        String nombreComponente3 = nombreRubro(datos.getNombreComponente3(), NombresRubros.TAREAS);
+        String nombreComponente4 = nombreRubro(datos.getNombreComponente4(), NombresRubros.PROYECTO);
+        String nombreComponente5 = nombreRubro(datos.getNombreComponente5(), NombresRubros.PRUEBAS);
+        NombresRubros nombres = new NombresRubros(nombreComponente2, nombreComponente3, nombreComponente4,
+                nombreComponente5, null);
+        String emojiComponente2 = emojiRubro(datos.getEmojiComponente2(), NombresRubros.EMOJI_COTIDIANO,
                 nombres.getCotidiano());
-        String emojiTareas = emojiRubro(datos.getEmojiTareas(), NombresRubros.EMOJI_TAREAS, nombres.getTareas());
-        String emojiProyecto = emojiRubro(datos.getEmojiProyecto(), NombresRubros.EMOJI_PROYECTO,
+        String emojiComponente3 = emojiRubro(datos.getEmojiComponente3(), NombresRubros.EMOJI_TAREAS, nombres.getTareas());
+        String emojiComponente4 = emojiRubro(datos.getEmojiComponente4(), NombresRubros.EMOJI_PROYECTO,
                 nombres.getProyecto());
-        String emojiPruebas = emojiRubro(datos.getEmojiPruebas(), NombresRubros.EMOJI_PRUEBAS, nombres.getPruebas());
+        String emojiComponente5 = emojiRubro(datos.getEmojiComponente5(), NombresRubros.EMOJI_PRUEBAS, nombres.getPruebas());
         String emojiAsistencia = emojiRubro(datos.getEmojiAsistencia(), NombresRubros.EMOJI_ASISTENCIA,
                 nombres.getAsistencia());
 
-        int cotidiano = porcentaje(datos.getCotidiano(), nombres.getCotidiano());
-        int tareas = porcentaje(datos.getTareas(), nombres.getTareas());
-        int proyecto = porcentaje(datos.getProyecto(), nombres.getProyecto());
-        int pruebas = porcentaje(datos.getPruebas(), nombres.getPruebas());
+        int componente2 = porcentaje(datos.getComponente2(), nombres.getCotidiano());
+        int componente3 = porcentaje(datos.getComponente3(), nombres.getTareas());
+        int componente4 = porcentaje(datos.getComponente4(), nombres.getProyecto());
+        int componente5 = porcentaje(datos.getComponente5(), nombres.getPruebas());
+        int componente6 = porcentaje(datos.getComponente6(), "rubro");
+        int componente7 = porcentaje(datos.getComponente7(), "rubro");
         int asistencia = porcentaje(datos.getAsistencia(), nombres.getAsistencia());
-        int total = cotidiano + tareas + proyecto + pruebas + asistencia;
+        if (componente2 + componente3 + componente4 + componente5 + componente6 + componente7 == 0) {
+            throw new IllegalArgumentException("Agrega al menos un rubro además de la asistencia");
+        }
+        int total = componente2 + componente3 + componente4 + componente5 + componente6 + componente7 + asistencia;
         if (total != 100) {
             throw new IllegalArgumentException(
                     "La suma de los porcentajes debe ser exactamente 100% (actual: " + total + "%)");
         }
+        String nombreComponente6 = componente6 > 0 ? nombreDefinido(datos.getNombreComponente6()) : null;
+        String nombreComponente7 = componente7 > 0 ? nombreDefinido(datos.getNombreComponente7()) : null;
+        String emojiComponente6 = componente6 > 0
+                ? emojiRubro(datos.getEmojiComponente6(), "📌", nombreComponente6) : null;
+        String emojiComponente7 = componente7 > 0
+                ? emojiRubro(datos.getEmojiComponente7(), "📌", nombreComponente7) : null;
+        validarNombresActivos(componente2, nombreComponente2, nombres.getCotidiano(), componente3, nombreComponente3,
+                nombres.getTareas(), componente4, nombreComponente4, nombres.getProyecto(), componente5, nombreComponente5,
+                nombres.getPruebas(), nombres.getAsistencia(), componente6, nombreComponente6, componente7,
+                nombreComponente7);
 
         ComponenteEvaluacion componente;
         if (datos.getId() == null) {
@@ -148,21 +162,26 @@ public class ComponenteEvaluacionService {
         }
         componente.setNombre(nombre);
         componente.setDescripcion(normalizarDescripcion(datos.getDescripcion()));
-        componente.setCotidiano(cotidiano);
-        componente.setTareas(tareas);
-        componente.setProyecto(proyecto);
-        componente.setPruebas(pruebas);
+        componente.setComponente2(componente2);
+        componente.setComponente3(componente3);
+        componente.setComponente4(componente4);
+        componente.setComponente5(componente5);
         componente.setAsistencia(asistencia);
-        componente.setNombreCotidiano(nombreCotidiano);
-        componente.setNombreTareas(nombreTareas);
-        componente.setNombreProyecto(nombreProyecto);
-        componente.setNombrePruebas(nombrePruebas);
-        componente.setNombreAsistencia(nombreAsistencia);
-        componente.setEmojiCotidiano(emojiCotidiano);
-        componente.setEmojiTareas(emojiTareas);
-        componente.setEmojiProyecto(emojiProyecto);
-        componente.setEmojiPruebas(emojiPruebas);
+        componente.setComponente6(componente6);
+        componente.setComponente7(componente7);
+        componente.setNombreComponente2(nombreComponente2);
+        componente.setNombreComponente3(nombreComponente3);
+        componente.setNombreComponente4(nombreComponente4);
+        componente.setNombreComponente5(nombreComponente5);
+        componente.setNombreComponente6(nombreComponente6);
+        componente.setNombreComponente7(nombreComponente7);
+        componente.setEmojiComponente2(emojiComponente2);
+        componente.setEmojiComponente3(emojiComponente3);
+        componente.setEmojiComponente4(emojiComponente4);
+        componente.setEmojiComponente5(emojiComponente5);
         componente.setEmojiAsistencia(emojiAsistencia);
+        componente.setEmojiComponente6(emojiComponente6);
+        componente.setEmojiComponente7(emojiComponente7);
         componente.setActivo(datos.getActivo() == null || datos.getActivo());
         return repository.save(componente);
     }
@@ -247,10 +266,10 @@ public class ComponenteEvaluacionService {
             componente.setDireccion(direccion);
             componente.setNombre(predeterminado.nombre());
             componente.setDescripcion(predeterminado.descripcion());
-            componente.setCotidiano(predeterminado.cotidiano());
-            componente.setTareas(predeterminado.tareas());
-            componente.setProyecto(predeterminado.proyecto());
-            componente.setPruebas(predeterminado.pruebas());
+            componente.setComponente2(predeterminado.cotidiano());
+            componente.setComponente3(predeterminado.tareas());
+            componente.setComponente4(predeterminado.proyecto());
+            componente.setComponente5(predeterminado.pruebas());
             componente.setAsistencia(predeterminado.asistencia());
             componente.setOrden(orden++);
             componente.setActivo(true);
@@ -309,10 +328,49 @@ public class ComponenteEvaluacionService {
         return limpio;
     }
 
-    private static void validarNombresDistintos(NombresRubros nombres) {
+    /** Nombre que escribió el usuario en los cupos 5 y 6. No hay nombre predeterminado. */
+    private static String nombreDefinido(String nombre) {
+        String limpio = nombre == null ? "" : nombre.trim().replaceAll("\\s+", " ");
+        if (limpio.isEmpty()) {
+            throw new IllegalArgumentException("Indica el nombre de cada rubro");
+        }
+        if (limpio.length() > LARGO_NOMBRE_RUBRO) {
+            throw new IllegalArgumentException("El nombre del rubro admite hasta " + LARGO_NOMBRE_RUBRO + " caracteres");
+        }
+        return limpio;
+    }
+
+    /**
+     * Compara los rubros que de verdad están: un cupo en 0% sin nombre propio no ocupa su nombre
+     * predeterminado. La asistencia siempre entra, porque es el cupo 1 y conserva el nombre.
+     */
+    private static void validarNombresActivos(int cotidiano, String nombreCotidiano, String visibleCotidiano,
+            int tareas, String nombreTareas, String visibleTareas, int proyecto, String nombreProyecto,
+            String visibleProyecto, int pruebas, String nombrePruebas, String visiblePruebas,
+            String visibleAsistencia, int componente5, String nombreComponente5, int componente6,
+            String nombreComponente6) {
+        List<String> visibles = new ArrayList<>();
+        if (cotidiano > 0 || nombreCotidiano != null) {
+            visibles.add(visibleCotidiano);
+        }
+        if (tareas > 0 || nombreTareas != null) {
+            visibles.add(visibleTareas);
+        }
+        if (proyecto > 0 || nombreProyecto != null) {
+            visibles.add(visibleProyecto);
+        }
+        if (pruebas > 0 || nombrePruebas != null) {
+            visibles.add(visiblePruebas);
+        }
+        visibles.add(visibleAsistencia);
+        if (componente5 > 0 && nombreComponente5 != null) {
+            visibles.add(nombreComponente5);
+        }
+        if (componente6 > 0 && nombreComponente6 != null) {
+            visibles.add(nombreComponente6);
+        }
         Set<String> usados = new HashSet<>();
-        for (String nombre : List.of(nombres.getCotidiano(), nombres.getTareas(), nombres.getProyecto(),
-                nombres.getPruebas(), nombres.getAsistencia())) {
+        for (String nombre : visibles) {
             if (!usados.add(nombre.toLowerCase(Locale.ROOT))) {
                 throw new IllegalArgumentException("Dos rubros del componente no pueden llamarse «" + nombre + "»");
             }
