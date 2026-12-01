@@ -371,14 +371,20 @@
                 color: #64748b;
             }
             .est-page-size-select {
+                appearance: none;
+                -webkit-appearance: none;
                 border: 1px solid #cbd5e1;
                 border-radius: 8px;
-                background: #ffffff;
+                background-color: #ffffff;
+                background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%2364748b' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
+                background-repeat: no-repeat;
+                background-position: right 8px center;
+                background-size: 14px 14px;
                 color: #1e293b;
                 font-family: inherit;
                 font-size: 0.82rem;
                 font-weight: 600;
-                padding: 5px 10px;
+                padding: 5px 28px 5px 10px;
                 cursor: pointer;
                 outline: none;
             }
@@ -596,12 +602,27 @@
                 padding: 8px 10px;
                 border: 1px solid #cbd5e1;
                 border-radius: 8px;
-                background: #ffffff;
+                background-color: #ffffff;
                 color: #0f172a;
                 font-family: inherit;
                 font-size: 0.875rem;
                 outline: none;
                 transition: border-color 0.15s;
+            }
+            select.est-min-input {
+                appearance: none;
+                -webkit-appearance: none;
+                padding-right: 34px;
+                background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2364748b' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
+                background-repeat: no-repeat;
+                background-position: right 10px center;
+                background-size: 16px 16px;
+                cursor: pointer;
+            }
+            select.est-min-input:disabled {
+                background-color: #f8fafc;
+                color: #94a3b8;
+                cursor: not-allowed;
             }
             .est-min-input:focus {
                 border-color: var(--primary);
@@ -766,6 +787,54 @@
             }
             .est-btn-solid:hover {
                 filter: brightness(1.08);
+            }
+
+            /* ── Selector minimalista de materias especiales (N por estudiante) ── */
+            .est-mat-esp-add-row {
+                display: flex;
+                gap: 0.5rem;
+                align-items: center;
+                margin-top: 4px;
+            }
+            .est-mat-esp-chips {
+                display: flex;
+                flex-wrap: wrap;
+                gap: 0.4rem;
+                margin-top: 0.55rem;
+            }
+            .est-mat-esp-chip {
+                display: inline-flex;
+                align-items: center;
+                gap: 0.4rem;
+                padding: 4px 8px 4px 10px;
+                border: 1px solid #e2e8f0;
+                border-radius: 999px;
+                background: #f8fafc;
+                color: #1e293b;
+                font-size: 0.8rem;
+                font-weight: 500;
+                line-height: 1.2;
+            }
+            .est-mat-esp-dot {
+                width: 8px;
+                height: 8px;
+                border-radius: 50%;
+                background: var(--mat-color, #2d5a87);
+                flex-shrink: 0;
+            }
+            .est-mat-esp-remove {
+                border: none;
+                background: transparent;
+                color: #94a3b8;
+                font-size: 1rem;
+                line-height: 1;
+                padding: 0 2px;
+                cursor: pointer;
+                border-radius: 50%;
+                transition: color 0.15s;
+            }
+            .est-mat-esp-remove:hover {
+                color: #0f172a;
             }
 
             /* ── Selector personalizado de documentos ── */
@@ -1559,13 +1628,26 @@
                 }));
             }
 
+            function leerMateriasEspecialesCatalogo(el) {
+                if (!el) return [];
+                return Array.from(el.querySelectorAll('.est-materia-esp-item')).map(m => ({
+                    id: String(m.dataset.id || ''),
+                    nombre: m.dataset.nombre || '',
+                    color: m.dataset.color || '#2d5a87'
+                }));
+            }
+
             function crearEstadoFormularioEstudiantes(el) {
                 const ds = el ? el.dataset : {};
                 const nivelesCatalogo = leerNivelesCatalogo(el);
+                const materiasEspecialesCatalogo = leerMateriasEspecialesCatalogo(el);
                 return {
                     tab: 'general',
                     ubicacionesCR: null,
                     nivelesCatalogo,
+                    materiasEspecialesCatalogo,
+                    materiasEspecialesSeleccionadas: parseJsonLista(ds.materiasEspecialesJson),
+                    materiaEspecialElegida: '',
                     provincia: ds.provincia || '',
                     canton: ds.canton || '',
                     distrito: ds.distrito || '',
@@ -1693,6 +1775,32 @@
                         if (actual && !this.gradoIngreso) {
                             this.gradoIngreso = actual.grado;
                         }
+                    },
+                    get materiasEspecialesDisponibles() {
+                        const ids = new Set((this.materiasEspecialesSeleccionadas || []).map(m => String(m.id)));
+                        return (this.materiasEspecialesCatalogo || []).filter(m => !ids.has(String(m.id)));
+                    },
+                    agregarMateriaEspecial() {
+                        if (!this.materiaEspecialElegida) return;
+                        const id = String(this.materiaEspecialElegida);
+                        if (this.materiasEspecialesSeleccionadas.some(m => String(m.id) === id)) {
+                            this.materiaEspecialElegida = '';
+                            return;
+                        }
+                        const match = this.materiasEspecialesCatalogo.find(m => String(m.id) === id);
+                        if (match) {
+                            this.materiasEspecialesSeleccionadas.push({
+                                id: match.id,
+                                nombre: match.nombre,
+                                color: match.color
+                            });
+                        }
+                        this.materiaEspecialElegida = '';
+                    },
+                    quitarMateriaEspecial(id) {
+                        this.materiasEspecialesSeleccionadas = this.materiasEspecialesSeleccionadas.filter(
+                            m => String(m.id) !== String(id)
+                        );
                     },
                     enfocarTabInvalido(event) {
                         const field = event && event.target;
@@ -2332,6 +2440,8 @@
                                     this.cedulaVinculada = this.cedula;
                                     this.padresSeleccionados = Array.isArray(data.padres) ? data.padres : [];
                                     this.documentosSeleccionados = Array.isArray(data.documentos) ? data.documentos : [];
+                                    this.materiasEspecialesSeleccionadas = Array.isArray(data.materiasEspeciales) ? data.materiasEspeciales : [];
+                                    this.materiaEspecialElegida = '';
                                     if (this.origenConsulta === 'EXPEDIENTE') {
                                         const detallePrevio = [
                                             data.anioAnterior ? String(data.anioAnterior) : '',

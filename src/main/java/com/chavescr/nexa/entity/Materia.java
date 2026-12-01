@@ -1,5 +1,7 @@
 package com.chavescr.nexa.entity;
 
+import org.hibernate.annotations.ColumnDefault;
+
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
@@ -48,6 +50,10 @@ public class Materia {
 
     @Column(nullable = false)
     private Boolean activo = true;
+
+    @ColumnDefault("false")
+    @Column(nullable = false)
+    private Boolean especial = false;
 
     public Long getId() {
         return id;
@@ -127,5 +133,13 @@ public class Materia {
 
     public void setActivo(Boolean activo) {
         this.activo = activo;
+    }
+
+    public Boolean getEspecial() {
+        return Boolean.TRUE.equals(especial);
+    }
+
+    public void setEspecial(Boolean especial) {
+        this.especial = Boolean.TRUE.equals(especial);
     }
 }

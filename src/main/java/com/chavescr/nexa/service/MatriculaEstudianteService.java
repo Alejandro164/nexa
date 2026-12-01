@@ -23,11 +23,13 @@ import com.chavescr.nexa.dto.DatosComplementariosEstudianteDTO;
 
 import com.chavescr.nexa.entity.Direccion;
 import com.chavescr.nexa.entity.EstadoMatricula;
+import com.chavescr.nexa.entity.Materia;
 import com.chavescr.nexa.entity.MatriculaEstudiante;
 import com.chavescr.nexa.entity.NivelAcademico;
 import com.chavescr.nexa.entity.Rol;
 import com.chavescr.nexa.entity.Usuario;
 import com.chavescr.nexa.repository.DireccionRepository;
+import com.chavescr.nexa.repository.MateriaRepository;
 import com.chavescr.nexa.repository.MatriculaEstudianteRepository;
 import com.chavescr.nexa.repository.NivelAcademicoRepository;
 import com.chavescr.nexa.repository.RolRepository;
@@ -49,6 +51,7 @@ public class MatriculaEstudianteService {
     private final PasswordEncoder passwordEncoder;
     private final DocumentoEstudianteService documentoEstudianteService;
     private final EstudiantePeriodoService estudiantePeriodoService;
+    private final MateriaRepository materiaRepository;
 
     public MatriculaEstudianteService(
             MatriculaEstudianteRepository matriculaRepository,
@@ -58,7 +61,8 @@ public class MatriculaEstudianteService {
             RolRepository rolRepository,
             PasswordEncoder passwordEncoder,
             DocumentoEstudianteService documentoEstudianteService,
-            EstudiantePeriodoService estudiantePeriodoService) {
+            EstudiantePeriodoService estudiantePeriodoService,
+            MateriaRepository materiaRepository) {
         this.matriculaRepository = matriculaRepository;
         this.direccionRepository = direccionRepository;
         this.nivelAcademicoRepository = nivelAcademicoRepository;
@@ -67,6 +71,7 @@ public class MatriculaEstudianteService {
         this.passwordEncoder = passwordEncoder;
         this.documentoEstudianteService = documentoEstudianteService;
         this.estudiantePeriodoService = estudiantePeriodoService;
+        this.materiaRepository = materiaRepository;
     }
 
     @Transactional(readOnly = true, rollbackFor = Exception.class)
@@ -240,6 +245,17 @@ public class MatriculaEstudianteService {
             String cedula, String email, String usuario, String rawPassword, Long nivelId,
             Integer anioMatricula, boolean activo, List<Long> padreIds,
             DatosComplementariosEstudianteDTO datos, List<Long> documentoIds) {
+        return guardarPrematricula(direccionId, prematriculaId, estudianteId, primerNombre, segundoNombre,
+                primerApellido, segundoApellido, cedula, email, usuario, rawPassword, nivelId,
+                anioMatricula, activo, padreIds, datos, documentoIds, null);
+    }
+
+    @Transactional(rollbackFor = Exception.class)
+    public MatriculaEstudiante guardarPrematricula(Long direccionId, Long prematriculaId, Long estudianteId,
+            String primerNombre, String segundoNombre, String primerApellido, String segundoApellido,
+            String cedula, String email, String usuario, String rawPassword, Long nivelId,
+            Integer anioMatricula, boolean activo, List<Long> padreIds,
+            DatosComplementariosEstudianteDTO datos, List<Long> documentoIds, List<Long> materiaEspecialIds) {
         Direccion direccion = obtenerDireccion(direccionId);
         MatriculaEstudiante m;
         if (prematriculaId != null) {
@@ -256,6 +272,7 @@ public class MatriculaEstudianteService {
         aplicarDatosFormulario(direccionId, m, primerNombre, segundoNombre, primerApellido, segundoApellido,
                 cedula, email, usuario, rawPassword, nivelId, anioMatricula, activo, datos);
         sincronizarPadres(direccion, m, padreIds == null ? List.of() : padreIds);
+        sincronizarMateriasEspeciales(direccionId, m, materiaEspecialIds);
         List<String> faltantes = calcularDatosFaltantes(direccionId, m, documentoIds);
         if (!faltantes.isEmpty()) {
             throw new IllegalArgumentException(
@@ -303,6 +320,17 @@ public class MatriculaEstudianteService {
             String cedula, String email, String usuario, String rawPassword, Long nivelId,
             Integer anioMatricula, boolean activo, List<Long> padreIds,
             DatosComplementariosEstudianteDTO datos, boolean esBorradorPrematricula) {
+        return guardarBorrador(direccionId, prematriculaId, estudianteId, primerNombre, segundoNombre,
+                primerApellido, segundoApellido, cedula, email, usuario, rawPassword, nivelId,
+                anioMatricula, activo, padreIds, datos, esBorradorPrematricula, null);
+    }
+
+    @Transactional(rollbackFor = Exception.class)
+    public MatriculaEstudiante guardarBorrador(Long direccionId, Long prematriculaId, Long estudianteId,
+            String primerNombre, String segundoNombre, String primerApellido, String segundoApellido,
+            String cedula, String email, String usuario, String rawPassword, Long nivelId,
+            Integer anioMatricula, boolean activo, List<Long> padreIds,
+            DatosComplementariosEstudianteDTO datos, boolean esBorradorPrematricula, List<Long> materiaEspecialIds) {
         Direccion direccion = obtenerDireccion(direccionId);
         MatriculaEstudiante m;
         if (prematriculaId != null) {
@@ -325,6 +353,7 @@ public class MatriculaEstudianteService {
         if (padreIds != null) {
             sincronizarPadres(direccion, m, padreIds);
         }
+        sincronizarMateriasEspeciales(direccionId, m, materiaEspecialIds);
         MatriculaEstudiante guardado = matriculaRepository.save(m);
         log.info("Borrador guardado: id={}, tipo={}, nombre={}, renovacion={}",
                 guardado.getId(), esBorradorPrematricula ? "PREMATRICULA" : "MATRICULA",
@@ -370,6 +399,17 @@ public class MatriculaEstudianteService {
             String cedula, String email, String usuario, String rawPassword, Long nivelId,
             Integer anioMatricula, boolean activo, List<Long> padreIds,
             DatosComplementariosEstudianteDTO datos, List<Long> documentoIds) {
+        return completarDesdeFormulario(direccionId, prematriculaId, estudianteId, primerNombre, segundoNombre,
+                primerApellido, segundoApellido, cedula, email, usuario, rawPassword, nivelId,
+                anioMatricula, activo, padreIds, datos, documentoIds, null);
+    }
+
+    @Transactional(rollbackFor = Exception.class)
+    public Usuario completarDesdeFormulario(Long direccionId, Long prematriculaId, Long estudianteId,
+            String primerNombre, String segundoNombre, String primerApellido, String segundoApellido,
+            String cedula, String email, String usuario, String rawPassword, Long nivelId,
+            Integer anioMatricula, boolean activo, List<Long> padreIds,
+            DatosComplementariosEstudianteDTO datos, List<Long> documentoIds, List<Long> materiaEspecialIds) {
         Direccion direccion = obtenerDireccion(direccionId);
         MatriculaEstudiante m;
         if (prematriculaId != null) {
@@ -387,6 +427,7 @@ public class MatriculaEstudianteService {
         if (padreIds != null) {
             sincronizarPadres(direccion, m, padreIds);
         }
+        sincronizarMateriasEspeciales(direccionId, m, materiaEspecialIds);
         return finalizarMatricula(direccion, m, documentoIds);
     }
 
@@ -549,6 +590,36 @@ public class MatriculaEstudianteService {
         matriculaRepository.save(m);
     }
 
+    @Transactional(readOnly = true, rollbackFor = Exception.class)
+    public List<Materia> listarMateriasEspecialesDe(Long direccionId, Long id) {
+        MatriculaEstudiante m = obtenerAbierto(direccionId, id);
+        return m.getMateriasEspeciales().stream()
+                .filter(mat -> mat.getDireccion() != null && direccionId.equals(mat.getDireccion().getId()))
+                .sorted(Comparator.comparing(Materia::getNombre, String.CASE_INSENSITIVE_ORDER))
+                .toList();
+    }
+
+    @Transactional(rollbackFor = Exception.class)
+    public void agregarMateriaEspecial(Long direccionId, Long id, Long materiaId) {
+        if (materiaId == null) {
+            throw new IllegalArgumentException("Selecciona una materia especial para agregar.");
+        }
+        MatriculaEstudiante m = obtenerAbierto(direccionId, id);
+        Materia materia = obtenerMateriaEspecialValida(direccionId, materiaId, false);
+        if (m.getMateriasEspeciales().stream().noneMatch(mat -> mat.getId().equals(materia.getId()))) {
+            m.getMateriasEspeciales().add(materia);
+            matriculaRepository.save(m);
+        }
+    }
+
+    @Transactional(rollbackFor = Exception.class)
+    public void quitarMateriaEspecial(Long direccionId, Long id, Long materiaId) {
+        MatriculaEstudiante m = obtenerAbierto(direccionId, id);
+        if (m.getMateriasEspeciales().removeIf(mat -> mat.getId().equals(materiaId))) {
+            matriculaRepository.save(m);
+        }
+    }
+
     @Transactional(rollbackFor = Exception.class)
     public MatriculaEstudiante actualizarCampo(Long direccionId, Long id, String campo, String valor) {
         MatriculaEstudiante m = obtenerAbierto(direccionId, id);
@@ -701,6 +772,7 @@ public class MatriculaEstudianteService {
         MatriculaEstudiante m = obtenerAbierto(direccionId, id);
         documentoEstudianteService.eliminarDeMatricula(direccionId, m.getId());
         m.getPadres().clear();
+        m.getMateriasEspeciales().clear();
         matriculaRepository.saveAndFlush(m);
         matriculaRepository.delete(m);
         log.info("Registro {} eliminado permanentemente: id={}, nombre={}",
@@ -815,6 +887,14 @@ public class MatriculaEstudianteService {
             estudiante.setDirecciones(new HashSet<>(Set.of(direccion)));
         }
 
+        estudiante.getMateriasEspeciales().removeIf(
+                mat -> mat.getDireccion() != null && direccion.getId().equals(mat.getDireccion().getId()));
+        for (Materia mat : m.getMateriasEspeciales()) {
+            if (mat.getDireccion() != null && direccion.getId().equals(mat.getDireccion().getId())) {
+                estudiante.getMateriasEspeciales().add(mat);
+            }
+        }
+
         Usuario guardado = usuarioRepository.save(estudiante);
         estudiantePeriodoService.asociar(direccion.getId(), guardado, m.getAnioMatricula());
 
@@ -866,6 +946,34 @@ public class MatriculaEstudianteService {
             }
         }
         m.setPadres(nuevos);
+    }
+
+    private void sincronizarMateriasEspeciales(Long direccionId, MatriculaEstudiante m, List<Long> materiaIds) {
+        if (materiaIds == null) {
+            return;
+        }
+        Set<Long> yaAsignadas = new HashSet<>();
+        for (Materia actual : m.getMateriasEspeciales()) {
+            if (actual.getId() != null) {
+                yaAsignadas.add(actual.getId());
+            }
+        }
+        Set<Materia> nuevas = new HashSet<>();
+        for (Long materiaId : materiaIds) {
+            if (materiaId != null) {
+                nuevas.add(obtenerMateriaEspecialValida(direccionId, materiaId, yaAsignadas.contains(materiaId)));
+            }
+        }
+        m.setMateriasEspeciales(nuevas);
+    }
+
+    private Materia obtenerMateriaEspecialValida(Long direccionId, Long materiaId, boolean permitirExistente) {
+        Materia materia = materiaRepository.findByIdAndDireccionId(materiaId, direccionId)
+                .orElseThrow(() -> new IllegalArgumentException("Materia especial no encontrada."));
+        if (!permitirExistente && (!Boolean.TRUE.equals(materia.getEspecial()) || !Boolean.TRUE.equals(materia.getActivo()))) {
+            throw new IllegalArgumentException("La materia seleccionada no está disponible como materia especial activa.");
+        }
+        return materia;
     }
 
     private Usuario obtenerPadreValido(Direccion direccion, Long padreId) {

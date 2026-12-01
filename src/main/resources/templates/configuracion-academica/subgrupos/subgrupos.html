@@ -55,16 +55,41 @@
         .subgrupo-columna-lista { display: flex; flex-direction: column; gap: 0.35rem; padding: 0.5rem; overflow-y: auto; flex: 1; }
         .subgrupo-estudiante {
             display: flex; align-items: center; gap: 0.4rem; margin: 0;
-            padding: 0.28rem 0.35rem 0.28rem 0.45rem;
+            padding: 0.36rem 0.4rem 0.36rem 0.45rem;
             border: 1px solid var(--border); border-radius: 8px; background: white; font-size: 0.78rem; font-weight: 600;
         }
         .subgrupo-estudiante.is-oculto { display: none; }
         .subgrupo-arrastre { display: flex; align-items: center; gap: 0.45rem; min-width: 0; flex: 1; cursor: grab; }
-        .subgrupo-nombre { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-        .subgrupo-agarre { color: #94a3b8; letter-spacing: -0.12em; }
+        .subgrupo-info { display: flex; flex-direction: column; gap: 0.22rem; min-width: 0; flex: 1; }
+        .subgrupo-nombre { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #0f172a; line-height: 1.25; }
+        .subgrupo-especiales { display: flex; flex-wrap: wrap; gap: 0.25rem; }
+        .subgrupo-especial-pill {
+            --mat-color: #64748b;
+            display: inline-flex; align-items: center; gap: 0.28rem;
+            padding: 1px 6px; border-radius: 999px;
+            border: 1px solid #e2e8f0; background: #f8fafc; color: #475569;
+            font-size: 0.67rem; font-weight: 600; line-height: 1.35;
+            max-width: 100%;
+        }
+        .subgrupo-especial-pill.is-coincide {
+            border-color: color-mix(in srgb, var(--mat-color) 32%, white);
+            background: color-mix(in srgb, var(--mat-color) 11%, white);
+            color: color-mix(in srgb, var(--mat-color) 78%, black);
+        }
+        .subgrupo-especial-dot {
+            width: 6px; height: 6px; border-radius: 50%;
+            background: var(--mat-color); flex-shrink: 0;
+        }
+        .subgrupo-agarre { color: #94a3b8; letter-spacing: -0.12em; flex-shrink: 0; }
         .subgrupo-mover {
-            max-width: 8.2rem; min-height: 28px; border: 1px solid var(--border); border-radius: 6px;
-            background: white; color: var(--text-secondary); font: inherit; font-size: 0.68rem; font-weight: 700;
+            appearance: none; -webkit-appearance: none;
+            max-width: 8.6rem; min-height: 28px; padding: 0 22px 0 8px;
+            border: 1px solid var(--border); border-radius: 6px;
+            background-color: white;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2364748b' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
+            background-repeat: no-repeat; background-position: right 6px center; background-size: 12px 12px;
+            color: var(--text-secondary); font: inherit; font-size: 0.68rem; font-weight: 700;
+            cursor: pointer; flex-shrink: 0;
         }
         .subgrupo-vacio { margin: auto; padding: 0.8rem; text-align: center; color: var(--text-secondary); font-size: 0.75rem; }
         .subgrupo-accion { margin-top: 0.9rem; }
@@ -123,10 +148,10 @@
                 Esta sección no tiene lecciones con dos o más materias al mismo tiempo.
                 En Horario, asigna otra materia dentro de la misma lección y el reparto aparece aquí.
                 <div class="subgrupo-accion">
-                    <button type="button" class="btn-secondary"
-                            onclick="if (window.Alpine &amp;&amp; Alpine.store('academico')) { Alpine.store('academico').activeTab = 'horario'; } recargarHorarioAcademico();">
+                    <a href="/configuracion-academica?tab=horario" class="btn-secondary" style="text-decoration:none"
+                       @click.prevent="cambiarTab('horario')">
                         Abrir horario
-                    </button>
+                    </a>
                 </div>
             </div>
 
@@ -174,11 +199,11 @@
                     </div>
 
                     <div class="subgrupo-buscar" th:classappend="${vista.abierta == franja.clave} ? 'is-abierto' : ''">
-                        <input class="subgrupo-field" type="search" placeholder="Buscar estudiante" autocomplete="off"
-                               aria-label="Buscar estudiante" oninput="filtrarSubgrupo(this.value)">
+                        <input class="subgrupo-field" type="search" placeholder="Buscar estudiante o materia especial" autocomplete="off"
+                               aria-label="Buscar estudiante o materia especial" oninput="filtrarSubgrupo(this.value)">
                     </div>
                     <p class="subgrupo-ayuda" th:classappend="${vista.abierta == franja.clave} ? 'is-abierto' : ''">
-                        Arrastra al estudiante o elige su materia. Quien queda en «Sin distribuir» sigue en la sección, pero todavía no asiste a ninguna de estas materias.
+                        Arrastra al estudiante o elige su materia. Debajo del nombre se muestran las materias especiales de su expediente como guía.
                     </p>
                     <div class="subgrupo-tablero" th:classappend="${vista.abierta == franja.clave} ? 'is-abierto' : ''">
                         <section class="subgrupo-columna subgrupo-columna-pendiente"
@@ -194,6 +219,7 @@
                             <div class="subgrupo-columna-lista">
                                 <form class="subgrupo-estudiante" th:each="alumno : ${franja.pendientes}"
                                      th:data-nombre="${alumno.nombre}"
+                                     th:data-especiales="${alumno.nombresEspeciales()}"
                                      hx-post="/configuracion-academica/subgrupos/asignar"
                                      hx-trigger="change" hx-target="#subgrupos-panel" hx-swap="outerHTML"
                                      hx-indicator="#subgrupos-loading">
@@ -204,7 +230,19 @@
                                     <div class="subgrupo-arrastre" draggable="true" th:data-estudiante="${alumno.id}"
                                          th:data-bloque="${franja.clave}" ondragstart="arrastrarSubgrupo(event)">
                                         <span class="subgrupo-agarre" aria-hidden="true">⋮⋮</span>
-                                        <span class="subgrupo-nombre" th:text="${alumno.nombre}">Estudiante</span>
+                                        <div class="subgrupo-info">
+                                            <span class="subgrupo-nombre" th:text="${alumno.nombre}">Estudiante</span>
+                                            <div class="subgrupo-especiales" th:if="${!alumno.materiasEspeciales.empty}">
+                                                <span class="subgrupo-especial-pill"
+                                                      th:each="esp : ${alumno.materiasEspeciales}"
+                                                      th:classappend="${esp.enBloque} ? 'is-coincide' : ''"
+                                                      th:style="|--mat-color:${esp.color}|"
+                                                      th:title="${esp.enBloque ? 'Materia especial del estudiante (en este reparto)' : 'Materia especial del estudiante'}">
+                                                    <span class="subgrupo-especial-dot" aria-hidden="true"></span>
+                                                    <span th:text="${esp.nombre}">Contabilidad</span>
+                                                </span>
+                                            </div>
+                                        </div>
                                     </div>
                                     <select class="subgrupo-mover" name="leccionId" th:attr="aria-label=|Mover ${alumno.nombre}|">
                                         <option value="" selected>Sin distribuir</option>
@@ -229,6 +267,7 @@
                             <div class="subgrupo-columna-lista">
                                 <form class="subgrupo-estudiante" th:each="alumno : ${opcion.alumnos}"
                                      th:data-nombre="${alumno.nombre}"
+                                     th:data-especiales="${alumno.nombresEspeciales()}"
                                      hx-post="/configuracion-academica/subgrupos/asignar"
                                      hx-trigger="change" hx-target="#subgrupos-panel" hx-swap="outerHTML"
                                      hx-indicator="#subgrupos-loading">
@@ -240,7 +279,19 @@
                                          th:data-leccion="${opcion.leccionId}" th:data-bloque="${franja.clave}"
                                          ondragstart="arrastrarSubgrupo(event)">
                                         <span class="subgrupo-agarre" aria-hidden="true">⋮⋮</span>
-                                        <span class="subgrupo-nombre" th:text="${alumno.nombre}">Estudiante</span>
+                                        <div class="subgrupo-info">
+                                            <span class="subgrupo-nombre" th:text="${alumno.nombre}">Estudiante</span>
+                                            <div class="subgrupo-especiales" th:if="${!alumno.materiasEspeciales.empty}">
+                                                <span class="subgrupo-especial-pill"
+                                                      th:each="esp : ${alumno.materiasEspeciales}"
+                                                      th:classappend="${esp.enBloque} ? 'is-coincide' : ''"
+                                                      th:style="|--mat-color:${esp.color}|"
+                                                      th:title="${esp.enBloque ? 'Materia especial del estudiante (en este reparto)' : 'Materia especial del estudiante'}">
+                                                    <span class="subgrupo-especial-dot" aria-hidden="true"></span>
+                                                    <span th:text="${esp.nombre}">Contabilidad</span>
+                                                </span>
+                                            </div>
+                                        </div>
                                     </div>
                                     <select class="subgrupo-mover" name="leccionId" th:attr="aria-label=|Mover ${alumno.nombre}|">
                                         <option value="">Sin distribuir</option>
@@ -258,26 +309,28 @@
         </div>
     </div>
     <script>
-        let subgrupoArrastre = null;
+        window.subgrupoArrastre = null;
 
         function filtrarSubgrupo(texto) {
             const consulta = texto.trim().toLocaleLowerCase('es');
             document.querySelectorAll('#subgrupos-panel .subgrupo-estudiante').forEach(function (fila) {
                 const nombre = (fila.dataset.nombre || '').toLocaleLowerCase('es');
-                fila.classList.toggle('is-oculto', consulta.length > 0 && !nombre.includes(consulta));
+                const especiales = (fila.dataset.especiales || '').toLocaleLowerCase('es');
+                fila.classList.toggle('is-oculto',
+                        consulta.length > 0 && !nombre.includes(consulta) && !especiales.includes(consulta));
             });
         }
 
         function arrastrarSubgrupo(evento) {
-            subgrupoArrastre = evento.currentTarget.dataset;
+            window.subgrupoArrastre = evento.currentTarget.dataset;
             evento.dataTransfer.effectAllowed = 'move';
-            evento.dataTransfer.setData('text/plain', subgrupoArrastre.estudiante);
+            evento.dataTransfer.setData('text/plain', window.subgrupoArrastre.estudiante);
         }
 
         function soltarSubgrupo(evento) {
             evento.preventDefault();
-            const origen = subgrupoArrastre;
-            subgrupoArrastre = null;
+            const origen = window.subgrupoArrastre;
+            window.subgrupoArrastre = null;
             if (!origen) {
                 return;
             }
@@ -285,6 +338,7 @@
             if ((origen.leccion || '') === destino) {
                 return;
             }
+            const panel = document.getElementById('subgrupos-panel');
             const filtros = document.getElementById('subgrupos-filtros');
             const valores = {
                 periodoId: filtros.elements.periodoId.value,
@@ -296,6 +350,7 @@
                 valores.leccionId = destino;
             }
             htmx.ajax('POST', '/configuracion-academica/subgrupos/asignar', {
+                source: panel || undefined,
                 target: '#subgrupos-panel',
                 swap: 'outerHTML',
                 values: valores

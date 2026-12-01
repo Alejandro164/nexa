@@ -245,6 +245,7 @@ public class ConfiguracionAcademicaService {
         materia.setComponenteEvaluacion(componenteEvaluacionService.obtenerActivo(direccionId, componenteId));
         materia.setColor(normalizarColor(datos.getColor()));
         materia.setActivo(Boolean.TRUE.equals(datos.getActivo()));
+        materia.setEspecial(Boolean.TRUE.equals(datos.getEspecial()));
         return materiaRepository.save(materia);
     }
 
@@ -257,6 +258,8 @@ public class ConfiguracionAcademicaService {
         Materia materia = obtenerMateria(direccionId, id);
         horarioRepository.deleteByDireccionIdAndMateriaId(direccionId, id);
         docenteMateriaService.eliminarPorMateria(direccionId, id);
+        materiaRepository.eliminarVinculosEstudiantes(id);
+        materiaRepository.eliminarVinculosMatriculas(id);
         materiaRepository.delete(materia);
     }
 

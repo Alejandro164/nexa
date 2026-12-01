@@ -548,6 +548,42 @@
                                 </template>
                             </div>
 
+                            <div class="est-detail-field est-detail-span-2" style="cursor:default;">
+                                <span class="est-detail-label">Materias especiales</span>
+                                <div class="est-mat-esp-chips"
+                                     th:if="${materiasEspecialesAsignadas != null and !materiasEspecialesAsignadas.empty}">
+                                    <span class="est-mat-esp-chip" th:each="m : ${materiasEspecialesAsignadas}">
+                                        <span class="est-mat-esp-dot" th:style="|--mat-color:${m.color}|"></span>
+                                        <span th:text="${m.nombre}">Música</span>
+                                        <button th:if="${puedeEditar}" type="button" class="est-mat-esp-remove"
+                                                aria-label="Quitar materia especial"
+                                                th:attr="hx-delete='/estudiantes/matricula/' + ${registro.id} + '/materias-especiales/' + ${m.id}"
+                                                hx-target="#matricula-ficha-container" hx-swap="innerHTML"
+                                                @click.stop>&times;</button>
+                                    </span>
+                                </div>
+                                <div th:if="${materiasEspecialesAsignadas == null or materiasEspecialesAsignadas.empty}"
+                                     class="est-detail-value is-muted">Sin materias especiales asignadas</div>
+                                <div th:if="${puedeEditar and materiasEspecialesDisponibles != null and !materiasEspecialesDisponibles.empty}"
+                                     class="est-mat-esp-add-row" @click.stop>
+                                    <select id="mat-ficha-materia-esp-select" name="materiaId" class="est-min-input">
+                                        <option value="">Seleccionar materia especial...</option>
+                                        <option th:each="m : ${materiasEspecialesDisponibles}"
+                                                th:value="${m.id}" th:text="${m.nombre}">Música</option>
+                                    </select>
+                                    <button type="button" class="est-btn-outline est-btn-sm"
+                                            th:attr="hx-post='/estudiantes/matricula/' + ${registro.id} + '/materias-especiales'"
+                                            hx-include="#mat-ficha-materia-esp-select"
+                                            hx-target="#matricula-ficha-container" hx-swap="innerHTML">
+                                        + Agregar
+                                    </button>
+                                </div>
+                                <p th:if="${puedeEditar and (materiasEspecialesCatalogo == null or materiasEspecialesCatalogo.empty)}"
+                                   class="est-min-hint" style="margin:6px 0 0;">
+                                    No hay materias marcadas como especiales en Configuración académica.
+                                </p>
+                            </div>
+
                             <div class="est-section-divider">Información adicional y salud</div>
 
                             <div class="est-detail-field"

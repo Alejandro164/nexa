@@ -152,6 +152,12 @@ public class MatriculaEstudiante {
             inverseJoinColumns = @JoinColumn(name = "padre_id"))
     private Set<Usuario> padres = new HashSet<>();
 
+    @ManyToMany(fetch = FetchType.LAZY)
+    @JoinTable(name = "matricula_materias_especiales",
+            joinColumns = @JoinColumn(name = "matricula_id"),
+            inverseJoinColumns = @JoinColumn(name = "materia_id"))
+    private Set<Materia> materiasEspeciales = new HashSet<>();
+
     @Column(name = "fecha_creacion", nullable = false)
     private LocalDateTime fechaCreacion;
 
@@ -522,5 +528,13 @@ public class MatriculaEstudiante {
 
     public void setPolizaVence(LocalDate polizaVence) {
         this.polizaVence = polizaVence;
+    }
+
+    public Set<Materia> getMateriasEspeciales() {
+        return materiasEspeciales;
+    }
+
+    public void setMateriasEspeciales(Set<Materia> materiasEspeciales) {
+        this.materiasEspeciales = materiasEspeciales;
     }
 }

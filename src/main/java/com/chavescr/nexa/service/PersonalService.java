@@ -23,6 +23,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.chavescr.nexa.dto.DatosComplementariosEstudianteDTO;
 
 import com.chavescr.nexa.entity.Direccion;
+import com.chavescr.nexa.entity.Materia;
 import com.chavescr.nexa.entity.NivelAcademico;
 import com.chavescr.nexa.entity.Rol;
 import com.chavescr.nexa.entity.TelefonoUsuario;
@@ -31,6 +32,7 @@ import com.chavescr.nexa.repository.DocenteBloqueoLeccionRepository;
 import com.chavescr.nexa.repository.DocenteGuiaRepository;
 import com.chavescr.nexa.repository.DocenteMateriaRepository;
 import com.chavescr.nexa.repository.DireccionRepository;
+import com.chavescr.nexa.repository.MateriaRepository;
 import com.chavescr.nexa.repository.NivelAcademicoRepository;
 import com.chavescr.nexa.repository.RolRepository;
 import com.chavescr.nexa.repository.UsuarioRepository;
@@ -50,6 +52,7 @@ public class PersonalService {
     private final DocenteBloqueoLeccionRepository docenteBloqueoLeccionRepository;
     private final PasswordEncoder passwordEncoder;
     private final EstudiantePeriodoService estudiantePeriodoService;
+    private final MateriaRepository materiaRepository;
 
     public PersonalService(UsuarioRepository usuarioRepository,
                            RolRepository rolRepository,
@@ -59,7 +62,8 @@ public class PersonalService {
                            DocenteGuiaRepository docenteGuiaRepository,
                            DocenteBloqueoLeccionRepository docenteBloqueoLeccionRepository,
                            PasswordEncoder passwordEncoder,
-                           EstudiantePeriodoService estudiantePeriodoService) {
+                           EstudiantePeriodoService estudiantePeriodoService,
+                           MateriaRepository materiaRepository) {
         this.usuarioRepository = usuarioRepository;
         this.rolRepository = rolRepository;
         this.direccionRepository = direccionRepository;
@@ -69,6 +73,7 @@ public class PersonalService {
         this.docenteBloqueoLeccionRepository = docenteBloqueoLeccionRepository;
         this.passwordEncoder = passwordEncoder;
         this.estudiantePeriodoService = estudiantePeriodoService;
+        this.materiaRepository = materiaRepository;
     }
 
     @Transactional(readOnly = true)
@@ -870,6 +875,104 @@ public class PersonalService {
         Usuario guardado = usuarioRepository.save(padre);
         log.info("Teléfonos actualizados para padre id={}, total={}", padreId, guardado.getTelefonos().size());
         return guardado;
+    }
+
+    @Transactional(readOnly = true, rollbackFor = Exception.class)
+    public List<Materia> listarMateriasEspecialesActivas(Long direccionId) {
+        return materiaRepository.findByDireccionIdAndActivoTrueAndEspecialTrueOrderByNombreAsc(direccionId);
+    }
+
+    @Transactional(readOnly = true, rollbackFor = Exception.class)
+    public List<Materia> listarMateriasEspecialesDeEstudiante(Long direccionId, Long estudianteId) {
+        Usuario estudiante = obtenerPorId(direccionId, estudianteId);
+        return estudiante.getMateriasEspeciales().stream()
+                .filter(m -> m.getDireccion() != null && direccionId.equals(m.getDireccion().getId()))
+                .sorted(Comparator.comparing(Materia::getNombre, String.CASE_INSENSITIVE_ORDER))
+                .toList();
+    }
+
+    @Transactional(readOnly = true, rollbackFor = Exception.class)
+    public List<Materia> listarMateriasEspecialesPorIds(Long direccionId, List<Long> materiaIds) {
+        if (materiaIds == null || materiaIds.isEmpty()) {
+            return List.of();
+        }
+        List<Materia> resultado = new ArrayList<>();
+        Set<Long> vistos = new HashSet<>();
+        for (Long materiaId : materiaIds) {
+            if (materiaId == null || !vistos.add(materiaId)) {
+                continue;
+            }
+            materiaRepository.findByIdAndDireccionId(materiaId, direccionId)
+                    .filter(m -> Boolean.TRUE.equals(m.getEspecial()))
+                    .ifPresent(resultado::add);
+        }
+        resultado.sort(Comparator.comparing(Materia::getNombre, String.CASE_INSENSITIVE_ORDER));
+        return resultado;
+    }
+
+    @Transactional(rollbackFor = Exception.class)
+    public void sincronizarMateriasEspecialesEstudiante(Long direccionId, Long estudianteId, List<Long> materiaIds) {
+        Usuario estudiante = obtenerPorId(direccionId, estudianteId);
+        if (!esEstudiante(estudiante.getRoles())) {
+            throw new IllegalArgumentException("Estudiante no encontrado.");
+        }
+        Set<Long> yaAsignadas = estudiante.getMateriasEspeciales().stream()
+                .filter(m -> m.getDireccion() != null && direccionId.equals(m.getDireccion().getId()))
+                .map(Materia::getId)
+                .collect(Collectors.toSet());
+        estudiante.getMateriasEspeciales()
+                .removeIf(m -> m.getDireccion() != null && direccionId.equals(m.getDireccion().getId()));
+        if (materiaIds != null) {
+            Set<Long> vistas = new HashSet<>();
+            for (Long materiaId : materiaIds) {
+                if (materiaId == null || !vistas.add(materiaId)) {
+                    continue;
+                }
+                Materia materia = obtenerMateriaEspecialValida(direccionId, materiaId, yaAsignadas.contains(materiaId));
+                estudiante.getMateriasEspeciales().add(materia);
+            }
+        }
+        usuarioRepository.save(estudiante);
+    }
+
+    @Transactional(rollbackFor = Exception.class)
+    public void agregarMateriaEspecialEstudiante(Long direccionId, Long estudianteId, Long materiaId) {
+        if (materiaId == null) {
+            throw new IllegalArgumentException("Selecciona una materia especial para agregar.");
+        }
+        Usuario estudiante = obtenerPorId(direccionId, estudianteId);
+        if (!esEstudiante(estudiante.getRoles())) {
+            throw new IllegalArgumentException("Estudiante no encontrado.");
+        }
+        Materia materia = obtenerMateriaEspecialValida(direccionId, materiaId, false);
+        if (estudiante.getMateriasEspeciales().stream().noneMatch(m -> m.getId().equals(materia.getId()))) {
+            estudiante.getMateriasEspeciales().add(materia);
+            usuarioRepository.save(estudiante);
+        }
+    }
+
+    @Transactional(rollbackFor = Exception.class)
+    public void quitarMateriaEspecialEstudiante(Long direccionId, Long estudianteId, Long materiaId) {
+        Usuario estudiante = obtenerPorId(direccionId, estudianteId);
+        if (!esEstudiante(estudiante.getRoles())) {
+            throw new IllegalArgumentException("Estudiante no encontrado.");
+        }
+        boolean removida = estudiante.getMateriasEspeciales().removeIf(
+                m -> m.getId().equals(materiaId)
+                        && m.getDireccion() != null
+                        && direccionId.equals(m.getDireccion().getId()));
+        if (removida) {
+            usuarioRepository.save(estudiante);
+        }
+    }
+
+    private Materia obtenerMateriaEspecialValida(Long direccionId, Long materiaId, boolean permitirExistente) {
+        Materia materia = materiaRepository.findByIdAndDireccionId(materiaId, direccionId)
+                .orElseThrow(() -> new IllegalArgumentException("Materia especial no encontrada."));
+        if (!permitirExistente && (!Boolean.TRUE.equals(materia.getEspecial()) || !Boolean.TRUE.equals(materia.getActivo()))) {
+            throw new IllegalArgumentException("La materia seleccionada no está disponible como materia especial activa.");
+        }
+        return materia;
     }
 
     private Usuario resolverPersona(Long direccionId, Long id, String cedula, String email, String usuario) {

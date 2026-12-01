@@ -41,6 +41,7 @@ import org.springframework.web.multipart.MultipartFile;
 import com.chavescr.nexa.dto.DatosComplementariosEstudianteDTO;
 import com.chavescr.nexa.dto.HaciendaContribuyenteDTO;
 import com.chavescr.nexa.entity.DocumentoEstudiante;
+import com.chavescr.nexa.entity.Materia;
 import com.chavescr.nexa.entity.MatriculaEstudiante;
 import com.chavescr.nexa.entity.NivelAcademico;
 import com.chavescr.nexa.entity.Usuario;
@@ -188,7 +189,44 @@ public class EstudiantesController {
         model.addAttribute("anioSeleccionado", anioSeleccionado);
         model.addAttribute("aniosTexto", estudiantePeriodoService.texto(direccionId, id));
         model.addAttribute("aniosPeriodo", aniosParaSelector(direccionId, anioSeleccionado));
+        cargarMateriasEspecialesFicha(model, direccionId,
+                personalService.listarMateriasEspecialesDeEstudiante(direccionId, id));
         model.addAttribute("tabActiva", "general");
+    }
+
+    @PostMapping("/expedientes/{id}/materias-especiales")
+    public String expedientesAgregarMateriaEspecial(@PathVariable Long id,
+            @RequestParam(required = false) Long materiaId,
+            Model model, HttpSession session, HttpServletRequest request, HttpServletResponse response) {
+        Long direccionId = requerirDireccion(session);
+        try {
+            personalService.agregarMateriaEspecialEstudiante(direccionId, id, materiaId);
+            cargarModeloFicha(model, direccionId, id, request);
+            model.addAttribute("tabActiva", "academica");
+            notificar(response, "success", "Materia especial agregada");
+        } catch (Exception e) {
+            cargarModeloFicha(model, direccionId, id, request);
+            model.addAttribute("tabActiva", "academica");
+            model.addAttribute("errorFicha", e.getMessage());
+        }
+        return "estudiantes/expedientes/ficha :: modal";
+    }
+
+    @DeleteMapping("/expedientes/{id}/materias-especiales/{materiaId}")
+    public String expedientesQuitarMateriaEspecial(@PathVariable Long id, @PathVariable Long materiaId,
+            Model model, HttpSession session, HttpServletRequest request, HttpServletResponse response) {
+        Long direccionId = requerirDireccion(session);
+        try {
+            personalService.quitarMateriaEspecialEstudiante(direccionId, id, materiaId);
+            cargarModeloFicha(model, direccionId, id, request);
+            model.addAttribute("tabActiva", "academica");
+            notificar(response, "success", "Materia especial quitada");
+        } catch (Exception e) {
+            cargarModeloFicha(model, direccionId, id, request);
+            model.addAttribute("tabActiva", "academica");
+            model.addAttribute("errorFicha", e.getMessage());
+        }
+        return "estudiantes/expedientes/ficha :: modal";
     }
 
     private int anioPorDefecto(Long direccionId) {
@@ -220,6 +258,8 @@ public class EstudiantesController {
         model.addAttribute("aniosPeriodo", aniosParaSelector(direccionId, anioActivo));
         model.addAttribute("niveles", niveles);
         model.addAttribute("gradosDisponibles", extraerGradosDisponibles(niveles, null));
+        model.addAttribute("materiasEspecialesCatalogo", personalService.listarMateriasEspecialesActivas(direccionId));
+        model.addAttribute("materiasEspecialesInicialesJson", "[]");
         return "estudiantes/expedientes/formulario :: form-content";
     }
 
@@ -243,6 +283,9 @@ public class EstudiantesController {
         model.addAttribute("aniosPeriodo", aniosParaSelector(direccionId, anioSeleccionado));
         model.addAttribute("niveles", niveles);
         model.addAttribute("gradosDisponibles", extraerGradosDisponibles(niveles, gradoActual));
+        model.addAttribute("materiasEspecialesCatalogo", personalService.listarMateriasEspecialesActivas(direccionId));
+        model.addAttribute("materiasEspecialesInicialesJson",
+                aJson(mapearMateriasEspecialesJson(personalService.listarMateriasEspecialesDeEstudiante(direccionId, id))));
         return "estudiantes/expedientes/formulario :: form-content";
     }
 
@@ -262,6 +305,7 @@ public class EstudiantesController {
             @RequestParam(required = false) Integer anioMatricula,
             @RequestParam(required = false) List<Long> padreIds,
             @RequestParam(required = false) List<Long> documentoIds,
+            @RequestParam(required = false) List<Long> materiaEspecialIds,
             @ModelAttribute DatosComplementariosEstudianteDTO datos,
             @RequestParam(required = false) String q,
             @RequestParam(required = false) String campo,
@@ -274,6 +318,8 @@ public class EstudiantesController {
             Usuario guardado = personalService.guardarEstudiante(
                     direccionId, id, primerNombre, segundoNombre, primerApellido, segundoApellido,
                     email, usuario, cedula, password, activo, nivelId, anioMatricula, datos);
+            personalService.sincronizarMateriasEspecialesEstudiante(
+                    direccionId, guardado.getId(), materiaEspecialIds == null ? List.of() : materiaEspecialIds);
             if (padreIds != null) {
                 for (Long padreId : padreIds) {
                     if (padreId != null) {
@@ -319,7 +365,8 @@ public class EstudiantesController {
             model.addAttribute("nivelIdSeleccionado", nivelId);
             model.addAttribute("niveles", niveles);
             model.addAttribute("gradosDisponibles", extraerGradosDisponibles(niveles, intento.getGradoIngreso()));
-            cargarSeleccionIntento(model, direccionId, padreIds, documentoIds);
+            model.addAttribute("materiasEspecialesCatalogo", personalService.listarMateriasEspecialesActivas(direccionId));
+            cargarSeleccionIntento(model, direccionId, padreIds, documentoIds, materiaEspecialIds);
             return "estudiantes/expedientes/formulario :: form-content";
         }
     }
@@ -612,6 +659,8 @@ public class EstudiantesController {
         model.addAttribute("aniosPeriodo", aniosParaSelector(direccionId, anioDefecto));
         model.addAttribute("niveles", niveles);
         model.addAttribute("gradosDisponibles", extraerGradosDisponibles(niveles, null));
+        model.addAttribute("materiasEspecialesCatalogo", personalService.listarMateriasEspecialesActivas(direccionId));
+        model.addAttribute("materiasEspecialesInicialesJson", "[]");
         return "estudiantes/matricula/formulario :: form-content";
     }
 
@@ -681,6 +730,11 @@ public class EstudiantesController {
             resultado.put("padres", mapearPadresJson(usuarioRepository.findPadresByEstudianteId(u.getId())));
             resultado.put("documentos", documentoEstudianteService.listarDeEstudianteEnDireccionOpcional(direccionId, u.getId())
                     .stream().map(EstudiantesController::mapearDocumentoJson).toList());
+            resultado.put("materiasEspeciales", mapearMateriasEspecialesJson(
+                    u.getMateriasEspeciales().stream()
+                            .filter(m -> m.getDireccion() != null && direccionId.equals(m.getDireccion().getId()))
+                            .sorted(java.util.Comparator.comparing(Materia::getNombre, String.CASE_INSENSITIVE_ORDER))
+                            .toList()));
             return resultado;
         }
 
@@ -728,6 +782,7 @@ public class EstudiantesController {
             @RequestParam(defaultValue = "true") boolean activo,
             @RequestParam(required = false) List<Long> padreIds,
             @RequestParam(required = false) List<Long> documentoIds,
+            @RequestParam(required = false) List<Long> materiaEspecialIds,
             @ModelAttribute DatosComplementariosEstudianteDTO datos,
             @RequestParam(required = false) String q,
             @RequestParam(required = false) String campo,
@@ -738,12 +793,14 @@ public class EstudiantesController {
             Model model, HttpSession session, HttpServletResponse response) {
         Long direccionId = requerirDireccion(session);
         List<Long> padres = padreIds == null ? List.of() : padreIds;
+        List<Long> materiasEspeciales = materiaEspecialIds == null ? List.of() : materiaEspecialIds;
         String accionNorm = accion == null ? "" : accion.trim().toLowerCase();
         try {
             if ("prematricula".equals(accionNorm)) {
                 MatriculaEstudiante pre = matriculaEstudianteService.guardarPrematricula(
                         direccionId, prematriculaId, estudianteId, primerNombre, segundoNombre, primerApellido, segundoApellido,
-                        cedula, email, usuario, password, nivelId, anioMatricula, activo, padres, datos, documentoIds);
+                        cedula, email, usuario, password, nivelId, anioMatricula, activo, padres, datos, documentoIds,
+                        materiasEspeciales);
                 documentoEstudianteService.vincularAMatricula(direccionId, pre.getId(), documentoIds);
                 cargarListaMatricula(model, direccionId, tipo, q, campo, periodo, pagina, tamano);
                 String msg = prematriculaId != null
@@ -761,7 +818,8 @@ public class EstudiantesController {
                 }
                 Usuario estudiante = matriculaEstudianteService.completarDesdeFormulario(
                         direccionId, prematriculaId, estudianteId, primerNombre, segundoNombre, primerApellido, segundoApellido,
-                        cedula, email, usuario, password, nivelId, anioMatricula, activo, padres, datos, documentoIds);
+                        cedula, email, usuario, password, nivelId, anioMatricula, activo, padres, datos, documentoIds,
+                        materiasEspeciales);
                 documentoEstudianteService.vincularAEstudiante(direccionId, estudiante.getId(), documentoIds);
                 cargarListaMatricula(model, direccionId, tipo, q, campo, periodo, pagina, tamano);
                 String msg = esRenovacion
@@ -778,7 +836,7 @@ public class EstudiantesController {
                 MatriculaEstudiante borrador = matriculaEstudianteService.guardarBorrador(
                         direccionId, prematriculaId, estudianteId, primerNombre, segundoNombre, primerApellido, segundoApellido,
                         cedula, email, usuario, password, nivelId, anioMatricula, activo, padres, datos,
-                        esBorradorPrematricula);
+                        esBorradorPrematricula, materiasEspeciales);
                 documentoEstudianteService.vincularAMatricula(direccionId, borrador.getId(), documentoIds);
                 cargarListaMatricula(model, direccionId, tipo, q, campo, periodo, pagina, tamano);
                 String msg = esBorradorPrematricula
@@ -811,7 +869,8 @@ public class EstudiantesController {
                     direccionId, intento.getAnioMatricula() != null ? intento.getAnioMatricula() : anioDefecto));
             model.addAttribute("niveles", niveles);
             model.addAttribute("gradosDisponibles", extraerGradosDisponibles(niveles, intento.getGradoIngreso()));
-            cargarSeleccionIntento(model, direccionId, padreIds, documentoIds);
+            model.addAttribute("materiasEspecialesCatalogo", personalService.listarMateriasEspecialesActivas(direccionId));
+            cargarSeleccionIntento(model, direccionId, padreIds, documentoIds, materiaEspecialIds);
             if (prematriculaId != null) {
                 try {
                     MatriculaEstudiante existente = matriculaEstudianteService.obtenerAbierto(direccionId, prematriculaId);
@@ -1347,7 +1406,44 @@ public class EstudiantesController {
         model.addAttribute("anioActual", anioDefecto);
         model.addAttribute("aniosPeriodo", aniosParaSelector(
                 direccionId, registro.getAnioMatricula() != null ? registro.getAnioMatricula() : anioDefecto));
+        cargarMateriasEspecialesFicha(model, direccionId,
+                matriculaEstudianteService.listarMateriasEspecialesDe(direccionId, id));
         model.addAttribute("tabActiva", "general");
+    }
+
+    @PostMapping("/matricula/{id}/materias-especiales")
+    public String matriculaAgregarMateriaEspecial(@PathVariable Long id,
+            @RequestParam(required = false) Long materiaId,
+            Model model, HttpSession session, HttpServletRequest request, HttpServletResponse response) {
+        Long direccionId = requerirDireccion(session);
+        try {
+            matriculaEstudianteService.agregarMateriaEspecial(direccionId, id, materiaId);
+            cargarModeloFichaMatricula(model, direccionId, id, request);
+            model.addAttribute("tabActiva", "academica");
+            notificar(response, "success", "Materia especial agregada");
+        } catch (Exception e) {
+            cargarModeloFichaMatricula(model, direccionId, id, request);
+            model.addAttribute("tabActiva", "academica");
+            model.addAttribute("errorFicha", e.getMessage());
+        }
+        return "estudiantes/matricula/ficha :: modal";
+    }
+
+    @DeleteMapping("/matricula/{id}/materias-especiales/{materiaId}")
+    public String matriculaQuitarMateriaEspecial(@PathVariable Long id, @PathVariable Long materiaId,
+            Model model, HttpSession session, HttpServletRequest request, HttpServletResponse response) {
+        Long direccionId = requerirDireccion(session);
+        try {
+            matriculaEstudianteService.quitarMateriaEspecial(direccionId, id, materiaId);
+            cargarModeloFichaMatricula(model, direccionId, id, request);
+            model.addAttribute("tabActiva", "academica");
+            notificar(response, "success", "Materia especial quitada");
+        } catch (Exception e) {
+            cargarModeloFichaMatricula(model, direccionId, id, request);
+            model.addAttribute("tabActiva", "academica");
+            model.addAttribute("errorFicha", e.getMessage());
+        }
+        return "estudiantes/matricula/ficha :: modal";
     }
 
     private static List<Integer> extraerGradosDisponibles(List<NivelAcademico> niveles, Integer gradoActual) {
@@ -1563,7 +1659,8 @@ public class EstudiantesController {
         return id;
     }
 
-    private void cargarSeleccionIntento(Model model, Long direccionId, List<Long> padreIds, List<Long> documentoIds) {
+    private void cargarSeleccionIntento(Model model, Long direccionId, List<Long> padreIds, List<Long> documentoIds,
+            List<Long> materiaEspecialIds) {
         List<Usuario> padres = new ArrayList<>();
         if (padreIds != null) {
             for (Long padreId : padreIds) {
@@ -1573,6 +1670,31 @@ public class EstudiantesController {
         model.addAttribute("padresInicialesJson", aJson(mapearPadresJson(padres)));
         model.addAttribute("documentosInicialesJson", aJson(documentoEstudianteService.listarPorIds(direccionId, documentoIds)
                 .stream().map(EstudiantesController::mapearDocumentoJson).toList()));
+        model.addAttribute("materiasEspecialesInicialesJson",
+                aJson(mapearMateriasEspecialesJson(personalService.listarMateriasEspecialesPorIds(direccionId, materiaEspecialIds))));
+    }
+
+    private void cargarMateriasEspecialesFicha(Model model, Long direccionId, List<Materia> asignadas) {
+        List<Materia> catalogo = personalService.listarMateriasEspecialesActivas(direccionId);
+        Set<Long> asignadasIds = asignadas.stream()
+                .map(Materia::getId)
+                .collect(java.util.stream.Collectors.toSet());
+        List<Materia> disponibles = catalogo.stream()
+                .filter(m -> !asignadasIds.contains(m.getId()))
+                .toList();
+        model.addAttribute("materiasEspecialesCatalogo", catalogo);
+        model.addAttribute("materiasEspecialesAsignadas", asignadas);
+        model.addAttribute("materiasEspecialesDisponibles", disponibles);
+    }
+
+    private static List<Map<String, Object>> mapearMateriasEspecialesJson(List<Materia> materias) {
+        return materias.stream().map(m -> {
+            Map<String, Object> item = new HashMap<>();
+            item.put("id", m.getId());
+            item.put("nombre", m.getNombre() != null ? m.getNombre() : "");
+            item.put("color", m.getColor() != null ? m.getColor() : "#2d5a87");
+            return item;
+        }).toList();
     }
 
     private static String aJson(Object valor) {

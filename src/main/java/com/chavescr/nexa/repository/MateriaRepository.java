@@ -19,6 +19,16 @@ public interface MateriaRepository extends JpaRepository<Materia, Long> {
     @EntityGraph(attributePaths = "tipoMateria")
     List<Materia> findByDireccionIdAndActivoTrueOrderByNombreAsc(Long direccionId);
 
+    List<Materia> findByDireccionIdAndActivoTrueAndEspecialTrueOrderByNombreAsc(Long direccionId);
+
+    @Modifying
+    @Query(value = "DELETE FROM estudiante_materias_especiales WHERE materia_id = :materiaId", nativeQuery = true)
+    void eliminarVinculosEstudiantes(@Param("materiaId") Long materiaId);
+
+    @Modifying
+    @Query(value = "DELETE FROM matricula_materias_especiales WHERE materia_id = :materiaId", nativeQuery = true)
+    void eliminarVinculosMatriculas(@Param("materiaId") Long materiaId);
+
     List<Materia> findByDireccionIdAndActivoTrueAndTipoMateriaIdOrderByNombreAsc(
             Long direccionId, Long tipoMateriaId);
 
