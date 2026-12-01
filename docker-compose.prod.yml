@@ -46,8 +46,8 @@ services:
       SPRING_DATA_REDIS_PORT: ${REDIS_PORT:-6379}
       SPRING_DATA_REDIS_PASSWORD: ${REDIS_PASSWORD:?Debe definir REDIS_PASSWORD en .env}
 
-      # Seguridad (obligatoria en producción para cifrar tokens de WhatsApp Business)
-      WHATSAPP_ENCRYPTION_KEY: ${WHATSAPP_ENCRYPTION_KEY:?Debe definir WHATSAPP_ENCRYPTION_KEY en .env}
+      # Seguridad (opcional al arrancar mientras WhatsApp/credenciales cifradas siguen en desarrollo)
+      WHATSAPP_ENCRYPTION_KEY: ${WHATSAPP_ENCRYPTION_KEY:-}
 
       # Correo SMTP (opcional; configurar con credenciales reales para emitir oficios/notificaciones)
       MAIL_HOST: ${MAIL_HOST:-localhost}
