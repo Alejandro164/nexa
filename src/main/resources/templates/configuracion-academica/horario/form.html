@@ -17,7 +17,7 @@
                 <button type="button" class="close-btn" onclick="cerrarModalAcademico()">&times;</button>
             </div>
             <div class="modal-body">
-                <div th:if="${materias.empty or aulas.empty}"
+                <div th:if="${materias.empty or aulasActivasVacias}"
                      class="academic-empty academic-empty-block">
                     <th:block th:if="${tipoMateriaBloqueada != null and materias.empty}">
                         Esta lección está reservada para materias de tipo
@@ -28,7 +28,7 @@
                         Debes tener materias activas y aulas activas asociadas a la dirección.
                     </th:block>
                 </div>
-                <form th:unless="${materias.empty or aulas.empty}"
+                <form th:unless="${materias.empty or aulasActivasVacias}"
                       hx-post="/configuracion-academica/horario"
                       hx-target="#horario-panel"
                       hx-swap="outerHTML"
@@ -63,13 +63,19 @@
                     <th:block th:replace="~{configuracion-academica/horario/form :: docentes-select}"></th:block>
                     <div class="form-group">
                         <label class="form-label">Aula</label>
-                        <select class="form-input" name="aulaId" required>
-                            <option value="" hidden>Seleccione un aula</option>
+                        <select class="form-input" name="aulaId"
+                                th:required="${!aulas.empty}"
+                                th:disabled="${aulas.empty}">
+                            <option value="" hidden
+                                    th:text="${aulas.empty ? 'Sin aulas disponibles' : 'Seleccione un aula'}">Seleccione un aula</option>
                             <option th:each="aula : ${aulas}"
                                     th:value="${aula.id}"
                                     th:selected="${leccion.aula != null and leccion.aula.id == aula.id}"
-                                    th:text="|${aula.nombre} (${aula.capacidad})|">Aula</option>
+                                    th:text="|${aula.nombre} (${aula.capacidad})${aula.compartido == true ? ' · Compartida' : ''}|">Aula</option>
                         </select>
+                        <p class="academic-help" th:if="${aulas.empty}">
+                            Ninguna aula está disponible en esta lección.
+                        </p>
                     </div>
                     <div class="form-group">
                         <label class="form-label">Horario</label>
@@ -81,10 +87,10 @@
                     </div>
                     <div class="modal-footer">
                         <button type="button" class="btn-secondary" onclick="cerrarModalAcademico()">Cancelar</button>
-                        <button type="submit" class="btn-primary">Guardar asignación</button>
+                        <button type="submit" class="btn-primary" th:disabled="${aulas.empty}">Guardar asignación</button>
                     </div>
                 </form>
-                <div class="modal-footer" th:if="${materias.empty or aulas.empty}">
+                <div class="modal-footer" th:if="${materias.empty or aulasActivasVacias}">
                     <button type="button" class="btn-secondary" onclick="cerrarModalAcademico()">Cerrar</button>
                 </div>
             </div>

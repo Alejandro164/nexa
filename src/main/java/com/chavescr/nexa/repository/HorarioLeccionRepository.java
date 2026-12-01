@@ -4,6 +4,7 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -96,6 +97,19 @@ public interface HorarioLeccionRepository extends JpaRepository<HorarioLeccion, 
             + "AND h.dia = :dia AND h.numeroLeccion = :numeroLeccion "
             + "AND (:leccionId IS NULL OR h.id <> :leccionId)")
     List<Long> findDocenteIdsEnBloque(
+            @Param("direccionId") Long direccionId, @Param("periodoId") Long periodoId,
+            @Param("dia") String dia, @Param("numeroLeccion") Integer numeroLeccion,
+            @Param("leccionId") Long leccionId);
+
+    @EntityGraph(attributePaths = { "nivel", "materia" })
+    List<HorarioLeccion> findByDireccionIdAndPeriodoIdAndAulaIdAndDiaAndNumeroLeccion(
+            Long direccionId, Long periodoId, Long aulaId, String dia, Integer numeroLeccion);
+
+    @Query("SELECT DISTINCT h.aula.id FROM HorarioLeccion h "
+            + "WHERE h.direccion.id = :direccionId AND h.periodo.id = :periodoId "
+            + "AND h.dia = :dia AND h.numeroLeccion = :numeroLeccion "
+            + "AND (:leccionId IS NULL OR h.id <> :leccionId)")
+    List<Long> findAulaIdsEnBloque(
             @Param("direccionId") Long direccionId, @Param("periodoId") Long periodoId,
             @Param("dia") String dia, @Param("numeroLeccion") Integer numeroLeccion,
             @Param("leccionId") Long leccionId);

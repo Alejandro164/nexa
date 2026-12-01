@@ -50,6 +50,21 @@
                                    th:value="${aula.ubicacion}" placeholder="Ej. Pabellón A, Piso 1">
                         </div>
                     </div>
+                    <input type="hidden" name="_compartido" value="on">
+                    <div class="form-group">
+                        <label class="checkbox-label">
+                            <input type="checkbox" class="custom-checkbox" name="compartido" th:checked="${aula.compartido}">
+                            <span class="custom-checkbox-control">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3">
+                                    <polyline points="20 6 9 17 4 12"></polyline>
+                                </svg>
+                            </span>
+                            <span>Aula compartida</span>
+                        </label>
+                        <p class="academic-help" style="margin: 0.35rem 0 0;">
+                            Permite asignar varios grupos en esta aula el mismo día y en la misma lección.
+                        </p>
+                    </div>
                     <input type="hidden" name="_activo" value="on">
                     <div class="form-group">
                         <label class="checkbox-label">
