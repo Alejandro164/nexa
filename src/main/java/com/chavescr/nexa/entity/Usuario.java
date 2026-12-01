@@ -99,6 +99,13 @@ public class Usuario implements UserDetails {
     @JoinColumn(name = "nivel_academico_id")
     private NivelAcademico nivelAcademico;
 
+    // Materias especiales asignadas al estudiante (N por estudiante)
+    @ManyToMany(fetch = FetchType.LAZY)
+    @JoinTable(name = "estudiante_materias_especiales",
+            joinColumns = @JoinColumn(name = "estudiante_id"),
+            inverseJoinColumns = @JoinColumn(name = "materia_id"))
+    private Set<Materia> materiasEspeciales = new HashSet<>();
+
     @Column(name = "fecha_nacimiento")
     private LocalDate fechaNacimiento;
 
@@ -520,6 +527,14 @@ public class Usuario implements UserDetails {
 
     public void setPolizaVence(LocalDate polizaVence) {
         this.polizaVence = polizaVence;
+    }
+
+    public Set<Materia> getMateriasEspeciales() {
+        return materiasEspeciales;
+    }
+
+    public void setMateriasEspeciales(Set<Materia> materiasEspeciales) {
+        this.materiasEspeciales = materiasEspeciales;
     }
 
     @Override

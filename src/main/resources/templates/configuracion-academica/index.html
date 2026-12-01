@@ -16,7 +16,7 @@
          (fuera de ese contenedor) se sincroniza aparte para que no se quede con el de la página anterior. -->
     <h2 id="topbar-page-title" hx-swap-oob="true">Configuración Académica</h2>
     <p id="topbar-page-subtitle" hx-swap-oob="true">Administra la estructura académica y los programas de estudio</p>
-    <main layout:fragment="content">
+    <main layout:fragment="content" hx-history="false">
         <style>
             .config-tabs-container {
                 margin-bottom: 2rem;
@@ -596,59 +596,112 @@
             }
         </style>
 
-        <div x-data>
+        <div th:data-tab-inicial="${tabInicial != null ? tabInicial : 'periodos'}"
+             x-data="{
+                 activeTab: $el.dataset.tabInicial || 'periodos',
+                 tabsValidas: ['periodos', 'niveles', 'materias', 'aulas', 'horario', 'subgrupos'],
+                 _onPopState: null,
+                 init() {
+                     const params = new URLSearchParams(window.location.search);
+                     if (window.location.pathname === '/configuracion-academica' && (!params.has('tab') || params.get('tab') !== this.activeTab)) {
+                         window.history.replaceState(window.history.state, '', '/configuracion-academica?tab=' + encodeURIComponent(this.activeTab));
+                     }
+                     this.cargarTab(this.activeTab);
+                     this._onPopState = () => {
+                         if (window.location.pathname !== '/configuracion-academica') return;
+                         const tab = (new URLSearchParams(window.location.search).get('tab') || 'periodos').trim().toLowerCase();
+                         const tabValida = this.tabsValidas.includes(tab) ? tab : 'periodos';
+                         this.activeTab = tabValida;
+                         this.cargarTab(tabValida);
+                     };
+                     window.addEventListener('popstate', this._onPopState);
+                 },
+                 destroy() {
+                     if (this._onPopState) {
+                         window.removeEventListener('popstate', this._onPopState);
+                     }
+                 },
+                 cargarTab(tab) {
+                     if (tab === 'horario' && typeof recargarHorarioAcademico === 'function') {
+                         recargarHorarioAcademico();
+                     } else if (tab === 'subgrupos' && typeof recargarSubgruposAcademico === 'function') {
+                         recargarSubgruposAcademico();
+                     }
+                 },
+                 cambiarTab(tab) {
+                     if (!this.tabsValidas.includes(tab)) return;
+                     this.activeTab = tab;
+                     const url = '/configuracion-academica?tab=' + encodeURIComponent(tab);
+                     if (window.location.pathname + window.location.search !== url) {
+                         window.history.pushState({ configuracionAcademicaTab: tab }, '', url);
+                     }
+                     this.cargarTab(tab);
+                 }
+             }">
             <!-- Menú horizontal -->
             <div class="config-tabs-container">
-                <div class="config-tabs">
-                    <button class="config-tab-btn" :class="{ 'active': $store.academico.activeTab === 'periodos' }"
-                            @click="$store.academico.activeTab = 'periodos'">
+                <div class="config-tabs" role="tablist">
+                    <a href="/configuracion-academica?tab=periodos" class="config-tab-btn" role="tab"
+                       :aria-selected="activeTab === 'periodos'"
+                       :class="{ 'active': activeTab === 'periodos' }"
+                       @click.prevent="cambiarTab('periodos')">
                         Períodos
-                    </button>
-                    <button class="config-tab-btn" :class="{ 'active': $store.academico.activeTab === 'niveles' }"
-                            @click="$store.academico.activeTab = 'niveles'">
+                    </a>
+                    <a href="/configuracion-academica?tab=niveles" class="config-tab-btn" role="tab"
+                       :aria-selected="activeTab === 'niveles'"
+                       :class="{ 'active': activeTab === 'niveles' }"
+                       @click.prevent="cambiarTab('niveles')">
                         Niveles
-                    </button>
-                    <button class="config-tab-btn" :class="{ 'active': $store.academico.activeTab === 'materias' }"
-                            @click="$store.academico.activeTab = 'materias'">
+                    </a>
+                    <a href="/configuracion-academica?tab=materias" class="config-tab-btn" role="tab"
+                       :aria-selected="activeTab === 'materias'"
+                       :class="{ 'active': activeTab === 'materias' }"
+                       @click.prevent="cambiarTab('materias')">
                         Materias
-                    </button>
-                    <button class="config-tab-btn" :class="{ 'active': $store.academico.activeTab === 'aulas' }"
-                            @click="$store.academico.activeTab = 'aulas'">
+                    </a>
+                    <a href="/configuracion-academica?tab=aulas" class="config-tab-btn" role="tab"
+                       :aria-selected="activeTab === 'aulas'"
+                       :class="{ 'active': activeTab === 'aulas' }"
+                       @click.prevent="cambiarTab('aulas')">
                         Aulas
-                    </button>
-                    <button class="config-tab-btn" :class="{ 'active': $store.academico.activeTab === 'horario' }"
-                            @click="$store.academico.activeTab = 'horario'; recargarHorarioAcademico()">
+                    </a>
+                    <a href="/configuracion-academica?tab=horario" class="config-tab-btn" role="tab"
+                       :aria-selected="activeTab === 'horario'"
+                       :class="{ 'active': activeTab === 'horario' }"
+                       @click.prevent="cambiarTab('horario')">
                         Horario
-                    </button>
-                    <button class="config-tab-btn" :class="{ 'active': $store.academico.activeTab === 'subgrupos' }"
-                            @click="$store.academico.activeTab = 'subgrupos'; recargarSubgruposAcademico()">
+                    </a>
+                    <a href="/configuracion-academica?tab=subgrupos" class="config-tab-btn" role="tab"
+                       :aria-selected="activeTab === 'subgrupos'"
+                       :class="{ 'active': activeTab === 'subgrupos' }"
+                       @click.prevent="cambiarTab('subgrupos')">
                         Subgrupos
-                    </button>
+                    </a>
                 </div>
             </div>
 
             <!-- Contenido Visual de Períodos -->
-            <div x-show="$store.academico.activeTab === 'periodos'" class="tab-pane">
+            <div x-show="activeTab === 'periodos'" class="tab-pane" x-cloak>
                 <div th:replace="~{configuracion-academica/periodos/periodos :: content}"></div>
             </div>
 
             <!-- Contenido Visual de Niveles -->
-            <div x-show="$store.academico.activeTab === 'niveles'" class="tab-pane" x-cloak>
+            <div x-show="activeTab === 'niveles'" class="tab-pane" x-cloak>
                 <div th:replace="~{configuracion-academica/niveles/niveles :: content}"></div>
             </div>
 
             <!-- Contenido Visual de Materias -->
-            <div x-show="$store.academico.activeTab === 'materias'" class="tab-pane" x-cloak>
+            <div x-show="activeTab === 'materias'" class="tab-pane" x-cloak>
                 <div th:replace="~{configuracion-academica/materias/materias :: content}"></div>
             </div>
 
             <!-- Contenido Visual de Aulas -->
-            <div x-show="$store.academico.activeTab === 'aulas'" class="tab-pane" x-cloak>
+            <div x-show="activeTab === 'aulas'" class="tab-pane" x-cloak>
                 <div th:replace="~{configuracion-academica/aulas/aulas :: content}"></div>
             </div>
 
             <!-- Contenido Visual de Horario -->
-            <div x-show="$store.academico.activeTab === 'horario'" class="tab-pane" x-cloak>
+            <div x-show="activeTab === 'horario'" class="tab-pane" x-cloak>
                 <div id="horario-panel">
                     <div class="vista-espera-caja" style="position:static;padding:2.5rem 0;">
                         <span>El horario se carga al abrir esta pestaña.</span>
@@ -657,7 +710,7 @@
             </div>
 
             <!-- Contenido Visual de Subgrupos -->
-            <div x-show="$store.academico.activeTab === 'subgrupos'" class="tab-pane" x-cloak>
+            <div x-show="activeTab === 'subgrupos'" class="tab-pane" x-cloak>
                 <div id="subgrupos-panel">
                     <div class="vista-espera-caja" style="position:static;padding:2.5rem 0;">
                         <span>Los subgrupos se cargan al abrir esta pestaña.</span>
@@ -669,19 +722,6 @@
         <div th:replace="~{configuracion-academica/components/confirmar-eliminacion :: modal}"></div>
         <script>
             window.academicDeleteRequest = null;
-
-            (function asegurarStoreAcademico() {
-                function crear() {
-                    if (!window.Alpine || typeof Alpine.store !== 'function') {
-                        return;
-                    }
-                    if (!Alpine.store('academico')) {
-                        Alpine.store('academico', { activeTab: 'periodos' });
-                    }
-                }
-                crear();
-                document.addEventListener('alpine:init', crear);
-            })();
 
             function abrirModalAcademico() {
                 var modal = document.getElementById('modal-container');

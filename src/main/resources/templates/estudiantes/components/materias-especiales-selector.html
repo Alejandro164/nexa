@@ -1,0 +1,36 @@
+<div th:fragment="selector" xmlns:th="http://www.thymeleaf.org">
+    <label class="est-min-label">Materias especiales</label>
+    <div class="est-mat-esp-add-row" x-show="materiasEspecialesCatalogo.length > 0">
+        <select class="est-min-input" x-model="materiaEspecialElegida"
+                :disabled="materiasEspecialesDisponibles.length === 0">
+            <option value=""
+                    x-text="materiasEspecialesDisponibles.length > 0 ? 'Seleccionar materia especial...' : 'Todas las materias especiales ya fueron agregadas'"></option>
+            <template x-for="m in materiasEspecialesDisponibles" :key="'me-opt-' + m.id">
+                <option :value="m.id" x-text="m.nombre"></option>
+            </template>
+        </select>
+        <button type="button" class="est-btn-outline est-btn-sm"
+                :disabled="!materiaEspecialElegida"
+                @click="agregarMateriaEspecial()">
+            + Agregar
+        </button>
+    </div>
+    <p x-show="materiasEspecialesCatalogo.length === 0" x-cloak class="est-min-hint" style="margin:4px 0 0;">
+        No hay materias marcadas como especiales en Configuración académica.
+    </p>
+    <div class="est-mat-esp-chips" x-show="materiasEspecialesSeleccionadas.length > 0" x-cloak>
+        <template x-for="m in materiasEspecialesSeleccionadas" :key="'me-chip-' + m.id">
+            <span class="est-mat-esp-chip">
+                <span class="est-mat-esp-dot" :style="'--mat-color:' + (m.color || '#2d5a87')"></span>
+                <span x-text="m.nombre"></span>
+                <button type="button" class="est-mat-esp-remove"
+                        aria-label="Quitar materia especial"
+                        @click="quitarMateriaEspecial(m.id)">&times;</button>
+            </span>
+        </template>
+    </div>
+    <p x-show="materiasEspecialesCatalogo.length > 0 && materiasEspecialesSeleccionadas.length === 0"
+       class="est-min-hint" style="margin:6px 0 0;">
+        Sin materias especiales asignadas. Puedes agregar una o varias.
+    </p>
+</div>

@@ -123,10 +123,10 @@
                 Esta sección no tiene lecciones con dos o más materias al mismo tiempo.
                 En Horario, asigna otra materia dentro de la misma lección y el reparto aparece aquí.
                 <div class="subgrupo-accion">
-                    <button type="button" class="btn-secondary"
-                            onclick="if (window.Alpine &amp;&amp; Alpine.store('academico')) { Alpine.store('academico').activeTab = 'horario'; } recargarHorarioAcademico();">
+                    <a href="/configuracion-academica?tab=horario" class="btn-secondary" style="text-decoration:none"
+                       @click.prevent="cambiarTab('horario')">
                         Abrir horario
-                    </button>
+                    </a>
                 </div>
             </div>
 

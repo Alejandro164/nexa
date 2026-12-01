@@ -1,5 +1,7 @@
 package com.chavescr.nexa.controller;
 
+import java.util.Set;
+
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -33,11 +35,18 @@ public class ConfiguracionAcademicaController {
     @Autowired
     private ConfiguracionAcademicaService service;
 
+    private static final Set<String> TABS_ACADEMICA = Set.of(
+            "periodos", "niveles", "materias", "aulas", "horario", "subgrupos");
+
     @GetMapping
-    public String configuracionAcademica(Model model, HttpServletRequest request, HttpSession session) {
+    public String configuracionAcademica(@RequestParam(required = false) String tab,
+            Model model, HttpServletRequest request, HttpSession session) {
         Long direccionId = requerirDireccion(session);
 
         cargarPagina(model, direccionId);
+        String solicitada = tab == null ? "" : tab.trim().toLowerCase();
+        String tabNormalizada = TABS_ACADEMICA.contains(solicitada) ? solicitada : "periodos";
+        model.addAttribute("tabInicial", tabNormalizada);
         if ("true".equals(request.getHeader("HX-Request"))) {
             return "configuracion-academica/index :: htmx-content";
         }

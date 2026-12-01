@@ -17,13 +17,14 @@
                         <th>Nombre</th>
                         <th>Tipo</th>
                         <th>Componente</th>
+                        <th>Especial</th>
                         <th>Estado</th>
                         <th>Acciones</th>
                     </tr>
                 </thead>
                 <tbody>
                     <tr th:if="${materias == null or materias.empty}">
-                        <td colspan="5" class="table-empty">No hay materias registradas.</td>
+                        <td colspan="6" class="table-empty">No hay materias registradas.</td>
                     </tr>
                     <tr th:each="materia : ${materias}">
                         <td>
@@ -33,6 +34,10 @@
                         </td>
                         <td th:text="${materia.tipoMateria != null ? materia.tipoMateria.nombre : materia.tipo}">Básica</td>
                         <td th:text="${materia.componenteEvaluacion != null ? materia.componenteEvaluacion.nombre : '—'}">General</td>
+                        <td>
+                            <span th:if="${materia.especial}" class="badge badge-primary">Sí</span>
+                            <span th:unless="${materia.especial}" class="badge badge-secondary">No</span>
+                        </td>
                         <td>
                             <span th:if="${materia.activo}" class="badge badge-success">Activa</span>
                             <span th:unless="${materia.activo}" class="badge badge-secondary">Inactiva</span>

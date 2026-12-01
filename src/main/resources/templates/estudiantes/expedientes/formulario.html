@@ -7,11 +7,14 @@
          th:data-nivel-id="${nivelIdSeleccionado != null ? nivelIdSeleccionado : (usuario.nivelAcademico != null ? usuario.nivelAcademico.id : '')}"
          th:data-padres-json="${padresInicialesJson != null ? padresInicialesJson : '[]'}"
          th:data-docs-json="${documentosInicialesJson != null ? documentosInicialesJson : '[]'}"
+         th:data-materias-especiales-json="${materiasEspecialesInicialesJson != null ? materiasEspecialesInicialesJson : '[]'}"
          @est-envio-libre="guardando = false"
          x-data="crearEstadoFormularioEstudiantes($el)">
 
         <span class="est-nivel-item" th:each="n : ${niveles}"
               th:data-id="${n.id}" th:data-grado="${n.grado}" th:data-label="${n.nombreCompleto}" hidden></span>
+        <span class="est-materia-esp-item" th:each="m : ${materiasEspecialesCatalogo}"
+              th:data-id="${m.id}" th:data-nombre="${m.nombre}" th:data-color="${m.color}" hidden></span>
 
         <datalist id="est-nacionalidades-list">
             <option value="Costa Rica"></option>
@@ -80,6 +83,9 @@
                     </template>
                     <template x-for="d in documentosSeleccionados" :key="'est-doc-hid-' + d.id">
                         <input type="hidden" name="documentoIds" :value="d.id">
+                    </template>
+                    <template x-for="m in materiasEspecialesSeleccionadas" :key="'est-me-hid-' + m.id">
+                        <input type="hidden" name="materiaEspecialIds" :value="m.id">
                     </template>
 
                     <p th:if="${error}" class="est-min-error" th:text="${error}"></p>
@@ -322,6 +328,9 @@
                                 <label class="est-min-label">Centro educativo de procedencia</label>
                                 <input class="est-min-input" type="text" name="centroProcedencia" maxlength="150"
                                        th:value="${usuario.centroProcedencia}" placeholder="Ej. Escuela Puente Piedra">
+                            </div>
+                            <div class="est-min-field est-detail-span-2">
+                                <div th:replace="~{estudiantes/components/materias-especiales-selector :: selector}"></div>
                             </div>
 
                             <div class="est-section-divider">Información adicional y salud</div>

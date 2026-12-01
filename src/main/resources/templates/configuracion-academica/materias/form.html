@@ -89,7 +89,8 @@
                         </div>
                     </div>
                     <input type="hidden" name="_activo" value="on">
-                    <div class="form-group">
+                    <input type="hidden" name="_especial" value="on">
+                    <div class="form-group materia-checkboxes">
                         <label class="checkbox-label">
                             <input type="checkbox" class="custom-checkbox" name="activo" th:checked="${materia.id == null or materia.activo}">
                             <span class="custom-checkbox-control">
@@ -98,6 +99,15 @@
                                 </svg>
                             </span>
                             <span>Materia activa</span>
+                        </label>
+                        <label class="checkbox-label">
+                            <input type="checkbox" class="custom-checkbox" name="especial" th:checked="${materia.especial}">
+                            <span class="custom-checkbox-control">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3">
+                                    <polyline points="20 6 9 17 4 12"></polyline>
+                                </svg>
+                            </span>
+                            <span>Materia especial</span>
                         </label>
                     </div>
                     <div class="modal-footer">
@@ -109,6 +119,12 @@
         </div>
     </div>
     <style>
+        .materia-checkboxes {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 1.5rem;
+        }
         .materia-componente-resumen {
             margin-top: 0.5rem;
             padding: 0.65rem 0.8rem;
