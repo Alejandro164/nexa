@@ -32,7 +32,7 @@ jobs:
       contents: read
     steps:
       - name: Checkout de la versión solicitada
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
         with:
           ref: ${{ inputs.ref || 'main' }}
 
@@ -63,7 +63,7 @@ jobs:
           echo "Build CI verificado en verde (run #${run_id}) para el commit ${SHORT_SHA}."
 
       - name: Cargar llave SSH de despliegue
-        uses: webfactory/ssh-agent@v0.9.0
+        uses: webfactory/ssh-agent@v0.10.0
         with:
           ssh-private-key: ${{ secrets.DEPLOY_SSH_KEY }}
 
