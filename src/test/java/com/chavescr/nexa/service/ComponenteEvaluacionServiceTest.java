@@ -90,7 +90,7 @@ class ComponenteEvaluacionServiceTest {
         when(repository.save(any(ComponenteEvaluacion.class))).thenAnswer(invocacion -> invocacion.getArgument(0));
         ComponenteEvaluacion datos = componente("Técnicas", 45, 10, 0, 40, 5);
         datos.setNombreComponente5("  Exámenes   escritos ");
-        datos.setNombreComponente2("Cotidiano");
+        datos.setNombreComponente2("Componente 2");
         datos.setNombreComponente3("   ");
 
         ComponenteEvaluacion guardado = service.guardar(DIRECCION, datos);
@@ -99,7 +99,7 @@ class ComponenteEvaluacionServiceTest {
         assertNull(guardado.getNombreComponente2());
         assertNull(guardado.getNombreComponente3());
         assertEquals("Exámenes escritos", guardado.getNombresRubros().de(ClaveComponente.EXAMEN));
-        assertEquals("Tareas", guardado.getNombresRubros().getTareas());
+        assertEquals("Componente 3", guardado.getNombresRubros().getTareas());
         assertEquals("Asistencia", guardado.getNombresRubros().de("ASISTENCIA"));
     }
 
@@ -118,8 +118,8 @@ class ComponenteEvaluacionServiceTest {
         assertEquals("🧪", guardado.getEmojiComponente5());
         assertNull(guardado.getEmojiComponente3());
         assertEquals("✏️", guardado.getEmojiComponente2());
-        assertEquals("🧪 Pruebas", guardado.getNombresRubros().etiqueta(ClaveComponente.EXAMEN, "📋"));
-        assertEquals("📚 Tareas", guardado.getNombresRubros().etiqueta(ClaveComponente.TAREA, "📚"));
+        assertEquals("🧪 Componente 5", guardado.getNombresRubros().etiqueta(ClaveComponente.EXAMEN, "📋"));
+        assertEquals("📚 Componente 3", guardado.getNombresRubros().etiqueta(ClaveComponente.TAREA, "📚"));
     }
 
     @Test
@@ -130,13 +130,14 @@ class ComponenteEvaluacionServiceTest {
         IllegalArgumentException error = assertThrows(IllegalArgumentException.class,
                 () -> service.guardar(DIRECCION, datos));
 
-        assertEquals("El emoji del rubro «Proyecto» no es válido", error.getMessage());
+        assertEquals("El emoji del rubro «Componente 4» no es válido", error.getMessage());
         verify(repository, never()).save(any());
     }
 
     @Test
     void dosRubrosDelComponenteNoPuedenLlamarseIgual() {
         ComponenteEvaluacion datos = componente("Técnicas", 45, 10, 0, 40, 5);
+        datos.setNombreComponente3("Tareas");
         datos.setNombreComponente4("tareas");
 
         IllegalArgumentException error = assertThrows(IllegalArgumentException.class,
@@ -154,7 +155,7 @@ class ComponenteEvaluacionServiceTest {
         IllegalArgumentException error = assertThrows(IllegalArgumentException.class,
                 () -> service.guardar(DIRECCION, datos));
 
-        assertEquals("El nombre del rubro «Cotidiano» admite hasta 60 caracteres", error.getMessage());
+        assertEquals("El nombre del rubro «Componente 2» admite hasta 60 caracteres", error.getMessage());
     }
 
     @Test
@@ -166,7 +167,7 @@ class ComponenteEvaluacionServiceTest {
         when(materiaRepository.findByIdAndDireccionId(MATERIA, DIRECCION)).thenReturn(Optional.of(materia));
 
         assertEquals("Exámenes", service.nombresDeMateria(DIRECCION, MATERIA).getPruebas());
-        assertEquals("Cotidiano", service.nombresDeMateria(DIRECCION, MATERIA).getCotidiano());
+        assertEquals("Componente 2", service.nombresDeMateria(DIRECCION, MATERIA).getCotidiano());
     }
 
     @Test
