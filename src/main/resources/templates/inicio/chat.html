@@ -286,6 +286,7 @@
     <div class="chat-bienvenida" th:if="${#lists.isEmpty(mensajesAsistente)}" x-show="!borrador">
         <div class="chat-bienvenida-titulo">¿En qué te ayudo hoy?</div>
         <p class="chat-bienvenida-sub">Puedes saludar o preguntar directamente por los datos que ya ves en Nexa.</p>
+        <!--/* Sugerencias ocultas temporalmente (se conserva el código intacto para reactivarlas cuando se necesite)
         <div class="chat-sugerencias" th:if="${asistenteDisponible and !asistenteSinDireccion}">
             <th:block sec:authorize="hasAnyAuthority('ROLE_ADMIN', 'ROLE_DIRECTOR', 'ROLE_SYSTEM_CONFIG')">
                 <button type="button" class="chat-sugerencia" onclick="chatUsar(this)">¿Cómo vamos hoy en la dirección?</button>
@@ -303,6 +304,7 @@
                 <button type="button" class="chat-sugerencia" onclick="chatUsar(this)">¿Qué actividades vienen esta semana?</button>
             </th:block>
         </div>
+        */-->
     </div>
 
     <div th:each="m : ${mensajesAsistente}" class="chat-item"

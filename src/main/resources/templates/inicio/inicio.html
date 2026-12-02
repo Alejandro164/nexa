@@ -274,7 +274,7 @@
                 display: grid;
                 grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
                 gap: 1.25rem;
-                align-items: start;
+                align-items: stretch;
             }
 
             .inicio-superior:has(.inicio-grid) > .inicio-tablero,
@@ -283,17 +283,21 @@
                 display: contents;
             }
 
+            /* height: 460px fija la contribución mínima al grid sin que los mensajes empujen la fila;
+               min-height: 100% estira el chat exactamente hasta el borde inferior de la columna derecha. */
             .inicio-superior:has(.inicio-grid) .inicio-chat {
                 grid-column: 1;
                 grid-row: 1;
                 margin-bottom: 0;
-                height: clamp(470px, 64vh, 580px);
-                max-height: clamp(470px, 64vh, 580px);
+                height: 460px;
+                min-height: 100%;
+                max-height: none;
             }
 
             .inicio-superior:has(.inicio-grid) .inicio-grid > .inicio-col:first-child {
                 grid-column: 2;
                 grid-row: 1;
+                align-self: start;
             }
 
             .inicio-superior:has(.inicio-grid) .inicio-grid > .inicio-col:last-child {
@@ -335,6 +339,7 @@
 
                 .inicio-superior:has(.inicio-grid) .inicio-chat {
                     height: 460px;
+                    min-height: 0;
                     max-height: 460px;
                     margin-bottom: 1.25rem;
                 }
