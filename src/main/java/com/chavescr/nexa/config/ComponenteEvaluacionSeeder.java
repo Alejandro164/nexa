@@ -14,10 +14,9 @@ import com.chavescr.nexa.service.ComponenteEvaluacionService;
 
 /**
  * Los componentes de evaluación reemplazan a la distribución porcentual por materia y período. Este runner
- * (idempotente) asegura los componentes de cada dirección, asigna "General" a las materias sin componente,
- * borra la tabla vieja y deja fijos los rubros: los del sistema activos y sin tipos propios, que el cálculo de
- * notas nunca usó. Corre después de DataInitializer para cubrir también las materias sembradas en dev.
- * En prod lo hace antes docker/migraciones/2026-11-10-componentes-evaluacion.sql.
+ * (idempotente) vincula materias sin componente solo cuando la dirección ya tiene componentes registrados
+ * (no crea componentes predeterminados en direcciones vacías), borra la tabla vieja y deja fijos los rubros
+ * del sistema activos.
  */
 @Component
 @Order(30)

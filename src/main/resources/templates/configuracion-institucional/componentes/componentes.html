@@ -106,7 +106,7 @@
         </div>
 
         <div th:if="${componentesEvaluacion == null or componentesEvaluacion.empty}" class="comp-eval-vacio">
-            No hay componentes registrados.
+            No hay componentes registrados. Crea el primero desde «+ Nuevo componente».
         </div>
 
         <!-- Una tabla por componente: una columna por rubro con porcentaje (los de 0% no van), con el emoji y el nombre que ese componente les dio. -->
@@ -186,7 +186,6 @@
                 <circle cx="12" cy="12" r="10"></circle><path d="M12 16v-4"></path><path d="M12 8h.01"></path>
             </svg>
             <span>
-                Porcentajes precargados según los artículos 40 y 41 del Reglamento de Evaluación de los Aprendizajes.
                 Cada tabla muestra solo los rubros que forman parte de la nota de ese componente (los de 0% no aparecen). Los encabezados muestran el emoji y el nombre
                 que cada componente les dio a sus rubros; los que cambió se ven en azul y en negrita.
                 <th:block th:unless="${asistenciaCuenta}">En esta dirección las ausencias y tardías rebajan la conducta, así que la asistencia no entra en la nota: su porcentaje se reparte entre los demás rubros.</th:block>

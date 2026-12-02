@@ -1,7 +1,5 @@
 package com.chavescr.nexa.config;
 
-import java.util.List;
-
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.ApplicationArguments;
@@ -10,12 +8,11 @@ import org.springframework.core.annotation.Order;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
-import com.chavescr.nexa.service.TipoMateriaService;
-
 /**
  * Los tipos de materia pasaron de catálogo global a uno por dirección. Este runner (idempotente) migra los
- * datos viejos: copia los tipos globales a cada dirección, reapunta materias y lecciones bloqueadas a la
- * copia de su dirección y borra los globales. En prod lo hace antes
+ * datos viejos si existieran: copia los tipos globales a cada dirección, reapunta materias y lecciones
+ * bloqueadas a la copia de su dirección y borra los globales. No crea tipos predeterminados en direcciones
+ * nuevas (cada dirección inicia vacía). En prod lo hace antes
  * docker/migraciones/2026-11-04-tipos-materia-direccion.sql; aquí los pasos quedan como no-op.
  * La columna {@code codigo} (marca de tipo del sistema) ya no se usa y se elimina.
  */
@@ -69,11 +66,9 @@ public class TipoMateriaSeeder implements ApplicationRunner {
               AND t.direccion_id = m.direccion_id AND lower(t.nombre) = lower(btrim(m.tipo))""";
 
     private final JdbcTemplate jdbcTemplate;
-    private final TipoMateriaService tipoMateriaService;
 
-    public TipoMateriaSeeder(JdbcTemplate jdbcTemplate, TipoMateriaService tipoMateriaService) {
+    public TipoMateriaSeeder(JdbcTemplate jdbcTemplate) {
         this.jdbcTemplate = jdbcTemplate;
-        this.tipoMateriaService = tipoMateriaService;
     }
 
     @Override
@@ -91,15 +86,6 @@ public class TipoMateriaSeeder implements ApplicationRunner {
             log.info("Tipos de materia migrados a cada dirección ({} globales)", globales);
         }
 
-        List<Long> direcciones = jdbcTemplate.queryForList("SELECT id FROM direcciones", Long.class);
-        for (Long direccionId : direcciones) {
-            try {
-                tipoMateriaService.listar(direccionId);
-            } catch (Exception e) {
-                log.warn("No se pudieron asegurar los tipos de materia de la dirección {}: {}",
-                        direccionId, e.getMessage());
-            }
-        }
         int vinculadas = ejecutar("enlazar materias por nombre", ENLAZAR_POR_NOMBRE);
         log.info("Catálogo de tipos de materia listo. Materias vinculadas: {}", vinculadas);
     }

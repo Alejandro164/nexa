@@ -27,8 +27,20 @@
                     <tr th:each="institucion : ${instituciones}">
                         <td>
                             <div style="font-weight:600;color:#0f172a;" th:text="${institucion.nombre}">Institucion</div>
+                            <div style="font-size:0.78rem;color:#475569;"
+                                th:if="${institucion.razonSocial != null and !institucion.razonSocial.equalsIgnoreCase(institucion.nombre)}"
+                                th:text="${institucion.razonSocial}">Razón social</div>
                             <div style="font-size:0.8rem;color:#94a3b8;"
+                                th:if="${institucion.cedula != null or institucion.email != null}"
                                 th:text="${institucion.cedula != null ? institucion.cedula : institucion.email}">cédula</div>
+                            <div style="font-size:0.78rem;color:#64748b;margin-top:2px;"
+                                th:if="${institucion.direccionRegional != null or institucion.circuito != null}">
+                                <span th:if="${institucion.direccionRegional != null}"
+                                    th:text="'DRE ' + ${institucion.direccionRegional.etiqueta}">DRE San José Central</span>
+                                <span th:if="${institucion.direccionRegional != null and institucion.circuito != null}"> · </span>
+                                <span th:if="${institucion.circuito != null}"
+                                    th:text="'Circuito ' + ${institucion.circuito}">Circuito 01</span>
+                            </div>
                         </td>
                         <td>
                             <span th:each="inst : ${institucion.direcciones}"
@@ -39,7 +51,16 @@
                                       style="background:rgba(45,90,135,0.12); color:#2d5a87;">Entrada</span>
                             </span>
                         </td>
-                        <td th:text="${institucion.direccion}" style="color:#64748b;">Dirección</td>
+                        <td style="color:#64748b;">
+                            <div th:if="${institucion.ubicacionResumen != null}"
+                                style="font-weight:500;color:#334155;font-size:0.85rem;"
+                                th:text="${institucion.ubicacionResumen}">Provincia, Cantón, Distrito</div>
+                            <div th:if="${institucion.direccion != null}"
+                                style="font-size:0.82rem;color:#64748b;"
+                                th:text="${institucion.direccion}">Dirección</div>
+                            <span th:if="${institucion.ubicacionResumen == null and institucion.direccion == null}"
+                                style="color:#94a3b8;">—</span>
+                        </td>
                         <td>
                             <span class="badge-xs" th:classappend="${institucion.activa ? 'badge-activo' : 'badge-inactivo'}"
                                   th:text="${institucion.activa ? 'Activo' : 'Inactivo'}">Estado</span>

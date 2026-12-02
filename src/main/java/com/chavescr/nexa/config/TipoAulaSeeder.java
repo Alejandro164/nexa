@@ -28,7 +28,9 @@ public class TipoAulaSeeder implements ApplicationRunner {
             new String[] {"MUSICA", "Sala de Música", "6"},
             new String[] {"AUDITORIO", "Auditorio", "7"},
             new String[] {"BIBLIOTECA", "Biblioteca", "8"},
-            new String[] {"GIMNASIO", "Gimnasio", "9"});
+            new String[] {"GIMNASIO", "Gimnasio", "9"},
+            new String[] {"PISCINA", "Piscina", "10"},
+            new String[] {"CAMPO_ABIERTO", "Campo abierto", "11"});
 
     private final TipoAulaRepository tipoAulaRepository;
     private final AulaRepository aulaRepository;

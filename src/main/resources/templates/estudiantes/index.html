@@ -1094,7 +1094,7 @@
         <div th:data-tab-inicial="${tabInicial != null ? tabInicial : 'expedientes'}"
              x-data="{
                  activeTab: $el.dataset.tabInicial || 'expedientes',
-                 tabsValidas: ['expedientes', 'matricula', 'consolidar', 'familiares', 'adecuaciones'],
+                 tabsValidas: ['expedientes', 'matricula', 'familiares', 'adecuaciones'],
                  _onPopState: null,
                  init() {
                      const params = new URLSearchParams(window.location.search);
@@ -1137,12 +1137,6 @@
                        @click.prevent="cambiarTab('matricula')">
                         🎓 Matrícula
                     </a>
-                    <a href="/estudiantes?tab=consolidar" class="config-tab-btn" role="tab"
-                       :aria-selected="activeTab === 'consolidar'"
-                       :class="{ 'active': activeTab === 'consolidar' }"
-                       @click.prevent="cambiarTab('consolidar')">
-                        👥 Consolidar Grupos
-                    </a>
                     <a href="/estudiantes?tab=familiares" class="config-tab-btn" role="tab"
                        :aria-selected="activeTab === 'familiares'"
                        :class="{ 'active': activeTab === 'familiares' }"
@@ -1166,30 +1160,6 @@
             <!-- Matrícula (unificada: Prematrícula + Matrícula en borrador) -->
             <div x-show="activeTab === 'matricula'" class="tab-pane" x-cloak>
                 <div hx-get="/estudiantes/matricula" hx-trigger="load" hx-swap="innerHTML"></div>
-            </div>
-
-            <!-- Consolidar Grupos -->
-            <div x-show="activeTab === 'consolidar'" class="tab-pane" x-cloak>
-                <div class="card">
-                    <div class="card-header">
-                        <h3 class="card-title">Consolidación de Matrícula por Secciones</h3>
-                    </div>
-                    <div style="padding: 2rem;">
-                        <p style="color:var(--text-secondary); margin-bottom:1.5rem;">Revise la distribución de estudiantes para asegurar que se cumpla la cuota mínima y máxima por grupo MEP.</p>
-                        <div style="display:grid; grid-template-columns: 1fr 1fr; gap:1.5rem;">
-                            <div style="border:1px solid var(--border); padding:1rem; border-radius:10px;">
-                                <h4 style="font-weight:600; color:var(--primary);">Séptimos Años</h4>
-                                <p style="font-size:0.85rem; color:var(--text-secondary); margin:4px 0 10px;">Total Estudiantes: 43 • 2 Secciones Abiertas</p>
-                                <span class="badge badge-success">Consolidado</span>
-                            </div>
-                            <div style="border:1px solid var(--border); padding:1rem; border-radius:10px;">
-                                <h4 style="font-weight:600; color:var(--primary);">Octavos Años</h4>
-                                <p style="font-size:0.85rem; color:var(--text-secondary); margin:4px 0 10px;">Total Estudiantes: 29 • 1 Sección Abierta</p>
-                                <span class="badge badge-success">Consolidado</span>
-                            </div>
-                        </div>
-                    </div>
-                </div>
             </div>
 
             <!-- Relaciones Familiares -->

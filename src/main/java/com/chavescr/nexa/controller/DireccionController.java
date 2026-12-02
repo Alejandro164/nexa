@@ -14,6 +14,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 
 import com.chavescr.nexa.entity.Direccion;
+import com.chavescr.nexa.entity.DireccionRegional;
 import com.chavescr.nexa.entity.Institucion;
 import com.chavescr.nexa.entity.OfertaEducativa;
 import com.chavescr.nexa.service.InstitucionService;
@@ -59,6 +60,12 @@ public class DireccionController {
     public String save(@RequestParam(required = false) Long institucionId,
             @RequestParam(required = false) String cedula,
             @RequestParam(required = false) String nombre,
+            @RequestParam(required = false) String razonSocial,
+            @RequestParam(required = false) String direccionRegional,
+            @RequestParam(required = false) String circuito,
+            @RequestParam(required = false) String provincia,
+            @RequestParam(required = false) String canton,
+            @RequestParam(required = false) String distrito,
             @RequestParam(required = false) String direccion,
             @RequestParam(required = false) String telefono,
             @RequestParam(required = false) String email,
@@ -68,8 +75,9 @@ public class DireccionController {
             @RequestParam Map<String, String> codigos,
             Model model, HttpServletResponse response) {
         try {
-            institucionService.guardar(institucionId, cedula, nombre, direccion, telefono, email, activa != null,
-                    ofertas, codigos, principal);
+            institucionService.guardar(institucionId, cedula, nombre, razonSocial, direccion, telefono, email,
+                    activa != null, ofertas, codigos, principal, direccionRegional, circuito, provincia, canton,
+                    distrito);
             model.addAttribute("instituciones", institucionService.listar());
             return "direcciones/lista :: tabla-direcciones";
         } catch (IllegalArgumentException e) {
@@ -78,6 +86,16 @@ public class DireccionController {
             Institucion institucion = institucionId == null ? new Institucion() : institucionService.obtener(institucionId);
             institucion.setCedula(cedula);
             institucion.setNombre(nombre);
+            institucion.setRazonSocial(razonSocial);
+            try {
+                institucion.setDireccionRegional(DireccionRegional.desdeNombre(direccionRegional));
+            } catch (IllegalArgumentException ignored) {
+                institucion.setDireccionRegional(null);
+            }
+            institucion.setCircuito(circuito);
+            institucion.setProvincia(provincia);
+            institucion.setCanton(canton);
+            institucion.setDistrito(distrito);
             institucion.setDireccion(direccion);
             institucion.setTelefono(telefono);
             institucion.setEmail(email);
@@ -85,6 +103,7 @@ public class DireccionController {
             model.addAttribute("error", e.getMessage());
             model.addAttribute("institucion", institucion);
             model.addAttribute("ofertas", OfertaEducativa.values());
+            model.addAttribute("direccionesRegionales", DireccionRegional.values());
             model.addAttribute("codigos", codigos);
             model.addAttribute("elegidas", ofertas == null ? List.of() : ofertas);
             model.addAttribute("principal", principal);
@@ -102,6 +121,7 @@ public class DireccionController {
     private void prepararFormulario(Model model, Institucion institucion, List<Direccion> direcciones) {
         model.addAttribute("institucion", institucion);
         model.addAttribute("ofertas", OfertaEducativa.values());
+        model.addAttribute("direccionesRegionales", DireccionRegional.values());
         model.addAttribute("elegidas", direcciones.stream()
                 .filter(inst -> inst.getOferta() != null)
                 .map(inst -> inst.getOferta().name())
