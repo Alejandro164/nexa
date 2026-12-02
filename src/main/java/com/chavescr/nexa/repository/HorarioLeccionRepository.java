@@ -182,4 +182,12 @@ public interface HorarioLeccionRepository extends JpaRepository<HorarioLeccion, 
             + "ORDER BY h.numeroLeccion, h.nivel.grado, h.nivel.seccion")
     List<HorarioLeccion> findDelDia(@Param("direccionId") Long direccionId, @Param("periodoId") Long periodoId,
             @Param("dia") String dia);
+
+    /** Todas las lecciones del período en la dirección, para consultas filtradas de dirección/administración. */
+    @Query("SELECT h FROM HorarioLeccion h "
+            + "JOIN FETCH h.materia JOIN FETCH h.nivel LEFT JOIN FETCH h.docente LEFT JOIN FETCH h.aula "
+            + "WHERE h.direccion.id = :direccionId AND h.periodo.id = :periodoId "
+            + "ORDER BY h.numeroLeccion, h.nivel.grado, h.nivel.seccion, h.materia.nombre")
+    List<HorarioLeccion> findConsultaPorDireccion(@Param("direccionId") Long direccionId,
+            @Param("periodoId") Long periodoId);
 }

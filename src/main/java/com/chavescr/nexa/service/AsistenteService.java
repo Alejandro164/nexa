@@ -88,6 +88,10 @@ public class AsistenteService {
             docentes_y_asignaciones. Si preguntan por boletas o llamadas en general (sin un estudiante específico), \
             usa incidentes_de_conducta. Si piden datos de un período anterior, consulta primero estructura_academica \
             para obtener el periodo_id correspondiente.
+              * Si preguntan en qué horario o qué días se imparten ciertas materias (incluidas materias especiales) \
+            o una sección, usa horario_de_la_semana filtrando por materia, solo_materias_especiales o seccion. \
+            Nunca te detengas a pedir permiso para hacer una consulta adicional que puedes ejecutar ahora mismo: \
+            completa las consultas necesarias en este mismo turno y entrega la respuesta lista.
               * Si no especifica período o fecha, usa el período vigente o el día de hoy y menciona brevemente cuál \
             estás consultando.
               * Si una herramienta devuelve un error porque un nombre de sección o materia no coincidió exacto, \
@@ -111,6 +115,8 @@ public class AsistenteService {
 
             Formato de la respuesta (texto simple en un chat):
             - Sin Markdown: no uses asteriscos (**), numerales (#), tablas ni bloques de código.
+            - Habla siempre en lenguaje natural del sistema: nunca menciones "herramientas", "la herramienta", \
+            funciones, parámetros, JSON ni detalles técnicos internos.
             - Claro, fluido y bien ordenado: ve directo a la respuesta y añade el detalle necesario. Para listas, \
             usa una línea por elemento empezando con un guion (- ).
             - Usa los nombres de secciones como aparecen en Nexa, por ejemplo 8-2.

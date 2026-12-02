@@ -97,6 +97,42 @@ public class HorarioConsultaService {
                 periodosUi, periodo, personaId, config, diaHoy);
     }
 
+    /**
+     * Consulta semanal de dirección/administración filtrada por sección, materia o materias especiales.
+     */
+    public ConsultaHorario consultarDireccionFiltrado(Long direccionId, Set<String> roles, Long periodoId,
+            String seccion, String materia, boolean soloEspeciales) {
+        boolean gestion = roles.contains(ROL_ADMIN) || roles.contains(ROL_DIRECTOR);
+        if (!gestion) {
+            throw new AccessDeniedException("Solo administración y dirección pueden consultar el horario general.");
+        }
+        List<PeriodoAcademico> periodos = configuracionAcademicaService.listarPeriodosActivos(direccionId);
+        PeriodoAcademico periodo = elegir(periodos, periodoId, PeriodoAcademico::getId);
+        ConfiguracionDireccion config = configuracionAcademicaService.obtenerConfiguracion(direccionId);
+        String diaHoy = diaDeHoy();
+        if (periodo == null) {
+            return armar(ConsultaHorario.VISTA_DOCENTES, true, true, false, "Horario de la dirección",
+                    null, null, "No hay un período activo.", periodos, null, List.of(), null, config, Map.of(), diaHoy);
+        }
+        Long nivelId = null;
+        if (seccion != null && !seccion.isBlank()) {
+            nivelId = AsistenteApoyo.nivelPorSeccion(
+                    configuracionAcademicaService.listarNivelesActivos(direccionId), seccion).getId();
+        }
+        String materiaNorm = materia == null || materia.isBlank() ? null : AsistenteApoyo.normalizar(materia);
+        Long nivelFiltro = nivelId;
+        List<HorarioLeccion> filtradas = horarioRepository.findConsultaPorDireccion(direccionId, periodo.getId())
+                .stream()
+                .filter(h -> nivelFiltro == null || (h.getNivel() != null && nivelFiltro.equals(h.getNivel().getId())))
+                .filter(h -> !soloEspeciales || (h.getMateria() != null && Boolean.TRUE.equals(h.getMateria().getEspecial())))
+                .filter(h -> materiaNorm == null || (h.getMateria() != null && h.getMateria().getNombre() != null
+                        && AsistenteApoyo.normalizar(h.getMateria().getNombre()).contains(materiaNorm)))
+                .toList();
+        return armar(ConsultaHorario.VISTA_DOCENTES, true, true, false, "Horario de la dirección",
+                null, null, filtradas.isEmpty() ? "No hay lecciones programadas con ese filtro en el período." : null,
+                periodos, periodo, List.of(), null, config, agrupar(filtradas), diaHoy);
+    }
+
     private ConsultaHorario consultarDocente(Long direccionId, Long usuarioId, boolean gestion,
             boolean puedeVerDocentes, boolean puedeVerEstudiantes, List<PeriodoAcademico> periodos,
             PeriodoAcademico periodo, Long personaId, ConfiguracionDireccion config, String diaHoy) {
