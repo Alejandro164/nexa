@@ -222,9 +222,11 @@ public class SecurityConfig {
 
     private static void redirectToLogin(HttpServletRequest request, HttpServletResponse response)
             throws IOException {
-        String loginUrl = request.getContextPath() + "/login?expired";
+        boolean esHtmx = "true".equalsIgnoreCase(request.getHeader("HX-Request"));
+        boolean sesionExpirada = request.getRequestedSessionId() != null && !request.isRequestedSessionIdValid();
+        String loginUrl = request.getContextPath() + (esHtmx || sesionExpirada ? "/login?expired" : "/login");
 
-        if ("true".equalsIgnoreCase(request.getHeader("HX-Request"))) {
+        if (esHtmx) {
             response.setHeader("HX-Redirect", loginUrl);
             response.setHeader("Cache-Control", "no-store");
             response.setStatus(HttpServletResponse.SC_OK);
