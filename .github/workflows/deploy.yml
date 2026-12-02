@@ -18,6 +18,11 @@ on:
         required: false
         default: true
         type: boolean
+      sincronizar_esquema_inicial:
+        description: "Solo para migrar BD antigua: crea tablas/columnas faltantes con Hibernate update y luego reinicia validando con validate"
+        required: false
+        default: false
+        type: boolean
 
 concurrency:
   group: deploy-produccion
@@ -209,10 +214,12 @@ jobs:
           DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
           DEPLOY_PORT: ${{ secrets.DEPLOY_PORT || '22' }}
           REMOTE_DIR: ${{ secrets.REMOTE_DIR }}
+          SYNC_SCHEMA: ${{ inputs.sincronizar_esquema_inicial == true && 'true' || 'false' }}
         run: |
-          ssh -p "$DEPLOY_PORT" "${DEPLOY_USER}@${DEPLOY_HOST}" "bash -s -- '${REMOTE_DIR}'" <<'EOF'
+          ssh -p "$DEPLOY_PORT" "${DEPLOY_USER}@${DEPLOY_HOST}" "bash -s -- '${REMOTE_DIR}' '${SYNC_SCHEMA}'" <<'EOF'
           set -euo pipefail
           REMOTE_DIR="$1"
+          SYNC_SCHEMA="$2"
           cd "$REMOTE_DIR"
 
           WAIT_ARGS=""
@@ -222,11 +229,28 @@ jobs:
             WAIT_ARGS="--wait"
           fi
 
-          if ! docker compose -f docker-compose.prod.yml --env-file .env up -d --build --remove-orphans $WAIT_ARGS; then
-            echo "::error::El contenedor no pasó el healthcheck. Estado y últimos logs de nexa_prod:"
-            docker compose -f docker-compose.prod.yml ps -a || true
-            docker logs nexa_prod --tail 150 || true
-            exit 1
+          if [ "$SYNC_SCHEMA" = "true" ]; then
+            echo "Sincronización inicial de esquema activada: ejecutando Flyway + Hibernate update..."
+            if ! HIBERNATE_DDL_AUTO=update docker compose -f docker-compose.prod.yml --env-file .env up -d --build --remove-orphans $WAIT_ARGS; then
+              echo "::error::Falló la sincronización inicial de esquema. Estado y últimos logs de nexa_prod:"
+              docker compose -f docker-compose.prod.yml ps -a || true
+              docker logs nexa_prod --tail 150 || true
+              exit 1
+            fi
+            echo "Sincronización inicial completada; reiniciando app en modo estricto validate..."
+            if ! HIBERNATE_DDL_AUTO=validate docker compose -f docker-compose.prod.yml --env-file .env up -d --force-recreate --no-deps $WAIT_ARGS app; then
+              echo "::error::El contenedor no pasó la validación estricta (validate) tras sincronizar el esquema:"
+              docker compose -f docker-compose.prod.yml ps -a || true
+              docker logs nexa_prod --tail 150 || true
+              exit 1
+            fi
+          else
+            if ! HIBERNATE_DDL_AUTO=validate docker compose -f docker-compose.prod.yml --env-file .env up -d --build --remove-orphans $WAIT_ARGS; then
+              echo "::error::El contenedor no pasó el healthcheck. Estado y últimos logs de nexa_prod:"
+              docker compose -f docker-compose.prod.yml ps -a || true
+              docker logs nexa_prod --tail 150 || true
+              exit 1
+            fi
           fi
 
           docker compose -f docker-compose.prod.yml ps
