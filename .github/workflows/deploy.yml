@@ -54,13 +54,32 @@ jobs:
           TARGET_SHA: ${{ steps.commit.outputs.sha }}
           SHORT_SHA: ${{ steps.commit.outputs.short_sha }}
         run: |
-          run_id=$(gh api "repos/${{ github.repository }}/actions/workflows/build.yml/runs?head_sha=${TARGET_SHA}&status=success&per_page=1" \
-            --jq '.workflow_runs[0].id // empty')
-          if [ -z "$run_id" ]; then
-            echo "::error::El commit ${SHORT_SHA} aún no tiene 'Build y pruebas unitarias' en verde. Esperá a que pase el CI o marcá 'permitir_sin_build_verde' para desplegarlo manualmente."
+          intento=1
+          max_intentos=18
+          while [ "$intento" -le "$max_intentos" ]; do
+            runs_json=$(gh api "repos/${{ github.repository }}/actions/workflows/build.yml/runs?head_sha=${TARGET_SHA}&per_page=20")
+
+            run_id=$(echo "$runs_json" | jq -r '[.workflow_runs[] | select(.status == "completed" and .conclusion == "success")][0].id // empty')
+            if [ -n "$run_id" ]; then
+              echo "Build CI verificado en verde (run #${run_id}) para el commit ${SHORT_SHA}."
+              exit 0
+            fi
+
+            en_curso=$(echo "$runs_json" | jq -r '[.workflow_runs[] | select(.status == "in_progress" or .status == "queued" or .status == "waiting" or .status == "pending")][0].id // empty')
+            if [ -n "$en_curso" ]; then
+              echo "Build CI #${en_curso} todavía en ejecución para ${SHORT_SHA} (intento ${intento}/${max_intentos}); esperando 10s..."
+              sleep 10
+              intento=$((intento + 1))
+              continue
+            fi
+
+            estado_ultimo=$(echo "$runs_json" | jq -r '.workflow_runs[0] | "\(.status // "sin_corridas")/\(.conclusion // "none")"' 2>/dev/null || echo "sin_corridas")
+            echo "::error::El commit ${SHORT_SHA} no tiene 'Build y pruebas unitarias' en verde (último estado: ${estado_ultimo}). Esperá a que pase el CI o marcá 'permitir_sin_build_verde'."
             exit 1
-          fi
-          echo "Build CI verificado en verde (run #${run_id}) para el commit ${SHORT_SHA}."
+          done
+
+          echo "::error::Se agotó el tiempo de espera para 'Build y pruebas unitarias' del commit ${SHORT_SHA}. Reintentá en un minuto o marcá 'permitir_sin_build_verde'."
+          exit 1
 
       - name: Cargar llave SSH de despliegue
         uses: webfactory/ssh-agent@v0.10.0
@@ -105,9 +124,20 @@ jobs:
           ssh -p "$DEPLOY_PORT" "${DEPLOY_USER}@${DEPLOY_HOST}" "bash -s" <<EOF
           set -euo pipefail
           cd '${REMOTE_DIR}'
-          set -a
-          source .env
-          set +a
+
+          leer_env() {
+            local val
+            val=\$(grep -E "^\${1}=" .env 2>/dev/null | tail -n 1 | cut -d= -f2- | tr -d '\r' || true)
+            val="\${val%\"}" ; val="\${val#\"}"
+            val="\${val%\'}" ; val="\${val#\'}"
+            printf '%s' "\$val"
+          }
+
+          POSTGRES_USER="\$(leer_env POSTGRES_USER)"
+          POSTGRES_PASSWORD="\$(leer_env POSTGRES_PASSWORD)"
+          POSTGRES_DB="\$(leer_env POSTGRES_DB)"
+          DB_HOST="\$(leer_env DB_HOST)"
+          DB_PORT="\$(leer_env DB_PORT)"
 
           BACKUP_HOST="\${DB_HOST:-localhost}"
           if [ "\$BACKUP_HOST" = "host.docker.internal" ]; then
@@ -127,11 +157,11 @@ jobs:
           fi
           echo "Respaldo creado: \$BACKUP_FILE (\$(du -h "\$BACKUP_FILE" | cut -f1))"
 
-          # Conservar los últimos 15 respaldos para no llenar el disco
-          ls -1t "\$HOME/backups"/nexa_pre_deploy_*.sql.gz 2>/dev/null | tail -n +16 | xargs -r rm -f
+          # Conservar los últimos 15 respaldos sin fallar bajo pipefail si hay menos de 15
+          (ls -1t "\$HOME/backups"/nexa_pre_deploy_*.sql.gz 2>/dev/null | tail -n +16 | xargs -r rm -f) || true
           EOF
 
-      - name: Sincronizar código en el servidor (Git o rsync)
+      - name: Sincronizar código en el servidor (Git con respaldo a rsync)
         env:
           DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
           DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
@@ -139,12 +169,11 @@ jobs:
           REMOTE_DIR: ${{ secrets.REMOTE_DIR }}
           TARGET_SHA: ${{ steps.commit.outputs.sha }}
         run: |
-          if ssh -p "$DEPLOY_PORT" "${DEPLOY_USER}@${DEPLOY_HOST}" "[ -d '${REMOTE_DIR}/.git' ]"; then
-            echo "Repositorio Git detectado en el servidor; actualizando vía git fetch/checkout..."
-            ssh -p "$DEPLOY_PORT" "${DEPLOY_USER}@${DEPLOY_HOST}" \
-              "cd '${REMOTE_DIR}' && git fetch origin && git checkout -f -B main '${TARGET_SHA}' && git log -n 1 --oneline"
+          if ssh -p "$DEPLOY_PORT" "${DEPLOY_USER}@${DEPLOY_HOST}" \
+            "[ -d '${REMOTE_DIR}/.git' ] && cd '${REMOTE_DIR}' && git fetch origin && git checkout -f -B main '${TARGET_SHA}' && git log -n 1 --oneline"; then
+            echo "Código actualizado vía Git en el servidor."
           else
-            echo "Sin .git en el servidor; sincronizando vía rsync..."
+            echo "Fallback a rsync para sincronizar el código en el servidor..."
             rsync -az --delete \
               -e "ssh -p ${DEPLOY_PORT}" \
               --exclude '.git/' \
@@ -167,15 +196,18 @@ jobs:
           ssh -p "$DEPLOY_PORT" "${DEPLOY_USER}@${DEPLOY_HOST}" "bash -s" <<EOF
           set -euo pipefail
           cd '${REMOTE_DIR}'
+
           WAIT_ARGS="--wait"
           if docker compose up --help 2>&1 | grep -q -- "--wait-timeout"; then
-            WAIT_ARGS="--wait --wait-timeout 180"
+            WAIT_ARGS="--wait --wait-timeout 240"
           fi
+
           if ! docker compose -f docker-compose.prod.yml --env-file .env up -d --build --remove-orphans \$WAIT_ARGS; then
             echo "::error::El contenedor no pasó el healthcheck. Últimos logs de nexa_prod:"
             docker logs nexa_prod --tail 100 || true
             exit 1
           fi
+
           docker compose -f docker-compose.prod.yml ps
           docker logs nexa_prod --tail 80 | grep -E "Flyway|DbMigrate|Started ProyectoApplication" || true
           EOF
