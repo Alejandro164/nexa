@@ -43,8 +43,11 @@ public class AsistenteService {
 
 
     static final String TEXTO_ACCION =
-            "Por ahora solo puedo consultar. Esta versión no registra, cambia, borra, envía ni genera archivos.";
-    static final String TEXTO_FUERA = "Solo respondo sobre Nexa y los datos de tu dirección.";
+            "Por ahora solo puedo consultar información; esta versión no registra, modifica, borra, envía ni genera archivos. "
+            + "Si quieres, puedes preguntarme en qué módulo de Nexa se realiza esa gestión.";
+    static final String TEXTO_FUERA =
+            "Con gusto te ayudo, pero solo puedo responder consultas sobre Nexa y los datos de tu dirección. "
+            + "Si quieres, puedes preguntarme por asistencia, notas, horarios, conducta, agenda, estudiantes o pendientes.";
     static final String TEXTO_CUPO = "Hay muchas consultas. Intentar de nuevo en un momento.";
     static final String TEXTO_EN_CURSO = "Ya hay una consulta en curso. Espera a que termine.";
     static final String TEXTO_LARGA = "La pregunta es muy larga. Acórtala: el máximo es 2000 caracteres.";
