@@ -6,6 +6,100 @@
 
 <head>
     <title>Inicio — Nexa</title>
+    <th:block layout:fragment="head-extra">
+        <script th:inline="none">
+            function chatInicio() {
+                return {
+                    texto: '',
+                    esperando: false,
+                    borrador: '',
+                    errorRed: '',
+                    init() {
+                        this.bajar();
+                    },
+                    usar(pregunta) {
+                        if (this.esperando) {
+                            return;
+                        }
+                        const form = document.getElementById('chat-form');
+                        const area = form ? form.querySelector('textarea') : null;
+                        const boton = form ? form.querySelector('button') : null;
+                        this.texto = pregunta;
+                        if (area) {
+                            area.value = pregunta;
+                        }
+                        if (boton) {
+                            boton.disabled = false;
+                        }
+                        if (form) {
+                            form.requestSubmit();
+                        }
+                    },
+                    antes(event) {
+                        const area = event.target.querySelector('textarea');
+                        const pregunta = area ? area.value.trim() : '';
+                        if (!pregunta || this.esperando) {
+                            event.preventDefault();
+                            return;
+                        }
+                        this.borrador = pregunta;
+                        this.errorRed = '';
+                        this.esperando = true;
+                        area.value = '';
+                        this.texto = '';
+                        area.style.height = 'auto';
+                        this.bajar();
+                    },
+                    alTerminar(event) {
+                        this.esperando = false;
+                        if (!event.detail.successful) {
+                            this.errorRed = 'No hubo conexión. Intenta de nuevo.';
+                        } else {
+                            this.borrador = '';
+                            this.errorRed = '';
+                        }
+                        this.bajar();
+                    },
+                    reiniciar() {
+                        this.borrador = '';
+                        this.errorRed = '';
+                        this.esperando = false;
+                        this.bajar();
+                    },
+                    tecla(event) {
+                        if (event.key === 'Enter' && !event.shiftKey) {
+                            event.preventDefault();
+                            event.target.form.requestSubmit();
+                        }
+                    },
+                    ajustar(event) {
+                        const campo = event.target;
+                        campo.style.height = 'auto';
+                        campo.style.height = Math.min(campo.scrollHeight, 96) + 'px';
+                    },
+                    bajar() {
+                        this.$nextTick(() => {
+                            const historial = document.getElementById('chat-historial');
+                            if (historial) {
+                                historial.scrollTop = historial.scrollHeight;
+                            }
+                        });
+                    }
+                };
+            }
+
+            function chatUsar(boton) {
+                const raiz = document.getElementById('inicio-chat');
+                if (!raiz || !window.Alpine) {
+                    return;
+                }
+                const datos = Alpine.$data(raiz);
+                if (datos && datos.usar) {
+                    datos.usar(boton.textContent.trim());
+                }
+            }
+        </script>
+    </th:block>
 </head>
 
 <body>
@@ -85,6 +179,17 @@
             }
 
             /* ── Rejilla y tarjetas ───────────────────────────────────────── */
+            .inicio-layout {
+                display: grid;
+                grid-template-columns: minmax(0, 1fr) 380px;
+                gap: 1.25rem;
+                align-items: start;
+            }
+
+            .inicio-tablero {
+                min-width: 0;
+            }
+
             .inicio-grid {
                 display: grid;
                 grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr);
@@ -99,9 +204,26 @@
                 min-width: 0;
             }
 
-            @media (max-width: 1100px) {
+            @media (max-width: 1500px) {
                 .inicio-grid {
                     grid-template-columns: minmax(0, 1fr);
+                }
+
+                .inicio-kpis {
+                    grid-template-columns: repeat(2, minmax(0, 1fr));
+                }
+            }
+
+            @media (max-width: 1100px) {
+                .inicio-layout,
+                .inicio-grid {
+                    grid-template-columns: minmax(0, 1fr);
+                }
+
+                .inicio-chat {
+                    order: -1;
+                    height: min(70vh, 640px);
+                    position: static;
                 }
             }
 
@@ -569,6 +691,189 @@
 
             @media (prefers-reduced-motion: reduce) {
                 .inicio-cargando span { animation: none; }
+                .chat-puntos span { animation: none; }
+            }
+
+            .inicio-chat {
+                background: #fff;
+                border: 1px solid var(--border-solid);
+                border-radius: 14px;
+                display: flex;
+                flex-direction: column;
+                height: calc(100vh - 220px);
+                min-height: 420px;
+                max-height: 780px;
+                position: sticky;
+                top: 1rem;
+                min-width: 0;
+            }
+
+            .chat-cabecera {
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                gap: 0.75rem;
+                padding: 0.9rem 1rem;
+                border-bottom: 1px solid #f1f5f9;
+            }
+
+            .chat-cabecera h3 {
+                margin: 0;
+                font-size: 0.95rem;
+                font-weight: 600;
+            }
+
+            .chat-nueva {
+                border: 0;
+                background: transparent;
+                color: var(--primary);
+                font: inherit;
+                font-size: 0.78rem;
+                cursor: pointer;
+                padding: 0;
+            }
+
+            .chat-aviso-rol,
+            .chat-motivo,
+            .chat-pie {
+                margin: 0;
+                padding: 0.65rem 1rem;
+                font-size: 0.75rem;
+                color: #64748b;
+            }
+
+            .chat-aviso-rol {
+                border-bottom: 1px solid #f1f5f9;
+            }
+
+            .chat-historial {
+                flex: 1;
+                overflow-y: auto;
+                min-height: 0;
+                padding: 0.9rem 1rem;
+                display: flex;
+                flex-direction: column;
+                gap: 0.55rem;
+            }
+
+            .chat-bienvenida {
+                color: #475569;
+                font-size: 0.86rem;
+                line-height: 1.45;
+            }
+
+            .chat-sugerencias {
+                display: flex;
+                flex-direction: column;
+                gap: 0.4rem;
+                margin-top: 0.75rem;
+            }
+
+            .chat-sugerencia {
+                text-align: left;
+                border: 1px solid var(--border-solid);
+                background: #fff;
+                border-radius: 10px;
+                padding: 0.45rem 0.65rem;
+                font: inherit;
+                font-size: 0.8rem;
+                color: var(--text-main);
+                cursor: pointer;
+            }
+
+            .chat-sugerencia:hover {
+                border-color: var(--primary);
+            }
+
+            .chat-burbuja {
+                max-width: 88%;
+                padding: 0.5rem 0.7rem;
+                border-radius: 12px;
+                font-size: 0.86rem;
+                line-height: 1.45;
+                white-space: pre-wrap;
+                overflow-wrap: anywhere;
+            }
+
+            .chat-burbuja.usuario {
+                margin-left: auto;
+                background: var(--primary);
+                color: #fff;
+            }
+
+            .chat-burbuja.asistente {
+                background: #f8fafc;
+                border: 1px solid var(--border-solid);
+                color: var(--text-main);
+            }
+
+            .chat-burbuja.error {
+                border-color: #e2e8f0;
+                color: #475569;
+            }
+
+            .chat-puntos {
+                display: flex;
+                gap: 0.28rem;
+                padding: 0.35rem 0.15rem;
+            }
+
+            .chat-puntos span {
+                width: 6px;
+                height: 6px;
+                border-radius: 50%;
+                background: #94a3b8;
+                animation: chat-punto 1s infinite ease-in-out;
+            }
+
+            .chat-puntos span:nth-child(2) { animation-delay: 0.15s; }
+            .chat-puntos span:nth-child(3) { animation-delay: 0.3s; }
+
+            @keyframes chat-punto {
+                0%, 80%, 100% { opacity: 0.3; }
+                40% { opacity: 1; }
+            }
+
+            .chat-form {
+                display: flex;
+                gap: 0.5rem;
+                align-items: flex-end;
+                padding: 0.75rem 1rem 0.4rem;
+                border-top: 1px solid #f1f5f9;
+            }
+
+            .chat-form textarea {
+                flex: 1;
+                resize: none;
+                min-height: 2.4rem;
+                max-height: 6rem;
+                border: 1px solid var(--border-solid);
+                border-radius: 10px;
+                padding: 0.5rem 0.7rem;
+                font: inherit;
+                font-size: 0.86rem;
+                line-height: 1.4;
+            }
+
+            .chat-form button {
+                border: 0;
+                background: var(--primary);
+                color: #fff;
+                border-radius: 10px;
+                padding: 0.55rem 0.85rem;
+                font: inherit;
+                font-size: 0.84rem;
+                cursor: pointer;
+            }
+
+            .chat-form button:disabled {
+                opacity: 0.45;
+                cursor: default;
+            }
+
+            .chat-pie {
+                padding-top: 0.15rem;
+                padding-bottom: 0.7rem;
             }
         </style>
 
@@ -604,6 +909,8 @@
             </button>
         </section>
 
+        <div class="inicio-layout">
+        <div class="inicio-tablero">
         <!-- data-modo: el "Modo" del menú con que se armó este inicio. Si el menú está en otro, el script
              de abajo lo vuelve a pedir (solo admin y system config pueden cambiar de modo). -->
         <div id="inicio-raiz" th:data-modo="${modoInicio}" th:data-previsualiza="${puedePrevisualizar}">
@@ -632,6 +939,9 @@
                     <div class="inicio-vacio">Tu usuario no tiene un rol con resumen de inicio.</div>
                 </div>
             </th:block>
+        </div>
+        </div>
+        <th:block th:insert="~{inicio/chat :: panel}"></th:block>
         </div>
 
         <script th:inline="none">

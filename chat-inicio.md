@@ -365,4 +365,39 @@ Estas exclusiones no achican las consultas que ya tienen servicio. Horario, mate
 
 ## Inventario de acceso
 
-Lo completa quien implementa, antes de crear herramientas nuevas. Una fila por pantalla que `SecurityConfig` y `sec:authorize` dejan abierta, con el servicio que ya filtra o con "sin backend". Sin esta tabla el catálogo no se da por cerrado.
+Escrito antes de crear las herramientas nuevas. La fuente es `SecurityConfig` (el primer `requestMatchers` gana), después `sec:authorize` del menú (`ve()` no le quita pantallas al rol real) y el servicio que ya filtra la fila. `ROLE_SYSTEM_CONFIG` solo no abre estas rutas: si la cuenta además tiene admin o director, valen esos roles. En Inicio, System Config sí ve el panel de la dirección, porque `MainController` lo arma así.
+
+| Rol | Pantalla | Servicio que filtra | Herramienta |
+|---|---|---|---|
+| Admin, director, System Config | Inicio, panel de la dirección | `DashboardService` | `resumen_de_hoy`, `rendimiento_del_periodo` |
+| Docente | Inicio, panel del docente | `DashboardService` | `resumen_de_hoy` |
+| Padre, estudiante | Inicio, panel de la familia | `DashboardService` | `resumen_de_hoy`, `resumen_de_estudiante` |
+| Admin, director, docente, padre, estudiante | Buscar a quien ya puede abrir en el inicio o en Notas | `DashboardService` y `DocenteGuiaService` (el docente, solo secciones guía) | `buscar_estudiantes`, `resumen_de_estudiante` |
+| Admin, director, docente | Lecciones de un día en el inicio | `DashboardService.leccionesDelDia` | `lecciones_del_dia` |
+| Admin, director, docente, padre, estudiante | Agenda, calendario | `DashboardService.agendaEntre` | `agenda` |
+| Admin, director, docente | Agenda, planes y recordatorios | `PlanTrabajoService`, `RecordatorioService` | `planes_de_trabajo`, `recordatorios` |
+| Admin, director, docente, padre, estudiante | Horario de la semana | `HorarioConsultaService` | `horario_de_la_semana` |
+| Admin, director, docente, padre, estudiante | Classroom | `ClassroomService.listarClasesLectura` (no inserta) y `contexto`/`tablon` | `clases_de_classroom`, `publicaciones_de_clase` |
+| Admin, director, docente | Notas y su desglose | `NotasConsultaService` (gestión: toda la dirección; docente: secciones guía) | `desglose_de_notas`, `detalle_de_materia`, `ausencias_del_periodo`, `llamadas_de_atencion`, `boletas_del_estudiante`, `detalle_de_conducta` |
+| Admin, director, docente | Conducta | `NotaConductaService` | `nota_de_conducta` |
+| Admin, director, docente | Gestión académica: carga, promedio, historial, subgrupos y asistencia | `GestionAcademicaService`, `PromedioService`, `HistorialCambioService`, `SubgrupoService`, `AsistenciaService`. Los tipos de componente se leen sin crear filas | `carga_academica`, `promedio_de_materia`, `historial_de_cambios`, `subgrupos`, `asistencia_de_estudiante` |
+| Admin, director, docente | Entregas académicas | `EntregaAcademicaService` | `entregas_academicas` |
+| Admin, director, docente, padre, estudiante | Comunicación: mensajes | `MensajeriaService` | `mensajes` |
+| Admin, director, docente, padre, estudiante | Comunicación: comunicados | `ComunicadoService` | `comunicados` |
+| Admin, director | Documentos oficiales | `OficioService.listar` | `oficios` |
+| Admin, director, docente | Contacto | `PersonalService.listarPorRol` | `contacto` |
+| Admin, director | Estudiantes, docentes y acción de personal | `PersonalService` | `personal` |
+| Admin, director | Régimen disciplinario | `RegimenDisciplinarioService` | `regimen_disciplinario` |
+| Admin, director, docente | Solicitudes | `SolicitudService.listarPorDireccion` | `solicitudes` |
+| Admin, director | Control de acceso | `VisitaService`, `RetiroEstudianteService` | `visitas`, `retiros_del_dia` |
+| Admin, director, docente, padre, estudiante | Nube Nexa | `NubeNodoService.listarVisibles` | `nube_nexa` |
+| Admin, estudiante, padre | Rendimiento académico (`/rendimiento-academico`) | sin backend | sin backend |
+| Admin, director, docente, padre, estudiante | Impresiones | sin backend | sin backend |
+| Admin, director, docente, padre | Reuniones | sin backend | sin backend |
+| Admin, director, docente, padre, estudiante | Comedor | sin backend | sin backend |
+| Admin | Coordinación académica | sin backend | sin backend |
+| Admin, director | Archivo de graduados | sin backend | sin backend |
+| Admin, director, docente | Horario periférica | sin backend | sin backend |
+| Admin | Gestión especial, evaluación académica, mis cursos, componentes, reportes | sin backend de lectura reutilizable | sin backend |
+| Admin, director, docente | Ampliación y apelaciones | la bandeja no tiene una consulta de lectura distinta de las boletas y llamadas ya listadas | sin backend propio; el dato está en `boletas_del_estudiante` y `llamadas_de_atencion` |
+| System Config | Usuarios, seguridad, direcciones, configuración de la plataforma | fuera del chat | sin herramienta |

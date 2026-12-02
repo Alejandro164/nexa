@@ -1,0 +1,134 @@
+<aside th:fragment="panel" id="inicio-chat" class="inicio-chat" x-data="chatInicio()" x-init="init()"
+      xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+    <script th:inline="none">
+        function chatInicio() {
+            return {
+                texto: '',
+                esperando: false,
+                borrador: '',
+                errorRed: '',
+                init() { this.bajar(); },
+                usar(pregunta) {
+                    if (this.esperando) return;
+                    const form = document.getElementById('chat-form');
+                    const area = form ? form.querySelector('textarea') : null;
+                    const boton = form ? form.querySelector('button') : null;
+                    this.texto = pregunta;
+                    if (area) area.value = pregunta;
+                    if (boton) boton.disabled = false;
+                    if (form) form.requestSubmit();
+                },
+                antes(event) {
+                    const area = event.target.querySelector('textarea');
+                    const pregunta = area ? area.value.trim() : '';
+                    if (!pregunta || this.esperando) {
+                        event.preventDefault();
+                        return;
+                    }
+                    this.borrador = pregunta;
+                    this.errorRed = '';
+                    this.esperando = true;
+                    area.value = '';
+                    this.texto = '';
+                    area.style.height = 'auto';
+                    this.bajar();
+                },
+                alTerminar(event) {
+                    this.esperando = false;
+                    if (!event.detail.successful) {
+                        this.errorRed = 'No hubo conexión. Intenta de nuevo.';
+                    } else {
+                        this.borrador = '';
+                        this.errorRed = '';
+                    }
+                    this.bajar();
+                },
+                reiniciar() {
+                    this.borrador = '';
+                    this.errorRed = '';
+                    this.esperando = false;
+                    this.bajar();
+                },
+                tecla(event) {
+                    if (event.key === 'Enter' && !event.shiftKey) {
+                        event.preventDefault();
+                        event.target.form.requestSubmit();
+                    }
+                },
+                ajustar(event) {
+                    const campo = event.target;
+                    campo.style.height = 'auto';
+                    campo.style.height = Math.min(campo.scrollHeight, 96) + 'px';
+                },
+                bajar() {
+                    this.$nextTick(() => {
+                        const historial = document.getElementById('chat-historial');
+                        if (historial) historial.scrollTop = historial.scrollHeight;
+                    });
+                }
+            };
+        }
+
+        function chatUsar(boton) {
+            const raiz = document.getElementById('inicio-chat');
+            if (!raiz || !window.Alpine) return;
+            const datos = Alpine.$data(raiz);
+            if (datos && datos.usar) datos.usar(boton.textContent.trim());
+        }
+    </script>
+    <div class="chat-cabecera">
+        <h3>Asistente</h3>
+        <button type="button" class="chat-nueva"
+                th:if="${asistenteDisponible and !asistenteSinDireccion}"
+                hx-post="/inicio/chat/nueva" hx-target="#chat-mensajes" hx-swap="outerHTML"
+                @htmx:after-request="reiniciar()">Nueva conversación</button>
+    </div>
+    <p class="chat-aviso-rol" th:if="${vistaPreviaRol != null}">El chat usa tu rol real, no esta vista previa.</p>
+    <div class="chat-historial" id="chat-historial"
+         hx-on:htmx:after-swap="if (event.detail.target &amp;&amp; event.detail.target.id === 'chat-mensajes') this.scrollTop = this.scrollHeight">
+        <div th:replace="~{inicio/chat :: mensajes}"></div>
+        <div class="chat-burbuja usuario" x-show="borrador" x-text="borrador" style="display: none;"></div>
+        <div class="chat-puntos" x-show="esperando && !errorRed" style="display: none;" aria-hidden="true">
+            <span></span><span></span><span></span>
+        </div>
+        <div class="chat-burbuja asistente error" x-show="errorRed" x-text="errorRed" style="display: none;"></div>
+    </div>
+    <form id="chat-form" class="chat-form" th:if="${asistenteDisponible and !asistenteSinDireccion}"
+          hx-post="/inicio/chat/mensaje" hx-target="#chat-mensajes" hx-swap="outerHTML"
+          @htmx:before-request="antes($event)" @htmx:after-request="alTerminar($event)">
+        <textarea name="pregunta" rows="1" x-model="texto" @keydown="tecla($event)" @input="ajustar($event)"
+                  placeholder="Escribe una pregunta" aria-label="Pregunta para el asistente"></textarea>
+        <button type="submit" :disabled="!texto.trim() || esperando">Enviar</button>
+    </form>
+    <p class="chat-motivo" th:if="${!asistenteDisponible or asistenteSinDireccion}"
+       th:text="${asistenteMotivo}">El asistente no está disponible.</p>
+    <p class="chat-pie">Las respuestas las genera una IA y pueden contener errores.</p>
+</aside>
+
+<div th:fragment="mensajes" id="chat-mensajes" class="chat-mensajes"
+     xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+    <div class="chat-bienvenida" th:if="${#lists.isEmpty(mensajesAsistente)}">
+        <strong>¿En qué te ayudo?</strong>
+        Pregunta por lo que ya ves en Nexa.
+        <div class="chat-sugerencias" th:if="${asistenteDisponible and !asistenteSinDireccion}">
+            <th:block sec:authorize="hasAnyAuthority('ROLE_ADMIN', 'ROLE_DIRECTOR', 'ROLE_SYSTEM_CONFIG')">
+                <button type="button" class="chat-sugerencia" onclick="chatUsar(this)">¿Qué tengo pendiente hoy?</button>
+                <button type="button" class="chat-sugerencia" onclick="chatUsar(this)">¿Qué estudiantes tienen materias bajo la nota de aprobación?</button>
+                <button type="button" class="chat-sugerencia" onclick="chatUsar(this)">¿Qué actividades hay esta semana?</button>
+            </th:block>
+            <th:block sec:authorize="hasAuthority('ROLE_DOCENTE') and !hasAnyAuthority('ROLE_ADMIN', 'ROLE_DIRECTOR', 'ROLE_SYSTEM_CONFIG')">
+                <button type="button" class="chat-sugerencia" onclick="chatUsar(this)">¿Qué lecciones tengo hoy?</button>
+                <button type="button" class="chat-sugerencia" onclick="chatUsar(this)">¿Quién faltó hoy en mi sección guía?</button>
+                <button type="button" class="chat-sugerencia" onclick="chatUsar(this)">¿Qué entregas académicas tengo pendientes?</button>
+            </th:block>
+            <th:block sec:authorize="hasAnyAuthority('ROLE_PADRE', 'ROLE_ESTUDIANTE') and !hasAnyAuthority('ROLE_ADMIN', 'ROLE_DIRECTOR', 'ROLE_SYSTEM_CONFIG', 'ROLE_DOCENTE')">
+                <button type="button" class="chat-sugerencia" onclick="chatUsar(this)">¿Cómo van las notas este período?</button>
+                <button type="button" class="chat-sugerencia" onclick="chatUsar(this)">¿Cuántas ausencias hay sin justificar?</button>
+                <button type="button" class="chat-sugerencia" onclick="chatUsar(this)">¿Qué actividades vienen esta semana?</button>
+            </th:block>
+        </div>
+    </div>
+    <div th:each="m : ${mensajesAsistente}" class="chat-burbuja"
+         th:classappend="${m.isDelUsuario() ? 'usuario' : 'asistente'} + ${m.error() ? ' error' : ''}"
+         th:text="${m.texto()}">Mensaje</div>
+</div>

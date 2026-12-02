@@ -26,6 +26,7 @@ import java.time.LocalDateTime;
 import com.chavescr.nexa.entity.Direccion;
 import com.chavescr.nexa.entity.NubeNodo;
 import com.chavescr.nexa.entity.TipoNodo;
+import com.chavescr.nexa.entity.Usuario;
 import com.chavescr.nexa.repository.DireccionRepository;
 import com.chavescr.nexa.repository.NubeNodoAccesoRepository;
 import com.chavescr.nexa.repository.NubeNodoRepository;
@@ -48,6 +49,7 @@ public class NubeNodoService {
     private final NubeNodoAccesoRepository accesoRepository;
     private final InstitucionService institucionService;
     private final AlmacenamientoService almacenamientoService;
+    private final NubeAccesoService accesoService;
 
     public NubeNodoService(NubeNodoRepository repository,
             DireccionRepository direccionRepository,
@@ -55,7 +57,8 @@ public class NubeNodoService {
             UsuarioRepository usuarioRepository,
             NubeNodoAccesoRepository accesoRepository,
             InstitucionService institucionService,
-            AlmacenamientoService almacenamientoService) {
+            AlmacenamientoService almacenamientoService,
+            NubeAccesoService accesoService) {
         this.repository = repository;
         this.direccionRepository = direccionRepository;
         this.conversionService = conversionService;
@@ -63,6 +66,7 @@ public class NubeNodoService {
         this.accesoRepository = accesoRepository;
         this.institucionService = institucionService;
         this.almacenamientoService = almacenamientoService;
+        this.accesoService = accesoService;
     }
 
     public String getRutaRecursos() {
@@ -75,6 +79,26 @@ public class NubeNodoService {
 
     public List<NubeNodo> obtenerNodosPorPadre(Long padreId) {
         return repository.findByPadreIdAndFechaEliminacionIsNullOrderByTipoAscNombreAsc(padreId);
+    }
+
+    /**
+     * Nodos que la pantalla de Nube ya le muestra a esta persona. {@code padreId} nulo es la raíz.
+     * Solo administrador ve todo; el resto pasa por el mismo acceso que la lista.
+     */
+    @Transactional(readOnly = true, rollbackFor = Exception.class)
+    public List<NubeNodo> listarVisibles(Long usuarioId, boolean esAdmin, Long padreId) {
+        Usuario usuario = usuarioRepository.findById(usuarioId).orElse(null);
+        if (usuario == null) {
+            return List.of();
+        }
+        if (padreId != null) {
+            NubeNodo padre = repository.findById(padreId).orElse(null);
+            if (padre == null || !accesoService.puedeVer(padre, usuario, esAdmin)) {
+                return List.of();
+            }
+        }
+        List<NubeNodo> nodos = padreId == null ? obtenerNodosRaiz() : obtenerNodosPorPadre(padreId);
+        return nodos.stream().filter(nodo -> accesoService.puedeVer(nodo, usuario, esAdmin)).toList();
     }
 
     public List<NubeNodo> obtenerPapelera() {

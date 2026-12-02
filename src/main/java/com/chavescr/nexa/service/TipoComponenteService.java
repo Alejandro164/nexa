@@ -54,6 +54,14 @@ public class TipoComponenteService {
                 .toList();
     }
 
+    /** Tipos ya guardados. No crea los predeterminados: el chat no puede abrir una transacción que inserte. */
+    @Transactional(readOnly = true, rollbackFor = Exception.class)
+    public List<TipoComponente> listarActivosSinAsegurar(Long direccionId) {
+        return repository.findByDireccionIdOrderByOrdenAscNombreAsc(direccionId).stream()
+                .filter(tipo -> Boolean.TRUE.equals(tipo.getActivo()))
+                .toList();
+    }
+
     private void asegurarPredeterminados(Long direccionId) {
         Direccion direccion = direccion(direccionId);
         for (Predeterminado predeterminado : PREDETERMINADOS) {

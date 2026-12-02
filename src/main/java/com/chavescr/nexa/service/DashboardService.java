@@ -626,4 +626,20 @@ public class DashboardService {
             default -> "";
         };
     }
+
+    /** Estudiantes activos con sección. El grado se omite; el nivel acota a una sección. */
+    @Transactional(readOnly = true, rollbackFor = Exception.class)
+    public List<Usuario> estudiantesActivosConNivel(Long direccionId, Long nivelId) {
+        return usuarioRepository.findEstudiantesActivosConNivel(direccionId, null, nivelId);
+    }
+
+    @Transactional(readOnly = true, rollbackFor = Exception.class)
+    public List<Usuario> estudiantesDelPadre(Long padreId) {
+        return usuarioRepository.findEstudiantesByPadreId(padreId);
+    }
+
+    @Transactional(readOnly = true, rollbackFor = Exception.class)
+    public Optional<Usuario> estudianteActivoEnDireccion(Long usuarioId, Long direccionId) {
+        return usuarioRepository.findEstudianteActivoConNivel(usuarioId, direccionId);
+    }
 }

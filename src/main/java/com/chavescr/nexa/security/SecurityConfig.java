@@ -189,6 +189,9 @@ public class SecurityConfig {
                         .requestMatchers("/configuracion-cuenta", "/configuracion-cuenta/**")
                         .hasAuthority(SYSTEM_CONFIG)
 
+                        // Chat de Inicio: entra quien ya entra a Inicio. El alcance lo decide el servicio.
+                        .requestMatchers("/inicio/chat", "/inicio/chat/**").authenticated()
+
                         // Todo lo demás (inicio, perfil, login, logout, etc.)
                         // requiere solo estar autenticado, sin distinción de rol
                         .anyRequest().authenticated())

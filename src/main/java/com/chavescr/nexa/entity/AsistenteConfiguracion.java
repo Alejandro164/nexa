@@ -12,14 +12,15 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 
 /**
- * Conexión del Chat Asistente con la API de xAI (Grok). Es una sola para todo el sistema: la administra
- * System Config y la llave se guarda cifrada.
+ * Conexión del Chat Asistente con DeepSeek. Es una sola para todo el sistema: la administra System Config
+ * y la llave se guarda cifrada.
  */
 @Entity
 @Table(name = "asistente_configuracion")
 public class AsistenteConfiguracion {
 
-    public static final String MODELO_PREDETERMINADO = "grok-4.7";
+    public static final String MODELO_PREDETERMINADO = "deepseek-flash";
+    public static final java.util.Set<String> MODELOS_PERMITIDOS = java.util.Set.of("deepseek-flash", "deepseek-v4-pro");
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -46,9 +47,13 @@ public class AsistenteConfiguracion {
         return apiKeyCifrada != null && !apiKeyCifrada.isBlank();
     }
 
-    /** Activo y con llave: el botón del chat aparece para los usuarios. */
+    public boolean modeloPermitido() {
+        return MODELOS_PERMITIDOS.contains(getModelo());
+    }
+
+    /** Activo, con llave y con un modelo de DeepSeek: el chat de Inicio se puede usar. */
     public boolean isDisponible() {
-        return Boolean.TRUE.equals(activo) && tieneApiKey();
+        return Boolean.TRUE.equals(activo) && tieneApiKey() && modeloPermitido();
     }
 
     public Long getId() {
