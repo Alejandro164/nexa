@@ -139,13 +139,24 @@ public class AsistenteGestionHerramientas implements ProveedorHerramientasAsiste
                         List<Map<String, Object>> opciones = new ArrayList<>();
                         for (VistaSubgrupos.Opcion opcion : franja.opciones()) {
                             opciones.add(AsistenteApoyo.mapa("nombre", opcion.nombre(), "estudiantes",
-                                    opcion.alumnos().stream().map(VistaSubgrupos.Alumno::nombre).toList()));
+                                    opcion.alumnos().stream().map(AsistenteGestionHerramientas::mapearAlumnoSubgrupo).toList()));
                         }
                         franjas.add(AsistenteApoyo.mapa("titulo", franja.titulo(), "opciones", opciones, "pendientes",
-                                franja.pendientes().stream().map(VistaSubgrupos.Alumno::nombre).toList()));
+                                franja.pendientes().stream().map(AsistenteGestionHerramientas::mapearAlumnoSubgrupo).toList()));
                     }
                     return AsistenteApoyo.mapa("seccion", vista.nivelNombre(), "franjas", franjas);
                 });
+    }
+
+    private static Object mapearAlumnoSubgrupo(VistaSubgrupos.Alumno alumno) {
+        if (alumno.materiasEspeciales() == null || alumno.materiasEspeciales().isEmpty()) {
+            return alumno.nombre();
+        }
+        return AsistenteApoyo.mapa(
+                "nombre", alumno.nombre(),
+                "materias_especiales", alumno.materiasEspeciales().stream()
+                        .map(VistaSubgrupos.MateriaEspecial::nombre)
+                        .toList());
     }
 
     private HerramientaAsistente asistencia() {
