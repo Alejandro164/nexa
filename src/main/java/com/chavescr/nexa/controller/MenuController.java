@@ -38,7 +38,7 @@ public class MenuController {
     }
 
     private static final java.util.Set<String> TABS_ESTUDIANTES = java.util.Set.of(
-            "expedientes", "matricula", "consolidar", "familiares", "adecuaciones");
+            "expedientes", "matricula", "familiares", "adecuaciones");
 
     @GetMapping("/estudiantes")
     public String estudiantes(@RequestHeader(value = "HX-Request", required = false) boolean htmxRequest,

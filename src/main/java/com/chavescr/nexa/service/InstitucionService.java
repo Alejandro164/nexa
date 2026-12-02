@@ -1,5 +1,6 @@
 package com.chavescr.nexa.service;
 
+import java.io.IOException;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -9,8 +10,9 @@ import java.util.Set;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.chavescr.nexa.entity.Institucion;
 import com.chavescr.nexa.entity.Direccion;
+import com.chavescr.nexa.entity.DireccionRegional;
+import com.chavescr.nexa.entity.Institucion;
 import com.chavescr.nexa.entity.OfertaEducativa;
 import com.chavescr.nexa.repository.InstitucionRepository;
 import com.chavescr.nexa.repository.DireccionRepository;
@@ -62,7 +64,13 @@ public class InstitucionService {
         for (Direccion direccion : direccionRepository.findByInstitucionIsNull()) {
             Institucion institucion = new Institucion();
             institucion.setNombre(direccion.getNombre());
+            institucion.setRazonSocial(direccion.getRazonSocial());
             institucion.setCedula(cedulaLibre(texto(direccion.getCedula())));
+            institucion.setDireccionRegional(direccion.getDireccionRegional());
+            institucion.setCircuito(direccion.getCircuito());
+            institucion.setProvincia(direccion.getProvincia());
+            institucion.setCanton(direccion.getCanton());
+            institucion.setDistrito(direccion.getDistrito());
             institucion.setDireccion(direccion.getDireccion());
             institucion.setTelefono(direccion.getTelefono());
             institucion.setEmail(direccion.getEmail());
@@ -76,6 +84,15 @@ public class InstitucionService {
     @Transactional(rollbackFor = Exception.class)
     public Institucion guardar(Long institucionId, String cedula, String nombre, String direccion, String telefono,
             String email, boolean activa, List<String> ofertas, Map<String, String> codigos, String principal) {
+        return guardar(institucionId, cedula, nombre, null, direccion, telefono, email, activa, ofertas, codigos,
+                principal, null, null, null, null, null);
+    }
+
+    @Transactional(rollbackFor = Exception.class)
+    public Institucion guardar(Long institucionId, String cedula, String nombre, String razonSocial, String direccion,
+            String telefono, String email, boolean activa, List<String> ofertas, Map<String, String> codigos,
+            String principal, String direccionRegional, String circuito, String provincia, String canton,
+            String distrito) {
         if (nombre == null || nombre.isBlank()) {
             throw new IllegalArgumentException("El nombre de la institución es obligatorio.");
         }
@@ -84,6 +101,9 @@ public class InstitucionService {
             throw new IllegalArgumentException("Seleccione al menos una dirección: Preescolar, Primaria o Secundaria.");
         }
         OfertaEducativa entrada = resolverEntrada(elegidas, principal);
+        DireccionRegional regional = DireccionRegional.desdeNombre(direccionRegional);
+        String circuitoValidado = validarCircuito(circuito);
+        UbicacionNormalizada ubicacion = validarUbicacion(provincia, canton, distrito);
 
         Institucion institucion = institucionId == null ? new Institucion() : obtener(institucionId);
         String cedulaNormalizada = texto(cedula);
@@ -96,6 +116,12 @@ public class InstitucionService {
         }
         institucion.setCedula(cedulaNormalizada);
         institucion.setNombre(nombre.trim());
+        institucion.setRazonSocial(texto(razonSocial));
+        institucion.setDireccionRegional(regional);
+        institucion.setCircuito(circuitoValidado);
+        institucion.setProvincia(ubicacion.provincia());
+        institucion.setCanton(ubicacion.canton());
+        institucion.setDistrito(ubicacion.distrito());
         institucion.setDireccion(texto(direccion));
         institucion.setTelefono(texto(telefono));
         institucion.setEmail(texto(email));
@@ -196,7 +222,13 @@ public class InstitucionService {
         direccion.setInstitucion(institucion);
         direccion.setOferta(oferta);
         direccion.setNombre(institucion.getNombre());
+        direccion.setRazonSocial(institucion.getRazonSocial());
         direccion.setCodigo(codigo);
+        direccion.setDireccionRegional(institucion.getDireccionRegional());
+        direccion.setCircuito(institucion.getCircuito());
+        direccion.setProvincia(institucion.getProvincia());
+        direccion.setCanton(institucion.getCanton());
+        direccion.setDistrito(institucion.getDistrito());
         direccion.setDireccion(institucion.getDireccion());
         direccion.setTelefono(institucion.getTelefono());
         direccion.setEmail(institucion.getEmail());
@@ -234,6 +266,70 @@ public class InstitucionService {
             }
         }
         return elegidas;
+    }
+
+    private static String validarCircuito(String valor) {
+        String limpio = texto(valor);
+        if (limpio == null) {
+            return null;
+        }
+        if (!limpio.matches("^\\d{2}$")) {
+            throw new IllegalArgumentException("El circuito debe tener exactamente 2 dígitos numéricos (ej. 01).");
+        }
+        return limpio;
+    }
+
+    private static UbicacionNormalizada validarUbicacion(String provincia, String canton, String distrito) {
+        String p = texto(provincia);
+        String c = texto(canton);
+        String d = texto(distrito);
+        if (c != null && p == null) {
+            throw new IllegalArgumentException("Seleccione una provincia antes de indicar el cantón.");
+        }
+        if (d != null && c == null) {
+            throw new IllegalArgumentException("Seleccione un cantón antes de indicar el distrito.");
+        }
+        if (p == null) {
+            return new UbicacionNormalizada(null, null, null);
+        }
+        UbicacionesCostaRica catalogo = CatalogoUbicaciones.INSTANCIA;
+        if (catalogo == null) {
+            return new UbicacionNormalizada(p, c, d);
+        }
+        String pCanonica = catalogo.provincia(p);
+        if (pCanonica == null) {
+            throw new IllegalArgumentException("La provincia seleccionada no es válida.");
+        }
+        String cCanonico = null;
+        if (c != null) {
+            cCanonico = catalogo.canton(pCanonica, c);
+            if (cCanonico == null) {
+                throw new IllegalArgumentException("El cantón seleccionado no pertenece a la provincia elegida.");
+            }
+        }
+        String dCanonico = null;
+        if (d != null) {
+            dCanonico = catalogo.distrito(pCanonica, cCanonico, d);
+            if (dCanonico == null) {
+                throw new IllegalArgumentException("El distrito seleccionado no pertenece al cantón elegido.");
+            }
+        }
+        return new UbicacionNormalizada(pCanonica, cCanonico, dCanonico);
+    }
+
+    private static final class CatalogoUbicaciones {
+        private static final UbicacionesCostaRica INSTANCIA = cargar();
+
+        private static UbicacionesCostaRica cargar() {
+            try {
+                return UbicacionesCostaRica.cargar();
+            } catch (IOException e) {
+                return null;
+            }
+        }
+    }
+
+    private record UbicacionNormalizada(String provincia, String canton, String distrito) {
     }
 
     private static String texto(String valor) {

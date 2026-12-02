@@ -8,7 +8,6 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
-import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -21,9 +20,8 @@ import com.chavescr.nexa.repository.DireccionRepository;
 import com.chavescr.nexa.repository.MateriaRepository;
 
 /**
- * Componentes de evaluación de cada dirección. Una dirección sin componentes recibe "General" y los casos más
- * comunes de los artículos 40 y 41 del Reglamento de Evaluación de los Aprendizajes; después el director los
- * administra libremente. Las notas leen los porcentajes de aquí a través de la materia.
+ * Componentes de evaluación de cada dirección. Cada dirección inicia vacía y el director o administrador crea
+ * y administra libremente sus propios componentes. Las notas leen los porcentajes de aquí a través de la materia.
  */
 @Service
 @Transactional
@@ -33,24 +31,6 @@ public class ComponenteEvaluacionService {
 
     private static final int LARGO_NOMBRE_RUBRO = 60;
     private static final int LARGO_EMOJI = 16;
-
-    private static final List<Predeterminado> PREDETERMINADOS = List.of(
-            new Predeterminado(NOMBRE_GENERAL, "Reparto por defecto de Nexa", 40, 15, 20, 20, 5),
-            new Predeterminado("I y II Ciclo — Básicas",
-                    "Art. 40 a) · Matemática, Estudios Sociales y Cívica, Ciencias, Español, Lengua Extranjera",
-                    50, 10, 0, 35, 5),
-            new Predeterminado("I y II Ciclo — Complementarias",
-                    "Art. 40 b) · Ed. Musical, Ed. Física, Ed. para el Hogar, Artes Industriales",
-                    60, 10, 0, 25, 5),
-            new Predeterminado("III Ciclo — Básicas",
-                    "Art. 41 a) · Matemática, Español, Estudios Sociales, Ciencias, Lengua Extranjera",
-                    45, 10, 0, 40, 5),
-            new Predeterminado("III Ciclo — Complementarias",
-                    "Art. 41 b) · Cívica, Artes Plásticas, Ed. para el Hogar, Artes Industriales, Ed. Física, "
-                            + "Ed. Musical, Psicología",
-                    45, 10, 40, 0, 5),
-            new Predeterminado("III Ciclo — Valor agregado", "Art. 41 c)", 35, 10, 20, 30, 5),
-            new Predeterminado("Educación Religiosa", "Art. 40 c) y 41 e)", 70, 25, 0, 0, 5));
 
     private final ComponenteEvaluacionRepository repository;
     private final DireccionRepository direccionRepository;
@@ -63,15 +43,13 @@ public class ComponenteEvaluacionService {
         this.materiaRepository = materiaRepository;
     }
 
-    @Transactional(rollbackFor = Exception.class)
+    @Transactional(readOnly = true, rollbackFor = Exception.class)
     public List<ComponenteEvaluacion> listar(Long direccionId) {
-        asegurarPredeterminados(direccionId);
         return repository.findByDireccionIdOrderByOrdenAscNombreAsc(direccionId);
     }
 
-    @Transactional(rollbackFor = Exception.class)
+    @Transactional(readOnly = true, rollbackFor = Exception.class)
     public List<ComponenteEvaluacion> listarActivos(Long direccionId) {
-        asegurarPredeterminados(direccionId);
         return repository.findByDireccionIdAndActivoTrueOrderByOrdenAscNombreAsc(direccionId);
     }
 
@@ -242,43 +220,15 @@ public class ComponenteEvaluacionService {
     }
 
     /**
-     * Asegura los componentes de la dirección y asigna uno a las materias que no tienen. Usa "General" o, si
-     * el director lo renombró o eliminó, el primero de la lista. Devuelve cuántas materias se asignaron.
+     * Si la dirección ya tiene componentes creados, asigna uno a las materias que aún no tengan componente
+     * (prioriza "General" o el primero de la lista). No crea componentes por defecto en direcciones vacías.
      */
     @Transactional(rollbackFor = Exception.class)
     public int asignarAMateriasSinComponente(Long direccionId) {
-        asegurarPredeterminados(direccionId);
         return repository.findFirstByDireccionIdAndNombreIgnoreCase(direccionId, NOMBRE_GENERAL)
                 .or(() -> repository.findFirstByDireccionIdOrderByOrdenAscNombreAsc(direccionId))
                 .map(componente -> materiaRepository.asignarComponenteFaltante(direccionId, componente))
                 .orElse(0);
-    }
-
-    /** Solo siembra cuando la dirección no tiene ningún componente, para no revivir los que el director borró. */
-    private void asegurarPredeterminados(Long direccionId) {
-        if (repository.existsByDireccionId(direccionId)) {
-            return;
-        }
-        Direccion direccion = direccion(direccionId);
-        int orden = 1;
-        for (Predeterminado predeterminado : PREDETERMINADOS) {
-            ComponenteEvaluacion componente = new ComponenteEvaluacion();
-            componente.setDireccion(direccion);
-            componente.setNombre(predeterminado.nombre());
-            componente.setDescripcion(predeterminado.descripcion());
-            componente.setComponente2(predeterminado.cotidiano());
-            componente.setComponente3(predeterminado.tareas());
-            componente.setComponente4(predeterminado.proyecto());
-            componente.setComponente5(predeterminado.pruebas());
-            componente.setAsistencia(predeterminado.asistencia());
-            componente.setOrden(orden++);
-            componente.setActivo(true);
-            try {
-                repository.saveAndFlush(componente);
-            } catch (DataIntegrityViolationException ignored) {
-                // Otro request ya creó el predeterminado.
-            }
-        }
     }
 
     private Direccion direccion(Long direccionId) {
@@ -405,9 +355,5 @@ public class ComponenteEvaluacionService {
             throw new IllegalArgumentException("La descripción no puede superar 160 caracteres");
         }
         return limpia;
-    }
-
-    private record Predeterminado(String nombre, String descripcion, int cotidiano, int tareas, int proyecto,
-            int pruebas, int asistencia) {
     }
 }

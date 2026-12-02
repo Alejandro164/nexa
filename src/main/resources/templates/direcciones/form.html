@@ -36,11 +36,47 @@
                         </div>
 
                         <div class="form-group" style="margin-bottom: 1.25rem;">
-                            <label class="form-label"
-                                style="display:block; margin-bottom:0.5rem; font-size:0.875rem; font-weight:500;">Nombre</label>
-                            <input type="text" name="nombre" id="direccion-nombre" class="form-input"
-                                th:value="${institucion.nombre}" required placeholder="Ej. Institución Educativa San José"
+                            <label class="form-label" for="direccion-razon-social"
+                                style="display:block; margin-bottom:0.5rem; font-size:0.875rem; font-weight:500;">Razón social <span style="font-weight:400; color:var(--text-secondary);">(nombre del registro)</span></label>
+                            <input type="text" name="razonSocial" id="direccion-razon-social" class="form-input"
+                                th:value="${institucion.razonSocial}" maxlength="300"
+                                placeholder="Se completa automáticamente al consultar la cédula en Hacienda"
+                                oninput="delete this.dataset.origenHacienda"
                                 style="padding-left:14px;" />
+                        </div>
+
+                        <div class="form-group" style="margin-bottom: 1.25rem;">
+                            <label class="form-label" for="direccion-nombre"
+                                style="display:block; margin-bottom:0.5rem; font-size:0.875rem; font-weight:500;">Nombre <span style="font-weight:400; color:var(--text-secondary);">(comercial)</span></label>
+                            <input type="text" name="nombre" id="direccion-nombre" class="form-input"
+                                th:value="${institucion.nombre}" maxlength="300" required
+                                placeholder="Ej. Escuela Central de San José"
+                                style="padding-left:14px;" />
+                        </div>
+
+                        <div class="regional-circuito-grid" style="margin-bottom: 1.25rem;">
+                            <div class="form-group" style="margin-bottom: 0; min-width: 0;">
+                                <label class="form-label" for="direccion-regional"
+                                    style="display:block; margin-bottom:0.5rem; font-size:0.875rem; font-weight:500;">Dirección regional</label>
+                                <select name="direccionRegional" id="direccion-regional" class="form-input"
+                                    data-search data-search-placeholder="Buscar dirección regional...">
+                                    <option value="">Seleccione una dirección regional</option>
+                                    <option th:each="reg : ${direccionesRegionales}"
+                                        th:value="${reg.name()}"
+                                        th:text="${reg.etiqueta}"
+                                        th:selected="${institucion.direccionRegional != null and institucion.direccionRegional == reg}">
+                                    </option>
+                                </select>
+                            </div>
+                            <div class="form-group" style="margin-bottom: 0; min-width: 0;">
+                                <label class="form-label" for="direccion-circuito"
+                                    style="display:block; margin-bottom:0.5rem; font-size:0.875rem; font-weight:500;">Circuito</label>
+                                <input type="text" name="circuito" id="direccion-circuito" class="form-input"
+                                    th:value="${institucion.circuito}" inputmode="numeric" maxlength="2"
+                                    pattern="[0-9]{2}" autocomplete="off" placeholder="Ej. 01"
+                                    title="Ingrese exactamente 2 dígitos numéricos (ej. 01)"
+                                    style="padding-left:14px;" />
+                            </div>
                         </div>
 
                         <div class="form-group" style="margin-bottom: 1.25rem;">
@@ -79,11 +115,39 @@
                             </div>
                         </div>
 
+                        <div id="institucion-ubicacion" class="ubicacion-grid" style="margin-bottom: 1rem;"
+                            th:attr="data-provincia=${institucion.provincia != null ? institucion.provincia : ''},data-canton=${institucion.canton != null ? institucion.canton : ''},data-distrito=${institucion.distrito != null ? institucion.distrito : ''}">
+                            <div class="form-group" style="margin-bottom: 0; min-width: 0;">
+                                <label class="form-label" for="institucion-provincia"
+                                    style="display:block; margin-bottom:0.5rem; font-size:0.875rem; font-weight:500;">Provincia</label>
+                                <select name="provincia" id="institucion-provincia" class="form-input"
+                                    data-search data-search-placeholder="Buscar provincia...">
+                                    <option value="">Seleccione provincia</option>
+                                </select>
+                            </div>
+                            <div class="form-group" style="margin-bottom: 0; min-width: 0;">
+                                <label class="form-label" for="institucion-canton"
+                                    style="display:block; margin-bottom:0.5rem; font-size:0.875rem; font-weight:500;">Cantón</label>
+                                <select name="canton" id="institucion-canton" class="form-input"
+                                    data-search data-search-placeholder="Buscar cantón..." disabled>
+                                    <option value="">Seleccione provincia primero</option>
+                                </select>
+                            </div>
+                            <div class="form-group" style="margin-bottom: 0; min-width: 0;">
+                                <label class="form-label" for="institucion-distrito"
+                                    style="display:block; margin-bottom:0.5rem; font-size:0.875rem; font-weight:500;">Distrito</label>
+                                <select name="distrito" id="institucion-distrito" class="form-input"
+                                    data-search data-search-placeholder="Buscar distrito..." disabled>
+                                    <option value="">Seleccione cantón primero</option>
+                                </select>
+                            </div>
+                        </div>
+
                         <div class="form-group" style="margin-bottom: 1.25rem;">
                             <label class="form-label"
                                 style="display:block; margin-bottom:0.5rem; font-size:0.875rem; font-weight:500;">Dirección física</label>
                             <input type="text" name="direccion" class="form-input" th:value="${institucion.direccion}"
-                                placeholder="Dirección física" style="padding-left:14px;" />
+                                placeholder="Otras señas o dirección exacta" style="padding-left:14px;" />
                         </div>
 
                         <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1.25rem;">
@@ -178,18 +242,18 @@
             }
 
             window.consultarNombreHacienda = function () {
-                var cedulaInput = document.getElementById('direccion-cedula');
-                var nombreInput = document.getElementById('direccion-nombre');
-                var msg = document.getElementById('hacienda-indicador');
-                if (!cedulaInput || !nombreInput || !msg) {
+                const cedulaInput = document.getElementById('direccion-cedula');
+                const razonSocialInput = document.getElementById('direccion-razon-social');
+                const msg = document.getElementById('hacienda-indicador');
+                if (!cedulaInput || !razonSocialInput || !msg) {
                     return;
                 }
-                var crudo = cedulaInput.value.trim();
+                const crudo = cedulaInput.value.trim();
                 if (!crudo) {
                     msg.textContent = '';
                     return;
                 }
-                var identificacion = normalizarIdentificacionHacienda(crudo);
+                const identificacion = normalizarIdentificacionHacienda(crudo);
                 if (!identificacion) {
                     msg.style.color = '#b45309';
                     msg.textContent = 'Ingrese una cédula de 9 a 12 dígitos.';
@@ -213,21 +277,194 @@
                 }).then(function (data) {
                     if (!data || !data.nombre) {
                         msg.style.color = '#b45309';
-                        msg.textContent = 'Hacienda no devolvió un nombre para esa cédula.';
+                        msg.textContent = 'Hacienda no devolvió una razón social para esa cédula.';
                         return;
                     }
-                    if (!nombreInput.value.trim()) {
-                        nombreInput.value = data.nombre.trim();
+                    if (!razonSocialInput.value.trim() || razonSocialInput.dataset.origenHacienda === 'true') {
+                        razonSocialInput.value = data.nombre.trim();
+                        razonSocialInput.dataset.origenHacienda = 'true';
                     }
                     msg.style.color = '#15803d';
-                    msg.textContent = 'Nombre obtenido de Hacienda.';
+                    msg.textContent = 'Razón social obtenida de Hacienda.';
                 }).catch(function (error) {
                     msg.style.color = '#b45309';
                     msg.textContent = error.message || 'No se pudo contactar el API de Hacienda.';
                 });
             };
+
+            (function () {
+                const circuitoInput = document.getElementById('direccion-circuito');
+                if (circuitoInput) {
+                    circuitoInput.addEventListener('input', function () {
+                        const limpio = circuitoInput.value.replace(/\D/g, '').slice(0, 2);
+                        if (circuitoInput.value !== limpio) {
+                            circuitoInput.value = limpio;
+                        }
+                        circuitoInput.setCustomValidity('');
+                    });
+                    circuitoInput.addEventListener('invalid', function () {
+                        if (circuitoInput.validity.patternMismatch) {
+                            circuitoInput.setCustomValidity('El circuito debe tener exactamente 2 dígitos numéricos (ej. 01).');
+                        }
+                    });
+                }
+
+                const ubicacionBox = document.getElementById('institucion-ubicacion');
+                const selProvincia = document.getElementById('institucion-provincia');
+                const selCanton = document.getElementById('institucion-canton');
+                const selDistrito = document.getElementById('institucion-distrito');
+                if (!ubicacionBox || !selProvincia || !selCanton || !selDistrito) {
+                    return;
+                }
+
+                function normalizarTextoCR(texto) {
+                    return (texto || '')
+                        .normalize('NFD')
+                        .replace(/[\u0300-\u036f]/g, '')
+                        .trim()
+                        .toLowerCase();
+                }
+
+                function cargarUbicacionesCR() {
+                    if (!window.__crUbicacionesPromise) {
+                        window.__crUbicacionesPromise = fetch('/data/cr-ubicaciones.json')
+                            .then(function (r) { return r.ok ? r.json() : { provincias: [] }; })
+                            .catch(function () { return { provincias: [] }; });
+                    }
+                    return window.__crUbicacionesPromise;
+                }
+
+                function reconstruirSelect(sel, opciones, valorObjetivo, placeholder, deshabilitado) {
+                    if (typeof _desmontarAcademicSelect === 'function') {
+                        _desmontarAcademicSelect(sel);
+                    }
+                    sel.innerHTML = '';
+                    const optVacia = document.createElement('option');
+                    optVacia.value = '';
+                    optVacia.textContent = placeholder;
+                    sel.appendChild(optVacia);
+
+                    const buscado = normalizarTextoCR(valorObjetivo);
+                    let valorResuelto = '';
+                    opciones.forEach(function (nombre) {
+                        const opt = document.createElement('option');
+                        opt.value = nombre;
+                        opt.textContent = nombre;
+                        if (buscado && normalizarTextoCR(nombre) === buscado) {
+                            valorResuelto = nombre;
+                        }
+                        sel.appendChild(opt);
+                    });
+
+                    sel.disabled = deshabilitado;
+                    sel.value = deshabilitado ? '' : valorResuelto;
+
+                    if (typeof inicializarSelectoresAcademicos === 'function' && sel.parentNode) {
+                        inicializarSelectoresAcademicos(sel.parentNode);
+                    }
+                    return sel.value;
+                }
+
+                let catalogo = { provincias: [] };
+
+                function buscarProvincia(nombre) {
+                    const clave = normalizarTextoCR(nombre);
+                    if (!clave || !Array.isArray(catalogo.provincias)) {
+                        return null;
+                    }
+                    return catalogo.provincias.find(function (p) {
+                        return normalizarTextoCR(p.nombre) === clave;
+                    }) || null;
+                }
+
+                function buscarCanton(provinciaNombre, cantonNombre) {
+                    const prov = buscarProvincia(provinciaNombre);
+                    const clave = normalizarTextoCR(cantonNombre);
+                    if (!prov || !clave || !Array.isArray(prov.cantones)) {
+                        return null;
+                    }
+                    return prov.cantones.find(function (c) {
+                        return normalizarTextoCR(c.nombre) === clave;
+                    }) || null;
+                }
+
+                function actualizarCantones(provinciaNombre, cantonObjetivo, distritoObjetivo) {
+                    const prov = buscarProvincia(provinciaNombre);
+                    if (!prov) {
+                        reconstruirSelect(selCanton, [], '', 'Seleccione provincia primero', true);
+                        reconstruirSelect(selDistrito, [], '', 'Seleccione cantón primero', true);
+                        return;
+                    }
+                    const nombresCantones = (prov.cantones || []).map(function (c) { return c.nombre; });
+                    const cantonElegido = reconstruirSelect(selCanton, nombresCantones, cantonObjetivo, 'Seleccione cantón', false);
+                    actualizarDistritos(prov.nombre, cantonElegido, distritoObjetivo);
+                }
+
+                function actualizarDistritos(provinciaNombre, cantonNombre, distritoObjetivo) {
+                    const cant = buscarCanton(provinciaNombre, cantonNombre);
+                    if (!cant) {
+                        reconstruirSelect(selDistrito, [], '', 'Seleccione cantón primero', true);
+                        return;
+                    }
+                    const nombresDistritos = Array.isArray(cant.distritos) ? cant.distritos : [];
+                    reconstruirSelect(selDistrito, nombresDistritos, distritoObjetivo, 'Seleccione distrito', false);
+                }
+
+                selProvincia.addEventListener('change', function () {
+                    actualizarCantones(selProvincia.value, '', '');
+                });
+
+                selCanton.addEventListener('change', function () {
+                    actualizarDistritos(selProvincia.value, selCanton.value, '');
+                });
+
+                cargarUbicacionesCR().then(function (data) {
+                    if (!document.body.contains(ubicacionBox)) {
+                        return;
+                    }
+                    catalogo = data || { provincias: [] };
+                    const nombresProvincias = Array.isArray(catalogo.provincias)
+                        ? catalogo.provincias.map(function (p) { return p.nombre; })
+                        : [];
+                    const provElegida = reconstruirSelect(
+                        selProvincia,
+                        nombresProvincias,
+                        ubicacionBox.dataset.provincia || '',
+                        'Seleccione provincia',
+                        false
+                    );
+                    actualizarCantones(
+                        provElegida,
+                        ubicacionBox.dataset.canton || '',
+                        ubicacionBox.dataset.distrito || ''
+                    );
+                });
+            })();
         </script>
         <style>
+            .regional-circuito-grid {
+                display: grid;
+                grid-template-columns: minmax(0, 1fr) 160px;
+                gap: 1rem;
+            }
+            .ubicacion-grid {
+                display: grid;
+                grid-template-columns: repeat(3, minmax(0, 1fr));
+                gap: 0.75rem;
+            }
+            .regional-circuito-grid .academic-select-trigger > span,
+            .ubicacion-grid .academic-select-trigger > span {
+                overflow: hidden;
+                text-overflow: ellipsis;
+                white-space: nowrap;
+                min-width: 0;
+            }
+            @media (max-width: 640px) {
+                .regional-circuito-grid,
+                .ubicacion-grid {
+                    grid-template-columns: 1fr;
+                }
+            }
             .entrada-head,
             .entrada-fila {
                 display: grid;

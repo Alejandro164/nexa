@@ -31,8 +31,27 @@ public class Direccion {
     @Column(nullable = false, length = 300)
     private String nombre;
 
+    @Column(name = "razon_social", length = 300)
+    private String razonSocial;
+
     @Column(unique = true, length = 50)
     private String codigo;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "direccion_regional", length = 40)
+    private DireccionRegional direccionRegional;
+
+    @Column(length = 2)
+    private String circuito;
+
+    @Column(length = 60)
+    private String provincia;
+
+    @Column(length = 80)
+    private String canton;
+
+    @Column(length = 80)
+    private String distrito;
 
     @Column(length = 200)
     private String direccion;
@@ -92,12 +111,60 @@ public class Direccion {
         this.nombre = nombre;
     }
 
+    public String getRazonSocial() {
+        return razonSocial;
+    }
+
+    public void setRazonSocial(String razonSocial) {
+        this.razonSocial = razonSocial;
+    }
+
     public String getCodigo() {
         return codigo;
     }
 
     public void setCodigo(String codigo) {
         this.codigo = codigo;
+    }
+
+    public DireccionRegional getDireccionRegional() {
+        return direccionRegional;
+    }
+
+    public void setDireccionRegional(DireccionRegional direccionRegional) {
+        this.direccionRegional = direccionRegional;
+    }
+
+    public String getCircuito() {
+        return circuito;
+    }
+
+    public void setCircuito(String circuito) {
+        this.circuito = circuito;
+    }
+
+    public String getProvincia() {
+        return provincia;
+    }
+
+    public void setProvincia(String provincia) {
+        this.provincia = provincia;
+    }
+
+    public String getCanton() {
+        return canton;
+    }
+
+    public void setCanton(String canton) {
+        this.canton = canton;
+    }
+
+    public String getDistrito() {
+        return distrito;
+    }
+
+    public void setDistrito(String distrito) {
+        this.distrito = distrito;
     }
 
     public String getDireccion() {

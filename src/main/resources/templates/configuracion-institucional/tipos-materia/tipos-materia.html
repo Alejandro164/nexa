@@ -21,7 +21,7 @@
                 </thead>
                 <tbody>
                     <tr th:if="${tiposMateria == null or tiposMateria.empty}">
-                        <td colspan="3" class="table-empty">No hay tipos de materia registrados.</td>
+                        <td colspan="3" class="table-empty">No hay tipos de materia registrados. Crea el primero desde «+ Nuevo tipo».</td>
                     </tr>
                     <tr th:each="tipo : ${tiposMateria}">
                         <td th:text="${tipo.nombre}">Básica</td>

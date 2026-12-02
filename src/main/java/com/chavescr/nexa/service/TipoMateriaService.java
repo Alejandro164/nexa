@@ -2,7 +2,6 @@ package com.chavescr.nexa.service;
 
 import java.util.List;
 
-import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -14,21 +13,12 @@ import com.chavescr.nexa.repository.SeccionBloqueoLeccionRepository;
 import com.chavescr.nexa.repository.TipoMateriaRepository;
 
 /**
- * Tipos de materia de cada dirección. Una dirección sin tipos recibe los predeterminados la primera vez
- * que se listan; después el director los administra (crear, renombrar, desactivar, eliminar) libremente.
+ * Tipos de materia de cada dirección. Cada dirección inicia vacía y el director o administrador crea,
+ * renombra, desactiva o elimina libremente sus propios tipos de materia.
  */
 @Service
 @Transactional
 public class TipoMateriaService {
-
-    public static final List<Predeterminado> PREDETERMINADOS = List.of(
-            new Predeterminado("Básica", 1),
-            new Predeterminado("Complementaria", 2),
-            new Predeterminado("Especialidad", 3),
-            new Predeterminado("Taller", 4),
-            new Predeterminado("Deportiva", 5),
-            new Predeterminado("Música", 6),
-            new Predeterminado("Arte", 7));
 
     private final TipoMateriaRepository repository;
     private final DireccionRepository direccionRepository;
@@ -43,15 +33,13 @@ public class TipoMateriaService {
         this.bloqueoRepository = bloqueoRepository;
     }
 
-    @Transactional(rollbackFor = Exception.class)
+    @Transactional(readOnly = true, rollbackFor = Exception.class)
     public List<TipoMateria> listar(Long direccionId) {
-        asegurarPredeterminados(direccionId);
         return repository.findByDireccionIdOrderByOrdenAscNombreAsc(direccionId);
     }
 
-    @Transactional(rollbackFor = Exception.class)
+    @Transactional(readOnly = true, rollbackFor = Exception.class)
     public List<TipoMateria> listarActivos(Long direccionId) {
-        asegurarPredeterminados(direccionId);
         return repository.findByDireccionIdAndActivoTrueOrderByOrdenAscNombreAsc(direccionId);
     }
 
@@ -108,26 +96,6 @@ public class TipoMateriaService {
         repository.delete(tipo);
     }
 
-    /** Solo siembra cuando la dirección no tiene ningún tipo, para no revivir los que el director borró. */
-    private void asegurarPredeterminados(Long direccionId) {
-        if (repository.existsByDireccionId(direccionId)) {
-            return;
-        }
-        Direccion direccion = direccion(direccionId);
-        for (Predeterminado predeterminado : PREDETERMINADOS) {
-            TipoMateria tipo = new TipoMateria();
-            tipo.setDireccion(direccion);
-            tipo.setNombre(predeterminado.nombre());
-            tipo.setOrden(predeterminado.orden());
-            tipo.setActivo(true);
-            try {
-                repository.saveAndFlush(tipo);
-            } catch (DataIntegrityViolationException ignored) {
-                // Otro request ya creó el predeterminado.
-            }
-        }
-    }
-
     @Transactional(readOnly = true, rollbackFor = Exception.class)
     public TipoMateria obtener(Long direccionId, Long id) {
         return repository.findByIdAndDireccionId(id, direccionId)
@@ -157,8 +125,5 @@ public class TipoMateriaService {
             throw new IllegalArgumentException("El nombre no puede superar 60 caracteres");
         }
         return limpio;
-    }
-
-    public record Predeterminado(String nombre, int orden) {
     }
 }
