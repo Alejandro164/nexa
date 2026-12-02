@@ -9,6 +9,7 @@ import org.springframework.stereotype.Service;
 
 import com.chavescr.nexa.dto.ContextoAsistente;
 import com.chavescr.nexa.dto.PanelInicio;
+import com.chavescr.nexa.entity.Materia;
 import com.chavescr.nexa.entity.NivelAcademico;
 import com.chavescr.nexa.entity.Usuario;
 
@@ -39,33 +40,50 @@ public class AsistenteEstudiantesHerramientas implements ProveedorHerramientasAs
 
     private HerramientaAsistente buscar() {
         return AsistenteApoyo.lectura("buscar_estudiantes",
-                "Busca estudiantes que el usuario puede consultar, por nombre o sección. Devuelve id, nombre y "
-                        + "sección (máximo 30). Úsala para obtener el id antes de pedir el resumen.",
+                "Busca estudiantes que el usuario puede consultar, por nombre, sección o materias especiales. "
+                        + "Devuelve id, nombre, sección y las materias especiales asignadas a cada estudiante (máximo 30). "
+                        + "Úsala para saber qué estudiantes tienen materias especiales o para obtener el id antes de pedir el resumen.",
                 Map.of(
                         "nombre", AsistenteApoyo.prop("string", "Parte del nombre o apellido."),
-                        "seccion", AsistenteApoyo.prop("string", "Grado y sección, por ejemplo 8-2.")),
+                        "seccion", AsistenteApoyo.prop("string", "Grado y sección, por ejemplo 8-2 o 1-A."),
+                        "solo_con_materias_especiales", AsistenteApoyo.prop("boolean",
+                                "true para devolver solo estudiantes que tienen al menos una materia especial asignada."),
+                        "materia_especial", AsistenteApoyo.prop("string",
+                                "Filtra por el nombre de una materia especial asignada, por ejemplo Hogar o Contabilidad.")),
                 List.of(),
                 this::puedeBuscar,
-                (entrada, ctx) -> buscar(ctx, AsistenteApoyo.texto(entrada.get("nombre")),
-                        AsistenteApoyo.texto(entrada.get("seccion"))));
+                (entrada, ctx) -> buscar(ctx,
+                        AsistenteApoyo.texto(entrada.get("nombre")),
+                        AsistenteApoyo.texto(entrada.get("seccion")),
+                        esVerdadero(entrada.get("solo_con_materias_especiales")),
+                        AsistenteApoyo.texto(entrada.get("materia_especial"))));
     }
 
     private HerramientaAsistente resumen() {
         return AsistenteApoyo.lectura("resumen_de_estudiante",
                 "Cómo va un estudiante en el período vigente: nota de cada materia, promedio, conducta, ausencias, "
-                        + "tardías, llamadas y boletas. Solo si esa persona ya puede abrir al estudiante.",
+                        + "tardías, llamadas, boletas, materias especiales asignadas y si posee apoyo curricular (adecuación). "
+                        + "Solo si esa persona ya puede abrir al estudiante.",
                 Map.of("estudiante_id", AsistenteApoyo.prop("integer", "Id del estudiante.")),
                 List.of("estudiante_id"),
                 this::puedeBuscar,
                 (entrada, ctx) -> {
                     Usuario estudiante = visible(ctx, AsistenteApoyo.numero(entrada.get("estudiante_id")));
+                    List<String> especiales = materiasEspecialesDe(estudiante, ctx.direccionId());
                     List<PanelInicio.Estudiante> resumen = dashboardService.resumenEstudiantes(ctx.direccionId(),
                             List.of(estudiante));
-                    if (resumen.isEmpty()) {
-                        return Map.of("nota", "No hay datos del período para este estudiante.");
-                    }
                     Map<String, Object> fila = new LinkedHashMap<>();
-                    fila.put("estudiante", resumen.get(0));
+                    if (resumen.isEmpty()) {
+                        fila.put("nombre", estudiante.getNombre());
+                        fila.put("seccion", AsistenteApoyo.seccionDe(estudiante.getNivelAcademico()));
+                        fila.put("nota", "No hay calificaciones registradas del período para este estudiante.");
+                    } else {
+                        fila.put("estudiante", resumen.get(0));
+                    }
+                    fila.put("materias_especiales", especiales);
+                    if (ctx.esStaffEscolar()) {
+                        fila.put("posee_apoyo_curricular", Boolean.TRUE.equals(estudiante.getPoseeApoyoCurricular()));
+                    }
                     if (ctx.esGestionEscolar()) {
                         fila.put("cedula", estudiante.getCedula());
                     }
@@ -77,7 +95,8 @@ public class AsistenteEstudiantesHerramientas implements ProveedorHerramientasAs
         return ctx.esGestionEscolar() || ctx.esDocente() || ctx.esPadre() || ctx.esEstudiante();
     }
 
-    private Map<String, Object> buscar(ContextoAsistente ctx, String nombre, String seccion) {
+    private Map<String, Object> buscar(ContextoAsistente ctx, String nombre, String seccion,
+            boolean soloConEspeciales, String materiaEspecialFiltro) {
         Long nivelId = null;
         if (seccion != null) {
             nivelId = AsistenteApoyo.nivelPorSeccion(
@@ -85,6 +104,7 @@ public class AsistenteEstudiantesHerramientas implements ProveedorHerramientasAs
         }
         String buscado = nombre == null ? null : AsistenteApoyo.normalizar(nombre);
         String[] tokens = buscado == null ? null : buscado.split("\\s+");
+        String filtroEspecial = materiaEspecialFiltro == null ? null : AsistenteApoyo.normalizar(materiaEspecialFiltro);
         List<Map<String, Object>> encontrados = new ArrayList<>();
         int total = 0;
         for (Usuario estudiante : visibles(ctx).values()) {
@@ -95,12 +115,21 @@ public class AsistenteEstudiantesHerramientas implements ProveedorHerramientasAs
             if (tokens != null && !coincideNombre(estudiante.getNombre(), tokens)) {
                 continue;
             }
+            List<String> especiales = materiasEspecialesDe(estudiante, ctx.direccionId());
+            if (soloConEspeciales && especiales.isEmpty()) {
+                continue;
+            }
+            if (filtroEspecial != null && especiales.stream()
+                    .noneMatch(m -> AsistenteApoyo.normalizar(m).contains(filtroEspecial))) {
+                continue;
+            }
             total++;
             if (encontrados.size() < MAX_ESTUDIANTES) {
                 Map<String, Object> fila = new LinkedHashMap<>();
                 fila.put("id", estudiante.getId());
                 fila.put("nombre", estudiante.getNombre());
                 fila.put("seccion", AsistenteApoyo.seccionDe(estudiante.getNivelAcademico()));
+                fila.put("materias_especiales", especiales);
                 encontrados.add(fila);
             }
         }
@@ -108,9 +137,29 @@ public class AsistenteEstudiantesHerramientas implements ProveedorHerramientasAs
         respuesta.put("total", total);
         respuesta.put("estudiantes", encontrados);
         if (total > encontrados.size()) {
-            respuesta.put("nota", "Hay más resultados; afina la búsqueda por nombre o sección.");
+            respuesta.put("nota", "Hay más resultados; afina la búsqueda por nombre, sección o materia especial.");
         }
         return respuesta;
+    }
+
+    private static List<String> materiasEspecialesDe(Usuario estudiante, Long direccionId) {
+        if (estudiante == null || estudiante.getMateriasEspeciales() == null
+                || estudiante.getMateriasEspeciales().isEmpty()) {
+            return List.of();
+        }
+        return estudiante.getMateriasEspeciales().stream()
+                .filter(m -> m != null && m.getNombre() != null
+                        && (m.getDireccion() == null || direccionId.equals(m.getDireccion().getId())))
+                .map(Materia::getNombre)
+                .sorted(String.CASE_INSENSITIVE_ORDER)
+                .toList();
+    }
+
+    private static boolean esVerdadero(Object valor) {
+        if (valor == null) {
+            return false;
+        }
+        return Boolean.TRUE.equals(valor) || "true".equalsIgnoreCase(valor.toString().trim());
     }
 
     private static boolean coincideNombre(String nombreCompleto, String[] tokens) {

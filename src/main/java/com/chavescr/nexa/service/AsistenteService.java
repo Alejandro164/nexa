@@ -76,6 +76,11 @@ public class AsistenteService {
               * Cuando busques a un estudiante por nombre o apellido y haya una única coincidencia, consulta de una \
             vez el detalle que pidió el usuario en vez de hacerle preguntar otra vez. Solo pide aclaración si hay \
             varios estudiantes parecidos.
+              * Si preguntan por materias especiales asignadas a estudiantes (por ejemplo Hogar, Contabilidad u \
+            otras materias marcadas como especiales en el centro), consulta buscar_estudiantes (con \
+            solo_con_materias_especiales=true o materia_especial) o resumen_de_estudiante, y carga_academica si \
+            necesitas saber qué materias especiales existen. No dependas de las notas del período para saber si \
+            un estudiante tiene materias especiales.
               * Si no especifica período o fecha, usa el período vigente o el día de hoy y menciona brevemente cuál \
             estás consultando.
               * Si una herramienta devuelve un error porque un nombre de sección o materia no coincidió exacto, \
@@ -130,12 +135,12 @@ public class AsistenteService {
             "buenos días, resuelve esta ecuación"), clasifícalo como ambito="fuera", intencion="otro".
             2. ambito="nexa", intencion="consulta": cualquier consulta, seguimiento o duda sobre el centro educativo \
             o Nexa: asistencia, ausencias, tardías, conducta, boletas, llamadas de atención, notas, promedios, materias, \
-            secciones, subgrupos, horario, lecciones, agenda, calendario, planes de trabajo, recordatorios, pendientes, \
-            entregas académicas, Classroom, comunicados, mensajes, oficios, solicitudes, personal, docentes, padres, \
-            estudiantes, régimen disciplinario, visitas, retiros, Nube Nexa, resúmenes generales ("¿cómo vamos hoy?", \
-            "¿hay algo pendiente?"), cómo hacer algo dentro de Nexa ("¿cómo paso lista?", "¿dónde veo las notas?"), \
-            y respuestas cortas de seguimiento que continúan el contexto reciente ("¿y sus ausencias?", "dime más", \
-            "el primero", "sí", "¿y mañana?").
+            materias especiales, apoyo curricular o adecuaciones, secciones, subgrupos, horario, lecciones, agenda, \
+            calendario, planes de trabajo, recordatorios, pendientes, entregas académicas, Classroom, comunicados, \
+            mensajes, oficios, solicitudes, personal, docentes, padres, estudiantes, régimen disciplinario, visitas, \
+            retiros, Nube Nexa, resúmenes generales ("¿cómo vamos hoy?", "¿hay algo pendiente?"), cómo hacer algo \
+            dentro de Nexa ("¿cómo paso lista?", "¿dónde veo las notas?"), y respuestas cortas de seguimiento que \
+            continúan el contexto reciente ("¿y sus ausencias?", "dime más", "el primero", "sí", "¿y mañana?").
             3. ambito="nexa", intencion="accion": pide explícitamente que el asistente ejecute un cambio en el sistema \
             o en los datos (registrar, modificar, borrar, calificar, enviar mensajes/comunicados, autorizar, crear o \
             generar/descargar un archivo). Preguntar cómo o dónde hacer algo en Nexa es "consulta", no "accion".

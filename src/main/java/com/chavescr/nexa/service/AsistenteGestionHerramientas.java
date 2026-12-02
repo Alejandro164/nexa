@@ -57,15 +57,20 @@ public class AsistenteGestionHerramientas implements ProveedorHerramientasAsiste
 
     private HerramientaAsistente carga() {
         return staff("carga_academica",
-                "Materias y secciones que esta persona puede calificar en Gestión académica.",
+                "Materias (incluyendo cuáles son materias especiales) y secciones que esta persona puede ver en Gestión académica.",
                 Map.of(), List.of(),
                 (entrada, ctx) -> {
                     Long docenteId = AsistenteApoyo.docenteSiNoEsDireccion(ctx);
-                    List<String> materias = gestionAcademicaService.materias(ctx.direccionId(), docenteId).stream()
+                    List<Materia> listaMaterias = gestionAcademicaService.materias(ctx.direccionId(), docenteId);
+                    List<String> materias = listaMaterias.stream()
+                            .map(Materia::getNombre).toList();
+                    List<String> materiasEspeciales = listaMaterias.stream()
+                            .filter(m -> Boolean.TRUE.equals(m.getEspecial()))
                             .map(Materia::getNombre).toList();
                     List<String> secciones = gestionAcademicaService.secciones(ctx.direccionId(), docenteId).stream()
                             .map(AsistenteApoyo::seccionDe).toList();
-                    return AsistenteApoyo.mapa("materias", materias, "secciones", secciones);
+                    return AsistenteApoyo.mapa("materias", materias, "materias_especiales", materiasEspeciales,
+                            "secciones", secciones);
                 });
     }
 
