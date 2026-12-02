@@ -6,7 +6,6 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -16,7 +15,6 @@ import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -51,27 +49,18 @@ class ComponenteEvaluacionServiceTest {
     }
 
     @Test
-    void unaDireccionSinComponentesRecibeLosPredeterminados() {
-        when(repository.existsByDireccionId(DIRECCION)).thenReturn(false);
-        when(direccionRepository.findById(DIRECCION)).thenReturn(Optional.of(new Direccion()));
+    void listarDevuelveLosComponentesSinSembrarPredeterminados() {
+        ComponenteEvaluacion general = componente(ComponenteEvaluacionService.NOMBRE_GENERAL, 40, 15, 20, 20, 5);
+        when(repository.findByDireccionIdOrderByOrdenAscNombreAsc(DIRECCION)).thenReturn(List.of(general));
 
-        service.listar(DIRECCION);
+        List<ComponenteEvaluacion> resultado = service.listar(DIRECCION);
 
-        ArgumentCaptor<ComponenteEvaluacion> guardados = ArgumentCaptor.forClass(ComponenteEvaluacion.class);
-        verify(repository, times(7)).saveAndFlush(guardados.capture());
-        ComponenteEvaluacion general = guardados.getAllValues().get(0);
-        assertEquals(ComponenteEvaluacionService.NOMBRE_GENERAL, general.getNombre());
-        assertArrayEquals(new int[] { 40, 15, 20, 20, 5 }, general.pesos());
-        guardados.getAllValues().forEach(componente -> assertEquals(100, componente.getTotal()));
-    }
-
-    @Test
-    void noSiembraSiLaDireccionYaTieneComponentes() {
-        when(repository.existsByDireccionId(DIRECCION)).thenReturn(true);
-
-        service.listar(DIRECCION);
-
+        assertEquals(1, resultado.size());
+        assertEquals(ComponenteEvaluacionService.NOMBRE_GENERAL, resultado.get(0).getNombre());
+        assertArrayEquals(new int[] { 40, 15, 20, 20, 5 }, resultado.get(0).pesos());
+        assertEquals(100, resultado.get(0).getTotal());
         verify(repository, never()).saveAndFlush(any());
+        verify(repository, never()).save(any());
     }
 
     @Test
@@ -104,15 +93,15 @@ class ComponenteEvaluacionServiceTest {
         when(repository.findByDireccionIdOrderByOrdenAscNombreAsc(DIRECCION)).thenReturn(List.of());
         when(repository.save(any(ComponenteEvaluacion.class))).thenAnswer(invocacion -> invocacion.getArgument(0));
         ComponenteEvaluacion datos = componente("Técnicas", 45, 10, 0, 40, 5);
-        datos.setNombrePruebas("  Exámenes   escritos ");
-        datos.setNombreCotidiano("Cotidiano");
-        datos.setNombreTareas("   ");
+        datos.setNombreComponente5("  Exámenes   escritos ");
+        datos.setNombreComponente2("Cotidiano");
+        datos.setNombreComponente3("   ");
 
         ComponenteEvaluacion guardado = service.guardar(DIRECCION, datos);
 
-        assertEquals("Exámenes escritos", guardado.getNombrePruebas());
-        assertNull(guardado.getNombreCotidiano());
-        assertNull(guardado.getNombreTareas());
+        assertEquals("Exámenes escritos", guardado.getNombreComponente5());
+        assertNull(guardado.getNombreComponente2());
+        assertNull(guardado.getNombreComponente3());
         assertEquals("Exámenes escritos", guardado.getNombresRubros().de(ClaveComponente.EXAMEN));
         assertEquals("Tareas", guardado.getNombresRubros().getTareas());
         assertEquals("Asistencia", guardado.getNombresRubros().de("ASISTENCIA"));
@@ -124,15 +113,15 @@ class ComponenteEvaluacionServiceTest {
         when(repository.findByDireccionIdOrderByOrdenAscNombreAsc(DIRECCION)).thenReturn(List.of());
         when(repository.save(any(ComponenteEvaluacion.class))).thenAnswer(invocacion -> invocacion.getArgument(0));
         ComponenteEvaluacion datos = componente("Técnicas", 45, 10, 0, 40, 5);
-        datos.setEmojiPruebas(" 🧪 ");
-        datos.setEmojiTareas("📚");
-        datos.setEmojiCotidiano("✏️");
+        datos.setEmojiComponente5(" 🧪 ");
+        datos.setEmojiComponente3("📚");
+        datos.setEmojiComponente2("✏️");
 
         ComponenteEvaluacion guardado = service.guardar(DIRECCION, datos);
 
-        assertEquals("🧪", guardado.getEmojiPruebas());
-        assertNull(guardado.getEmojiTareas());
-        assertEquals("✏️", guardado.getEmojiCotidiano());
+        assertEquals("🧪", guardado.getEmojiComponente5());
+        assertNull(guardado.getEmojiComponente3());
+        assertEquals("✏️", guardado.getEmojiComponente2());
         assertEquals("🧪 Pruebas", guardado.getNombresRubros().etiqueta(ClaveComponente.EXAMEN, "📋"));
         assertEquals("📚 Tareas", guardado.getNombresRubros().etiqueta(ClaveComponente.TAREA, "📚"));
     }
@@ -140,7 +129,7 @@ class ComponenteEvaluacionServiceTest {
     @Test
     void elEmojiDeUnRubroNoPuedeLlevarTexto() {
         ComponenteEvaluacion datos = componente("Técnicas", 45, 10, 0, 40, 5);
-        datos.setEmojiProyecto("🎯 hola");
+        datos.setEmojiComponente4("🎯 hola");
 
         IllegalArgumentException error = assertThrows(IllegalArgumentException.class,
                 () -> service.guardar(DIRECCION, datos));
@@ -152,7 +141,7 @@ class ComponenteEvaluacionServiceTest {
     @Test
     void dosRubrosDelComponenteNoPuedenLlamarseIgual() {
         ComponenteEvaluacion datos = componente("Técnicas", 45, 10, 0, 40, 5);
-        datos.setNombreProyecto("tareas");
+        datos.setNombreComponente4("tareas");
 
         IllegalArgumentException error = assertThrows(IllegalArgumentException.class,
                 () -> service.guardar(DIRECCION, datos));
@@ -164,19 +153,19 @@ class ComponenteEvaluacionServiceTest {
     @Test
     void elNombreDeUnRubroAdmiteHasta60Caracteres() {
         ComponenteEvaluacion datos = componente("Técnicas", 45, 10, 0, 40, 5);
-        datos.setNombreAsistencia("x".repeat(61));
+        datos.setNombreComponente5("x".repeat(61));
 
         IllegalArgumentException error = assertThrows(IllegalArgumentException.class,
                 () -> service.guardar(DIRECCION, datos));
 
-        assertEquals("El nombre del rubro «Asistencia» admite hasta 60 caracteres", error.getMessage());
+        assertEquals("El nombre del rubro «Pruebas» admite hasta 60 caracteres", error.getMessage());
     }
 
     @Test
     void laMateriaTomaLosNombresDeSuComponente() {
         Materia materia = new Materia();
         ComponenteEvaluacion componente = componente("Técnicas", 45, 10, 0, 40, 5);
-        componente.setNombrePruebas("Exámenes");
+        componente.setNombreComponente5("Exámenes");
         materia.setComponenteEvaluacion(componente);
         when(materiaRepository.findByIdAndDireccionId(MATERIA, DIRECCION)).thenReturn(Optional.of(materia));
 
@@ -224,10 +213,10 @@ class ComponenteEvaluacionServiceTest {
             int pruebas, int asistencia) {
         ComponenteEvaluacion componente = new ComponenteEvaluacion();
         componente.setNombre(nombre);
-        componente.setCotidiano(cotidiano);
-        componente.setTareas(tareas);
-        componente.setProyecto(proyecto);
-        componente.setPruebas(pruebas);
+        componente.setComponente2(cotidiano);
+        componente.setComponente3(tareas);
+        componente.setComponente4(proyecto);
+        componente.setComponente5(pruebas);
         componente.setAsistencia(asistencia);
         return componente;
     }

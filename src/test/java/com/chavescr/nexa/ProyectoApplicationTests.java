@@ -288,10 +288,10 @@ class ProyectoApplicationTests {
 		componente.setId(1L);
 		componente.setNombre("III Ciclo — Básicas");
 		componente.setDescripcion("Art. 41 a)");
-		componente.setCotidiano(45);
-		componente.setTareas(10);
-		componente.setProyecto(0);
-		componente.setPruebas(40);
+		componente.setComponente2(45);
+		componente.setComponente3(10);
+		componente.setComponente4(0);
+		componente.setComponente5(40);
 		componente.setAsistencia(5);
 
 		Context context = new Context();
@@ -299,6 +299,7 @@ class ProyectoApplicationTests {
 		context.setVariable("materiasPorComponente", Map.of(1L, 18L));
 		context.setVariable("componente", componente);
 		context.setVariable("materiasDelComponente", 18L);
+		context.setVariable("rubrosInicialesJson", "[{\"slot\":\"componente2\",\"campo\":\"componente2\",\"porcentaje\":45}]");
 
 		context.setVariable("asistenciaCuenta", true);
 		String tabla = templateEngine.process("configuracion-institucional/componentes/componentes", context);
@@ -314,8 +315,8 @@ class ProyectoApplicationTests {
 		assertFalse(tabla.contains("rebajan la conducta"));
 
 		String formulario = templateEngine.process("configuracion-institucional/componentes/formulario", context);
-		assertTrue(formulario.contains("name=\"cotidiano\""));
-		assertTrue(formulario.contains("value=\"45\""));
+		assertTrue(formulario.contains("x-data=\"rubrosComponente($el)\""));
+		assertTrue(formulario.contains("componente2"));
 		assertTrue(formulario.contains("18 materias"));
 
 		context.setVariable("asistenciaCuenta", false);
@@ -328,12 +329,12 @@ class ProyectoApplicationTests {
 		ComponenteEvaluacion componente = new ComponenteEvaluacion();
 		componente.setId(1L);
 		componente.setNombre("Técnicas");
-		componente.setCotidiano(45);
-		componente.setTareas(10);
-		componente.setProyecto(0);
-		componente.setPruebas(40);
+		componente.setComponente2(45);
+		componente.setComponente3(10);
+		componente.setComponente4(0);
+		componente.setComponente5(40);
 		componente.setAsistencia(5);
-		componente.setNombrePruebas("Exámenes");
+		componente.setNombreComponente5("Exámenes");
 
 		Context context = new Context();
 		context.setVariable("componentesEvaluacion", List.of(componente));
@@ -341,6 +342,8 @@ class ProyectoApplicationTests {
 		context.setVariable("componente", componente);
 		context.setVariable("materiasDelComponente", 0L);
 		context.setVariable("asistenciaCuenta", true);
+		context.setVariable("rubrosInicialesJson",
+				"[{\"slot\":\"componente5\",\"campo\":\"componente5\",\"campoNombre\":\"nombreComponente5\",\"campoEmoji\":\"emojiComponente5\",\"nombre\":\"Exámenes\",\"emoji\":\"\",\"porcentaje\":40}]");
 
 		String tabla = templateEngine.process("configuracion-institucional/componentes/componentes", context);
 		// Cada componente tiene su tabla: el nombre propio es el encabezado de la columna, no una nota bajo el porcentaje.
@@ -349,19 +352,19 @@ class ProyectoApplicationTests {
 		assertFalse(tabla.contains(">📋 Pruebas<"));
 
 		String formulario = templateEngine.process("configuracion-institucional/componentes/formulario", context);
-		assertTrue(formulario.contains("name=\"nombrePruebas\""));
-		assertTrue(formulario.contains("value=\"Exámenes\""));
-		assertTrue(formulario.contains("placeholder=\"Cotidiano\""));
+		assertTrue(formulario.contains("nombreComponente5"));
+		assertTrue(formulario.contains("Exámenes"));
+		assertTrue(formulario.contains("x-data=\"rubrosComponente($el)\""));
 
-		componente.setEmojiPruebas("🧪");
+		componente.setEmojiComponente5("🧪");
+		context.setVariable("rubrosInicialesJson",
+				"[{\"slot\":\"componente5\",\"campo\":\"componente5\",\"campoNombre\":\"nombreComponente5\",\"campoEmoji\":\"emojiComponente5\",\"nombre\":\"Exámenes\",\"emoji\":\"🧪\",\"porcentaje\":40}]");
 		String conEmoji = templateEngine.process("configuracion-institucional/componentes/componentes", context);
 		assertTrue(conEmoji.contains("class=\"es-propio\">🧪 Exámenes</th>"));
 		String formularioEmoji = templateEngine.process("configuracion-institucional/componentes/formulario", context);
-		assertTrue(formularioEmoji.contains("name=\"emojiPruebas\""));
-		assertTrue(formularioEmoji.contains("data-emoji=\"🧪\""));
-		assertTrue(formularioEmoji.contains("data-predeterminado=\"📋\""));
-		assertTrue(formularioEmoji.contains("x-data=\"emojiRubro($el)\""));
-		componente.setEmojiPruebas(null);
+		assertTrue(formularioEmoji.contains("emojiComponente5"));
+		assertTrue(formularioEmoji.contains("🧪"));
+		componente.setEmojiComponente5(null);
 
 		TemplateSpec filas = new TemplateSpec("notas/detalle-por-componente", Set.of("filas"),
 				(org.thymeleaf.templatemode.TemplateMode) null, null);
