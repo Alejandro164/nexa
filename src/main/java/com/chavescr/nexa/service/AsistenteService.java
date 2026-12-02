@@ -39,7 +39,7 @@ public class AsistenteService {
     static final int MAX_TOKENS_CLASIFICADOR = 80;
     static final Duration VENTANA_CUPO = Duration.ofMinutes(5);
     static final Duration PLAZO_EN_CURSO = Duration.ofSeconds(90);
-    static final String MODELO_CLASIFICADOR = "deepseek-flash";
+
 
     static final String TEXTO_ACCION =
             "Por ahora solo puedo consultar. Esta versión no registra, cambia, borra, envía ni genera archivos.";
@@ -167,9 +167,9 @@ public class AsistenteService {
     /** Prueba la llave guardada con un pedido mínimo, sin herramientas y con el pensamiento apagado. */
     public void probarConexion() {
         var config = configuracionService.obtener();
-        if (!config.modeloPermitido()) {
+        if (!configuracionService.modeloPermitido(config.getModelo())) {
             throw new IllegalArgumentException(
-                    "El modelo guardado no es de DeepSeek. Elige deepseek-flash y pega una API key de DeepSeek.");
+                    "El modelo guardado no está en la lista del ambiente. Elige uno en Configuración y pega una API key de DeepSeek.");
         }
         String llave = configuracionService.apiKey();
         if (llave.startsWith("xai-")) {
@@ -254,7 +254,7 @@ public class AsistenteService {
         String entrada = anterior == null ? "Pregunta: " + pregunta
                 : "Pregunta anterior de Nexa: " + anterior + "\nPregunta: " + pregunta;
         Map<String, Object> cuerpo = new LinkedHashMap<>();
-        cuerpo.put("model", MODELO_CLASIFICADOR);
+        cuerpo.put("model", configuracionService.modeloClasificador());
         cuerpo.put("messages", List.of(mensaje("system", PROMPT_CLASIFICADOR), mensaje("user", entrada)));
         cuerpo.put("response_format", Map.of("type", "json_object"));
         cuerpo.put("thinking", Map.of("type", "disabled"));

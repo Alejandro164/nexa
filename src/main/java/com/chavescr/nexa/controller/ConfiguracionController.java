@@ -41,7 +41,7 @@ public class ConfiguracionController {
                 ? correoConfiguracionService.obtener(direccionId)
                 : CorreoConfiguracion.predeterminada(null));
         model.addAttribute("asistenteConfig", asistenteConfiguracionService.obtener());
-        model.addAttribute("modelosAsistente", AsistenteConfiguracionService.MODELOS);
+        model.addAttribute("modelosAsistente", asistenteConfiguracionService.modelos());
         if ("true".equals(request.getHeader("HX-Request"))) {
             return "configuracion/index :: htmx-content";
         }

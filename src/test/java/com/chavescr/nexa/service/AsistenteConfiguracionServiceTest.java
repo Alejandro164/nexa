@@ -9,9 +9,9 @@ import static org.mockito.Mockito.when;
 
 import java.util.Optional;
 
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -25,8 +25,15 @@ class AsistenteConfiguracionServiceTest {
     private AsistenteConfiguracionRepository repository;
     @Mock
     private CifradoService cifradoService;
-    @InjectMocks
+
     private AsistenteConfiguracionService service;
+
+    @BeforeEach
+    void preparar() {
+        service = new AsistenteConfiguracionService(repository, cifradoService,
+                "deepseek-flash", "deepseek-flash", "DeepSeek Flash — recomendado",
+                "deepseek-v4-pro", "DeepSeek V4 Pro");
+    }
 
     @Test
     void unaLlaveXaiNoSeGuarda() {
@@ -56,8 +63,10 @@ class AsistenteConfiguracionServiceTest {
         config.setModelo("grok-4.7");
         config.setActivo(true);
         config.setApiKeyCifrada("cifrada");
+        when(repository.findFirstByOrderByIdAsc()).thenReturn(Optional.of(config));
 
-        assertFalse(config.isDisponible());
-        assertFalse(config.modeloPermitido());
+        assertTrue(config.isDisponible());
+        assertFalse(service.modeloPermitido(config.getModelo()));
+        assertFalse(service.estaDisponible());
     }
 }

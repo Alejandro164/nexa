@@ -217,6 +217,7 @@ class AsistenteServiceTest {
         when(configuracion.estaDisponible()).thenReturn(true);
         when(configuracion.apiKey()).thenReturn("sk-deepseek");
         when(configuracion.obtener()).thenReturn(config);
+        when(configuracion.modeloClasificador()).thenReturn("deepseek-flash");
     }
 
     private static JsonNode clasificador(String ambito, String intencion) throws Exception {

@@ -93,8 +93,10 @@
                     <p class="asistente-help">Un chat en Inicio que responde preguntas sobre lo que cada persona ya
                         puede ver en Nexa. Solo lee datos. No consulta sitios externos ni modifica nada.</p>
                 </div>
-                <span class="badge" th:classappend="${asistenteConfig.isDisponible()} ? 'badge-success' : 'badge-secondary'"
-                      th:text="${asistenteConfig.isDisponible()} ? 'Activo' : 'Desactivado'">Desactivado</span>
+                <span class="badge"
+                      th:with="operativo=${asistenteConfig.isDisponible() and modelosAsistente.containsKey(asistenteConfig.modelo)}"
+                      th:classappend="${operativo} ? 'badge-success' : 'badge-secondary'"
+                      th:text="${operativo} ? 'Activo' : 'Desactivado'">Desactivado</span>
             </div>
 
             <div id="asistente-loading" class="htmx-indicator panel-loading-overlay"
@@ -112,7 +114,8 @@
                         <p class="asistente-help">Se crea en
                             <a href="https://platform.deepseek.com/api_keys" target="_blank" rel="noopener">platform.deepseek.com/api_keys</a>.
                             Se guarda cifrada y es una sola para todo el sistema. Una llave que empiece por xai- es del proveedor anterior.</p>
-                        <p class="asistente-help" th:if="${!asistenteConfig.modeloPermitido()}">El modelo guardado no es de DeepSeek. Elige Flash y pega una llave nueva antes de activar.</p>
+                        <p class="asistente-help"
+                           th:if="${!#strings.isEmpty(asistenteConfig.modelo) and !modelosAsistente.containsKey(asistenteConfig.modelo)}">El modelo guardado no está en la lista de este ambiente. Elige uno y pega una llave nueva antes de activar.</p>
                     </div>
                     <div class="form-group">
                         <label class="form-label" for="asistente-modelo">Modelo</label>

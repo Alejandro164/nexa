@@ -19,9 +19,6 @@ import jakarta.persistence.Table;
 @Table(name = "asistente_configuracion")
 public class AsistenteConfiguracion {
 
-    public static final String MODELO_PREDETERMINADO = "deepseek-flash";
-    public static final java.util.Set<String> MODELOS_PERMITIDOS = java.util.Set.of("deepseek-flash", "deepseek-v4-pro");
-
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
@@ -29,9 +26,9 @@ public class AsistenteConfiguracion {
     @Column(name = "api_key_cifrada", columnDefinition = "TEXT")
     private String apiKeyCifrada;
 
-    @ColumnDefault("'" + MODELO_PREDETERMINADO + "'")
+    /** El nombre válido lo define el perfil (nexa.asistente.modelo-*). */
     @Column(nullable = false, length = 60)
-    private String modelo = MODELO_PREDETERMINADO;
+    private String modelo = "";
 
     @ColumnDefault("false")
     @Column(nullable = false)
@@ -47,13 +44,9 @@ public class AsistenteConfiguracion {
         return apiKeyCifrada != null && !apiKeyCifrada.isBlank();
     }
 
-    public boolean modeloPermitido() {
-        return MODELOS_PERMITIDOS.contains(getModelo());
-    }
-
-    /** Activo, con llave y con un modelo de DeepSeek: el chat de Inicio se puede usar. */
+    /** Activo y con llave. Que el nombre de modelo siga vigente lo decide el servicio de configuración. */
     public boolean isDisponible() {
-        return Boolean.TRUE.equals(activo) && tieneApiKey() && modeloPermitido();
+        return Boolean.TRUE.equals(activo) && tieneApiKey();
     }
 
     public Long getId() {
@@ -73,7 +66,7 @@ public class AsistenteConfiguracion {
     }
 
     public String getModelo() {
-        return modelo == null || modelo.isBlank() ? MODELO_PREDETERMINADO : modelo;
+        return modelo == null ? "" : modelo;
     }
 
     public void setModelo(String modelo) {

@@ -58,7 +58,7 @@ public class AsistenteConfiguracionController {
 
     private void cargar(Model model) {
         model.addAttribute("asistenteConfig", configuracionService.obtener());
-        model.addAttribute("modelosAsistente", AsistenteConfiguracionService.MODELOS);
+        model.addAttribute("modelosAsistente", configuracionService.modelos());
     }
 
     private static void notificar(HttpServletResponse response, String evento, String mensaje) {
