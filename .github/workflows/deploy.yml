@@ -1,15 +1,21 @@
 name: Deploy a producción
 
 on:
-  # Sábado 00:00 hora de Costa Rica (UTC-6) = sábado 06:00 UTC
-  schedule:
-    - cron: "0 6 * * 6"
   workflow_dispatch:
     inputs:
       ref:
         description: "Commit, tag o rama a desplegar (vacío = último build exitoso en main)"
         required: false
         type: string
+      respaldo_bd:
+        description: "Crear respaldo automático de PostgreSQL antes de desplegar"
+        required: false
+        default: true
+        type: boolean
+
+concurrency:
+  group: deploy-produccion
+  cancel-in-progress: false
 
 jobs:
   deploy:
@@ -26,23 +32,34 @@ jobs:
           REF_MANUAL: ${{ github.event.inputs.ref }}
         run: |
           if [ -n "$REF_MANUAL" ]; then
-            sha="$REF_MANUAL"
-            echo "Versión elegida manualmente: $sha"
+            ref="$REF_MANUAL"
+            echo "Versión elegida manualmente: $ref"
           else
-            sha=$(gh api "repos/${{ github.repository }}/actions/workflows/build.yml/runs?branch=main&status=success&per_page=1" \
+            ref=$(gh api "repos/${{ github.repository }}/actions/workflows/build.yml/runs?branch=main&status=success&per_page=1" \
               --jq '.workflow_runs[0].head_sha')
-            if [ -z "$sha" ] || [ "$sha" = "null" ]; then
+            if [ -z "$ref" ] || [ "$ref" = "null" ]; then
               echo "No hay ningún build exitoso registrado en main todavía." >&2
               exit 1
             fi
-            echo "Último build exitoso: $sha"
+            echo "Último build exitoso: $ref"
           fi
-          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          echo "ref=$ref" >> "$GITHUB_OUTPUT"
 
       - name: Checkout (versión resuelta arriba)
         uses: actions/checkout@v4
         with:
-          ref: ${{ steps.ultimo_build.outputs.sha }}
+          ref: ${{ steps.ultimo_build.outputs.ref }}
+
+      - name: Resolver SHA exacto
+        id: commit
+        run: |
+          sha=$(git rev-parse HEAD)
+          short_sha=$(git rev-parse --short HEAD)
+          msg=$(git log -1 --pretty=%s)
+          echo "Desplegando commit: $short_sha — $msg"
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          echo "short_sha=$short_sha" >> "$GITHUB_OUTPUT"
+          echo "msg=$msg" >> "$GITHUB_OUTPUT"
 
       - name: Cargar llave SSH de despliegue
         uses: webfactory/ssh-agent@v0.9.0
@@ -54,34 +71,120 @@ jobs:
           mkdir -p ~/.ssh
           ssh-keyscan -p "${{ secrets.DEPLOY_PORT || 22 }}" -H "${{ secrets.DEPLOY_HOST }}" >> ~/.ssh/known_hosts
 
-      - name: Sincronizar código (sin secretos ni build)
+      - name: Asegurar .env de producción (sin sobrescribir el existente)
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_PORT: ${{ secrets.DEPLOY_PORT || '22' }}
+          REMOTE_DIR: ${{ secrets.REMOTE_DIR }}
         run: |
-          rsync -az --delete \
-            -e "ssh -p ${{ secrets.DEPLOY_PORT || 22 }}" \
-            --exclude '.git/' \
-            --exclude 'target/' \
-            --exclude '.idea/' \
-            --exclude '.vscode/' \
-            --exclude '.env' \
-            --exclude '.env.*' \
-            --exclude '*.log' \
-            ./ "${{ secrets.DEPLOY_USER }}@${{ secrets.DEPLOY_HOST }}:${{ secrets.REMOTE_DIR }}/"
-
-      - name: Escribir .env de producción en el servidor
-        run: |
-          ssh -p "${{ secrets.DEPLOY_PORT || 22 }}" "${{ secrets.DEPLOY_USER }}@${{ secrets.DEPLOY_HOST }}" \
-            "umask 077; cat > '${{ secrets.REMOTE_DIR }}/.env' <<'EOF'
+          if ssh -p "$DEPLOY_PORT" "${DEPLOY_USER}@${DEPLOY_HOST}" "[ -f '${REMOTE_DIR}/.env' ]"; then
+            echo "Se conserva el archivo .env existente en el servidor."
+          else
+            echo "Creando .env inicial desde Secrets de GitHub..."
+            ssh -p "$DEPLOY_PORT" "${DEPLOY_USER}@${DEPLOY_HOST}" \
+              "umask 077; cat > '${REMOTE_DIR}/.env' <<'EOF'
           POSTGRES_USER=${{ secrets.POSTGRES_USER }}
           POSTGRES_PASSWORD=${{ secrets.POSTGRES_PASSWORD }}
           POSTGRES_DB=${{ secrets.POSTGRES_DB }}
           REDIS_PASSWORD=${{ secrets.REDIS_PASSWORD }}
           APP_PORT=${{ vars.APP_PORT || '8082' }}
           EOF
-          chmod 600 '${{ secrets.REMOTE_DIR }}/.env'"
+          chmod 600 '${REMOTE_DIR}/.env'"
+          fi
 
-      - name: Build y arranque (docker compose)
+      - name: Respaldo previo de PostgreSQL (antes de migraciones Flyway)
+        if: ${{ inputs.respaldo_bd != false }}
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_PORT: ${{ secrets.DEPLOY_PORT || '22' }}
+          REMOTE_DIR: ${{ secrets.REMOTE_DIR }}
         run: |
-          ssh -p "${{ secrets.DEPLOY_PORT || 22 }}" "${{ secrets.DEPLOY_USER }}@${{ secrets.DEPLOY_HOST }}" \
-            "cd '${{ secrets.REMOTE_DIR }}' && \
-             docker compose -f docker-compose.prod.yml --env-file .env up -d --build --remove-orphans && \
-             docker compose -f docker-compose.prod.yml ps"
+          ssh -p "$DEPLOY_PORT" "${DEPLOY_USER}@${DEPLOY_HOST}" "bash -s" <<EOF
+          set -euo pipefail
+          cd '${REMOTE_DIR}'
+          set -a
+          source .env
+          set +a
+
+          BACKUP_HOST="\${DB_HOST:-localhost}"
+          if [ "\$BACKUP_HOST" = "host.docker.internal" ]; then
+            BACKUP_HOST="localhost"
+          fi
+          BACKUP_PORT="\${DB_PORT:-5432}"
+
+          mkdir -p "\$HOME/backups"
+          umask 077
+          BACKUP_FILE="\$HOME/backups/nexa_pre_deploy_\$(date +%F_%H%M%S).sql.gz"
+          PGPASSWORD="\$POSTGRES_PASSWORD" pg_dump -h "\$BACKUP_HOST" -p "\$BACKUP_PORT" -U "\$POSTGRES_USER" "\$POSTGRES_DB" | gzip > "\$BACKUP_FILE"
+
+          if [ ! -s "\$BACKUP_FILE" ]; then
+            echo "::error::El respaldo de PostgreSQL quedó vacío; se cancela el despliegue."
+            rm -f "\$BACKUP_FILE"
+            exit 1
+          fi
+          echo "Respaldo creado: \$BACKUP_FILE (\$(du -h "\$BACKUP_FILE" | cut -f1))"
+
+          # Conservar los últimos 15 respaldos para no llenar el disco
+          ls -1t "\$HOME/backups"/nexa_pre_deploy_*.sql.gz 2>/dev/null | tail -n +16 | xargs -r rm -f
+          EOF
+
+      - name: Sincronizar código en el servidor (Git o rsync)
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_PORT: ${{ secrets.DEPLOY_PORT || '22' }}
+          REMOTE_DIR: ${{ secrets.REMOTE_DIR }}
+          TARGET_SHA: ${{ steps.commit.outputs.sha }}
+        run: |
+          if ssh -p "$DEPLOY_PORT" "${DEPLOY_USER}@${DEPLOY_HOST}" "[ -d '${REMOTE_DIR}/.git' ]"; then
+            echo "Repositorio Git detectado en el servidor; actualizando vía git fetch/checkout..."
+            ssh -p "$DEPLOY_PORT" "${DEPLOY_USER}@${DEPLOY_HOST}" \
+              "cd '${REMOTE_DIR}' && git fetch origin && git checkout -f -B main '${TARGET_SHA}' && git log -n 1 --oneline"
+          else
+            echo "Sin .git en el servidor; sincronizando vía rsync..."
+            rsync -az --delete \
+              -e "ssh -p ${DEPLOY_PORT}" \
+              --exclude '.git/' \
+              --exclude 'target/' \
+              --exclude '.idea/' \
+              --exclude '.vscode/' \
+              --exclude '.env' \
+              --exclude '.env.*' \
+              --exclude '*.log' \
+              ./ "${DEPLOY_USER}@${DEPLOY_HOST}:${REMOTE_DIR}/"
+          fi
+
+      - name: Build, migraciones Flyway y arranque verificado
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_PORT: ${{ secrets.DEPLOY_PORT || '22' }}
+          REMOTE_DIR: ${{ secrets.REMOTE_DIR }}
+        run: |
+          ssh -p "$DEPLOY_PORT" "${DEPLOY_USER}@${DEPLOY_HOST}" "bash -s" <<EOF
+          set -euo pipefail
+          cd '${REMOTE_DIR}'
+          if ! docker compose -f docker-compose.prod.yml --env-file .env up -d --build --remove-orphans --wait --wait-timeout 180; then
+            echo "::error::El contenedor no pasó el healthcheck. Últimos logs de nexa_prod:"
+            docker logs nexa_prod --tail 100 || true
+            exit 1
+          fi
+          docker compose -f docker-compose.prod.yml ps
+          docker logs nexa_prod --tail 80 | grep -E "Flyway|DbMigrate|Started ProyectoApplication" || true
+          EOF
+
+      - name: Resumen del despliegue
+        env:
+          DEPLOY_ACTOR: ${{ github.actor }}
+          SHORT_SHA: ${{ steps.commit.outputs.short_sha }}
+          COMMIT_MSG: ${{ steps.commit.outputs.msg }}
+          BACKUP_ENABLED: ${{ inputs.respaldo_bd }}
+        run: |
+          {
+            echo "### Despliegue a producción completado"
+            echo "- **Ejecutado por:** \`${DEPLOY_ACTOR}\`"
+            echo "- **Commit:** \`${SHORT_SHA}\` — ${COMMIT_MSG}"
+            echo "- **Respaldo previo de BD:** \`${BACKUP_ENABLED}\`"
+          } >> "$GITHUB_STEP_SUMMARY"
