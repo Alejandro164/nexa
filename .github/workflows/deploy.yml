@@ -56,8 +56,9 @@ jobs:
         run: |
           intento=1
           max_intentos=18
+          max_sin_corridas=6
           while [ "$intento" -le "$max_intentos" ]; do
-            runs_json=$(gh api "repos/${{ github.repository }}/actions/workflows/build.yml/runs?head_sha=${TARGET_SHA}&per_page=20")
+            runs_json=$(gh api "repos/${{ github.repository }}/actions/workflows/build.yml/runs?head_sha=${TARGET_SHA}&per_page=20" 2>/dev/null || echo '{"workflow_runs":[]}')
 
             run_id=$(echo "$runs_json" | jq -r '[.workflow_runs[] | select(.status == "completed" and .conclusion == "success")][0].id // empty')
             if [ -n "$run_id" ]; then
@@ -68,6 +69,14 @@ jobs:
             en_curso=$(echo "$runs_json" | jq -r '[.workflow_runs[] | select(.status == "in_progress" or .status == "queued" or .status == "waiting" or .status == "pending")][0].id // empty')
             if [ -n "$en_curso" ]; then
               echo "Build CI #${en_curso} todavía en ejecución para ${SHORT_SHA} (intento ${intento}/${max_intentos}); esperando 10s..."
+              sleep 10
+              intento=$((intento + 1))
+              continue
+            fi
+
+            total_corridas=$(echo "$runs_json" | jq -r '.workflow_runs | length' 2>/dev/null || echo "0")
+            if [ "$total_corridas" = "0" ] && [ "$intento" -le "$max_sin_corridas" ]; then
+              echo "Aún no aparece corrida de Build CI para ${SHORT_SHA} (intento ${intento}/${max_sin_corridas}); esperando 10s..."
               sleep 10
               intento=$((intento + 1))
               continue
@@ -97,20 +106,25 @@ jobs:
           DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
           DEPLOY_PORT: ${{ secrets.DEPLOY_PORT || '22' }}
           REMOTE_DIR: ${{ secrets.REMOTE_DIR }}
+          POSTGRES_USER_VAL: ${{ secrets.POSTGRES_USER }}
+          POSTGRES_PASSWORD_VAL: ${{ secrets.POSTGRES_PASSWORD }}
+          POSTGRES_DB_VAL: ${{ secrets.POSTGRES_DB }}
+          REDIS_PASSWORD_VAL: ${{ secrets.REDIS_PASSWORD }}
+          APP_PORT_VAL: ${{ vars.APP_PORT || '8082' }}
         run: |
+          ssh -p "$DEPLOY_PORT" "${DEPLOY_USER}@${DEPLOY_HOST}" "mkdir -p '${REMOTE_DIR}'"
           if ssh -p "$DEPLOY_PORT" "${DEPLOY_USER}@${DEPLOY_HOST}" "[ -f '${REMOTE_DIR}/.env' ]"; then
             echo "Se conserva el archivo .env existente en el servidor."
           else
             echo "Creando .env inicial desde Secrets de GitHub..."
-            ssh -p "$DEPLOY_PORT" "${DEPLOY_USER}@${DEPLOY_HOST}" \
-              "umask 077; cat > '${REMOTE_DIR}/.env' <<'EOF'
-          POSTGRES_USER=${{ secrets.POSTGRES_USER }}
-          POSTGRES_PASSWORD=${{ secrets.POSTGRES_PASSWORD }}
-          POSTGRES_DB=${{ secrets.POSTGRES_DB }}
-          REDIS_PASSWORD=${{ secrets.REDIS_PASSWORD }}
-          APP_PORT=${{ vars.APP_PORT || '8082' }}
-          EOF
-          chmod 600 '${REMOTE_DIR}/.env'"
+            {
+              printf 'POSTGRES_USER=%s\n' "$POSTGRES_USER_VAL"
+              printf 'POSTGRES_PASSWORD=%s\n' "$POSTGRES_PASSWORD_VAL"
+              printf 'POSTGRES_DB=%s\n' "$POSTGRES_DB_VAL"
+              printf 'REDIS_PASSWORD=%s\n' "$REDIS_PASSWORD_VAL"
+              printf 'APP_PORT=%s\n' "$APP_PORT_VAL"
+            } | ssh -p "$DEPLOY_PORT" "${DEPLOY_USER}@${DEPLOY_HOST}" \
+              "umask 077 && cat > '${REMOTE_DIR}/.env' && chmod 600 '${REMOTE_DIR}/.env'"
           fi
 
       - name: Respaldo previo de PostgreSQL (antes de migraciones Flyway)
@@ -121,44 +135,47 @@ jobs:
           DEPLOY_PORT: ${{ secrets.DEPLOY_PORT || '22' }}
           REMOTE_DIR: ${{ secrets.REMOTE_DIR }}
         run: |
-          ssh -p "$DEPLOY_PORT" "${DEPLOY_USER}@${DEPLOY_HOST}" "bash -s" <<EOF
+          ssh -p "$DEPLOY_PORT" "${DEPLOY_USER}@${DEPLOY_HOST}" "bash -s -- '${REMOTE_DIR}'" <<'EOF'
           set -euo pipefail
-          cd '${REMOTE_DIR}'
+          REMOTE_DIR="$1"
+          cd "$REMOTE_DIR"
 
           leer_env() {
             local val
-            val=\$(grep -E "^\${1}=" .env 2>/dev/null | tail -n 1 | cut -d= -f2- | tr -d '\r' || true)
-            val="\${val%\"}" ; val="\${val#\"}"
-            val="\${val%\'}" ; val="\${val#\'}"
-            printf '%s' "\$val"
+            val=$(grep -E "^${1}=" .env 2>/dev/null | tail -n 1 | cut -d= -f2- | tr -d '\r' || true)
+            val="${val#\"}" ; val="${val%\"}"
+            val="${val#\'}" ; val="${val%\'}"
+            printf '%s' "$val"
           }
 
-          POSTGRES_USER="\$(leer_env POSTGRES_USER)"
-          POSTGRES_PASSWORD="\$(leer_env POSTGRES_PASSWORD)"
-          POSTGRES_DB="\$(leer_env POSTGRES_DB)"
-          DB_HOST="\$(leer_env DB_HOST)"
-          DB_PORT="\$(leer_env DB_PORT)"
+          POSTGRES_USER="$(leer_env POSTGRES_USER)"
+          POSTGRES_PASSWORD="$(leer_env POSTGRES_PASSWORD)"
+          POSTGRES_DB="$(leer_env POSTGRES_DB)"
+          DB_HOST="$(leer_env DB_HOST)"
+          DB_PORT="$(leer_env DB_PORT)"
 
-          BACKUP_HOST="\${DB_HOST:-localhost}"
-          if [ "\$BACKUP_HOST" = "host.docker.internal" ]; then
+          BACKUP_HOST="${DB_HOST:-localhost}"
+          if [ "$BACKUP_HOST" = "host.docker.internal" ]; then
             BACKUP_HOST="localhost"
           fi
-          BACKUP_PORT="\${DB_PORT:-5432}"
+          BACKUP_PORT="${DB_PORT:-5432}"
 
-          mkdir -p "\$HOME/backups"
+          mkdir -p "$HOME/backups"
           umask 077
-          BACKUP_FILE="\$HOME/backups/nexa_pre_deploy_\$(date +%F_%H%M%S).sql.gz"
-          PGPASSWORD="\$POSTGRES_PASSWORD" pg_dump -h "\$BACKUP_HOST" -p "\$BACKUP_PORT" -U "\$POSTGRES_USER" "\$POSTGRES_DB" | gzip > "\$BACKUP_FILE"
+          BACKUP_FILE="$HOME/backups/nexa_pre_deploy_$(date +%F_%H%M%S).sql.gz"
+          trap 'rm -f "$BACKUP_FILE"' ERR
 
-          if [ ! -s "\$BACKUP_FILE" ]; then
+          PGPASSWORD="$POSTGRES_PASSWORD" pg_dump -h "$BACKUP_HOST" -p "$BACKUP_PORT" -U "$POSTGRES_USER" "$POSTGRES_DB" | gzip > "$BACKUP_FILE"
+
+          if [ ! -s "$BACKUP_FILE" ]; then
             echo "::error::El respaldo de PostgreSQL quedó vacío; se cancela el despliegue."
-            rm -f "\$BACKUP_FILE"
+            rm -f "$BACKUP_FILE"
             exit 1
           fi
-          echo "Respaldo creado: \$BACKUP_FILE (\$(du -h "\$BACKUP_FILE" | cut -f1))"
+          echo "Respaldo creado: $BACKUP_FILE ($(du -h "$BACKUP_FILE" | cut -f1))"
 
           # Conservar los últimos 15 respaldos sin fallar bajo pipefail si hay menos de 15
-          (ls -1t "\$HOME/backups"/nexa_pre_deploy_*.sql.gz 2>/dev/null | tail -n +16 | xargs -r rm -f) || true
+          (ls -1t "$HOME/backups"/nexa_pre_deploy_*.sql.gz 2>/dev/null | tail -n +16 | xargs -r rm -f) || true
           EOF
 
       - name: Sincronizar código en el servidor (Git con respaldo a rsync)
@@ -193,18 +210,22 @@ jobs:
           DEPLOY_PORT: ${{ secrets.DEPLOY_PORT || '22' }}
           REMOTE_DIR: ${{ secrets.REMOTE_DIR }}
         run: |
-          ssh -p "$DEPLOY_PORT" "${DEPLOY_USER}@${DEPLOY_HOST}" "bash -s" <<EOF
+          ssh -p "$DEPLOY_PORT" "${DEPLOY_USER}@${DEPLOY_HOST}" "bash -s -- '${REMOTE_DIR}'" <<'EOF'
           set -euo pipefail
-          cd '${REMOTE_DIR}'
+          REMOTE_DIR="$1"
+          cd "$REMOTE_DIR"
 
-          WAIT_ARGS="--wait"
+          WAIT_ARGS=""
           if docker compose up --help 2>&1 | grep -q -- "--wait-timeout"; then
             WAIT_ARGS="--wait --wait-timeout 240"
+          elif docker compose up --help 2>&1 | grep -q -- "--wait"; then
+            WAIT_ARGS="--wait"
           fi
 
-          if ! docker compose -f docker-compose.prod.yml --env-file .env up -d --build --remove-orphans \$WAIT_ARGS; then
-            echo "::error::El contenedor no pasó el healthcheck. Últimos logs de nexa_prod:"
-            docker logs nexa_prod --tail 100 || true
+          if ! docker compose -f docker-compose.prod.yml --env-file .env up -d --build --remove-orphans $WAIT_ARGS; then
+            echo "::error::El contenedor no pasó el healthcheck. Estado y últimos logs de nexa_prod:"
+            docker compose -f docker-compose.prod.yml ps -a || true
+            docker logs nexa_prod --tail 150 || true
             exit 1
           fi
 
