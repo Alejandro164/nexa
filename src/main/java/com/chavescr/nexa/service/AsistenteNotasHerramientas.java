@@ -78,7 +78,7 @@ public class AsistenteNotasHerramientas implements ProveedorHerramientasAsistent
                             exigirId(entrada.get("estudiante_id"), "estudiante_id"),
                             periodo(ctx, entrada.get("periodo_id")),
                             exigirId(entrada.get("materia_id"), "materia_id"),
-                            AsistenteApoyo.texto(entrada.get("componente")));
+                            normalizarComponente(AsistenteApoyo.texto(entrada.get("componente"))));
                     List<Map<String, Object>> rubros = new ArrayList<>();
                     for (NotasRubroDetalle rubro : detalle.getRubros()) {
                         if (rubros.size() >= MAX_RUBROS) {
@@ -191,6 +191,21 @@ public class AsistenteNotasHerramientas implements ProveedorHerramientasAsistent
             java.util.function.BiFunction<Map<String, Object>, ContextoAsistente, Object> ejecutar) {
         return AsistenteApoyo.lectura(nombre, descripcion, propiedades, requeridos, ContextoAsistente::esStaffEscolar,
                 ejecutar);
+    }
+
+    private static String normalizarComponente(String componente) {
+        if (componente == null) {
+            return null;
+        }
+        String norm = AsistenteApoyo.normalizar(componente);
+        return switch (norm) {
+            case "cotidiano", "cotidianos", "trabajo cotidiano" -> "COTIDIANO";
+            case "tarea", "tareas" -> "TAREA";
+            case "proyecto", "proyectos" -> "PROYECTO";
+            case "examen", "examenes", "prueba", "pruebas" -> "EXAMEN";
+            case "asistencia", "asistencias" -> "ASISTENCIA";
+            default -> componente.toUpperCase(java.util.Locale.ROOT);
+        };
     }
 
     private Long exigirId(Object valor, String campo) {

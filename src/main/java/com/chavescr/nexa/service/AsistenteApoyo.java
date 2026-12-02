@@ -153,23 +153,69 @@ public final class AsistenteApoyo {
     }
 
     public static NivelAcademico nivelPorSeccion(List<NivelAcademico> niveles, String seccion) {
-        String buscada = seccion.replaceAll("\\s+", "").toUpperCase(Locale.ROOT);
+        String buscada = normalizarSeccion(seccion);
         return niveles.stream()
-                .filter(nivel -> seccionDe(nivel).toUpperCase(Locale.ROOT).equals(buscada)
-                        || (nivel.getNombreCompleto() != null && nivel.getNombreCompleto().replaceAll("\\s+", "")
-                                .toUpperCase(Locale.ROOT).equals(buscada)))
+                .filter(nivel -> normalizarSeccion(seccionDe(nivel)).equals(buscada)
+                        || (nivel.getNombreCompleto() != null
+                                && normalizarSeccion(nivel.getNombreCompleto()).equals(buscada)))
                 .findFirst()
-                .orElseThrow(() -> new ErrorHerramienta(
-                        "No existe la sección " + seccion + " entre las que puedes ver. Usa el formato grado-sección, por ejemplo 8-2."));
+                .orElseThrow(() -> {
+                    String disponibles = niveles.stream()
+                            .limit(15)
+                            .map(AsistenteApoyo::seccionDe)
+                            .reduce((a, b) -> a + ", " + b)
+                            .orElse("");
+                    String detalle = disponibles.isEmpty()
+                            ? "Usa el formato grado-sección, por ejemplo 8-2."
+                            : "Secciones disponibles: " + disponibles + ".";
+                    return new ErrorHerramienta(
+                            "No existe la sección " + seccion + " entre las que puedes ver. " + detalle);
+                });
+    }
+
+    private static String normalizarSeccion(String texto) {
+        if (texto == null) {
+            return "";
+        }
+        return normalizar(texto)
+                .replaceAll("[°º]", "-")
+                .replaceAll("\\s*-\\s*", "-")
+                .replaceAll("\\s+", "-")
+                .replaceAll("-+", "-")
+                .replaceAll("^-|-$", "")
+                .toUpperCase(Locale.ROOT);
     }
 
     public static Materia materiaPorNombre(List<Materia> materias, String nombre) {
         String buscada = normalizar(nombre);
-        return materias.stream()
+        List<Materia> exactas = materias.stream()
                 .filter(materia -> materia.getNombre() != null && normalizar(materia.getNombre()).equals(buscada))
-                .findFirst()
-                .orElseThrow(() -> new ErrorHerramienta(
-                        "No existe la materia " + nombre + " entre las que puedes ver."));
+                .toList();
+        if (!exactas.isEmpty()) {
+            return exactas.get(0);
+        }
+        List<Materia> parciales = materias.stream()
+                .filter(materia -> materia.getNombre() != null
+                        && (normalizar(materia.getNombre()).contains(buscada)
+                                || buscada.contains(normalizar(materia.getNombre()))))
+                .toList();
+        if (parciales.size() == 1) {
+            return parciales.get(0);
+        }
+        if (parciales.size() > 1) {
+            String opciones = parciales.stream().map(Materia::getNombre).reduce((a, b) -> a + ", " + b).orElse("");
+            throw new ErrorHerramienta(
+                    "Hay varias materias que coinciden con \"" + nombre + "\": " + opciones + ". Indica cuál.");
+        }
+        String disponibles = materias.stream()
+                .limit(20)
+                .map(Materia::getNombre)
+                .filter(n -> n != null && !n.isBlank())
+                .reduce((a, b) -> a + ", " + b)
+                .orElse("");
+        String detalle = disponibles.isEmpty() ? "" : " Materias disponibles: " + disponibles + ".";
+        throw new ErrorHerramienta(
+                "No existe la materia " + nombre + " entre las que puedes ver." + detalle);
     }
 
     public static Long docenteSiNoEsDireccion(ContextoAsistente ctx) {

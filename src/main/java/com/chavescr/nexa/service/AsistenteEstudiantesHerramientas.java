@@ -84,6 +84,7 @@ public class AsistenteEstudiantesHerramientas implements ProveedorHerramientasAs
                     configuracionAcademicaService.listarNivelesActivos(ctx.direccionId()), seccion).getId();
         }
         String buscado = nombre == null ? null : AsistenteApoyo.normalizar(nombre);
+        String[] tokens = buscado == null ? null : buscado.split("\\s+");
         List<Map<String, Object>> encontrados = new ArrayList<>();
         int total = 0;
         for (Usuario estudiante : visibles(ctx).values()) {
@@ -91,7 +92,7 @@ public class AsistenteEstudiantesHerramientas implements ProveedorHerramientasAs
                     || !nivelId.equals(estudiante.getNivelAcademico().getId()))) {
                 continue;
             }
-            if (buscado != null && !AsistenteApoyo.normalizar(estudiante.getNombre()).contains(buscado)) {
+            if (tokens != null && !coincideNombre(estudiante.getNombre(), tokens)) {
                 continue;
             }
             total++;
@@ -110,6 +111,19 @@ public class AsistenteEstudiantesHerramientas implements ProveedorHerramientasAs
             respuesta.put("nota", "Hay más resultados; afina la búsqueda por nombre o sección.");
         }
         return respuesta;
+    }
+
+    private static boolean coincideNombre(String nombreCompleto, String[] tokens) {
+        if (nombreCompleto == null) {
+            return false;
+        }
+        String normalizado = AsistenteApoyo.normalizar(nombreCompleto);
+        for (String token : tokens) {
+            if (!token.isEmpty() && !normalizado.contains(token)) {
+                return false;
+            }
+        }
+        return true;
     }
 
     private Usuario visible(ContextoAsistente ctx, Long estudianteId) {

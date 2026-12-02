@@ -190,10 +190,11 @@ public class AsistenteRestoHerramientas implements ProveedorHerramientasAsistent
                 ctx -> ctx.esGestionEscolar() || ctx.esDocente(),
                 (entrada, ctx) -> {
                     String rol = AsistenteApoyo.texto(entrada.get("rol"));
-                    String rolNombre = switch (rol == null ? "" : rol.toLowerCase()) {
-                        case "estudiante" -> "ROLE_ESTUDIANTE";
-                        case "padre" -> "ROLE_PADRE";
-                        case "docente" -> "ROLE_DOCENTE";
+                    String rolNorm = rol == null ? "" : AsistenteApoyo.normalizar(rol);
+                    String rolNombre = switch (rolNorm) {
+                        case "estudiante", "estudiantes", "alumno", "alumnos" -> "ROLE_ESTUDIANTE";
+                        case "padre", "padres", "encargado", "encargados", "familia", "familias" -> "ROLE_PADRE";
+                        case "docente", "docentes", "profesor", "profesores", "profe", "profes" -> "ROLE_DOCENTE";
                         default -> throw new ErrorHerramienta("El rol debe ser estudiante, padre o docente.");
                     };
                     String nombre = AsistenteApoyo.texto(entrada.get("nombre"));
@@ -223,10 +224,11 @@ public class AsistenteRestoHerramientas implements ProveedorHerramientasAsistent
                 ContextoAsistente::esGestionEscolar,
                 (entrada, ctx) -> {
                     String rol = AsistenteApoyo.texto(entrada.get("rol"));
-                    String pedido = rol == null ? "" : rol.toLowerCase();
+                    String pedido = rol == null ? "" : AsistenteApoyo.normalizar(rol);
                     String nombre = AsistenteApoyo.texto(entrada.get("nombre"));
                     List<Usuario> personas;
-                    if ("personal".equals(pedido)) {
+                    if ("personal".equals(pedido) || "funcionarios".equals(pedido) || "funcionario".equals(pedido)
+                            || "staff".equals(pedido)) {
                         personas = personalService.listarTodos(ctx.direccionId()).stream()
                                 .filter(persona -> persona.getRoles() != null && persona.getRoles().stream()
                                         .anyMatch(asignado -> asignado.getNombre() != null
@@ -237,9 +239,9 @@ public class AsistenteRestoHerramientas implements ProveedorHerramientasAsistent
                                 .toList();
                     } else {
                         String rolNombre = switch (pedido) {
-                            case "estudiante" -> "ROLE_ESTUDIANTE";
-                            case "docente" -> "ROLE_DOCENTE";
-                            case "padre" -> "ROLE_PADRE";
+                            case "estudiante", "estudiantes", "alumno", "alumnos" -> "ROLE_ESTUDIANTE";
+                            case "docente", "docentes", "profesor", "profesores", "profe", "profes" -> "ROLE_DOCENTE";
+                            case "padre", "padres", "encargado", "encargados", "familia", "familias" -> "ROLE_PADRE";
                             default -> throw new ErrorHerramienta(
                                     "El rol debe ser estudiante, docente, padre o personal.");
                         };

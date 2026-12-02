@@ -6,17 +6,39 @@
                 texto: '',
                 esperando: false,
                 borrador: '',
+                ultimoEnviado: '',
                 errorRed: '',
-                init() { this.bajar(); },
+                mostrarIrAbajo: false,
+                animarUltimo: false,
+                init() {
+                    this.bajar(false);
+                    this.$nextTick(() => this.actualizarScroll());
+                },
                 usar(pregunta) {
-                    if (this.esperando) return;
+                    if (this.esperando) {
+                        return;
+                    }
                     const form = document.getElementById('chat-form');
                     const area = form ? form.querySelector('textarea') : null;
-                    const boton = form ? form.querySelector('button') : null;
+                    const boton = form ? form.querySelector('button[type="submit"]') : null;
                     this.texto = pregunta;
-                    if (area) area.value = pregunta;
-                    if (boton) boton.disabled = false;
-                    if (form) form.requestSubmit();
+                    if (area) {
+                        area.value = pregunta;
+                        this.ajustarCampo(area);
+                    }
+                    if (boton) {
+                        boton.disabled = false;
+                    }
+                    if (form) {
+                        form.requestSubmit();
+                    }
+                },
+                reintentar() {
+                    if (!this.ultimoEnviado || this.esperando) {
+                        return;
+                    }
+                    this.errorRed = '';
+                    this.usar(this.ultimoEnviado);
                 },
                 antes(event) {
                     const area = event.target.querySelector('textarea');
@@ -26,12 +48,13 @@
                         return;
                     }
                     this.borrador = pregunta;
+                    this.ultimoEnviado = pregunta;
                     this.errorRed = '';
                     this.esperando = true;
                     area.value = '';
                     this.texto = '';
                     area.style.height = 'auto';
-                    this.bajar();
+                    this.bajar(true);
                 },
                 alTerminar(event) {
                     this.esperando = false;
@@ -40,30 +63,80 @@
                     } else {
                         this.borrador = '';
                         this.errorRed = '';
+                        this.activarAnimacionNuevo();
                     }
-                    this.bajar();
+                    this.bajar(true);
+                    this.enfocar();
+                },
+                alIntercambiar(event) {
+                    if (event.detail && event.detail.target && event.detail.target.id === 'chat-mensajes') {
+                        this.bajar(true);
+                    }
+                },
+                activarAnimacionNuevo() {
+                    this.animarUltimo = true;
+                    setTimeout(() => {
+                        this.animarUltimo = false;
+                    }, 380);
                 },
                 reiniciar() {
                     this.borrador = '';
+                    this.ultimoEnviado = '';
                     this.errorRed = '';
                     this.esperando = false;
-                    this.bajar();
+                    this.mostrarIrAbajo = false;
+                    this.bajar(false);
+                    this.enfocar();
                 },
                 tecla(event) {
                     if (event.key === 'Enter' && !event.shiftKey) {
                         event.preventDefault();
-                        event.target.form.requestSubmit();
+                        if (this.texto.trim() && !this.esperando) {
+                            event.target.form.requestSubmit();
+                        }
                     }
                 },
                 ajustar(event) {
-                    const campo = event.target;
-                    campo.style.height = 'auto';
-                    campo.style.height = Math.min(campo.scrollHeight, 96) + 'px';
+                    this.ajustarCampo(event.target);
                 },
-                bajar() {
+                ajustarCampo(campo) {
+                    if (!campo) {
+                        return;
+                    }
+                    campo.style.height = 'auto';
+                    campo.style.height = Math.min(campo.scrollHeight, 104) + 'px';
+                },
+                actualizarScroll() {
+                    const historial = document.getElementById('chat-historial');
+                    if (!historial) {
+                        return;
+                    }
+                    const distancia = historial.scrollHeight - historial.scrollTop - historial.clientHeight;
+                    this.mostrarIrAbajo = distancia > 64;
+                },
+                bajar(suave = true) {
                     this.$nextTick(() => {
                         const historial = document.getElementById('chat-historial');
-                        if (historial) historial.scrollTop = historial.scrollHeight;
+                        if (!historial) {
+                            return;
+                        }
+                        const sinAnimacion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+                        historial.scrollTo({
+                            top: historial.scrollHeight,
+                            behavior: suave && !sinAnimacion ? 'smooth' : 'auto'
+                        });
+                        this.mostrarIrAbajo = false;
+                    });
+                },
+                enfocar() {
+                    if (window.innerWidth <= 768) {
+                        return;
+                    }
+                    this.$nextTick(() => {
+                        const area = document.querySelector('#chat-form textarea');
+                        if (area) {
+                            area.focus();
+                        }
                     });
                 }
             };
@@ -71,48 +144,151 @@
 
         function chatUsar(boton) {
             const raiz = document.getElementById('inicio-chat');
-            if (!raiz || !window.Alpine) return;
+            if (!raiz || !window.Alpine) {
+                return;
+            }
             const datos = Alpine.$data(raiz);
-            if (datos && datos.usar) datos.usar(boton.textContent.trim());
+            if (datos && datos.usar) {
+                datos.usar(boton.textContent.trim());
+            }
+        }
+
+        function chatCopiar(boton) {
+            const item = boton.closest('.chat-item');
+            const textoEl = item ? item.querySelector('.chat-burbuja-texto') : null;
+            if (!textoEl) {
+                return;
+            }
+            const contenido = textoEl.textContent || '';
+            const marcar = () => {
+                boton.classList.add('copiado');
+                const etiqueta = boton.querySelector('.chat-copiar-txt');
+                if (etiqueta) {
+                    etiqueta.textContent = 'Copiado';
+                }
+                setTimeout(() => {
+                    boton.classList.remove('copiado');
+                    if (etiqueta) {
+                        etiqueta.textContent = 'Copiar';
+                    }
+                }, 1600);
+            };
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(contenido).then(marcar).catch(() => {});
+            }
         }
     </script>
+
     <div class="chat-cabecera">
-        <h3>Asistente</h3>
+        <div class="chat-cabecera-izq">
+            <span class="chat-icono" aria-hidden="true">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                     stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
+                </svg>
+            </span>
+            <div>
+                <h3>Asistente Nexa</h3>
+                <div class="chat-estado" th:if="${asistenteDisponible and !asistenteSinDireccion}">
+                    <span class="chat-estado-punto" aria-hidden="true"></span>
+                    <span>Solo lectura · datos de tu dirección</span>
+                </div>
+            </div>
+        </div>
         <button type="button" class="chat-nueva"
                 th:if="${asistenteDisponible and !asistenteSinDireccion}"
+                :disabled="esperando"
                 hx-post="/inicio/chat/nueva" hx-target="#chat-mensajes" hx-swap="outerHTML"
-                @htmx:after-request="reiniciar()">Nueva conversación</button>
+                @htmx:after-request="reiniciar()"
+                title="Iniciar una nueva conversación">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                 stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path>
+                <path d="M3 3v5h5"></path>
+            </svg>
+            <span>Nueva</span>
+        </button>
     </div>
+
     <p class="chat-aviso-rol" th:if="${vistaPreviaRol != null}">El chat usa tu rol real, no esta vista previa.</p>
-    <div class="chat-historial" id="chat-historial"
-         hx-on:htmx:after-swap="if (event.detail.target &amp;&amp; event.detail.target.id === 'chat-mensajes') this.scrollTop = this.scrollHeight">
-        <div th:replace="~{inicio/chat :: mensajes}"></div>
-        <div class="chat-burbuja usuario" x-show="borrador" x-text="borrador" style="display: none;"></div>
-        <div class="chat-puntos" x-show="esperando && !errorRed" style="display: none;" aria-hidden="true">
-            <span></span><span></span><span></span>
+
+    <div class="chat-cuerpo">
+        <div class="chat-historial" id="chat-historial"
+             :class="{ 'chat-animar-ultimo': animarUltimo }"
+             @scroll.passive="actualizarScroll()"
+             @htmx:after-swap="alIntercambiar($event)">
+            <div th:replace="~{inicio/chat :: mensajes}"></div>
+
+            <div class="chat-item usuario chat-entrando" x-show="borrador" style="display: none;">
+                <div class="chat-burbuja usuario">
+                    <div class="chat-burbuja-texto" x-text="borrador"></div>
+                </div>
+            </div>
+
+            <div class="chat-item asistente chat-entrando" x-show="esperando && !errorRed" style="display: none;" role="status" aria-live="polite">
+                <div class="chat-burbuja asistente chat-escribiendo">
+                    <div class="chat-puntos" aria-hidden="true">
+                        <span></span><span></span><span></span>
+                    </div>
+                    <span class="chat-escribiendo-txt">Consultando…</span>
+                </div>
+            </div>
+
+            <div class="chat-item asistente chat-entrando" x-show="errorRed" style="display: none;" role="alert">
+                <div class="chat-burbuja asistente error">
+                    <div class="chat-burbuja-texto" x-text="errorRed"></div>
+                    <button type="button" class="chat-reintentar" @click="reintentar()">Reintentar</button>
+                </div>
+            </div>
         </div>
-        <div class="chat-burbuja asistente error" x-show="errorRed" x-text="errorRed" style="display: none;"></div>
+
+        <button type="button" class="chat-ir-abajo"
+                :class="{ 'visible': mostrarIrAbajo }"
+                @click="bajar(true)"
+                aria-label="Ir al último mensaje"
+                title="Ir al final">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                 stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="6 9 12 15 18 9"></polyline>
+            </svg>
+        </button>
     </div>
+
     <form id="chat-form" class="chat-form" th:if="${asistenteDisponible and !asistenteSinDireccion}"
           hx-post="/inicio/chat/mensaje" hx-target="#chat-mensajes" hx-swap="outerHTML"
           @htmx:before-request="antes($event)" @htmx:after-request="alTerminar($event)">
-        <textarea name="pregunta" rows="1" x-model="texto" @keydown="tecla($event)" @input="ajustar($event)"
-                  placeholder="Escribe una pregunta" aria-label="Pregunta para el asistente"></textarea>
-        <button type="submit" :disabled="!texto.trim() || esperando">Enviar</button>
+        <div class="chat-campo-wrap">
+            <textarea name="pregunta" rows="1" maxlength="2000" x-model="texto"
+                      @keydown="tecla($event)" @input="ajustar($event)"
+                      placeholder="Pregunta sobre hoy, notas, asistencia o saluda…"
+                      aria-label="Pregunta para el asistente"></textarea>
+            <span class="chat-contador" x-show="texto.length >= 1500"
+                  :class="{ 'limite': texto.length >= 1950 }"
+                  x-text="texto.length + ' / 2000'" style="display: none;"></span>
+        </div>
+        <button type="submit" class="chat-enviar" :disabled="!texto.trim() || esperando" aria-label="Enviar mensaje" title="Enviar (Enter)">
+            <svg x-show="!esperando" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none"
+                 stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <line x1="22" y1="2" x2="11" y2="13"></line>
+                <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
+            </svg>
+            <span class="chat-spinner" x-show="esperando" style="display: none;" aria-hidden="true"></span>
+        </button>
     </form>
+
     <p class="chat-motivo" th:if="${!asistenteDisponible or asistenteSinDireccion}"
        th:text="${asistenteMotivo}">El asistente no está disponible.</p>
-    <p class="chat-pie">Las respuestas las genera una IA y pueden contener errores.</p>
+    <p class="chat-pie">Enter para enviar · Shift + Enter para salto de línea · Respuestas generadas por IA.</p>
 </aside>
 
 <div th:fragment="mensajes" id="chat-mensajes" class="chat-mensajes"
      xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
-    <div class="chat-bienvenida" th:if="${#lists.isEmpty(mensajesAsistente)}">
-        <strong>¿En qué te ayudo?</strong>
-        Pregunta por lo que ya ves en Nexa.
+    <div class="chat-bienvenida" th:if="${#lists.isEmpty(mensajesAsistente)}" x-show="!borrador">
+        <div class="chat-bienvenida-titulo">¿En qué te ayudo hoy?</div>
+        <p class="chat-bienvenida-sub">Puedes saludar o preguntar directamente por los datos que ya ves en Nexa.</p>
         <div class="chat-sugerencias" th:if="${asistenteDisponible and !asistenteSinDireccion}">
             <th:block sec:authorize="hasAnyAuthority('ROLE_ADMIN', 'ROLE_DIRECTOR', 'ROLE_SYSTEM_CONFIG')">
-                <button type="button" class="chat-sugerencia" onclick="chatUsar(this)">¿Qué tengo pendiente hoy?</button>
+                <button type="button" class="chat-sugerencia" onclick="chatUsar(this)">¿Cómo vamos hoy en la dirección?</button>
                 <button type="button" class="chat-sugerencia" onclick="chatUsar(this)">¿Qué estudiantes tienen materias bajo la nota de aprobación?</button>
                 <button type="button" class="chat-sugerencia" onclick="chatUsar(this)">¿Qué actividades hay esta semana?</button>
             </th:block>
@@ -128,7 +304,25 @@
             </th:block>
         </div>
     </div>
-    <div th:each="m : ${mensajesAsistente}" class="chat-burbuja"
-         th:classappend="${m.isDelUsuario() ? 'usuario' : 'asistente'} + ${m.error() ? ' error' : ''}"
-         th:text="${m.texto()}">Mensaje</div>
+
+    <div th:each="m : ${mensajesAsistente}" class="chat-item"
+         th:classappend="${m.isDelUsuario() ? 'usuario' : 'asistente'}">
+        <div class="chat-burbuja"
+             th:classappend="${m.isDelUsuario() ? 'usuario' : 'asistente'} + ${m.error() ? ' error' : ''}">
+            <div class="chat-burbuja-texto" th:text="${m.texto()}">Mensaje</div>
+        </div>
+        <div class="chat-meta">
+            <span th:if="${m.fecha() != null}" th:text="${#temporals.format(m.fecha(), 'HH:mm')}">12:00</span>
+            <button type="button" class="chat-copiar"
+                    th:if="${!m.isDelUsuario() and !m.error()}"
+                    onclick="chatCopiar(this)" aria-label="Copiar respuesta">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                     stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+                    <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+                </svg>
+                <span class="chat-copiar-txt">Copiar</span>
+            </button>
+        </div>
+    </div>
 </div>

@@ -25,7 +25,7 @@ public class AsistenteDeepSeekCliente {
     static final Duration TIMEOUT = Duration.ofSeconds(60);
     private static final Duration CONEXION = Duration.ofSeconds(15);
 
-    private final ObjectMapper json = new ObjectMapper();
+    private static final ObjectMapper JSON = new ObjectMapper();
     private final HttpClient http = HttpClient.newBuilder().connectTimeout(CONEXION).build();
 
     public Respuesta completar(String llave, Map<String, Object> cuerpo) {
@@ -34,13 +34,13 @@ public class AsistenteDeepSeekCliente {
                     .timeout(TIMEOUT)
                     .header("Authorization", "Bearer " + llave)
                     .header("Content-Type", "application/json")
-                    .POST(HttpRequest.BodyPublishers.ofString(json.writeValueAsString(cuerpo)))
+                    .POST(HttpRequest.BodyPublishers.ofString(JSON.writeValueAsString(cuerpo)))
                     .build();
             HttpResponse<String> respuesta = http.send(pedido, HttpResponse.BodyHandlers.ofString());
             if (respuesta.statusCode() / 100 != 2) {
                 throw new AsistenteApiException(respuesta.statusCode(), respuesta.body());
             }
-            JsonNode arbol = json.readTree(respuesta.body());
+            JsonNode arbol = JSON.readTree(respuesta.body());
             JsonNode uso = arbol.path("usage");
             return new Respuesta(arbol, uso.path("prompt_cache_hit_tokens").asLong(0),
                     uso.path("prompt_cache_miss_tokens").asLong(0));
@@ -54,16 +54,19 @@ public class AsistenteDeepSeekCliente {
         }
     }
 
-    /** El turno que pidió herramientas. DeepSeek rechaza {@code content} nulo. */
+    /** El turno que pidió herramientas. DeepSeek rechaza {@code content} nulo y exige reenviar {@code reasoning_content} si llegó. */
     static ObjectNode turnoConLlamadas(JsonNode mensaje) {
-        ObjectMapper mapper = new ObjectMapper();
-        ObjectNode turno = mapper.createObjectNode();
+        ObjectNode turno = JSON.createObjectNode();
         turno.put("role", "assistant");
         JsonNode contenido = mensaje.get("content");
         if (contenido == null || contenido.isNull() || contenido.isMissingNode()) {
             turno.put("content", "");
         } else {
             turno.set("content", contenido);
+        }
+        JsonNode razonamiento = mensaje.get("reasoning_content");
+        if (razonamiento != null && !razonamiento.isNull() && !razonamiento.isMissingNode()) {
+            turno.set("reasoning_content", razonamiento);
         }
         if (mensaje.get("tool_calls") != null) {
             turno.set("tool_calls", mensaje.get("tool_calls"));

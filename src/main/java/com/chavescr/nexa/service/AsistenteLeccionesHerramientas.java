@@ -41,9 +41,11 @@ public class AsistenteLeccionesHerramientas implements ProveedorHerramientasAsis
 
     private Object lecciones(Map<String, Object> entrada, ContextoAsistente ctx) {
         String dia = AsistenteApoyo.texto(entrada.get("dia"));
-        String elegido = dia == null ? DashboardService.diaDeHoy() : dia.toUpperCase(Locale.ROOT);
-        if (elegido.isEmpty()) {
-            return Map.of("nota", "Hoy es domingo: no hay lecciones.");
+        String elegido = dia == null
+                ? DashboardService.diaDeHoy()
+                : AsistenteApoyo.normalizar(dia).toUpperCase(Locale.ROOT);
+        if (elegido.isEmpty() || "DOMINGO".equals(elegido)) {
+            return Map.of("nota", "Los domingos no hay lecciones.");
         }
         if (!DIAS.contains(elegido)) {
             throw new ErrorHerramienta("El día debe ser uno de " + DIAS + ".");
