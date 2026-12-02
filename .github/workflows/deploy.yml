@@ -4,9 +4,15 @@ on:
   workflow_dispatch:
     inputs:
       ref:
-        description: "Commit, tag o rama a desplegar (vacío = último build exitoso en main)"
+        description: "Rama, tag o commit a desplegar (por defecto: main)"
         required: false
+        default: "main"
         type: string
+      permitir_sin_build_verde:
+        description: "Desplegar aunque Build y pruebas unitarias no haya pasado en verde para este commit"
+        required: false
+        default: false
+        type: boolean
       respaldo_bd:
         description: "Crear respaldo automático de PostgreSQL antes de desplegar"
         required: false
@@ -25,30 +31,10 @@ jobs:
       actions: read
       contents: read
     steps:
-      - name: Resolver la versión a desplegar
-        id: ultimo_build
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          REF_MANUAL: ${{ github.event.inputs.ref }}
-        run: |
-          if [ -n "$REF_MANUAL" ]; then
-            ref="$REF_MANUAL"
-            echo "Versión elegida manualmente: $ref"
-          else
-            ref=$(gh api "repos/${{ github.repository }}/actions/workflows/build.yml/runs?branch=main&status=success&per_page=1" \
-              --jq '.workflow_runs[0].head_sha')
-            if [ -z "$ref" ] || [ "$ref" = "null" ]; then
-              echo "No hay ningún build exitoso registrado en main todavía." >&2
-              exit 1
-            fi
-            echo "Último build exitoso: $ref"
-          fi
-          echo "ref=$ref" >> "$GITHUB_OUTPUT"
-
-      - name: Checkout (versión resuelta arriba)
+      - name: Checkout de la versión solicitada
         uses: actions/checkout@v4
         with:
-          ref: ${{ steps.ultimo_build.outputs.ref }}
+          ref: ${{ inputs.ref || 'main' }}
 
       - name: Resolver SHA exacto
         id: commit
@@ -56,10 +42,25 @@ jobs:
           sha=$(git rev-parse HEAD)
           short_sha=$(git rev-parse --short HEAD)
           msg=$(git log -1 --pretty=%s)
-          echo "Desplegando commit: $short_sha — $msg"
+          echo "Versión a desplegar: $short_sha — $msg"
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
           echo "short_sha=$short_sha" >> "$GITHUB_OUTPUT"
           echo "msg=$msg" >> "$GITHUB_OUTPUT"
+
+      - name: Verificar build verde en CI para este commit
+        if: ${{ inputs.permitir_sin_build_verde != true }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TARGET_SHA: ${{ steps.commit.outputs.sha }}
+          SHORT_SHA: ${{ steps.commit.outputs.short_sha }}
+        run: |
+          run_id=$(gh api "repos/${{ github.repository }}/actions/workflows/build.yml/runs?head_sha=${TARGET_SHA}&status=success&per_page=1" \
+            --jq '.workflow_runs[0].id // empty')
+          if [ -z "$run_id" ]; then
+            echo "::error::El commit ${SHORT_SHA} aún no tiene 'Build y pruebas unitarias' en verde. Esperá a que pase el CI o marcá 'permitir_sin_build_verde' para desplegarlo manualmente."
+            exit 1
+          fi
+          echo "Build CI verificado en verde (run #${run_id}) para el commit ${SHORT_SHA}."
 
       - name: Cargar llave SSH de despliegue
         uses: webfactory/ssh-agent@v0.9.0
@@ -166,7 +167,11 @@ jobs:
           ssh -p "$DEPLOY_PORT" "${DEPLOY_USER}@${DEPLOY_HOST}" "bash -s" <<EOF
           set -euo pipefail
           cd '${REMOTE_DIR}'
-          if ! docker compose -f docker-compose.prod.yml --env-file .env up -d --build --remove-orphans --wait --wait-timeout 180; then
+          WAIT_ARGS="--wait"
+          if docker compose up --help 2>&1 | grep -q -- "--wait-timeout"; then
+            WAIT_ARGS="--wait --wait-timeout 180"
+          fi
+          if ! docker compose -f docker-compose.prod.yml --env-file .env up -d --build --remove-orphans \$WAIT_ARGS; then
             echo "::error::El contenedor no pasó el healthcheck. Últimos logs de nexa_prod:"
             docker logs nexa_prod --tail 100 || true
             exit 1
