@@ -1,16 +1,154 @@
 <aside th:fragment="panel" id="inicio-chat" class="inicio-chat" x-data="chatInicio()" x-init="init()"
+      th:data-rutas="${asistenteRutasJson}"
       xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
     <script th:inline="none">
+        function chatEscaparHtml(texto) {
+            return String(texto || '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        function chatFormatearInline(texto, rutasSet) {
+            const regexEnlace = /\[([^\]\n]{1,80})\]\((\/[a-z0-9\-\/]{1,60})\)/g;
+            const aplicarNegritas = (seg) => chatEscaparHtml(seg)
+                .replace(/\*\*([^*\n]{1,200})\*\*/g, '<strong>$1</strong>');
+            let salida = '';
+            let ultimo = 0;
+            let match;
+            while ((match = regexEnlace.exec(texto)) !== null) {
+                salida += aplicarNegritas(texto.slice(ultimo, match.index));
+                const etiqueta = match[1].trim();
+                const ruta = match[2].trim();
+                if (rutasSet && rutasSet.has(ruta)) {
+                    const rutaEsc = chatEscaparHtml(ruta);
+                    salida += '<a class="chat-enlace" href="' + rutaEsc
+                        + '" hx-get="' + rutaEsc
+                        + '" hx-target=".content-area" hx-swap="innerHTML" hx-push-url="true">'
+                        + aplicarNegritas(etiqueta) + '</a>';
+                } else {
+                    salida += aplicarNegritas(etiqueta);
+                }
+                ultimo = regexEnlace.lastIndex;
+            }
+            salida += aplicarNegritas(texto.slice(ultimo));
+            return salida;
+        }
+
+        function chatFormatear(texto, rutasSet) {
+            if (!texto) {
+                return '';
+            }
+            const limpio = String(texto)
+                .replace(/\r\n/g, '\n')
+                .replace(/\r/g, '\n')
+                .replace(/^\s*```[a-zA-Z0-9_-]*\s*$/gm, '')
+                .replace(/^\s{0,3}#{1,6}\s+/gm, '')
+                .replace(/__([^_\n]+)__/g, '**$1**')
+                .replace(/`([^`\n]+)`/g, '$1')
+                .replace(/^\s*[•*]\s+/gm, '- ');
+            const lineas = limpio.split('\n');
+            let html = '';
+            let parrafo = [];
+            let lista = [];
+            const vaciarParrafo = () => {
+                if (!parrafo.length) return;
+                html += '<p>' + parrafo.map((l) => chatFormatearInline(l, rutasSet)).join('<br>') + '</p>';
+                parrafo = [];
+            };
+            const vaciarLista = () => {
+                if (!lista.length) return;
+                html += '<ul>' + lista.map((item) => '<li>' + chatFormatearInline(item, rutasSet) + '</li>').join('') + '</ul>';
+                lista = [];
+            };
+            for (const linea of lineas) {
+                const t = linea.trim();
+                if (!t) {
+                    vaciarParrafo();
+                    vaciarLista();
+                } else if (t.startsWith('- ')) {
+                    vaciarParrafo();
+                    lista.push(t.slice(2).trim());
+                } else {
+                    vaciarLista();
+                    parrafo.push(t);
+                }
+            }
+            vaciarParrafo();
+            vaciarLista();
+            return html;
+        }
+
+        function chatCrearElementoMensaje(delUsuario, texto, html, hora, esError) {
+            const item = document.createElement('div');
+            item.className = 'chat-item ' + (delUsuario ? 'usuario' : 'asistente') + ' chat-entrando';
+
+            const burbuja = document.createElement('div');
+            burbuja.className = 'chat-burbuja ' + (delUsuario ? 'usuario' : 'asistente') + (esError ? ' error' : '');
+
+            const cuerpo = document.createElement('div');
+            if (delUsuario) {
+                cuerpo.className = 'chat-burbuja-texto';
+                cuerpo.textContent = texto || '';
+            } else {
+                cuerpo.className = 'chat-burbuja-html';
+                cuerpo.innerHTML = html || '';
+            }
+            burbuja.appendChild(cuerpo);
+            item.appendChild(burbuja);
+
+            const meta = document.createElement('div');
+            meta.className = 'chat-meta';
+            if (hora) {
+                const spanHora = document.createElement('span');
+                spanHora.textContent = hora;
+                meta.appendChild(spanHora);
+            }
+            if (!delUsuario && !esError) {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'chat-copiar';
+                btn.setAttribute('aria-label', 'Copiar respuesta');
+                btn.setAttribute('onclick', 'chatCopiar(this)');
+                btn.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg><span class="chat-copiar-txt">Copiar</span>';
+                meta.appendChild(btn);
+            }
+            item.appendChild(meta);
+            return item;
+        }
+
+        function chatHoraLocal() {
+            const ahora = new Date();
+            const hh = String(ahora.getHours()).padStart(2, '0');
+            const mm = String(ahora.getMinutes()).padStart(2, '0');
+            return hh + ':' + mm;
+        }
+
         function chatInicio() {
             return {
                 texto: '',
                 esperando: false,
                 borrador: '',
                 ultimoEnviado: '',
+                estadoTexto: 'Consultando…',
+                streamTexto: '',
+                streamHtml: '',
                 errorRed: '',
                 mostrarIrAbajo: false,
-                animarUltimo: false,
+                controlador: null,
+                rutasPermitidas: new Set(),
+                rafPendiente: false,
                 init() {
+                    const raiz = document.getElementById('inicio-chat');
+                    if (raiz && raiz.dataset.rutas) {
+                        try {
+                            this.rutasPermitidas = new Set(JSON.parse(raiz.dataset.rutas));
+                        } catch (e) {
+                            this.rutasPermitidas = new Set();
+                        }
+                    }
                     this.bajar(false);
                     this.$nextTick(() => this.actualizarScroll());
                 },
@@ -18,20 +156,13 @@
                     if (this.esperando) {
                         return;
                     }
-                    const form = document.getElementById('chat-form');
-                    const area = form ? form.querySelector('textarea') : null;
-                    const boton = form ? form.querySelector('button[type="submit"]') : null;
+                    const area = document.querySelector('#chat-form textarea');
                     this.texto = pregunta;
                     if (area) {
                         area.value = pregunta;
                         this.ajustarCampo(area);
                     }
-                    if (boton) {
-                        boton.disabled = false;
-                    }
-                    if (form) {
-                        form.requestSubmit();
-                    }
+                    this.enviar();
                 },
                 reintentar() {
                     if (!this.ultimoEnviado || this.esperando) {
@@ -40,48 +171,192 @@
                     this.errorRed = '';
                     this.usar(this.ultimoEnviado);
                 },
-                antes(event) {
-                    const area = event.target.querySelector('textarea');
-                    const pregunta = area ? area.value.trim() : '';
+                detener() {
+                    if (this.controlador) {
+                        this.controlador.abort();
+                    }
+                },
+                async enviar() {
+                    const area = document.querySelector('#chat-form textarea');
+                    const pregunta = (area ? area.value : this.texto).trim();
                     if (!pregunta || this.esperando) {
-                        event.preventDefault();
                         return;
                     }
                     this.borrador = pregunta;
                     this.ultimoEnviado = pregunta;
                     this.errorRed = '';
+                    this.estadoTexto = 'Analizando tu consulta…';
+                    this.streamTexto = '';
+                    this.streamHtml = '';
                     this.esperando = true;
-                    area.value = '';
                     this.texto = '';
-                    area.style.height = 'auto';
+                    if (area) {
+                        area.value = '';
+                        area.style.height = 'auto';
+                    }
                     this.bajar(true);
+
+                    const token = document.querySelector('meta[name="_csrf"]')?.content;
+                    const header = document.querySelector('meta[name="_csrf_header"]')?.content || 'X-CSRF-TOKEN';
+                    const headers = {
+                        'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8',
+                        'Accept': 'text/event-stream',
+                        'HX-Request': 'true'
+                    };
+                    if (token) {
+                        headers[header] = token;
+                    }
+
+                    const controlador = new AbortController();
+                    this.controlador = controlador;
+                    let recibioFin = false;
+
+                    try {
+                        const resp = await fetch('/inicio/chat/stream', {
+                            method: 'POST',
+                            headers,
+                            body: new URLSearchParams({ pregunta }),
+                            signal: controlador.signal,
+                            credentials: 'same-origin'
+                        });
+
+                        const hxRedirect = resp.headers.get('HX-Redirect');
+                        if (hxRedirect) {
+                            window.location.href = hxRedirect;
+                            return;
+                        }
+                        if (!resp.ok || !resp.body) {
+                            throw new Error('HTTP ' + resp.status);
+                        }
+
+                        const lector = resp.body.getReader();
+                        const decodificador = new TextDecoder('utf-8');
+                        let buffer = '';
+
+                        while (true) {
+                            const { value, done } = await lector.read();
+                            if (done) {
+                                break;
+                            }
+                            buffer += decodificador.decode(value, { stream: true }).replace(/\r\n/g, '\n');
+                            let sep;
+                            while ((sep = buffer.indexOf('\n\n')) !== -1) {
+                                const bloque = buffer.slice(0, sep);
+                                buffer = buffer.slice(sep + 2);
+                                if (this.procesarBloqueSse(bloque, pregunta)) {
+                                    recibioFin = true;
+                                }
+                            }
+                        }
+                        if (buffer.trim() && this.procesarBloqueSse(buffer, pregunta)) {
+                            recibioFin = true;
+                        }
+                        if (!recibioFin) {
+                            this.errorRed = 'La respuesta se interrumpió. Intenta de nuevo.';
+                        }
+                    } catch (err) {
+                        if (err && err.name === 'AbortError') {
+                            this.finalizarDetenido(pregunta);
+                        } else {
+                            this.errorRed = 'No hubo conexión. Intenta de nuevo.';
+                        }
+                    } finally {
+                        this.controlador = null;
+                        this.esperando = false;
+                        this.enfocar();
+                    }
                 },
-                alTerminar(event) {
-                    this.esperando = false;
-                    if (!event.detail.successful) {
-                        this.errorRed = 'No hubo conexión. Intenta de nuevo.';
-                    } else {
+                procesarBloqueSse(bloque, pregunta) {
+                    let tipo = 'message';
+                    const lineasDatos = [];
+                    for (const linea of bloque.split('\n')) {
+                        if (linea.startsWith('event:')) {
+                            tipo = linea.slice(6).trim();
+                        } else if (linea.startsWith('data:')) {
+                            lineasDatos.push(linea.slice(5).trim());
+                        }
+                    }
+                    if (!lineasDatos.length) {
+                        return false;
+                    }
+                    let datos;
+                    try {
+                        datos = JSON.parse(lineasDatos.join('\n'));
+                    } catch (e) {
+                        return false;
+                    }
+                    if (tipo === 'estado' && datos.texto) {
+                        this.estadoTexto = datos.texto;
+                        this.bajarSiCerca();
+                        return false;
+                    }
+                    if (tipo === 'delta' && datos.texto) {
+                        this.streamTexto += datos.texto;
+                        if (!this.rafPendiente) {
+                            this.rafPendiente = true;
+                            requestAnimationFrame(() => {
+                                this.rafPendiente = false;
+                                this.streamHtml = chatFormatear(this.streamTexto, this.rutasPermitidas);
+                                this.bajarSiCerca();
+                            });
+                        }
+                        return false;
+                    }
+                    if (tipo === 'fin') {
+                        this.agregarTurnoAlDom(pregunta, datos);
                         this.borrador = '';
+                        this.streamTexto = '';
+                        this.streamHtml = '';
                         this.errorRed = '';
-                        this.activarAnimacionNuevo();
-                    }
-                    this.bajar(true);
-                    this.enfocar();
-                },
-                alIntercambiar(event) {
-                    if (event.detail && event.detail.target && event.detail.target.id === 'chat-mensajes') {
                         this.bajar(true);
+                        return true;
+                    }
+                    return false;
+                },
+                agregarTurnoAlDom(pregunta, datos) {
+                    const contenedor = document.getElementById('chat-mensajes');
+                    if (!contenedor) {
+                        return;
+                    }
+                    const bienvenida = contenedor.querySelector('.chat-bienvenida');
+                    if (bienvenida) {
+                        bienvenida.remove();
+                    }
+                    const hora = datos.hora || chatHoraLocal();
+                    const nodoUsuario = chatCrearElementoMensaje(true, pregunta, '', hora, false);
+                    const nodoAsistente = chatCrearElementoMensaje(false, datos.texto || '', datos.html || '', hora, Boolean(datos.error));
+                    contenedor.appendChild(nodoUsuario);
+                    contenedor.appendChild(nodoAsistente);
+                    if (window.htmx) {
+                        window.htmx.process(nodoAsistente);
                     }
                 },
-                activarAnimacionNuevo() {
-                    this.animarUltimo = true;
-                    setTimeout(() => {
-                        this.animarUltimo = false;
-                    }, 380);
+                finalizarDetenido(pregunta) {
+                    const textoParcial = this.streamTexto.trim();
+                    if (textoParcial) {
+                        const htmlParcial = chatFormatear(textoParcial, this.rutasPermitidas)
+                            + '<p class="chat-detenido-nota">Respuesta detenida.</p>';
+                        this.agregarTurnoAlDom(pregunta, {
+                            texto: textoParcial,
+                            html: htmlParcial,
+                            hora: chatHoraLocal(),
+                            error: false
+                        });
+                    }
+                    this.borrador = '';
+                    this.streamTexto = '';
+                    this.streamHtml = '';
+                    this.errorRed = '';
+                    this.bajar(true);
                 },
                 reiniciar() {
+                    if (this.controlador) {
+                        this.controlador.abort();
+                    }
                     this.borrador = '';
                     this.ultimoEnviado = '';
+                    this.streamTexto = '';
+                    this.streamHtml = '';
                     this.errorRed = '';
                     this.esperando = false;
                     this.mostrarIrAbajo = false;
@@ -92,7 +367,7 @@
                     if (event.key === 'Enter' && !event.shiftKey) {
                         event.preventDefault();
                         if (this.texto.trim() && !this.esperando) {
-                            event.target.form.requestSubmit();
+                            this.enviar();
                         }
                     }
                 },
@@ -113,6 +388,16 @@
                     }
                     const distancia = historial.scrollHeight - historial.scrollTop - historial.clientHeight;
                     this.mostrarIrAbajo = distancia > 64;
+                },
+                bajarSiCerca() {
+                    const historial = document.getElementById('chat-historial');
+                    if (!historial) {
+                        return;
+                    }
+                    const distancia = historial.scrollHeight - historial.scrollTop - historial.clientHeight;
+                    if (distancia <= 120) {
+                        this.bajar(false);
+                    }
                 },
                 bajar(suave = true) {
                     this.$nextTick(() => {
@@ -155,11 +440,11 @@
 
         function chatCopiar(boton) {
             const item = boton.closest('.chat-item');
-            const textoEl = item ? item.querySelector('.chat-burbuja-texto') : null;
+            const textoEl = item ? item.querySelector('.chat-burbuja-html, .chat-burbuja-texto') : null;
             if (!textoEl) {
                 return;
             }
-            const contenido = textoEl.textContent || '';
+            const contenido = (textoEl.innerText || textoEl.textContent || '').trim();
             const marcar = () => {
                 boton.classList.add('copiado');
                 const etiqueta = boton.querySelector('.chat-copiar-txt');
@@ -214,9 +499,7 @@
 
     <div class="chat-cuerpo">
         <div class="chat-historial" id="chat-historial"
-             :class="{ 'chat-animar-ultimo': animarUltimo }"
-             @scroll.passive="actualizarScroll()"
-             @htmx:after-swap="alIntercambiar($event)">
+             @scroll.passive="actualizarScroll()">
             <div th:replace="~{inicio/chat :: mensajes}"></div>
 
             <div class="chat-item usuario chat-entrando" x-show="borrador" style="display: none;">
@@ -225,12 +508,20 @@
                 </div>
             </div>
 
-            <div class="chat-item asistente chat-entrando" x-show="esperando && !errorRed" style="display: none;" role="status" aria-live="polite">
+            <div class="chat-item asistente chat-entrando" x-show="esperando && !streamHtml && !errorRed"
+                 style="display: none;" role="status" aria-live="polite">
                 <div class="chat-burbuja asistente chat-escribiendo">
                     <div class="chat-puntos" aria-hidden="true">
                         <span></span><span></span><span></span>
                     </div>
-                    <span class="chat-escribiendo-txt">Consultando…</span>
+                    <span class="chat-escribiendo-txt" x-text="estadoTexto">Consultando…</span>
+                </div>
+            </div>
+
+            <div class="chat-item asistente chat-entrando" x-show="esperando && streamHtml && !errorRed"
+                 style="display: none;" aria-live="polite">
+                <div class="chat-burbuja asistente chat-streaming">
+                    <div class="chat-burbuja-html" x-html="streamHtml"></div>
                 </div>
             </div>
 
@@ -255,8 +546,7 @@
     </div>
 
     <form id="chat-form" class="chat-form" th:if="${asistenteDisponible and !asistenteSinDireccion}"
-          hx-post="/inicio/chat/mensaje" hx-target="#chat-mensajes" hx-swap="outerHTML"
-          @htmx:before-request="antes($event)" @htmx:after-request="alTerminar($event)">
+          @submit.prevent="enviar()">
         <div class="chat-campo-wrap">
             <textarea name="pregunta" rows="1" maxlength="2000" x-model="texto"
                       @keydown="tecla($event)" @input="ajustar($event)"
@@ -266,13 +556,19 @@
                   :class="{ 'limite': texto.length >= 1950 }"
                   x-text="texto.length + ' / 2000'" style="display: none;"></span>
         </div>
-        <button type="submit" class="chat-enviar" :disabled="!texto.trim() || esperando" aria-label="Enviar mensaje" title="Enviar (Enter)">
-            <svg x-show="!esperando" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none"
+        <button type="submit" class="chat-enviar" x-show="!esperando"
+                :disabled="!texto.trim()" aria-label="Enviar mensaje" title="Enviar (Enter)">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none"
                  stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <line x1="22" y1="2" x2="11" y2="13"></line>
                 <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
             </svg>
-            <span class="chat-spinner" x-show="esperando" style="display: none;" aria-hidden="true"></span>
+        </button>
+        <button type="button" class="chat-detener" x-show="esperando" style="display: none;"
+                @click="detener()" aria-label="Detener respuesta" title="Detener">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <rect x="6" y="6" width="12" height="12" rx="2"></rect>
+            </svg>
         </button>
     </form>
 
@@ -308,15 +604,16 @@
     </div>
 
     <div th:each="m : ${mensajesAsistente}" class="chat-item"
-         th:classappend="${m.isDelUsuario() ? 'usuario' : 'asistente'}">
+         th:classappend="${m.delUsuario() ? 'usuario' : 'asistente'}">
         <div class="chat-burbuja"
-             th:classappend="${m.isDelUsuario() ? 'usuario' : 'asistente'} + ${m.error() ? ' error' : ''}">
-            <div class="chat-burbuja-texto" th:text="${m.texto()}">Mensaje</div>
+             th:classappend="${m.delUsuario() ? 'usuario' : 'asistente'} + ${m.error() ? ' error' : ''}">
+            <div class="chat-burbuja-texto" th:if="${m.delUsuario()}" th:text="${m.texto()}">Mensaje</div>
+            <div class="chat-burbuja-html" th:unless="${m.delUsuario()}" th:utext="${m.html()}">Mensaje</div>
         </div>
         <div class="chat-meta">
-            <span th:if="${m.fecha() != null}" th:text="${#temporals.format(m.fecha(), 'HH:mm')}">12:00</span>
+            <span th:if="${m.hora() != null and !m.hora().isEmpty()}" th:text="${m.hora()}">12:00</span>
             <button type="button" class="chat-copiar"
-                    th:if="${!m.isDelUsuario() and !m.error()}"
+                    th:if="${!m.delUsuario() and !m.error()}"
                     onclick="chatCopiar(this)" aria-label="Copiar respuesta">
                 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
                      stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">

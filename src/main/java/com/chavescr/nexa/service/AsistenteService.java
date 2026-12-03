@@ -126,12 +126,17 @@ public class AsistenteService {
             internet), declina con cortesía y recuerda que solo ayudas con Nexa.
             - No abres enlaces web, no lees URLs externas y no ofreces descargar ni generar archivos.
 
-            Formato de la respuesta (texto simple en un chat):
-            - Sin Markdown: no uses asteriscos (**), numerales (#), tablas ni bloques de código.
+            Formato de la respuesta:
+            - Usa formato limpio y sobrio: puedes usar **negrita** con moderación para destacar nombres, totales o \
+            datos clave, y listas empezando cada línea con un guion (- ). No uses encabezados (#), tablas ni bloques \
+            de código.
+            - Cuando sea útil dirigir al usuario a una pantalla de Nexa (por ejemplo para ver el detalle completo o \
+            realizar una gestión que solo se hace en ese módulo), incluye un enlace con el formato exacto \
+            [Nombre del módulo](/ruta) usando únicamente las rutas listadas en tu contexto para este usuario. \
+            Nunca inventes rutas ni incluyas enlaces externos.
             - Habla siempre en lenguaje natural del sistema: nunca menciones "herramientas", "la herramienta", \
             funciones, parámetros, JSON ni detalles técnicos internos.
-            - Claro, fluido y bien ordenado: ve directo a la respuesta y añade el detalle necesario. Para listas, \
-            usa una línea por elemento empezando con un guion (- ).
+            - Claro, fluido y bien ordenado: ve directo a la respuesta y añade el detalle necesario.
             - Usa los nombres de secciones como aparecen en Nexa, por ejemplo 8-2.
             """;
 
@@ -143,7 +148,7 @@ public class AsistenteService {
             resumen del día, asistencia, notas, horarios, agenda, pendientes o estudiantes).
             - Si agradece, confirma o se despide, responde con amabilidad y queda a la orden.
             - Nunca inventes datos del centro educativo ni respondas temas ajenos a Nexa.
-            - Texto simple sin Markdown (sin asteriscos ni numerales).
+            - Formato limpio: sin encabezados (#) ni tablas; puedes usar **negrita** con moderación si aporta claridad.
             """;
 
     static final String PROMPT_CLASIFICADOR = """
@@ -194,11 +199,28 @@ public class AsistenteService {
         this.cliente = cliente;
     }
 
+    /** Canal opcional para emitir estados en vivo y fragmentos de respuesta durante streaming SSE. */
+    public interface EscuchaStream {
+        default void estado(String mensaje) {
+        }
+
+        default void fragmento(String texto) {
+        }
+    }
+
     /**
      * Responde una pregunta. El cupo y la consulta en curso se actualizan en los objetos de sesión que recibe.
      */
     public MensajeAsistente responder(ContextoAsistente ctx, List<MensajeAsistente> historial, String pregunta,
             CupoAsistente cupo, ConsultaEnCursoAsistente enCurso) {
+        return responder(ctx, historial, pregunta, cupo, enCurso, null);
+    }
+
+    /**
+     * Responde una pregunta emitiendo estados y fragmentos en tiempo real cuando {@code escucha} no es nulo.
+     */
+    public MensajeAsistente responder(ContextoAsistente ctx, List<MensajeAsistente> historial, String pregunta,
+            CupoAsistente cupo, ConsultaEnCursoAsistente enCurso, EscuchaStream escucha) {
         String texto = pregunta == null ? "" : pregunta.trim();
         if (texto.isEmpty()) {
             registrarFiltro(ctx, "vacia", null);
@@ -232,7 +254,7 @@ public class AsistenteService {
             iniciada = true;
         }
         try {
-            return ciclo(ctx, historial, texto, cupo);
+            return ciclo(ctx, historial, texto, cupo, escucha);
         } finally {
             if (iniciada) {
                 enCurso.liberar();
@@ -263,7 +285,7 @@ public class AsistenteService {
     }
 
     private MensajeAsistente ciclo(ContextoAsistente ctx, List<MensajeAsistente> historial, String pregunta,
-            CupoAsistente cupo) {
+            CupoAsistente cupo, EscuchaStream escucha) {
         String llave;
         try {
             llave = configuracionService.apiKey();
@@ -271,6 +293,7 @@ public class AsistenteService {
             return MensajeAsistente.deError(e.getMessage());
         }
         String modelo = configuracionService.obtener().getModelo();
+        notificarEstado(escucha, "Analizando tu consulta…");
         Clasificacion clasificacion;
         try {
             clasificacion = clasificar(ctx, llave, historial, pregunta, cupo);
@@ -292,7 +315,8 @@ public class AsistenteService {
         }
         if ("saludo".equals(clasificacion.intencion())) {
             registrarFiltro(ctx, "saludo", null);
-            return responderSaludo(ctx, llave, modelo, historial, pregunta, cupo);
+            notificarEstado(escucha, "Escribiendo…");
+            return responderSaludo(ctx, llave, modelo, historial, pregunta, cupo, escucha);
         }
         boolean esConsultaDatos = "consulta".equals(clasificacion.intencion());
         boolean esGuia = "guia".equals(clasificacion.intencion());
@@ -318,8 +342,15 @@ public class AsistenteService {
                 } else {
                     eleccionHerramienta = "auto";
                 }
+                if (vuelta == 0 && esConsultaDatos) {
+                    notificarEstado(escucha, "Consultando información de tu dirección…");
+                } else if (vuelta > 0) {
+                    notificarEstado(escucha, "Preparando respuesta…");
+                }
+                boolean usarStream = escucha != null && !"required".equals(eleccionHerramienta);
                 AsistenteDeepSeekCliente.Respuesta respuesta = llamar(ctx, llave,
-                        cuerpoRespuesta(modelo, mensajes, tools, eleccionHerramienta), cupo, null);
+                        cuerpoRespuesta(modelo, mensajes, tools, eleccionHerramienta), cupo, null,
+                        usarStream ? escucha : null);
                 JsonNode eleccion = respuesta.cuerpo().path("choices").path(0);
                 JsonNode mensaje = eleccion.path("message");
                 String motivo = eleccion.path("finish_reason").asText("");
@@ -327,6 +358,8 @@ public class AsistenteService {
                 if (llamadas.isArray() && !llamadas.isEmpty()) {
                     mensajes.add(AsistenteDeepSeekCliente.turnoConLlamadas(mensaje));
                     for (JsonNode llamada : llamadas) {
+                        String nombreHerramienta = llamada.path("function").path("name").asText();
+                        notificarEstado(escucha, etiquetaEstado(nombreHerramienta));
                         mensajes.add(resultado(llamada, ctx));
                     }
                     continue;
@@ -347,7 +380,7 @@ public class AsistenteService {
     }
 
     private MensajeAsistente responderSaludo(ContextoAsistente ctx, String llave, String modelo,
-            List<MensajeAsistente> historial, String pregunta, CupoAsistente cupo) {
+            List<MensajeAsistente> historial, String pregunta, CupoAsistente cupo, EscuchaStream escucha) {
         List<Object> mensajes = new ArrayList<>();
         mensajes.add(mensaje("system", INSTRUCCIONES_SALUDO));
         mensajes.add(mensaje("system", contexto(ctx)));
@@ -365,7 +398,7 @@ public class AsistenteService {
         cuerpo.put("temperature", 0.4);
         cuerpo.put("max_tokens", MAX_TOKENS_SALUDO);
         try {
-            AsistenteDeepSeekCliente.Respuesta respuesta = llamar(ctx, llave, cuerpo, cupo, null);
+            AsistenteDeepSeekCliente.Respuesta respuesta = llamar(ctx, llave, cuerpo, cupo, null, escucha);
             JsonNode mensaje = respuesta.cuerpo().path("choices").path(0).path("message");
             String texto = recortar(limpiarMarkdown(mensaje.path("content").asText("").trim()));
             return MensajeAsistente.delAsistente(
@@ -433,6 +466,11 @@ public class AsistenteService {
 
     private AsistenteDeepSeekCliente.Respuesta llamar(ContextoAsistente ctx, String llave, Map<String, Object> cuerpo,
             CupoAsistente cupo, String herramienta) {
+        return llamar(ctx, llave, cuerpo, cupo, herramienta, null);
+    }
+
+    private AsistenteDeepSeekCliente.Respuesta llamar(ContextoAsistente ctx, String llave, Map<String, Object> cuerpo,
+            CupoAsistente cupo, String herramienta, EscuchaStream escucha) {
         if (cupo != null) {
             long ahora = System.currentTimeMillis();
             if (!cupo.admite(ahora, VENTANA_CUPO.toMillis(), MAX_LLAMADAS)) {
@@ -440,11 +478,48 @@ public class AsistenteService {
             }
             cupo.anotar(ahora);
         }
-        AsistenteDeepSeekCliente.Respuesta respuesta = cliente.completar(llave, cuerpo);
+        AsistenteDeepSeekCliente.Respuesta respuesta = escucha != null
+                ? cliente.completarStream(llave, cuerpo, escucha::fragmento)
+                : cliente.completar(llave, cuerpo);
         log.info("Asistente: usuario {} herramienta {} filtro {} cache_hit {} cache_miss {}",
                 ctx == null ? null : ctx.usuarioId(), herramienta == null ? "-" : herramienta, "llamada",
                 respuesta.cacheHit(), respuesta.cacheMiss());
         return respuesta;
+    }
+
+    private static void notificarEstado(EscuchaStream escucha, String mensaje) {
+        if (escucha != null && mensaje != null && !mensaje.isBlank()) {
+            escucha.estado(mensaje);
+        }
+    }
+
+    private static String etiquetaEstado(String herramienta) {
+        if (herramienta == null) {
+            return "Consultando datos…";
+        }
+        return switch (herramienta) {
+            case "buscar_estudiantes" -> "Buscando estudiantes…";
+            case "resumen_de_estudiante" -> "Revisando expediente del estudiante…";
+            case "resumen_de_hoy", "rendimiento_del_periodo" -> "Revisando resumen del día…";
+            case "horario_de_la_semana", "lecciones_del_dia" -> "Consultando horario…";
+            case "desglose_de_notas", "detalle_de_materia", "promedio_de_materia" -> "Consultando notas…";
+            case "asistencia_de_estudiante", "ausencias_del_periodo", "asistencia_del_personal" -> "Consultando asistencia…";
+            case "incidentes_de_conducta", "nota_de_conducta", "boletas_del_estudiante", "llamadas_de_atencion" -> "Revisando conducta…";
+            case "agenda", "planes_de_trabajo", "recordatorios" -> "Consultando agenda…";
+            case "docentes_y_asignaciones", "personal", "contacto", "contactos_externos" -> "Consultando directorio…";
+            case "estructura_academica", "carga_academica", "subgrupos" -> "Consultando estructura académica…";
+            case "matriculas" -> "Revisando matrículas…";
+            case "comunicados", "mensajes", "oficios" -> "Revisando comunicación…";
+            case "clases_de_classroom", "publicaciones_de_clase" -> "Revisando Classroom…";
+            case "entregas_academicas", "envio_de_notas_pendientes" -> "Revisando entregas…";
+            case "visitas", "retiros_del_dia" -> "Consultando control de acceso…";
+            case "solicitudes", "regimen_disciplinario" -> "Revisando gestiones…";
+            case "bitacora_direccion", "historial_de_cambios" -> "Consultando historial…";
+            case "nube_nexa" -> "Revisando Nube Nexa…";
+            case "mis_notificaciones" -> "Revisando notificaciones…";
+            case "instituciones_y_direcciones", "accesos_recientes" -> "Consultando plataforma…";
+            default -> "Consultando datos…";
+        };
     }
 
     static Map<String, Object> cuerpoRespuesta(String modelo, List<Object> mensajes, List<Map<String, Object>> tools) {
@@ -522,10 +597,17 @@ public class AsistenteService {
 
     /** Estable durante todo el día para conservar el caché de prefijo de DeepSeek (la hora va en el turno actual). */
     static String contexto(ContextoAsistente ctx) {
-        return "Usuario: " + ctx.nombre() + ". Rol: " + ctx.rolesLegibles() + ". Dirección: "
-                + (ctx.direccionNombre() == null ? "sin nombre" : ctx.direccionNombre())
-                + ". Hoy es " + LocalDateTime.now(DashboardService.ZONA).format(FECHA_DIA)
-                + " (hora de Costa Rica).";
+        StringBuilder sb = new StringBuilder();
+        sb.append("Usuario: ").append(ctx.nombre())
+                .append(". Rol: ").append(ctx.rolesLegibles())
+                .append(". Dirección: ").append(ctx.direccionNombre() == null ? "sin nombre" : ctx.direccionNombre())
+                .append(". Hoy es ").append(LocalDateTime.now(DashboardService.ZONA).format(FECHA_DIA))
+                .append(" (hora de Costa Rica).");
+        String rutas = AsistenteFormato.resumenRutasParaModelo(ctx.roles());
+        if (!rutas.isEmpty()) {
+            sb.append(" Módulos disponibles para enlazar: ").append(rutas).append('.');
+        }
+        return sb.toString();
     }
 
     /** El historial como turnos alternos usuario/asistente, sin los mensajes de error. */
@@ -554,14 +636,15 @@ public class AsistenteService {
         return mensajes;
     }
 
+    /** Conserva **negritas** y [Módulo](/ruta) (los renderiza AsistenteFormato) y limpia artefactos no deseados. */
     static String limpiarMarkdown(String texto) {
         if (texto == null || texto.isEmpty()) {
             return "";
         }
         return texto
+                .replaceAll("(?m)^\\s*```[a-zA-Z0-9_-]*\\s*$", "")
                 .replaceAll("(?m)^\\s{0,3}#{1,6}\\s+", "")
-                .replaceAll("\\*\\*([^*\\n]+)\\*\\*", "$1")
-                .replaceAll("__([^_\\n]+)__", "$1")
+                .replaceAll("__([^_\\n]+)__", "**$1**")
                 .replaceAll("`([^`\\n]+)`", "$1")
                 .replaceAll("(?m)^\\s*[•*]\\s+", "- ")
                 .trim();
