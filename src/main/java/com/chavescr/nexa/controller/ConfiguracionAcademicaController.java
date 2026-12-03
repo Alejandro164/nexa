@@ -255,6 +255,15 @@ public class ConfiguracionAcademicaController {
         model.addAttribute("aulas", service.listarAulasDisponibles(
                 direccionId, aulaId, periodoId, dia, numeroLeccion, id));
         model.addAttribute("aulasActivasVacias", service.listarAulasActivas(direccionId).isEmpty());
+        if (id == null && numeroLeccion != null && numeroLeccion > 1) {
+            var resumenAnterior = service.obtenerResumenLeccionAnterior(
+                    direccionId, periodoId, nivelId, dia, numeroLeccion);
+            model.addAttribute("leccionesAnteriores", resumenAnterior.lecciones());
+            model.addAttribute("yaCopiadaAnterior", resumenAnterior.yaCopiada());
+        } else {
+            model.addAttribute("leccionesAnteriores", java.util.List.of());
+            model.addAttribute("yaCopiadaAnterior", false);
+        }
         return "configuracion-academica/horario/form :: form-content";
     }
 
@@ -297,6 +306,30 @@ public class ConfiguracionAcademicaController {
         }
         cargarHorario(model, direccionId, periodoId, nivelId, tipoBloqueoId);
         notificarGuardado(response, "Lección asignada correctamente");
+        return "configuracion-academica/horario/horario :: content";
+    }
+
+    @PostMapping("/horario/copiar-anterior")
+    public String copiarLeccionAnterior(@RequestParam Long periodoId,
+            @RequestParam Long nivelId,
+            @RequestParam String dia,
+            @RequestParam Integer numeroLeccion,
+            @RequestParam(required = false) Long tipoBloqueoId,
+            Model model, HttpSession session, HttpServletResponse response) {
+        Long direccionId = requerirDireccion(session);
+        ConfiguracionAcademicaService.ResultadoCopiaAnterior resultado;
+        try {
+            resultado = service.copiarLeccionAnterior(direccionId, periodoId, nivelId, dia, numeroLeccion);
+        } catch (IllegalArgumentException e) {
+            cargarHorario(model, direccionId, periodoId, nivelId, tipoBloqueoId);
+            notificarError(response, e.getMessage());
+            return "configuracion-academica/horario/horario :: content";
+        }
+        cargarHorario(model, direccionId, periodoId, nivelId, tipoBloqueoId);
+        String mensaje = resultado.esSubgrupo()
+                ? "Lección anterior copiada con sus subgrupos correctamente"
+                : "Lección anterior copiada correctamente";
+        notificarGuardado(response, mensaje);
         return "configuracion-academica/horario/horario :: content";
     }
 
