@@ -28,6 +28,53 @@
                         Debes tener materias activas y aulas activas asociadas a la dirección.
                     </th:block>
                 </div>
+                <div class="horario-copiar-card"
+                     th:if="${!(materias.empty or aulasActivasVacias) and leccion.id == null and leccion.numeroLeccion != null and leccion.numeroLeccion > 1}"
+                     th:with="hayAnteriores=${leccionesAnteriores != null and !leccionesAnteriores.empty},
+                              esSubgrupoAnterior=${hayAnteriores and #lists.size(leccionesAnteriores) >= 2},
+                              puedeCopiarAnterior=${hayAnteriores and !(yaCopiadaAnterior == true)}">
+                    <div class="horario-copiar-head">
+                        <div class="horario-copiar-meta">
+                            <span class="horario-copiar-label"
+                                  th:text="|Lección ${leccion.numeroLeccion - 1}|">Lección 1</span>
+                            <span class="horario-copiar-tag"
+                                  th:if="${esSubgrupoAnterior}"
+                                  th:text="|Subgrupo (${#lists.size(leccionesAnteriores)})|">Subgrupo (2)</span>
+                        </div>
+                        <button type="button"
+                                class="horario-copiar-btn"
+                                th:disabled="${!puedeCopiarAnterior}"
+                                th:attr="hx-post=${puedeCopiarAnterior} ? @{/configuracion-academica/horario/copiar-anterior(periodoId=${periodoId}, nivelId=${nivelId}, dia=${leccion.dia}, numeroLeccion=${leccion.numeroLeccion}, tipoBloqueoId=${tipoBloqueoId})} : null"
+                                hx-target="#horario-panel"
+                                hx-swap="outerHTML"
+                                hx-indicator="#modal-loading-overlay"
+                                hx-disabled-elt="this">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24"
+                                 fill="none" stroke="currentColor" stroke-width="2"
+                                 stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+                                <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+                            </svg>
+                            <span>Copiar lección anterior</span>
+                        </button>
+                    </div>
+                    <p class="horario-copiar-empty" th:if="${!hayAnteriores}">
+                        Sin asignaciones en la lección anterior.
+                    </p>
+                    <ul class="horario-copiar-list" th:if="${hayAnteriores}">
+                        <li class="horario-copiar-item" th:each="prev : ${leccionesAnteriores}">
+                            <span class="horario-copiar-dot"
+                                  th:style="|--subject-color:${prev.materia.color}|"></span>
+                            <span class="horario-copiar-text">
+                                <strong th:text="${prev.materia.nombre}">Matemáticas</strong>
+                                <span th:text="|· ${prev.docente.nombre} · ${prev.aula.nombre}|">· Docente · Aula</span>
+                            </span>
+                        </li>
+                    </ul>
+                    <p class="horario-copiar-note" th:if="${hayAnteriores and yaCopiadaAnterior == true}">
+                        Esta lección ya tiene las mismas asignaciones que la lección anterior.
+                    </p>
+                </div>
                 <form th:unless="${materias.empty or aulasActivasVacias}"
                       hx-post="/configuracion-academica/horario"
                       hx-target="#horario-panel"

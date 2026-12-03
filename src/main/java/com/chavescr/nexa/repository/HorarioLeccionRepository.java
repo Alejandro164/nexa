@@ -89,6 +89,16 @@ public interface HorarioLeccionRepository extends JpaRepository<HorarioLeccion, 
     List<HorarioLeccion> findByDireccionIdAndPeriodoIdAndNivelIdAndDiaAndNumeroLeccionOrderByIdAsc(
             Long direccionId, Long periodoId, Long nivelId, String dia, Integer numeroLeccion);
 
+    @Query("SELECT h FROM HorarioLeccion h "
+            + "JOIN FETCH h.materia JOIN FETCH h.docente JOIN FETCH h.aula "
+            + "WHERE h.direccion.id = :direccionId AND h.periodo.id = :periodoId "
+            + "AND h.nivel.id = :nivelId AND h.dia = :dia AND h.numeroLeccion = :numeroLeccion "
+            + "ORDER BY h.id ASC")
+    List<HorarioLeccion> findDetalleEnBloque(
+            @Param("direccionId") Long direccionId, @Param("periodoId") Long periodoId,
+            @Param("nivelId") Long nivelId, @Param("dia") String dia,
+            @Param("numeroLeccion") Integer numeroLeccion);
+
     List<HorarioLeccion> findByDireccionIdAndPeriodoIdAndDocenteIdAndDiaAndNumeroLeccion(
             Long direccionId, Long periodoId, Long docenteId, String dia, Integer numeroLeccion);
 
