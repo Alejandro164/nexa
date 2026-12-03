@@ -43,6 +43,7 @@ public class AsistenteCoberturaHerramientas implements ProveedorHerramientasAsis
 
     private final ConfiguracionAcademicaService configuracionAcademicaService;
     private final GestionAcademicaService gestionAcademicaService;
+    private final DashboardService dashboardService;
     private final EscalaNotasService escalaNotasService;
     private final DocenteGuiaService docenteGuiaService;
     private final DocenteMateriaService docenteMateriaService;
@@ -58,7 +59,8 @@ public class AsistenteCoberturaHerramientas implements ProveedorHerramientasAsis
     private final RegistroAccesoService registroAccesoService;
 
     public AsistenteCoberturaHerramientas(ConfiguracionAcademicaService configuracionAcademicaService,
-            GestionAcademicaService gestionAcademicaService, EscalaNotasService escalaNotasService,
+            GestionAcademicaService gestionAcademicaService, DashboardService dashboardService,
+            EscalaNotasService escalaNotasService,
             DocenteGuiaService docenteGuiaService, DocenteMateriaService docenteMateriaService,
             IncidenteConductaService incidenteConductaService, EnvioNotasDocenteService envioNotasDocenteService,
             MatriculaEstudianteService matriculaEstudianteService, RegistroAsistenciaService registroAsistenciaService,
@@ -67,6 +69,7 @@ public class AsistenteCoberturaHerramientas implements ProveedorHerramientasAsis
             DireccionService direccionService, RegistroAccesoService registroAccesoService) {
         this.configuracionAcademicaService = configuracionAcademicaService;
         this.gestionAcademicaService = gestionAcademicaService;
+        this.dashboardService = dashboardService;
         this.escalaNotasService = escalaNotasService;
         this.docenteGuiaService = docenteGuiaService;
         this.docenteMateriaService = docenteMateriaService;
@@ -100,18 +103,27 @@ public class AsistenteCoberturaHerramientas implements ProveedorHerramientasAsis
 
     private HerramientaAsistente estructuraAcademica() {
         return AsistenteApoyo.lectura("estructura_academica",
-                "Catálogo académico de la dirección: períodos (con su periodo_id y fechas), secciones, materias "
-                        + "(indicando cuáles son materias especiales), escalas de aprobación por ciclo y aulas "
-                        + "(aulas solo para administración/dirección). Úsala para saber qué períodos existen antes "
-                        + "de consultar períodos anteriores, o qué secciones, aulas y materias especiales hay.",
-                Map.of("tipo", AsistenteApoyo.prop("string",
-                        "todo, periodos, secciones, materias, escalas o aulas. Sin indicarlo, todo.")),
+                "Catálogo académico de la dirección: períodos (con su periodo_id y fechas), secciones (con su grado, "
+                        + "ciclo y cantidad total de estudiantes activos en cada sección), materias (indicando cuáles "
+                        + "son materias especiales), escalas de aprobación por ciclo y aulas (aulas solo para "
+                        + "administración/dirección). Úsala para saber cuántos estudiantes hay por sección/grado/ciclo, "
+                        + "qué períodos existen o qué secciones, aulas y materias especiales hay.",
+                Map.of(
+                        "tipo", AsistenteApoyo.prop("string",
+                                "todo, periodos, secciones, materias, escalas o aulas. Sin indicarlo, todo."),
+                        "grado", AsistenteApoyo.prop("integer",
+                                "Filtro opcional por número de grado para secciones, por ejemplo 10."),
+                        "ciclo", AsistenteApoyo.prop("string",
+                                "Filtro opcional por ciclo para secciones, por ejemplo primer, segundo, tercer o cuarto.")),
                 List.of(),
                 ContextoAsistente::esStaffEscolar,
                 (entrada, ctx) -> {
                     String tipo = AsistenteApoyo.texto(entrada.get("tipo"));
                     String filtro = tipo == null ? "todo" : AsistenteApoyo.normalizar(tipo);
-                    boolean todo = "todo".equals(filtro);
+                    Integer gradoFiltro = AsistenteApoyo.entero(entrada.get("grado"));
+                    String cicloTexto = AsistenteApoyo.texto(entrada.get("ciclo"));
+                    String cicloFiltro = cicloTexto == null ? null : AsistenteApoyo.normalizar(cicloTexto);
+                    boolean todo = "todo".equals(filtro) && gradoFiltro == null && cicloFiltro == null;
                     Map<String, Object> res = new LinkedHashMap<>();
 
                     if (todo || filtro.contains("periodo")) {
@@ -129,14 +141,26 @@ public class AsistenteCoberturaHerramientas implements ProveedorHerramientasAsis
                         res.put("periodos", periodos);
                     }
 
-                    if (todo || filtro.contains("seccion") || filtro.contains("nivel")) {
+                    if (todo || filtro.contains("seccion") || filtro.contains("nivel")
+                            || gradoFiltro != null || cicloFiltro != null) {
                         List<NivelAcademico> niveles = ctx.esGestionEscolar()
                                 ? configuracionAcademicaService.listarNivelesActivos(ctx.direccionId())
                                 : gestionAcademicaService.secciones(ctx.direccionId(), ctx.usuarioId());
+                        Map<Long, Integer> conteoPorNivel = new LinkedHashMap<>();
+                        for (Usuario est : dashboardService.estudiantesActivosConNivel(ctx.direccionId(), null)) {
+                            if (est.getNivelAcademico() != null) {
+                                conteoPorNivel.merge(est.getNivelAcademico().getId(), 1, Integer::sum);
+                            }
+                        }
                         List<Map<String, Object>> secciones = niveles.stream()
+                                .filter(n -> gradoFiltro == null || gradoFiltro.equals(n.getGrado()))
+                                .filter(n -> cicloFiltro == null || (n.getCicloEfectivo() != null
+                                        && AsistenteApoyo.normalizar(n.getCicloEfectivo().getEtiqueta()).contains(cicloFiltro)))
                                 .map(n -> AsistenteApoyo.mapa(
+                                        "grado", n.getGrado(),
                                         "seccion", AsistenteApoyo.seccionDe(n),
-                                        "ciclo", n.getCicloEfectivo() == null ? "" : n.getCicloEfectivo().getEtiqueta()))
+                                        "ciclo", n.getCicloEfectivo() == null ? "" : n.getCicloEfectivo().getEtiqueta(),
+                                        "estudiantes", conteoPorNivel.getOrDefault(n.getId(), 0)))
                                 .toList();
                         res.put("secciones", secciones);
                     }

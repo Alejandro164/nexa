@@ -46,7 +46,8 @@ public class AsistenteEstudiantesHerramientas implements ProveedorHerramientasAs
                         + "Úsala para localizar al estudiante y obtener su id antes de llamar a resumen_de_estudiante.",
                 Map.of(
                         "nombre", AsistenteApoyo.prop("string", "Parte del nombre o apellido."),
-                        "seccion", AsistenteApoyo.prop("string", "Grado y sección, por ejemplo 8-2 o 1-A."),
+                        "grado", AsistenteApoyo.prop("integer", "Número de grado, por ejemplo 10 o 7."),
+                        "seccion", AsistenteApoyo.prop("string", "Grado y sección exactos, por ejemplo 8-2 o 1-A."),
                         "solo_con_materias_especiales", AsistenteApoyo.prop("boolean",
                                 "true para devolver solo estudiantes que tienen al menos una materia especial asignada."),
                         "materia_especial", AsistenteApoyo.prop("string",
@@ -59,6 +60,7 @@ public class AsistenteEstudiantesHerramientas implements ProveedorHerramientasAs
                 this::puedeBuscar,
                 (entrada, ctx) -> buscar(ctx,
                         AsistenteApoyo.texto(entrada.get("nombre")),
+                        AsistenteApoyo.entero(entrada.get("grado")),
                         AsistenteApoyo.texto(entrada.get("seccion")),
                         esVerdadero(entrada.get("solo_con_materias_especiales")),
                         AsistenteApoyo.texto(entrada.get("materia_especial")),
@@ -121,7 +123,7 @@ public class AsistenteEstudiantesHerramientas implements ProveedorHerramientasAs
         return ctx.esGestionEscolar() || ctx.esDocente() || ctx.esPadre() || ctx.esEstudiante();
     }
 
-    private Map<String, Object> buscar(ContextoAsistente ctx, String nombre, String seccion,
+    private Map<String, Object> buscar(ContextoAsistente ctx, String nombre, Integer grado, String seccion,
             boolean soloConEspeciales, String materiaEspecialFiltro,
             boolean soloConApoyoCurricular, boolean soloBecados) {
         Long nivelId = null;
@@ -138,6 +140,10 @@ public class AsistenteEstudiantesHerramientas implements ProveedorHerramientasAs
         for (Usuario estudiante : visibles(ctx).values()) {
             if (nivelId != null && (estudiante.getNivelAcademico() == null
                     || !nivelId.equals(estudiante.getNivelAcademico().getId()))) {
+                continue;
+            }
+            if (grado != null && (estudiante.getNivelAcademico() == null
+                    || !grado.equals(estudiante.getNivelAcademico().getGrado()))) {
                 continue;
             }
             if (tokens != null && !coincideNombre(estudiante.getNombre(), tokens)) {

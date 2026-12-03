@@ -160,16 +160,18 @@ public final class AsistenteApoyo {
                                 && normalizarSeccion(nivel.getNombreCompleto()).equals(buscada)))
                 .findFirst()
                 .orElseThrow(() -> {
+                    int limite = 60;
                     String disponibles = niveles.stream()
-                            .limit(15)
+                            .limit(limite)
                             .map(AsistenteApoyo::seccionDe)
                             .reduce((a, b) -> a + ", " + b)
                             .orElse("");
+                    String resto = niveles.size() > limite ? " (y " + (niveles.size() - limite) + " más)" : "";
                     String detalle = disponibles.isEmpty()
                             ? "Usa el formato grado-sección, por ejemplo 8-2."
-                            : "Secciones disponibles: " + disponibles + ".";
+                            : "Secciones disponibles (" + niveles.size() + " en total): " + disponibles + resto + ".";
                     return new ErrorHerramienta(
-                            "No existe la sección " + seccion + " entre las que puedes ver. " + detalle);
+                            "No existe la sección \"" + seccion + "\". " + detalle);
                 });
     }
 

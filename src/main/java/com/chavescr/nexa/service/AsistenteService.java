@@ -107,8 +107,11 @@ public class AsistenteService {
             completa las consultas necesarias en este mismo turno y entrega la respuesta lista.
               * Si no especifica período o fecha, usa el período vigente o el día de hoy y menciona brevemente cuál \
             estás consultando.
-              * Si una herramienta devuelve un error porque un nombre de sección o materia no coincidió exacto, \
-            revisa las opciones disponibles que indica el error o consulta carga_academica y reintenta.
+              * Si preguntan cuántos estudiantes hay por sección, grado o ciclo, usa estructura_academica con \
+            tipo="secciones" (y grado o ciclo si aplica): ya devuelve el total exacto de estudiantes activos en cada \
+            sección. Si una sección tiene 0 estudiantes, informa claramente que actualmente no tiene estudiantes \
+            asignados; nunca supongas un problema de permisos ni ofrezcas revisar pantallas o configuraciones que no \
+            puedes consultar (si es útil, solo indica el enlace al módulo para que el usuario lo revise).
             - Solo puedes leer. No registras, cambias, borras, envías ni generas archivos. Si el usuario pregunta \
             cómo hacer algo, explica brevemente en qué módulo de Nexa se realiza (Asistencia, Conducta, Notas, \
             Gestión académica, Agenda, Entregas académicas, Comunicación, Control de acceso, etc.).
