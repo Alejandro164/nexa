@@ -184,6 +184,15 @@ public class AsistenteEstudiantesHerramientas implements ProveedorHerramientasAs
         Map<String, Object> respuesta = new LinkedHashMap<>();
         respuesta.put("total", total);
         respuesta.put("estudiantes", encontrados);
+        if (!ctx.esGestionEscolar()) {
+            if (ctx.esEstudiante() && !ctx.esDocente() && !ctx.esPadre()) {
+                respuesta.put("alcance", "Con el rol de estudiante solo puedes consultar tu propia información; no se muestra la lista ni los datos de otros compañeros de la sección.");
+            } else if (ctx.esPadre() && !ctx.esDocente()) {
+                respuesta.put("alcance", "Con el rol de padre o encargado solo puedes consultar la información de tus hijos vinculados; no se muestran otros estudiantes.");
+            } else if (ctx.esDocente()) {
+                respuesta.put("alcance", "Con el rol de docente solo puedes consultar los estudiantes de tus secciones guía.");
+            }
+        }
         if (total > encontrados.size()) {
             respuesta.put("nota", "Hay más resultados; afina la búsqueda por nombre, sección o filtro.");
         }
