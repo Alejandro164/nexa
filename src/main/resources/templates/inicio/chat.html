@@ -81,9 +81,9 @@
             return html;
         }
 
-        function chatCrearElementoMensaje(delUsuario, texto, html, hora, esError) {
+        function chatCrearElementoMensaje(delUsuario, texto, html, hora, esError, animar = true) {
             const item = document.createElement('div');
-            item.className = 'chat-item ' + (delUsuario ? 'usuario' : 'asistente') + ' chat-entrando';
+            item.className = 'chat-item ' + (delUsuario ? 'usuario' : 'asistente') + (animar ? ' chat-entrando' : '');
 
             const burbuja = document.createElement('div');
             burbuja.className = 'chat-burbuja ' + (delUsuario ? 'usuario' : 'asistente') + (esError ? ' error' : '');
@@ -169,31 +169,39 @@
                         return;
                     }
                     this.errorRed = '';
-                    this.usar(this.ultimoEnviado);
+                    this.enviarTexto(this.ultimoEnviado, true);
                 },
                 detener() {
                     if (this.controlador) {
                         this.controlador.abort();
                     }
                 },
-                async enviar() {
+                enviar() {
                     const area = document.querySelector('#chat-form textarea');
                     const pregunta = (area ? area.value : this.texto).trim();
                     if (!pregunta || this.esperando) {
                         return;
                     }
-                    this.borrador = pregunta;
-                    this.ultimoEnviado = pregunta;
-                    this.errorRed = '';
-                    this.estadoTexto = 'Analizando tu consulta…';
-                    this.streamTexto = '';
-                    this.streamHtml = '';
-                    this.esperando = true;
                     this.texto = '';
                     if (area) {
                         area.value = '';
                         area.style.height = 'auto';
                     }
+                    this.enviarTexto(pregunta, false);
+                },
+                async enviarTexto(pregunta, esReintento) {
+                    if (!pregunta || this.esperando) {
+                        return;
+                    }
+                    if (!esReintento) {
+                        this.agregarUsuarioAlDom(pregunta);
+                    }
+                    this.ultimoEnviado = pregunta;
+                    this.errorRed = '';
+                    this.estadoTexto = 'Consultando…';
+                    this.streamTexto = '';
+                    this.streamHtml = '';
+                    this.esperando = true;
                     this.bajar(true);
 
                     const token = document.querySelector('meta[name="_csrf"]')?.content;
@@ -303,17 +311,17 @@
                         return false;
                     }
                     if (tipo === 'fin') {
-                        this.agregarTurnoAlDom(pregunta, datos);
-                        this.borrador = '';
+                        const yaMostrado = Boolean(this.streamHtml);
+                        this.agregarRespuestaAlDom(datos, !yaMostrado);
                         this.streamTexto = '';
                         this.streamHtml = '';
                         this.errorRed = '';
-                        this.bajar(true);
+                        this.bajarSiCerca();
                         return true;
                     }
                     return false;
                 },
-                agregarTurnoAlDom(pregunta, datos) {
+                agregarUsuarioAlDom(pregunta) {
                     const contenedor = document.getElementById('chat-mensajes');
                     if (!contenedor) {
                         return;
@@ -322,32 +330,36 @@
                     if (bienvenida) {
                         bienvenida.remove();
                     }
+                    contenedor.appendChild(chatCrearElementoMensaje(true, pregunta, '', chatHoraLocal(), false, true));
+                },
+                agregarRespuestaAlDom(datos, animar) {
+                    const contenedor = document.getElementById('chat-mensajes');
+                    if (!contenedor) {
+                        return;
+                    }
                     const hora = datos.hora || chatHoraLocal();
-                    const nodoUsuario = chatCrearElementoMensaje(true, pregunta, '', hora, false);
-                    const nodoAsistente = chatCrearElementoMensaje(false, datos.texto || '', datos.html || '', hora, Boolean(datos.error));
-                    contenedor.appendChild(nodoUsuario);
+                    const nodoAsistente = chatCrearElementoMensaje(false, datos.texto || '', datos.html || '', hora, Boolean(datos.error), animar);
                     contenedor.appendChild(nodoAsistente);
                     if (window.htmx) {
                         window.htmx.process(nodoAsistente);
                     }
                 },
-                finalizarDetenido(pregunta) {
+                finalizarDetenido() {
                     const textoParcial = this.streamTexto.trim();
                     if (textoParcial) {
                         const htmlParcial = chatFormatear(textoParcial, this.rutasPermitidas)
                             + '<p class="chat-detenido-nota">Respuesta detenida.</p>';
-                        this.agregarTurnoAlDom(pregunta, {
+                        this.agregarRespuestaAlDom({
                             texto: textoParcial,
                             html: htmlParcial,
                             hora: chatHoraLocal(),
                             error: false
-                        });
+                        }, false);
                     }
-                    this.borrador = '';
                     this.streamTexto = '';
                     this.streamHtml = '';
                     this.errorRed = '';
-                    this.bajar(true);
+                    this.bajarSiCerca();
                 },
                 reiniciar() {
                     if (this.controlador) {
@@ -510,11 +522,9 @@
 
             <div class="chat-item asistente chat-entrando" x-show="esperando && !streamHtml && !errorRed"
                  style="display: none;" role="status" aria-live="polite">
-                <div class="chat-burbuja asistente chat-escribiendo">
-                    <div class="chat-puntos" aria-hidden="true">
-                        <span></span><span></span><span></span>
-                    </div>
-                    <span class="chat-escribiendo-txt" x-text="estadoTexto">Consultando…</span>
+                <div class="chat-estado-consulta">
+                    <span class="chat-estado-pulso" aria-hidden="true"></span>
+                    <span class="chat-estado-texto" x-text="estadoTexto">Consultando…</span>
                 </div>
             </div>
 

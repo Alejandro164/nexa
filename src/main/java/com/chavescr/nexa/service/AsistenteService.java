@@ -136,6 +136,9 @@ public class AsistenteService {
             Nunca inventes rutas ni incluyas enlaces externos.
             - Habla siempre en lenguaje natural del sistema: nunca menciones "herramientas", "la herramienta", \
             funciones, parámetros, JSON ni detalles técnicos internos.
+            - No narres lo que vas a hacer ni anuncies pasos intermedios (nunca escribas "Voy a buscar...", \
+            "Déjame revisar...", "Ahora consultaré..."). Si necesitas consultar datos, hazlo directamente sin \
+            texto previo y redacta únicamente la respuesta final.
             - Claro, fluido y bien ordenado: ve directo a la respuesta y añade el detalle necesario.
             - Usa los nombres de secciones como aparecen en Nexa, por ejemplo 8-2.
             """;
@@ -199,7 +202,7 @@ public class AsistenteService {
         this.cliente = cliente;
     }
 
-    /** Canal opcional para emitir estados en vivo y fragmentos de respuesta durante streaming SSE. */
+    /** Canal opcional para emitir estado gris por consulta y fragmentos de la respuesta final. */
     public interface EscuchaStream {
         default void estado(String mensaje) {
         }
@@ -293,7 +296,7 @@ public class AsistenteService {
             return MensajeAsistente.deError(e.getMessage());
         }
         String modelo = configuracionService.obtener().getModelo();
-        notificarEstado(escucha, "Analizando tu consulta…");
+        notificarEstado(escucha, "Consultando…");
         Clasificacion clasificacion;
         try {
             clasificacion = clasificar(ctx, llave, historial, pregunta, cupo);
@@ -315,7 +318,6 @@ public class AsistenteService {
         }
         if ("saludo".equals(clasificacion.intencion())) {
             registrarFiltro(ctx, "saludo", null);
-            notificarEstado(escucha, "Escribiendo…");
             return responderSaludo(ctx, llave, modelo, historial, pregunta, cupo, escucha);
         }
         boolean esConsultaDatos = "consulta".equals(clasificacion.intencion());
@@ -325,7 +327,7 @@ public class AsistenteService {
             return MensajeAsistente.delAsistente(TEXTO_FUERA);
         }
         registrarFiltro(ctx, esGuia ? "guia" : "consulta", null);
-        List<Map<String, Object>> tools = registro.definiciones(ctx);
+        List<Map<String, Object>> tools = esGuia ? List.of() : registro.definiciones(ctx);
         List<Object> mensajes = new ArrayList<>();
         mensajes.add(mensaje("system", INSTRUCCIONES));
         mensajes.add(mensaje("system", contexto(ctx)));
@@ -335,22 +337,19 @@ public class AsistenteService {
         try {
             for (int vuelta = 0; vuelta < MAX_VUELTAS; vuelta++) {
                 String eleccionHerramienta;
-                if (vuelta == MAX_VUELTAS - 1) {
+                if (vuelta == MAX_VUELTAS - 1 || tools == null || tools.isEmpty()) {
                     eleccionHerramienta = "none";
-                } else if (esConsultaDatos && vuelta == 0 && tools != null && !tools.isEmpty()) {
+                } else if (esConsultaDatos && vuelta == 0) {
                     eleccionHerramienta = "required";
                 } else {
                     eleccionHerramienta = "auto";
                 }
-                if (vuelta == 0 && esConsultaDatos) {
-                    notificarEstado(escucha, "Consultando información de tu dirección…");
-                } else if (vuelta > 0) {
-                    notificarEstado(escucha, "Preparando respuesta…");
-                }
-                boolean usarStream = escucha != null && !"required".equals(eleccionHerramienta);
+                // Solo abrir stream directo desde DeepSeek cuando las herramientas ya están desactivadas,
+                // para garantizar que nunca se filtren trazas intermedias antes de la respuesta final.
+                boolean streamDirecto = escucha != null && "none".equals(eleccionHerramienta);
                 AsistenteDeepSeekCliente.Respuesta respuesta = llamar(ctx, llave,
                         cuerpoRespuesta(modelo, mensajes, tools, eleccionHerramienta), cupo, null,
-                        usarStream ? escucha : null);
+                        streamDirecto ? escucha : null);
                 JsonNode eleccion = respuesta.cuerpo().path("choices").path(0);
                 JsonNode mensaje = eleccion.path("message");
                 String motivo = eleccion.path("finish_reason").asText("");
@@ -371,7 +370,11 @@ public class AsistenteService {
                 if ("length".equals(motivo)) {
                     texto += TEXTO_CORTA;
                 }
-                return MensajeAsistente.deConsulta(texto.isBlank() ? TEXTO_VACIO_MODELO : texto);
+                String finalTexto = texto.isBlank() ? TEXTO_VACIO_MODELO : texto;
+                if (escucha != null && !streamDirecto) {
+                    emitirEnFragmentos(escucha, finalTexto);
+                }
+                return MensajeAsistente.deConsulta(finalTexto);
             }
             return MensajeAsistente.deConsulta(TEXTO_PASOS);
         } catch (AsistenteApiException e) {
@@ -493,32 +496,60 @@ public class AsistenteService {
         }
     }
 
+    private static void emitirEnFragmentos(EscuchaStream escucha, String texto) {
+        if (texto == null || texto.isEmpty()) {
+            return;
+        }
+        int largo = texto.length();
+        int tamano = largo > 600 ? 18 : 10;
+        int i = 0;
+        while (i < largo) {
+            if (Thread.currentThread().isInterrupted()) {
+                return;
+            }
+            int fin = Math.min(largo, i + tamano);
+            while (fin < largo && !Character.isWhitespace(texto.charAt(fin)) && fin - i < tamano + 10) {
+                fin++;
+            }
+            escucha.fragmento(texto.substring(i, fin));
+            i = fin;
+            if (i < largo) {
+                try {
+                    Thread.sleep(16);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    return;
+                }
+            }
+        }
+    }
+
     private static String etiquetaEstado(String herramienta) {
         if (herramienta == null) {
-            return "Consultando datos…";
+            return "Consultando…";
         }
         return switch (herramienta) {
-            case "buscar_estudiantes" -> "Buscando estudiantes…";
-            case "resumen_de_estudiante" -> "Revisando expediente del estudiante…";
-            case "resumen_de_hoy", "rendimiento_del_periodo" -> "Revisando resumen del día…";
+            case "buscar_estudiantes" -> "Consultando estudiantes…";
+            case "resumen_de_estudiante" -> "Consultando expediente…";
+            case "resumen_de_hoy", "rendimiento_del_periodo" -> "Consultando resumen del día…";
             case "horario_de_la_semana", "lecciones_del_dia" -> "Consultando horario…";
             case "desglose_de_notas", "detalle_de_materia", "promedio_de_materia" -> "Consultando notas…";
             case "asistencia_de_estudiante", "ausencias_del_periodo", "asistencia_del_personal" -> "Consultando asistencia…";
-            case "incidentes_de_conducta", "nota_de_conducta", "boletas_del_estudiante", "llamadas_de_atencion" -> "Revisando conducta…";
+            case "incidentes_de_conducta", "nota_de_conducta", "boletas_del_estudiante", "llamadas_de_atencion" -> "Consultando conducta…";
             case "agenda", "planes_de_trabajo", "recordatorios" -> "Consultando agenda…";
             case "docentes_y_asignaciones", "personal", "contacto", "contactos_externos" -> "Consultando directorio…";
             case "estructura_academica", "carga_academica", "subgrupos" -> "Consultando estructura académica…";
-            case "matriculas" -> "Revisando matrículas…";
-            case "comunicados", "mensajes", "oficios" -> "Revisando comunicación…";
-            case "clases_de_classroom", "publicaciones_de_clase" -> "Revisando Classroom…";
-            case "entregas_academicas", "envio_de_notas_pendientes" -> "Revisando entregas…";
+            case "matriculas" -> "Consultando matrículas…";
+            case "comunicados", "mensajes", "oficios" -> "Consultando comunicación…";
+            case "clases_de_classroom", "publicaciones_de_clase" -> "Consultando Classroom…";
+            case "entregas_academicas", "envio_de_notas_pendientes" -> "Consultando entregas…";
             case "visitas", "retiros_del_dia" -> "Consultando control de acceso…";
-            case "solicitudes", "regimen_disciplinario" -> "Revisando gestiones…";
+            case "solicitudes", "regimen_disciplinario" -> "Consultando solicitudes…";
             case "bitacora_direccion", "historial_de_cambios" -> "Consultando historial…";
-            case "nube_nexa" -> "Revisando Nube Nexa…";
-            case "mis_notificaciones" -> "Revisando notificaciones…";
+            case "nube_nexa" -> "Consultando Nube Nexa…";
+            case "mis_notificaciones" -> "Consultando notificaciones…";
             case "instituciones_y_direcciones", "accesos_recientes" -> "Consultando plataforma…";
-            default -> "Consultando datos…";
+            default -> "Consultando…";
         };
     }
 

@@ -87,9 +87,9 @@
                 return html;
             }
 
-            function chatCrearElementoMensaje(delUsuario, texto, html, hora, esError) {
+            function chatCrearElementoMensaje(delUsuario, texto, html, hora, esError, animar = true) {
                 const item = document.createElement('div');
-                item.className = 'chat-item ' + (delUsuario ? 'usuario' : 'asistente') + ' chat-entrando';
+                item.className = 'chat-item ' + (delUsuario ? 'usuario' : 'asistente') + (animar ? ' chat-entrando' : '');
 
                 const burbuja = document.createElement('div');
                 burbuja.className = 'chat-burbuja ' + (delUsuario ? 'usuario' : 'asistente') + (esError ? ' error' : '');
@@ -175,31 +175,39 @@
                             return;
                         }
                         this.errorRed = '';
-                        this.usar(this.ultimoEnviado);
+                        this.enviarTexto(this.ultimoEnviado, true);
                     },
                     detener() {
                         if (this.controlador) {
                             this.controlador.abort();
                         }
                     },
-                    async enviar() {
+                    enviar() {
                         const area = document.querySelector('#chat-form textarea');
                         const pregunta = (area ? area.value : this.texto).trim();
                         if (!pregunta || this.esperando) {
                             return;
                         }
-                        this.borrador = pregunta;
-                        this.ultimoEnviado = pregunta;
-                        this.errorRed = '';
-                        this.estadoTexto = 'Analizando tu consulta…';
-                        this.streamTexto = '';
-                        this.streamHtml = '';
-                        this.esperando = true;
                         this.texto = '';
                         if (area) {
                             area.value = '';
                             area.style.height = 'auto';
                         }
+                        this.enviarTexto(pregunta, false);
+                    },
+                    async enviarTexto(pregunta, esReintento) {
+                        if (!pregunta || this.esperando) {
+                            return;
+                        }
+                        if (!esReintento) {
+                            this.agregarUsuarioAlDom(pregunta);
+                        }
+                        this.ultimoEnviado = pregunta;
+                        this.errorRed = '';
+                        this.estadoTexto = 'Consultando…';
+                        this.streamTexto = '';
+                        this.streamHtml = '';
+                        this.esperando = true;
                         this.bajar(true);
 
                         const token = document.querySelector('meta[name="_csrf"]')?.content;
@@ -309,17 +317,17 @@
                             return false;
                         }
                         if (tipo === 'fin') {
-                            this.agregarTurnoAlDom(pregunta, datos);
-                            this.borrador = '';
+                            const yaMostrado = Boolean(this.streamHtml);
+                            this.agregarRespuestaAlDom(datos, !yaMostrado);
                             this.streamTexto = '';
                             this.streamHtml = '';
                             this.errorRed = '';
-                            this.bajar(true);
+                            this.bajarSiCerca();
                             return true;
                         }
                         return false;
                     },
-                    agregarTurnoAlDom(pregunta, datos) {
+                    agregarUsuarioAlDom(pregunta) {
                         const contenedor = document.getElementById('chat-mensajes');
                         if (!contenedor) {
                             return;
@@ -328,32 +336,36 @@
                         if (bienvenida) {
                             bienvenida.remove();
                         }
+                        contenedor.appendChild(chatCrearElementoMensaje(true, pregunta, '', chatHoraLocal(), false, true));
+                    },
+                    agregarRespuestaAlDom(datos, animar) {
+                        const contenedor = document.getElementById('chat-mensajes');
+                        if (!contenedor) {
+                            return;
+                        }
                         const hora = datos.hora || chatHoraLocal();
-                        const nodoUsuario = chatCrearElementoMensaje(true, pregunta, '', hora, false);
-                        const nodoAsistente = chatCrearElementoMensaje(false, datos.texto || '', datos.html || '', hora, Boolean(datos.error));
-                        contenedor.appendChild(nodoUsuario);
+                        const nodoAsistente = chatCrearElementoMensaje(false, datos.texto || '', datos.html || '', hora, Boolean(datos.error), animar);
                         contenedor.appendChild(nodoAsistente);
                         if (window.htmx) {
                             window.htmx.process(nodoAsistente);
                         }
                     },
-                    finalizarDetenido(pregunta) {
+                    finalizarDetenido() {
                         const textoParcial = this.streamTexto.trim();
                         if (textoParcial) {
                             const htmlParcial = chatFormatear(textoParcial, this.rutasPermitidas)
                                 + '<p class="chat-detenido-nota">Respuesta detenida.</p>';
-                            this.agregarTurnoAlDom(pregunta, {
+                            this.agregarRespuestaAlDom({
                                 texto: textoParcial,
                                 html: htmlParcial,
                                 hora: chatHoraLocal(),
                                 error: false
-                            });
+                            }, false);
                         }
-                        this.borrador = '';
                         this.streamTexto = '';
                         this.streamHtml = '';
                         this.errorRed = '';
-                        this.bajar(true);
+                        this.bajarSiCerca();
                     },
                     reiniciar() {
                         if (this.controlador) {
@@ -1557,6 +1569,41 @@
                 align-items: center;
                 gap: 0.55rem;
                 padding: 0.55rem 0.85rem;
+            }
+
+            .chat-estado-consulta {
+                display: inline-flex;
+                align-items: center;
+                gap: 0.5rem;
+                padding: 0.35rem 0.2rem;
+                color: #94a3b8;
+                font-size: 0.8rem;
+                line-height: 1.3;
+            }
+
+            .chat-estado-pulso {
+                width: 7px;
+                height: 7px;
+                border-radius: 50%;
+                background: #94a3b8;
+                flex-shrink: 0;
+                animation: chat-pulso-gris 1.3s ease-in-out infinite;
+            }
+
+            .chat-estado-texto {
+                color: #64748b;
+                transition: opacity 160ms ease;
+            }
+
+            @keyframes chat-pulso-gris {
+                0%, 100% {
+                    opacity: 0.35;
+                    transform: scale(0.85);
+                }
+                50% {
+                    opacity: 1;
+                    transform: scale(1.08);
+                }
             }
 
             .chat-escribiendo-txt {
