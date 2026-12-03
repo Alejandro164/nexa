@@ -37,7 +37,11 @@ jobs:
           cache: maven
 
       - name: Ejecutar pruebas unitarias
-        run: ./mvnw -B test
+        run: >-
+          ./mvnw -B test
+          -Daether.transport.http.retryHandler.count=5
+          -Daether.transport.http.retryHandler.interval=5000
+          -Daether.transport.http.retryHandler.serviceUnavailable=429,500,502,503,504
 
   build:
     name: Build
@@ -56,7 +60,11 @@ jobs:
           cache: maven
 
       - name: Compilar y empaquetar (sin repetir las pruebas)
-        run: ./mvnw -B clean package -DskipTests
+        run: >-
+          ./mvnw -B package -DskipTests
+          -Daether.transport.http.retryHandler.count=5
+          -Daether.transport.http.retryHandler.interval=5000
+          -Daether.transport.http.retryHandler.serviceUnavailable=429,500,502,503,504
 
       - name: Guardar snapshot del artefacto (.jar)
         uses: actions/upload-artifact@v6
