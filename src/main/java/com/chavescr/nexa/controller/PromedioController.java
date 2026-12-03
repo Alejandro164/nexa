@@ -80,7 +80,7 @@ public class PromedioController {
                 .toList();
         boolean conAsistencia = rebajaConductaService.asistenciaRebajaComponente(direccionId);
         List<FilaPromedio> filas = nivelId != null && materiaId != null
-                ? service.calcularPromedio(direccionId, nivelId, materiaId, tipos)
+                ? service.calcularPromedio(direccionId, nivelId, materiaId, tipos, docenteId)
                 : List.of();
         List<Double> promedios = filas.stream()
                 .map(FilaPromedio::getPromedioFinal)

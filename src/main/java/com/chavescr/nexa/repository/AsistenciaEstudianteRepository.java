@@ -103,6 +103,22 @@ public interface AsistenciaEstudianteRepository extends JpaRepository<Asistencia
             """)
     List<Object[]> findLeccionesConLista(@Param("direccionId") Long direccionId, @Param("fecha") LocalDate fecha);
 
+    /** Lecciones del horario (id) que ya tienen al menos un estudiante de su subgrupo con lista ese día. */
+    @Query("""
+            SELECT DISTINCT s.leccion.id
+            FROM SubgrupoEstudiante s, AsistenciaEstudiante a
+            WHERE a.direccion.id = :direccionId
+              AND a.fecha = :fecha
+              AND a.estado IS NOT NULL
+              AND a.estudiante.id = s.estudiante.id
+              AND a.nivelAcademico.id = s.leccion.nivel.id
+              AND a.materia.id = s.leccion.materia.id
+              AND a.numeroLeccion = s.leccion.numeroLeccion
+              AND s.leccion.id IN :leccionIds
+            """)
+    List<Long> findLeccionIdsConListaEnSubgrupo(@Param("direccionId") Long direccionId,
+            @Param("fecha") LocalDate fecha, @Param("leccionIds") Collection<Long> leccionIds);
+
     /** Estado de cada lección del día de estos estudiantes, sin las de presente. */
     @Query("""
             SELECT a.estudiante.id, a.estado

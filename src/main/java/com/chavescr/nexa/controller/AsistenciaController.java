@@ -198,7 +198,7 @@ public class AsistenciaController {
             } else {
                 Long registradoPorId = (Long) session.getAttribute("SESSION_USUARIO_ID");
                 int copiados = service.copiarDeLeccionAnterior(direccionId, nivelId, materiaId, fecha, leccionOrigen,
-                        numeroLeccion, registradoPorId);
+                        numeroLeccion, registradoPorId, docenteId);
                 if (copiados == 0) {
                     model.addAttribute("error", "No hay asistencia registrada en la lección anterior para copiar.");
                 } else {
@@ -219,29 +219,30 @@ public class AsistenciaController {
         exigirDocenteODirectorOAdmin(request);
         Long direccionId = requerirDireccion(session);
         Long registradoPorId = (Long) session.getAttribute("SESSION_USUARIO_ID");
+        Long docenteId = docenteIdSiAplica(request, session);
         try {
-            exigirLeccionACargo(direccionId, docenteIdSiAplica(request, session), nivelId, materiaId, numeroLeccion,
+            exigirLeccionACargo(direccionId, docenteId, nivelId, materiaId, numeroLeccion,
                     fecha);
             marcarPendientesPresentes(response, direccionId, nivelId, materiaId, numeroLeccion, fecha,
-                    registradoPorId);
+                    registradoPorId, docenteId);
         } catch (DataIntegrityViolationException e) {
             try {
                 marcarPendientesPresentes(response, direccionId, nivelId, materiaId, numeroLeccion, fecha,
-                        registradoPorId);
+                        registradoPorId, docenteId);
             } catch (IllegalArgumentException e2) {
                 model.addAttribute("error", e2.getMessage());
             }
         } catch (IllegalArgumentException e) {
             model.addAttribute("error", e.getMessage());
         }
-        cargarPanel(model, direccionId, nivelId, materiaId, numeroLeccion, fecha, docenteIdSiAplica(request, session));
+        cargarPanel(model, direccionId, nivelId, materiaId, numeroLeccion, fecha, docenteId);
         return FRAGMENTO;
     }
 
     private void marcarPendientesPresentes(HttpServletResponse response, Long direccionId, Long nivelId,
-            Long materiaId, Integer numeroLeccion, LocalDate fecha, Long registradoPorId) {
+            Long materiaId, Integer numeroLeccion, LocalDate fecha, Long registradoPorId, Long docenteId) {
         int marcados = service.marcarPendientesPresentes(direccionId, nivelId, materiaId, fecha, numeroLeccion,
-                registradoPorId);
+                registradoPorId, docenteId);
         if (marcados > 0) {
             notificarPromedioDesactualizado(response);
         }
@@ -285,7 +286,7 @@ public class AsistenciaController {
             }
             leccionAnterior = leccionAnterior(lecciones, numeroLeccion);
             filas = nivelId != null && materiaId != null && numeroLeccion != null
-                    ? service.listarFilas(direccionId, nivelId, fecha, materiaId, numeroLeccion)
+                    ? service.listarFilas(direccionId, nivelId, fecha, materiaId, numeroLeccion, docenteId)
                     : List.of();
             mensajeVacio = mensajeTablaVacia(materias, secciones, lecciones, filas);
         }
