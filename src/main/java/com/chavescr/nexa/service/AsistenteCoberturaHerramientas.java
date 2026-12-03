@@ -152,16 +152,27 @@ public class AsistenteCoberturaHerramientas implements ProveedorHerramientasAsis
                                 conteoPorNivel.merge(est.getNivelAcademico().getId(), 1, Integer::sum);
                             }
                         }
-                        List<Map<String, Object>> secciones = niveles.stream()
+                        List<NivelAcademico> filtrados = niveles.stream()
                                 .filter(n -> gradoFiltro == null || gradoFiltro.equals(n.getGrado()))
                                 .filter(n -> cicloFiltro == null || (n.getCicloEfectivo() != null
                                         && AsistenteApoyo.normalizar(n.getCicloEfectivo().getEtiqueta()).contains(cicloFiltro)))
-                                .map(n -> AsistenteApoyo.mapa(
-                                        "grado", n.getGrado(),
-                                        "seccion", AsistenteApoyo.seccionDe(n),
-                                        "ciclo", n.getCicloEfectivo() == null ? "" : n.getCicloEfectivo().getEtiqueta(),
-                                        "estudiantes", conteoPorNivel.getOrDefault(n.getId(), 0)))
                                 .toList();
+                        Map<String, Integer> totalesPorCiclo = new LinkedHashMap<>();
+                        int totalEstudiantes = 0;
+                        List<Map<String, Object>> secciones = new ArrayList<>(filtrados.size());
+                        for (NivelAcademico n : filtrados) {
+                            String cicloEtiqueta = n.getCicloEfectivo() == null ? "Sin ciclo" : n.getCicloEfectivo().getEtiqueta();
+                            int cantidad = conteoPorNivel.getOrDefault(n.getId(), 0);
+                            totalEstudiantes += cantidad;
+                            totalesPorCiclo.merge(cicloEtiqueta, cantidad, Integer::sum);
+                            secciones.add(AsistenteApoyo.mapa(
+                                    "grado", n.getGrado(),
+                                    "seccion", AsistenteApoyo.seccionDe(n),
+                                    "ciclo", cicloEtiqueta,
+                                    "estudiantes", cantidad));
+                        }
+                        res.put("total_estudiantes", totalEstudiantes);
+                        res.put("totales_por_ciclo", totalesPorCiclo);
                         res.put("secciones", secciones);
                     }
 
