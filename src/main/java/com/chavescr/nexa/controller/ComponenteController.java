@@ -196,7 +196,8 @@ public class ComponenteController {
             Model model, HttpSession session, HttpServletRequest request) {
         Long direccionId = requerirDireccion(session);
         cargarModal(model, perfil(request), direccionId, nivelId, materiaId,
-                componenteId(perfil(request), indicadorId, tareaId, proyectoId, examenId));
+                componenteId(perfil(request), indicadorId, tareaId, proyectoId, examenId),
+                docenteIdSiAplica(request, session));
         return "gestion-academica/componente/evaluacion :: modal-content";
     }
 
@@ -259,12 +260,13 @@ public class ComponenteController {
                     "{\"academicoGuardado\":{\"mensaje\":\"Calificaciones guardadas correctamente\"},"
                             + "\"promedioDesactualizado\":\"\"," + evento + "}");
         }
-        cargarModal(model, perfil, direccionId, nivelId, materiaId, componenteId);
+        cargarModal(model, perfil, direccionId, nivelId, materiaId, componenteId,
+                docenteIdSiAplica(request, session));
         return "gestion-academica/componente/evaluacion :: modal-content";
     }
 
     private void cargarModal(Model model, Perfil perfil, Long direccionId, Long nivelId, Long materiaId,
-            Long componenteId) {
+            Long componenteId, Long docenteId) {
         var rubro = service.obtener(direccionId, componenteId);
         model.addAttribute("rubro", rubro);
         model.addAttribute("guardarUrl", perfil.guardarUrl());
@@ -272,7 +274,7 @@ public class ComponenteController {
         model.addAttribute("nivelId", nivelId);
         model.addAttribute("materiaId", materiaId);
         model.addAttribute("periodoActivo", service.periodoVisible(direccionId, rubro));
-        model.addAttribute("filas", service.listarNotas(direccionId, componenteId));
+        model.addAttribute("filas", service.listarNotas(direccionId, componenteId, docenteId));
     }
 
     private Long componenteId(Perfil perfil, Long indicadorId, Long tareaId, Long proyectoId, Long examenId) {
@@ -312,9 +314,10 @@ public class ComponenteController {
         double total = pesosEfectivos.values().stream().mapToDouble(Double::doubleValue).sum();
 
         List<Long> ids = componentes.stream().map(Componente::getId).toList();
-        int totalEstudiantesSeccion = nivelId != null ? service.contarEstudiantesActivos(nivelId) : 0;
-        var evaluados = service.contarEvaluados(direccionId, perfil.clave(), ids, periodoId);
-        var promedios = service.calcularPromedio(direccionId, perfil.clave(), ids, periodoId);
+        var estudiantesVisibles = service.estudianteIdsVisibles(direccionId, periodoId, nivelId, materiaId, docenteId);
+        int totalEstudiantesSeccion = estudiantesVisibles.size();
+        var evaluados = service.contarEvaluados(direccionId, perfil.clave(), ids, periodoId, estudiantesVisibles);
+        var promedios = service.calcularPromedio(direccionId, perfil.clave(), ids, periodoId, estudiantesVisibles);
 
         model.addAttribute("niveles", niveles);
         model.addAttribute("materias", materias);

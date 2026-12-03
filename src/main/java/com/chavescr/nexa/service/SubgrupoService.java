@@ -125,6 +125,12 @@ public class SubgrupoService {
     @Transactional(readOnly = true, rollbackFor = Exception.class)
     public List<Usuario> deMateria(Long direccionId, Long periodoId, Long nivelId, Long materiaId,
             List<Usuario> seccion) {
+        return deMateria(direccionId, periodoId, nivelId, materiaId, null, seccion);
+    }
+
+    @Transactional(readOnly = true, rollbackFor = Exception.class)
+    public List<Usuario> deMateria(Long direccionId, Long periodoId, Long nivelId, Long materiaId,
+            Long docenteId, List<Usuario> seccion) {
         if (periodoId == null || materiaId == null || seccion.isEmpty()) {
             return seccion;
         }
@@ -132,6 +138,8 @@ public class SubgrupoService {
         Map<String, List<HorarioLeccion>> slots = porSlot(lecciones);
         List<HorarioLeccion> deLaMateria = lecciones.stream()
                 .filter(leccion -> materiaId.equals(leccion.getMateria().getId()))
+                .filter(leccion -> docenteId == null
+                        || (leccion.getDocente() != null && docenteId.equals(leccion.getDocente().getId())))
                 .toList();
         if (deLaMateria.isEmpty()) {
             return seccion;
@@ -171,6 +179,12 @@ public class SubgrupoService {
     @Transactional(readOnly = true, rollbackFor = Exception.class)
     public List<Usuario> paraAsistencia(Long direccionId, Long periodoId, Long nivelId, LocalDate fecha,
             Integer numeroLeccion, Long materiaId, List<Usuario> seccion) {
+        return paraAsistencia(direccionId, periodoId, nivelId, fecha, numeroLeccion, materiaId, null, seccion);
+    }
+
+    @Transactional(readOnly = true, rollbackFor = Exception.class)
+    public List<Usuario> paraAsistencia(Long direccionId, Long periodoId, Long nivelId, LocalDate fecha,
+            Integer numeroLeccion, Long materiaId, Long docenteId, List<Usuario> seccion) {
         if (periodoId == null || materiaId == null || seccion.isEmpty()) {
             return seccion;
         }
@@ -178,6 +192,8 @@ public class SubgrupoService {
         Map<String, List<HorarioLeccion>> slots = porSlot(lecciones);
         List<HorarioLeccion> deLaMateria = lecciones.stream()
                 .filter(leccion -> materiaId.equals(leccion.getMateria().getId()))
+                .filter(leccion -> docenteId == null
+                        || (leccion.getDocente() != null && docenteId.equals(leccion.getDocente().getId())))
                 .toList();
         boolean exclusiva = !deLaMateria.isEmpty()
                 && deLaMateria.stream().allMatch(leccion -> slots.get(slot(leccion)).size() >= 2);
@@ -185,14 +201,16 @@ public class SubgrupoService {
         List<HorarioLeccion> slotHoy = dia == null || numeroLeccion == null
                 ? List.of()
                 : slots.getOrDefault(numeroLeccion + "-" + dia, List.of());
-        boolean horaPartida = slotHoy.size() >= 2
-                && slotHoy.stream().anyMatch(leccion -> materiaId.equals(leccion.getMateria().getId()));
+        List<HorarioLeccion> delSlot = slotHoy.stream()
+                .filter(leccion -> materiaId.equals(leccion.getMateria().getId()))
+                .filter(leccion -> docenteId == null
+                        || (leccion.getDocente() != null && docenteId.equals(leccion.getDocente().getId())))
+                .toList();
+        boolean horaPartida = slotHoy.size() >= 2 && !delSlot.isEmpty();
         if (!exclusiva && !horaPartida) {
             return seccion;
         }
-        List<Long> leccionIds = (horaPartida ? slotHoy.stream()
-                .filter(leccion -> materiaId.equals(leccion.getMateria().getId()))
-                : deLaMateria.stream())
+        List<Long> leccionIds = (horaPartida ? delSlot : deLaMateria).stream()
                 .map(HorarioLeccion::getId)
                 .toList();
         Set<Long> alumnos = new HashSet<>(asignacionRepository.findEstudianteIdsByLeccionIdIn(leccionIds));
@@ -208,7 +226,7 @@ public class SubgrupoService {
                 .findFirst()
                 .orElseThrow(() -> new IllegalArgumentException("Esa lección no divide el grupo"));
         for (List<HorarioLeccion> slot : combinaciones.get(clave)) {
-            reemplazar(estudiante, slot, elegida.getMateria().getId());
+            reemplazar(estudiante, slot, elegida);
         }
         return clave;
     }
@@ -224,11 +242,14 @@ public class SubgrupoService {
         }
     }
 
-    private void reemplazar(Usuario estudiante, List<HorarioLeccion> slot, Long materiaId) {
+    private void reemplazar(Usuario estudiante, List<HorarioLeccion> slot, HorarioLeccion elegida) {
         List<Long> ids = slot.stream().map(HorarioLeccion::getId).toList();
         asignacionRepository.deleteByEstudiante_IdAndLeccion_IdIn(estudiante.getId(), ids);
         asignacionRepository.flush();
-        HorarioLeccion destino = slot.stream().filter(leccion -> materiaId.equals(leccion.getMateria().getId()))
+        boolean porDocente = tieneMateriaRepetida(slot);
+        String objetivo = claveOpcion(elegida, porDocente);
+        HorarioLeccion destino = slot.stream()
+                .filter(leccion -> objetivo.equals(claveOpcion(leccion, porDocente)))
                 .findFirst()
                 .orElseThrow(() -> new IllegalArgumentException("Esa materia no forma parte de esta lección"));
         SubgrupoEstudiante asignacion = new SubgrupoEstudiante();
@@ -250,13 +271,14 @@ public class SubgrupoService {
 
     private Franja franja(Long direccionId, String clave, List<List<HorarioLeccion>> slots, List<Usuario> estudiantes,
             Map<Long, Set<Long>> leccionesPorEstudiante) {
-        Map<Long, OpcionBuilder> porMateria = new LinkedHashMap<>();
+        boolean porDocente = slots.stream().anyMatch(SubgrupoService::tieneMateriaRepetida);
+        Map<String, OpcionBuilder> porOpcion = new LinkedHashMap<>();
         List<String> horarios = new ArrayList<>();
         for (List<HorarioLeccion> slot : slots) {
             horarios.add(horario(slot.get(0)));
             for (HorarioLeccion leccion : slot) {
-                OpcionBuilder opcion = porMateria.computeIfAbsent(leccion.getMateria().getId(),
-                        id -> new OpcionBuilder(leccion));
+                String claveOp = claveOpcion(leccion, porDocente);
+                OpcionBuilder opcion = porOpcion.computeIfAbsent(claveOp, k -> new OpcionBuilder(leccion, claveOp));
                 if (leccion.getAula() != null) {
                     opcion.aulas.add(leccion.getAula().getNombre());
                 }
@@ -265,21 +287,33 @@ public class SubgrupoService {
                 }
             }
         }
-        List<OpcionBuilder> opciones = new ArrayList<>(porMateria.values());
-        opciones.sort(Comparator.comparing(opcion -> opcion.nombre, String.CASE_INSENSITIVE_ORDER));
-        Map<Long, Long> leccionDeMateria = new HashMap<>();
+        List<OpcionBuilder> opciones = new ArrayList<>(porOpcion.values());
+        opciones.sort(Comparator.comparing((OpcionBuilder opcion) -> opcion.nombre, String.CASE_INSENSITIVE_ORDER)
+                .thenComparing(opcion -> opcion.docenteNombre, String.CASE_INSENSITIVE_ORDER));
+        Map<Long, Long> conteoPorMateria = opciones.stream()
+                .collect(Collectors.groupingBy(opcion -> opcion.materiaId, Collectors.counting()));
+        Map<String, Long> leccionDeOpcion = new HashMap<>();
+        Set<Long> materiasDelBloque = new HashSet<>();
         List<Opcion> columnas = new ArrayList<>();
         Map<Long, List<Alumno>> alumnos = new HashMap<>();
         for (OpcionBuilder opcion : opciones) {
-            leccionDeMateria.put(opcion.materiaId, opcion.leccionId);
+            leccionDeOpcion.put(opcion.clave, opcion.leccionId);
+            materiasDelBloque.add(opcion.materiaId);
             alumnos.put(opcion.leccionId, new ArrayList<>());
-            columnas.add(new Opcion(opcion.leccionId, opcion.nombre, opcion.color,
-                    unir(opcion.aulas) + " · " + unir(opcion.docentes), alumnos.get(opcion.leccionId)));
+            boolean repetida = conteoPorMateria.getOrDefault(opcion.materiaId, 0L) > 1;
+            String etiqueta = repetida && !opcion.docenteNombre.isBlank()
+                    ? opcion.nombre + " · " + opcion.docenteNombre
+                    : opcion.nombre;
+            String detalle = repetida
+                    ? unir(opcion.aulas)
+                    : unir(opcion.aulas) + " · " + unir(opcion.docentes);
+            columnas.add(new Opcion(opcion.leccionId, etiqueta, opcion.color, detalle, alumnos.get(opcion.leccionId)));
         }
         List<Alumno> pendientes = new ArrayList<>();
         for (Usuario estudiante : estudiantes) {
-            Long leccionId = materiaElegida(estudiante.getId(), slots, leccionesPorEstudiante, leccionDeMateria);
-            List<MateriaEspecial> especiales = materiasEspecialesDe(estudiante, direccionId, leccionDeMateria.keySet());
+            Long leccionId = materiaElegida(estudiante.getId(), slots, leccionesPorEstudiante, leccionDeOpcion,
+                    porDocente);
+            List<MateriaEspecial> especiales = materiasEspecialesDe(estudiante, direccionId, materiasDelBloque);
             Alumno alumno = new Alumno(estudiante.getId(), estudiante.getNombre(), leccionId, especiales);
             if (leccionId == null) {
                 pendientes.add(alumno);
@@ -314,12 +348,12 @@ public class SubgrupoService {
     }
 
     private static Long materiaElegida(Long estudianteId, List<List<HorarioLeccion>> slots,
-            Map<Long, Set<Long>> leccionesPorEstudiante, Map<Long, Long> leccionDeMateria) {
+            Map<Long, Set<Long>> leccionesPorEstudiante, Map<String, Long> leccionDeOpcion, boolean porDocente) {
         Set<Long> asignadas = leccionesPorEstudiante.getOrDefault(estudianteId, Set.of());
         for (List<HorarioLeccion> slot : slots) {
             for (HorarioLeccion leccion : slot) {
                 if (asignadas.contains(leccion.getId())) {
-                    return leccionDeMateria.get(leccion.getMateria().getId());
+                    return leccionDeOpcion.get(claveOpcion(leccion, porDocente));
                 }
             }
         }
@@ -360,14 +394,41 @@ public class SubgrupoService {
     }
 
     private static String claveDe(List<HorarioLeccion> slot) {
-        return slot.stream().map(leccion -> leccion.getMateria().getId()).sorted().map(String::valueOf)
+        boolean porDocente = tieneMateriaRepetida(slot);
+        return slot.stream().map(leccion -> claveOpcion(leccion, porDocente)).sorted()
                 .collect(Collectors.joining("-"));
     }
 
+    private static boolean tieneMateriaRepetida(List<HorarioLeccion> slot) {
+        Set<Long> vistas = new HashSet<>();
+        for (HorarioLeccion leccion : slot) {
+            if (!vistas.add(leccion.getMateria().getId())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static String claveOpcion(HorarioLeccion leccion, boolean porDocente) {
+        Long materiaId = leccion.getMateria().getId();
+        if (!porDocente) {
+            return String.valueOf(materiaId);
+        }
+        Long docenteId = leccion.getDocente() != null ? leccion.getDocente().getId() : 0L;
+        return materiaId + ":" + docenteId;
+    }
+
     private static String titulo(List<OpcionBuilder> opciones) {
-        List<String> nombres = opciones.stream().map(opcion -> opcion.nombre).toList();
+        if (opciones.isEmpty()) {
+            return "Subgrupo";
+        }
+        long materiasDistintas = opciones.stream().map(opcion -> opcion.materiaId).distinct().count();
+        if (materiasDistintas == 1 && opciones.size() > 1) {
+            return opciones.get(0).nombre + " (" + opciones.size() + " grupos)";
+        }
+        List<String> nombres = opciones.stream().map(opcion -> opcion.nombre).distinct().toList();
         if (nombres.size() <= 1) {
-            return nombres.isEmpty() ? "Subgrupo" : nombres.get(0);
+            return nombres.get(0);
         }
         if (nombres.size() == 2) {
             return nombres.get(0) + " y " + nombres.get(1);
@@ -421,17 +482,23 @@ public class SubgrupoService {
     }
 
     private static final class OpcionBuilder {
+        private final String clave;
         private final Long materiaId;
         private final Long leccionId;
         private final String nombre;
+        private final String docenteNombre;
         private final String color;
         private final Set<String> aulas = new LinkedHashSet<>();
         private final Set<String> docentes = new LinkedHashSet<>();
 
-        private OpcionBuilder(HorarioLeccion leccion) {
+        private OpcionBuilder(HorarioLeccion leccion, String clave) {
+            this.clave = clave;
             this.materiaId = leccion.getMateria().getId();
             this.leccionId = leccion.getId();
             this.nombre = leccion.getMateria().getNombre();
+            this.docenteNombre = leccion.getDocente() != null && leccion.getDocente().getNombre() != null
+                    ? leccion.getDocente().getNombre()
+                    : "";
             String colorMateria = leccion.getMateria().getColor();
             this.color = colorMateria != null && colorMateria.matches("^#[0-9a-fA-F]{6}$") ? colorMateria : "#2d5a87";
         }

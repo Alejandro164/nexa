@@ -3,6 +3,7 @@ package com.chavescr.nexa.service;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Service;
@@ -92,15 +93,46 @@ public class ComponenteService {
     }
 
     @Transactional(readOnly = true)
+    public Set<Long> estudianteIdsVisibles(Long direccionId, Long periodoId, Long nivelId, Long materiaId,
+            Long docenteId) {
+        if (nivelId == null) {
+            return Set.of();
+        }
+        List<Usuario> estudiantes = usuarioRepository.findEstudiantesActivosByNivelId(nivelId);
+        if (materiaId != null && periodoId != null) {
+            estudiantes = docenteId == null
+                    ? subgrupoService.deMateria(direccionId, periodoId, nivelId, materiaId, estudiantes)
+                    : subgrupoService.deMateria(direccionId, periodoId, nivelId, materiaId, docenteId, estudiantes);
+        }
+        return estudiantes.stream().map(Usuario::getId).collect(Collectors.toSet());
+    }
+
+    @Transactional(readOnly = true)
     public Map<Long, Long> contarEvaluados(Long direccionId, ClaveComponente clave, List<Long> ids, Long periodoId) {
+        return contarEvaluados(direccionId, clave, ids, periodoId, null);
+    }
+
+    @Transactional(readOnly = true)
+    public Map<Long, Long> contarEvaluados(Long direccionId, ClaveComponente clave, List<Long> ids, Long periodoId,
+            Set<Long> estudianteIds) {
         return resultadosDe(clave, ids, periodoId).stream()
+                .filter(r -> estudianteIds == null
+                        || (r.getEstudiante() != null && estudianteIds.contains(r.getEstudiante().getId())))
                 .collect(Collectors.groupingBy(r -> r.getComponente().getId(), Collectors.counting()));
     }
 
     @Transactional(readOnly = true)
     public Map<Long, Double> calcularPromedio(Long direccionId, ClaveComponente clave, List<Long> ids,
             Long periodoId) {
+        return calcularPromedio(direccionId, clave, ids, periodoId, null);
+    }
+
+    @Transactional(readOnly = true)
+    public Map<Long, Double> calcularPromedio(Long direccionId, ClaveComponente clave, List<Long> ids,
+            Long periodoId, Set<Long> estudianteIds) {
         return resultadosDe(clave, ids, periodoId).stream()
+                .filter(r -> estudianteIds == null
+                        || (r.getEstudiante() != null && estudianteIds.contains(r.getEstudiante().getId())))
                 .collect(Collectors.groupingBy(r -> r.getComponente().getId(),
                         Collectors.averagingInt(ResultadoComponente::getCalificacion)));
     }
@@ -183,12 +215,21 @@ public class ComponenteService {
 
     @Transactional(readOnly = true)
     public List<FilaNota> listarNotas(Long direccionId, Long componenteId) {
+        return listarNotas(direccionId, componenteId, null);
+    }
+
+    @Transactional(readOnly = true)
+    public List<FilaNota> listarNotas(Long direccionId, Long componenteId, Long docenteId) {
         Componente componente = obtener(direccionId, componenteId);
         Map<Long, NotaGuardada> notas = notasPorEstudiante(direccionId, componente);
         List<Usuario> estudiantes = usuarioRepository.findEstudiantesActivosByNivelId(componente.getNivel().getId());
         if (componente.getMateria() != null) {
-            estudiantes = subgrupoService.deMateria(direccionId, periodoVisible(direccionId, componente).getId(),
-                    componente.getNivel().getId(), componente.getMateria().getId(), estudiantes);
+            Long periodoId = periodoVisible(direccionId, componente).getId();
+            estudiantes = docenteId == null
+                    ? subgrupoService.deMateria(direccionId, periodoId, componente.getNivel().getId(),
+                            componente.getMateria().getId(), estudiantes)
+                    : subgrupoService.deMateria(direccionId, periodoId, componente.getNivel().getId(),
+                            componente.getMateria().getId(), docenteId, estudiantes);
         }
         return estudiantes.stream()
                 .map(estudiante -> {

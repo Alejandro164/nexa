@@ -472,20 +472,24 @@ public class ConfiguracionAcademicaService {
         }
         NivelAcademico nivel = obtenerNivel(direccionId, nivelId);
 
+        List<HorarioLeccion> existentes = horarioRepository
+                .findByDireccionIdAndPeriodoIdAndNivelIdAndDiaAndNumeroLeccionOrderByIdAsc(
+                        direccionId, periodoId, nivelId, dia, numeroLeccion);
+        boolean mismaMateriaYAula = existentes.stream()
+                .filter(e -> !e.getId().equals(id))
+                .anyMatch(e -> e.getMateria().getId().equals(materiaId)
+                        && e.getAula().getId().equals(aulaId));
+        if (mismaMateriaYAula) {
+            throw new IllegalArgumentException(
+                    "Esta materia ya está asignada en esta lección en la misma aula");
+        }
+
         HorarioLeccion leccion;
         if (id != null) {
             leccion = obtenerLeccionPorId(direccionId, id);
         } else {
-            List<HorarioLeccion> existentes = horarioRepository
-                    .findByDireccionIdAndPeriodoIdAndNivelIdAndDiaAndNumeroLeccionOrderByIdAsc(
-                            direccionId, periodoId, nivelId, dia, numeroLeccion);
             if (existentes.size() >= 3) {
                 throw new IllegalArgumentException("No se pueden asignar más de 3 materias por lección");
-            }
-            boolean yaAsignada = existentes.stream()
-                    .anyMatch(e -> e.getMateria().getId().equals(materiaId));
-            if (yaAsignada) {
-                throw new IllegalArgumentException("Esta materia ya está asignada en esta lección");
             }
             leccion = new HorarioLeccion();
         }

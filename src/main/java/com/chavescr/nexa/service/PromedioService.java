@@ -77,6 +77,11 @@ public class PromedioService {
      */
     public List<FilaPromedio> calcularPromedio(Long direccionId, Long nivelId, Long materiaId,
             List<TipoComponente> tipos) {
+        return calcularPromedio(direccionId, nivelId, materiaId, tipos, null);
+    }
+
+    public List<FilaPromedio> calcularPromedio(Long direccionId, Long nivelId, Long materiaId,
+            List<TipoComponente> tipos, Long docenteId) {
         PeriodoAcademico periodo = periodoActual(direccionId);
         if (periodo == null) {
             return List.of();
@@ -85,8 +90,10 @@ public class PromedioService {
         boolean conAsistencia = rebajaConductaService.asistenciaRebajaComponente(direccionId);
         CalculoRebaja calculo = conAsistencia ? rebajaConductaService.calculo(direccionId) : null;
 
-        List<Usuario> estudiantes = subgrupoService.deMateria(direccionId, periodoId, nivelId, materiaId,
-                usuarioRepository.findEstudiantesActivosByNivelId(nivelId));
+        List<Usuario> seccion = usuarioRepository.findEstudiantesActivosByNivelId(nivelId);
+        List<Usuario> estudiantes = docenteId == null
+                ? subgrupoService.deMateria(direccionId, periodoId, nivelId, materiaId, seccion)
+                : subgrupoService.deMateria(direccionId, periodoId, nivelId, materiaId, docenteId, seccion);
 
         Map<Long, List<ResultadoComponente>> resultadosPorEstudiante = resultadoRepository
                 .findByComponente_Direccion_IdAndComponente_Nivel_IdAndComponente_Materia_IdAndPeriodo_Id(
