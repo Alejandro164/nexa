@@ -32,6 +32,7 @@ public class AsistenteController {
     static final String SESSION_HISTORIAL = "SESSION_ASISTENTE_HISTORIAL_";
     private static final String SESSION_CUPO = "SESSION_ASISTENTE_CUPO_";
     private static final String SESSION_EN_CURSO = "SESSION_ASISTENTE_EN_CURSO";
+    private static final int MAX_HISTORIAL_SESION = 60;
 
     @Autowired
     private AsistenteService asistenteService;
@@ -53,8 +54,16 @@ public class AsistenteController {
         List<MensajeAsistente> historial = direccionId == null ? new ArrayList<>() : historial(session, direccionId);
         ContextoAsistente contexto = usuario == null ? null : contexto(usuario, session, direccionId);
         if (contexto != null) {
-            MensajeAsistente respuesta = asistenteService.responder(contexto, historial, texto, cupo(session, direccionId),
-                    enCurso(session));
+            CupoAsistente cupo = cupo(session, direccionId);
+            ConsultaEnCursoAsistente enCurso = enCurso(session);
+            MensajeAsistente respuesta;
+            try {
+                respuesta = asistenteService.responder(contexto, historial, texto, cupo, enCurso);
+            } finally {
+                // Re-guardar en sesión para que Spring Session (Redis en prod) persista los cambios y libere el bloqueo.
+                guardarCupo(session, direccionId, cupo);
+                session.setAttribute(SESSION_EN_CURSO, enCurso);
+            }
             if (!texto.isEmpty()) {
                 historial.add(MensajeAsistente.delUsuario(texto));
             }
@@ -102,19 +111,32 @@ public class AsistenteController {
     }
 
     private static void guardar(HttpSession session, Long direccionId, List<MensajeAsistente> historial) {
-        session.setAttribute(SESSION_HISTORIAL + direccionId, new ArrayList<>(historial));
+        List<MensajeAsistente> acotado = historial.size() > MAX_HISTORIAL_SESION
+                ? historial.subList(historial.size() - MAX_HISTORIAL_SESION, historial.size())
+                : historial;
+        session.setAttribute(SESSION_HISTORIAL + direccionId, new ArrayList<>(acotado));
     }
 
     private static CupoAsistente cupo(HttpSession session, Long direccionId) {
         if (direccionId == null) {
             return new CupoAsistente();
         }
-        Object usuario = session.getAttribute("SESSION_USUARIO_ID");
-        String clave = SESSION_CUPO + usuario + "_" + direccionId;
+        String clave = claveCupo(session, direccionId);
         Object guardado = session.getAttribute(clave);
         CupoAsistente cupo = guardado instanceof CupoAsistente existente ? existente : new CupoAsistente();
         session.setAttribute(clave, cupo);
         return cupo;
+    }
+
+    private static void guardarCupo(HttpSession session, Long direccionId, CupoAsistente cupo) {
+        if (direccionId != null && cupo != null) {
+            session.setAttribute(claveCupo(session, direccionId), cupo);
+        }
+    }
+
+    private static String claveCupo(HttpSession session, Long direccionId) {
+        Object usuario = session.getAttribute("SESSION_USUARIO_ID");
+        return SESSION_CUPO + usuario + "_" + direccionId;
     }
 
     private static ConsultaEnCursoAsistente enCurso(HttpSession session) {

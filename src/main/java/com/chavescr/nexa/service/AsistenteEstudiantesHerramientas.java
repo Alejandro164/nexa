@@ -41,9 +41,9 @@ public class AsistenteEstudiantesHerramientas implements ProveedorHerramientasAs
     private HerramientaAsistente buscar() {
         return AsistenteApoyo.lectura("buscar_estudiantes",
                 "Busca estudiantes que el usuario puede consultar, por nombre, sección, materias especiales, "
-                        + "apoyo curricular (adecuación) o beca. Devuelve id, nombre, sección, materias especiales "
-                        + "y (para personal) apoyo curricular y beca (máximo 30). Úsala para saber qué estudiantes "
-                        + "tienen materias especiales, adecuación o beca, o para obtener el id antes de pedir el resumen.",
+                        + "apoyo curricular (adecuación) o beca. Devuelve id, nombre, sección, materias especiales, "
+                        + "encargados registrados y (para personal) apoyo curricular y beca (máximo 30). "
+                        + "Úsala para localizar al estudiante y obtener su id antes de llamar a resumen_de_estudiante.",
                 Map.of(
                         "nombre", AsistenteApoyo.prop("string", "Parte del nombre o apellido."),
                         "seccion", AsistenteApoyo.prop("string", "Grado y sección, por ejemplo 8-2 o 1-A."),
@@ -68,16 +68,17 @@ public class AsistenteEstudiantesHerramientas implements ProveedorHerramientasAs
 
     private HerramientaAsistente resumen() {
         return AsistenteApoyo.lectura("resumen_de_estudiante",
-                "Cómo va un estudiante en el período vigente: nota de cada materia, promedio, conducta, ausencias, "
-                        + "tardías, llamadas, boletas, materias especiales asignadas, encargados/padres y (para personal) "
-                        + "apoyo curricular (adecuación), beca y plan nacional. Solo si esa persona ya puede abrir al estudiante.",
+                "Ficha completa e información personal y académica de un estudiante: sección, notas del período, "
+                        + "promedio, conducta, ausencias, tardías, llamadas, boletas, materias especiales asignadas, "
+                        + "encargados/padres (con correo y teléfono para personal) y (para personal) fecha de nacimiento, "
+                        + "género, nacionalidad, ubicación, correo, teléfono, apoyo curricular (adecuación), beca y plan nacional. "
+                        + "Solo si esa persona ya puede abrir al estudiante.",
                 Map.of("estudiante_id", AsistenteApoyo.prop("integer", "Id del estudiante.")),
                 List.of("estudiante_id"),
                 this::puedeBuscar,
                 (entrada, ctx) -> {
                     Usuario estudiante = visible(ctx, AsistenteApoyo.numero(entrada.get("estudiante_id")));
                     List<String> especiales = materiasEspecialesDe(estudiante, ctx.direccionId());
-                    List<String> encargados = encargadosDe(estudiante);
                     List<PanelInicio.Estudiante> resumen = estudiante.getNivelAcademico() == null
                             ? List.of()
                             : dashboardService.resumenEstudiantes(ctx.direccionId(), List.of(estudiante));
@@ -92,8 +93,19 @@ public class AsistenteEstudiantesHerramientas implements ProveedorHerramientasAs
                         fila.put("estudiante", resumen.get(0));
                     }
                     fila.put("materias_especiales", especiales);
-                    fila.put("encargados", encargados);
+                    fila.put("encargados", ctx.esStaffEscolar()
+                            ? encargadosConContactoDe(estudiante)
+                            : encargadosNombresDe(estudiante));
                     if (ctx.esStaffEscolar()) {
+                        fila.put("fecha_nacimiento", estudiante.getFechaNacimiento());
+                        fila.put("genero", estudiante.getGenero());
+                        fila.put("nacionalidad", estudiante.getNacionalidad());
+                        String ubicacion = unirUbicacion(estudiante);
+                        if (!ubicacion.isEmpty()) {
+                            fila.put("ubicacion", ubicacion);
+                        }
+                        fila.put("email", estudiante.getEmail());
+                        fila.put("telefono", estudiante.getTelefono());
                         fila.put("posee_apoyo_curricular", Boolean.TRUE.equals(estudiante.getPoseeApoyoCurricular()));
                         fila.put("becado", Boolean.TRUE.equals(estudiante.getBecado()));
                         fila.put("es_plan_nacional", Boolean.TRUE.equals(estudiante.getEsPlanNacional()));
@@ -155,6 +167,7 @@ public class AsistenteEstudiantesHerramientas implements ProveedorHerramientasAs
                         ? "Sin sección"
                         : AsistenteApoyo.seccionDe(estudiante.getNivelAcademico()));
                 fila.put("materias_especiales", especiales);
+                fila.put("encargados", encargadosNombresDe(estudiante));
                 if (puedeVerExpedienteStaff) {
                     fila.put("posee_apoyo_curricular", Boolean.TRUE.equals(estudiante.getPoseeApoyoCurricular()));
                     fila.put("becado", Boolean.TRUE.equals(estudiante.getBecado()));
@@ -171,7 +184,7 @@ public class AsistenteEstudiantesHerramientas implements ProveedorHerramientasAs
         return respuesta;
     }
 
-    private static List<String> encargadosDe(Usuario estudiante) {
+    private static List<String> encargadosNombresDe(Usuario estudiante) {
         if (estudiante == null || estudiante.getPadres() == null || estudiante.getPadres().isEmpty()) {
             return List.of();
         }
@@ -180,6 +193,34 @@ public class AsistenteEstudiantesHerramientas implements ProveedorHerramientasAs
                 .map(Usuario::getNombre)
                 .sorted(String.CASE_INSENSITIVE_ORDER)
                 .toList();
+    }
+
+    private static List<Map<String, Object>> encargadosConContactoDe(Usuario estudiante) {
+        if (estudiante == null || estudiante.getPadres() == null || estudiante.getPadres().isEmpty()) {
+            return List.of();
+        }
+        return estudiante.getPadres().stream()
+                .filter(p -> p != null && p.getNombre() != null && !p.getNombre().isBlank())
+                .sorted((a, b) -> String.CASE_INSENSITIVE_ORDER.compare(a.getNombre(), b.getNombre()))
+                .map(p -> AsistenteApoyo.mapa(
+                        "nombre", p.getNombre(),
+                        "email", p.getEmail(),
+                        "telefono", p.getTelefono()))
+                .toList();
+    }
+
+    private static String unirUbicacion(Usuario estudiante) {
+        List<String> partes = new ArrayList<>();
+        if (estudiante.getProvincia() != null && !estudiante.getProvincia().isBlank()) {
+            partes.add(estudiante.getProvincia().trim());
+        }
+        if (estudiante.getCanton() != null && !estudiante.getCanton().isBlank()) {
+            partes.add(estudiante.getCanton().trim());
+        }
+        if (estudiante.getDistrito() != null && !estudiante.getDistrito().isBlank()) {
+            partes.add(estudiante.getDistrito().trim());
+        }
+        return String.join(", ", partes);
     }
 
     private static List<String> materiasEspecialesDe(Usuario estudiante, Long direccionId) {
