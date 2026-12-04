@@ -563,6 +563,104 @@
                 color: white;
                 font-weight: 800;
             }
+            .horario-copiar-card {
+                background: #ffffff;
+                border: 1px solid #e2e8f0;
+                border-radius: 10px;
+                padding: 0.75rem 0.9rem;
+                margin-bottom: 1rem;
+            }
+            .horario-copiar-head {
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                gap: 0.75rem;
+                flex-wrap: wrap;
+            }
+            .horario-copiar-meta {
+                display: inline-flex;
+                align-items: center;
+                gap: 0.45rem;
+                min-width: 0;
+            }
+            .horario-copiar-label {
+                font-size: 0.78rem;
+                font-weight: 700;
+                color: #334155;
+            }
+            .horario-copiar-tag {
+                font-size: 0.7rem;
+                font-weight: 600;
+                color: var(--primary);
+                border: 1px solid #cbd5e1;
+                border-radius: 999px;
+                padding: 0.1rem 0.5rem;
+                background: #ffffff;
+            }
+            .horario-copiar-btn {
+                display: inline-flex;
+                align-items: center;
+                gap: 0.4rem;
+                padding: 0.4rem 0.78rem;
+                border: 1px solid var(--primary);
+                border-radius: 8px;
+                background: #ffffff;
+                color: var(--primary);
+                font-family: inherit;
+                font-size: 0.8rem;
+                font-weight: 600;
+                cursor: pointer;
+                transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+            }
+            .horario-copiar-btn:hover:not(:disabled) {
+                background: var(--primary);
+                color: #ffffff;
+            }
+            .horario-copiar-btn:disabled {
+                border-color: #e2e8f0;
+                color: #94a3b8;
+                background: #f8fafc;
+                cursor: not-allowed;
+            }
+            .horario-copiar-list {
+                list-style: none;
+                margin: 0.55rem 0 0;
+                padding: 0.55rem 0 0;
+                border-top: 1px solid #f1f5f9;
+                display: flex;
+                flex-direction: column;
+                gap: 0.3rem;
+            }
+            .horario-copiar-item {
+                display: flex;
+                align-items: baseline;
+                gap: 0.45rem;
+                font-size: 0.8rem;
+                color: var(--text-secondary);
+                line-height: 1.35;
+            }
+            .horario-copiar-dot {
+                --subject-color: #2d5a87;
+                width: 7px;
+                height: 7px;
+                flex: 0 0 7px;
+                border-radius: 50%;
+                background: var(--subject-color);
+                transform: translateY(-1px);
+            }
+            .horario-copiar-text {
+                min-width: 0;
+            }
+            .horario-copiar-text strong {
+                color: var(--text-primary);
+                font-weight: 600;
+            }
+            .horario-copiar-empty,
+            .horario-copiar-note {
+                margin: 0.45rem 0 0;
+                font-size: 0.78rem;
+                color: var(--text-secondary);
+            }
             @media (max-width: 700px) {
                 .academic-form-grid,
                 .schedule-filters {

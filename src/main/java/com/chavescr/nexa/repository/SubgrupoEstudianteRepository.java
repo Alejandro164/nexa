@@ -25,6 +25,9 @@ public interface SubgrupoEstudianteRepository extends JpaRepository<SubgrupoEstu
     @Query("SELECT s.estudiante.id FROM SubgrupoEstudiante s WHERE s.leccion.id IN :leccionIds")
     List<Long> findEstudianteIdsByLeccionIdIn(@Param("leccionIds") Collection<Long> leccionIds);
 
+    @Query("SELECT s FROM SubgrupoEstudiante s JOIN FETCH s.estudiante WHERE s.leccion.id IN :leccionIds")
+    List<SubgrupoEstudiante> findByLeccionIdInConEstudiante(@Param("leccionIds") Collection<Long> leccionIds);
+
     boolean existsByEstudiante_IdAndLeccion_Direccion_IdAndLeccion_Periodo_IdAndLeccion_Nivel_IdAndLeccion_Materia_Id(
             Long estudianteId, Long direccionId, Long periodoId, Long nivelId, Long materiaId);
 

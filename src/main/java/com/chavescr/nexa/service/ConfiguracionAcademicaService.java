@@ -22,6 +22,7 @@ import com.chavescr.nexa.entity.Direccion;
 import com.chavescr.nexa.entity.Materia;
 import com.chavescr.nexa.entity.NivelAcademico;
 import com.chavescr.nexa.entity.PeriodoAcademico;
+import com.chavescr.nexa.entity.SubgrupoEstudiante;
 import com.chavescr.nexa.entity.TipoAula;
 import com.chavescr.nexa.entity.TipoMateria;
 import com.chavescr.nexa.entity.Usuario;
@@ -31,6 +32,7 @@ import com.chavescr.nexa.repository.DireccionRepository;
 import com.chavescr.nexa.repository.MateriaRepository;
 import com.chavescr.nexa.repository.NivelAcademicoRepository;
 import com.chavescr.nexa.repository.PeriodoAcademicoRepository;
+import com.chavescr.nexa.repository.SubgrupoEstudianteRepository;
 import com.chavescr.nexa.repository.TipoAulaRepository;
 import com.chavescr.nexa.repository.UsuarioRepository;
 
@@ -46,6 +48,7 @@ public class ConfiguracionAcademicaService {
     private final ComponenteEvaluacionService componenteEvaluacionService;
     private final TipoAulaRepository tipoAulaRepository;
     private final HorarioLeccionRepository horarioRepository;
+    private final SubgrupoEstudianteRepository subgrupoEstudianteRepository;
     private final UsuarioRepository usuarioRepository;
     private final AulaRepository aulaRepository;
     private final DocenteMateriaService docenteMateriaService;
@@ -63,6 +66,7 @@ public class ConfiguracionAcademicaService {
             ComponenteEvaluacionService componenteEvaluacionService,
             TipoAulaRepository tipoAulaRepository,
             HorarioLeccionRepository horarioRepository,
+            SubgrupoEstudianteRepository subgrupoEstudianteRepository,
             UsuarioRepository usuarioRepository,
             AulaRepository aulaRepository,
             DocenteMateriaService docenteMateriaService,
@@ -79,6 +83,7 @@ public class ConfiguracionAcademicaService {
         this.componenteEvaluacionService = componenteEvaluacionService;
         this.tipoAulaRepository = tipoAulaRepository;
         this.horarioRepository = horarioRepository;
+        this.subgrupoEstudianteRepository = subgrupoEstudianteRepository;
         this.usuarioRepository = usuarioRepository;
         this.aulaRepository = aulaRepository;
         this.docenteMateriaService = docenteMateriaService;
@@ -472,20 +477,24 @@ public class ConfiguracionAcademicaService {
         }
         NivelAcademico nivel = obtenerNivel(direccionId, nivelId);
 
+        List<HorarioLeccion> existentes = horarioRepository
+                .findByDireccionIdAndPeriodoIdAndNivelIdAndDiaAndNumeroLeccionOrderByIdAsc(
+                        direccionId, periodoId, nivelId, dia, numeroLeccion);
+        boolean mismaMateriaYAula = existentes.stream()
+                .filter(e -> !e.getId().equals(id))
+                .anyMatch(e -> e.getMateria().getId().equals(materiaId)
+                        && e.getAula().getId().equals(aulaId));
+        if (mismaMateriaYAula) {
+            throw new IllegalArgumentException(
+                    "Esta materia ya está asignada en esta lección en la misma aula");
+        }
+
         HorarioLeccion leccion;
         if (id != null) {
             leccion = obtenerLeccionPorId(direccionId, id);
         } else {
-            List<HorarioLeccion> existentes = horarioRepository
-                    .findByDireccionIdAndPeriodoIdAndNivelIdAndDiaAndNumeroLeccionOrderByIdAsc(
-                            direccionId, periodoId, nivelId, dia, numeroLeccion);
             if (existentes.size() >= 3) {
                 throw new IllegalArgumentException("No se pueden asignar más de 3 materias por lección");
-            }
-            boolean yaAsignada = existentes.stream()
-                    .anyMatch(e -> e.getMateria().getId().equals(materiaId));
-            if (yaAsignada) {
-                throw new IllegalArgumentException("Esta materia ya está asignada en esta lección");
             }
             leccion = new HorarioLeccion();
         }
@@ -508,6 +517,142 @@ public class ConfiguracionAcademicaService {
     public void eliminarLeccion(Long direccionId, Long id) {
         horarioRepository.delete(horarioRepository.findByIdAndDireccionId(id, direccionId)
                 .orElseThrow(() -> new IllegalArgumentException("Lección no encontrada")));
+    }
+
+    public record ResumenLeccionAnterior(List<HorarioLeccion> lecciones, boolean yaCopiada) {
+        public boolean hayLecciones() {
+            return lecciones != null && !lecciones.isEmpty();
+        }
+
+        public boolean esSubgrupo() {
+            return lecciones != null && lecciones.size() >= 2;
+        }
+    }
+
+    public record ResultadoCopiaAnterior(int copiadas, boolean esSubgrupo) {
+    }
+
+    @Transactional(readOnly = true, rollbackFor = Exception.class)
+    public ResumenLeccionAnterior obtenerResumenLeccionAnterior(Long direccionId, Long periodoId, Long nivelId,
+            String dia, Integer numeroLeccion) {
+        if (numeroLeccion == null || numeroLeccion <= 1) {
+            return new ResumenLeccionAnterior(List.of(), false);
+        }
+        List<HorarioLeccion> anteriores = horarioRepository.findDetalleEnBloque(
+                direccionId, periodoId, nivelId, dia, numeroLeccion - 1);
+        if (anteriores.isEmpty()) {
+            return new ResumenLeccionAnterior(List.of(), false);
+        }
+        List<HorarioLeccion> existentes = horarioRepository.findDetalleEnBloque(
+                direccionId, periodoId, nivelId, dia, numeroLeccion);
+        boolean yaCopiada = !existentes.isEmpty()
+                && anteriores.stream().allMatch(orig -> buscarMismaAsignacion(existentes, orig).isPresent());
+        return new ResumenLeccionAnterior(anteriores, yaCopiada);
+    }
+
+    @Transactional(rollbackFor = Exception.class)
+    public ResultadoCopiaAnterior copiarLeccionAnterior(Long direccionId, Long periodoId, Long nivelId,
+            String dia, Integer numeroLeccion) {
+        if (numeroLeccion == null || numeroLeccion <= 1) {
+            throw new IllegalArgumentException("No existe una lección anterior para copiar");
+        }
+        ConfiguracionDireccion config = obtenerConfiguracion(direccionId);
+        if (!config.getDias().contains(dia) || !config.getLecciones().contains(numeroLeccion)) {
+            throw new IllegalArgumentException("Día o número de lección inválido");
+        }
+        List<HorarioLeccion> anteriores = horarioRepository.findDetalleEnBloque(
+                direccionId, periodoId, nivelId, dia, numeroLeccion - 1);
+        if (anteriores.isEmpty()) {
+            throw new IllegalArgumentException("La lección anterior no tiene asignaciones para copiar");
+        }
+        List<HorarioLeccion> existentes = horarioRepository.findDetalleEnBloque(
+                direccionId, periodoId, nivelId, dia, numeroLeccion);
+
+        Map<Long, HorarioLeccion> destinoPorOrigenId = new LinkedHashMap<>();
+        List<HorarioLeccion> pendientes = new ArrayList<>();
+        for (HorarioLeccion orig : anteriores) {
+            Optional<HorarioLeccion> yaExiste = buscarMismaAsignacion(existentes, orig);
+            if (yaExiste.isPresent()) {
+                destinoPorOrigenId.put(orig.getId(), yaExiste.get());
+            } else {
+                pendientes.add(orig);
+            }
+        }
+        if (pendientes.isEmpty()) {
+            throw new IllegalArgumentException(
+                    "Esta lección ya tiene las mismas asignaciones que la lección anterior");
+        }
+        if (existentes.size() + pendientes.size() > 3) {
+            throw new IllegalArgumentException("No se pueden asignar más de 3 materias por lección");
+        }
+
+        boolean esSubgrupo = anteriores.size() >= 2;
+        List<HorarioLeccion> todasEnDestino = new ArrayList<>(existentes);
+        for (HorarioLeccion orig : pendientes) {
+            if (!Boolean.TRUE.equals(orig.getMateria().getActivo())) {
+                throw new IllegalArgumentException("La materia " + orig.getMateria().getNombre() + " está inactiva");
+            }
+            if (!Boolean.TRUE.equals(orig.getAula().getActivo())) {
+                throw new IllegalArgumentException("El aula " + orig.getAula().getNombre() + " está inactiva");
+            }
+            try {
+                HorarioLeccion nueva = guardarLeccion(
+                        direccionId, null, periodoId, nivelId,
+                        orig.getMateria().getId(),
+                        orig.getDocente().getId(),
+                        orig.getAula().getId(),
+                        dia, numeroLeccion);
+                destinoPorOrigenId.put(orig.getId(), nueva);
+                todasEnDestino.add(nueva);
+            } catch (IllegalArgumentException e) {
+                if (esSubgrupo) {
+                    throw new IllegalArgumentException(
+                            "No se pudo copiar " + orig.getMateria().getNombre() + " ("
+                                    + orig.getDocente().getNombre() + "): " + e.getMessage());
+                }
+                throw e;
+            }
+        }
+
+        if (esSubgrupo && todasEnDestino.size() == anteriores.size()
+                && destinoPorOrigenId.size() == anteriores.size()) {
+            copiarSubgrupos(destinoPorOrigenId, todasEnDestino);
+        }
+
+        return new ResultadoCopiaAnterior(pendientes.size(), esSubgrupo);
+    }
+
+    private Optional<HorarioLeccion> buscarMismaAsignacion(List<HorarioLeccion> existentes, HorarioLeccion origen) {
+        return existentes.stream()
+                .filter(e -> Objects.equals(e.getMateria().getId(), origen.getMateria().getId())
+                        && Objects.equals(e.getDocente().getId(), origen.getDocente().getId())
+                        && Objects.equals(e.getAula().getId(), origen.getAula().getId()))
+                .findFirst();
+    }
+
+    private void copiarSubgrupos(Map<Long, HorarioLeccion> destinoPorOrigenId, List<HorarioLeccion> todasEnDestino) {
+        List<SubgrupoEstudiante> asignacionesOrigen = subgrupoEstudianteRepository
+                .findByLeccionIdInConEstudiante(destinoPorOrigenId.keySet());
+        if (asignacionesOrigen.isEmpty()) {
+            return;
+        }
+        List<Long> destinoIds = todasEnDestino.stream().map(HorarioLeccion::getId).toList();
+        Set<Long> yaAsignadosEnDestino = new HashSet<>(
+                subgrupoEstudianteRepository.findEstudianteIdsByLeccionIdIn(destinoIds));
+        List<SubgrupoEstudiante> nuevas = new ArrayList<>();
+        for (SubgrupoEstudiante asignacion : asignacionesOrigen) {
+            HorarioLeccion destino = destinoPorOrigenId.get(asignacion.getLeccion().getId());
+            if (destino == null || !yaAsignadosEnDestino.add(asignacion.getEstudiante().getId())) {
+                continue;
+            }
+            SubgrupoEstudiante copia = new SubgrupoEstudiante();
+            copia.setEstudiante(asignacion.getEstudiante());
+            copia.setLeccion(destino);
+            nuevas.add(copia);
+        }
+        if (!nuevas.isEmpty()) {
+            subgrupoEstudianteRepository.saveAll(nuevas);
+        }
     }
 
     @Transactional(readOnly = true)

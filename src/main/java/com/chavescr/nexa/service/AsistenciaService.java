@@ -135,20 +135,30 @@ public class AsistenciaService {
     }
 
     private List<Usuario> estudiantesDeLaLeccion(Long direccionId, Long nivelId, LocalDate fecha,
-            Integer numeroLeccion, Long materiaId) {
+            Integer numeroLeccion, Long materiaId, Long docenteId) {
         List<Usuario> estudiantes = usuarioRepository.findEstudiantesActivosByNivelId(nivelId);
         PeriodoAcademico periodo = obtenerUltimoPeriodoActivo(direccionId);
         if (periodo == null) {
             return estudiantes;
         }
-        return subgrupoService.paraAsistencia(direccionId, periodo.getId(), nivelId, fecha, numeroLeccion, materiaId,
-                estudiantes);
+        return docenteId == null
+                ? subgrupoService.paraAsistencia(direccionId, periodo.getId(), nivelId, fecha, numeroLeccion,
+                        materiaId, estudiantes)
+                : subgrupoService.paraAsistencia(direccionId, periodo.getId(), nivelId, fecha, numeroLeccion,
+                        materiaId, docenteId, estudiantes);
     }
 
     @Transactional(readOnly = true)
     public List<FilaAsistencia> listarFilas(Long direccionId, Long nivelId, LocalDate fecha, Long materiaId,
             Integer numeroLeccion) {
-        List<Usuario> estudiantes = estudiantesDeLaLeccion(direccionId, nivelId, fecha, numeroLeccion, materiaId);
+        return listarFilas(direccionId, nivelId, fecha, materiaId, numeroLeccion, null);
+    }
+
+    @Transactional(readOnly = true)
+    public List<FilaAsistencia> listarFilas(Long direccionId, Long nivelId, LocalDate fecha, Long materiaId,
+            Integer numeroLeccion, Long docenteId) {
+        List<Usuario> estudiantes = estudiantesDeLaLeccion(direccionId, nivelId, fecha, numeroLeccion, materiaId,
+                docenteId);
         Map<Long, AsistenciaEstudiante> registros = asistenciaRepository
                 .findByDireccionIdAndNivelAcademicoIdAndFechaAndMateriaIdAndNumeroLeccion(
                         direccionId, nivelId, fecha, materiaId, numeroLeccion)
@@ -207,8 +217,15 @@ public class AsistenciaService {
      */
     public int copiarDeLeccionAnterior(Long direccionId, Long nivelId, Long materiaId, LocalDate fecha,
             Integer leccionOrigen, Integer leccionDestino, Long registradoPorId) {
+        return copiarDeLeccionAnterior(direccionId, nivelId, materiaId, fecha, leccionOrigen, leccionDestino,
+                registradoPorId, null);
+    }
+
+    public int copiarDeLeccionAnterior(Long direccionId, Long nivelId, Long materiaId, LocalDate fecha,
+            Integer leccionOrigen, Integer leccionDestino, Long registradoPorId, Long docenteId) {
         exigirPeriodoListoParaAsistencia(direccionId, fecha);
-        List<Usuario> estudiantes = estudiantesDeLaLeccion(direccionId, nivelId, fecha, leccionDestino, materiaId);
+        List<Usuario> estudiantes = estudiantesDeLaLeccion(direccionId, nivelId, fecha, leccionDestino, materiaId,
+                docenteId);
         int copiados = 0;
         for (Usuario estudiante : estudiantes) {
             AsistenciaEstudiante origen = asistenciaRepository
@@ -238,9 +255,14 @@ public class AsistenciaService {
      */
     public int marcarPendientesPresentes(Long direccionId, Long nivelId, Long materiaId, LocalDate fecha,
             Integer numeroLeccion, Long registradoPorId) {
+        return marcarPendientesPresentes(direccionId, nivelId, materiaId, fecha, numeroLeccion, registradoPorId, null);
+    }
+
+    public int marcarPendientesPresentes(Long direccionId, Long nivelId, Long materiaId, LocalDate fecha,
+            Integer numeroLeccion, Long registradoPorId, Long docenteId) {
         exigirPeriodoListoParaAsistencia(direccionId, fecha);
         int marcados = 0;
-        for (FilaAsistencia fila : listarFilas(direccionId, nivelId, fecha, materiaId, numeroLeccion)) {
+        for (FilaAsistencia fila : listarFilas(direccionId, nivelId, fecha, materiaId, numeroLeccion, docenteId)) {
             if (fila.getEstado() != null) {
                 continue;
             }

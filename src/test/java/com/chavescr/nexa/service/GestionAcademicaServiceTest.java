@@ -66,7 +66,7 @@ class GestionAcademicaServiceTest {
         assertEquals(40, pruebas.getPorcentaje());
         assertEquals("/gestion-academica/examenes", pruebas.getUrl());
         assertEquals("examenes-panel", pruebas.getPanelId());
-        assertEquals("Cotidiano", pestanas.get(0).getNombre());
+        assertEquals("Componente 2", pestanas.get(0).getNombre());
     }
 
     @Test
@@ -80,7 +80,7 @@ class GestionAcademicaServiceTest {
 
         List<PestanaRubro> pestanas = service.pestanas(DIRECCION, MATERIA);
 
-        assertEquals("📝 Cotidiano", pestanas.get(0).getEtiqueta());
+        assertEquals("📝 Componente 2", pestanas.get(0).getEtiqueta());
         assertEquals("🧪 Exámenes", pestanas.get(1).getEtiqueta());
     }
 

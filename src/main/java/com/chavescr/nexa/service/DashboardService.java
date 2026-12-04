@@ -475,24 +475,44 @@ public class DashboardService {
                 conLista.add(clave(fila[0], fila[1], fila[2]));
             }
         }
+        List<HorarioLeccion> delDia = horarioRepository.findDelDia(direccionId, periodo.getId(), dia);
+        Map<String, Integer> conteoBloque = new HashMap<>();
+        for (HorarioLeccion h : delDia) {
+            conteoBloque.merge(clave(h.getNivel().getId(), h.getMateria().getId(), h.getNumeroLeccion()), 1,
+                    Integer::sum);
+        }
+        List<Long> repetidasIds = delDia.stream()
+                .filter(h -> conteoBloque.getOrDefault(
+                        clave(h.getNivel().getId(), h.getMateria().getId(), h.getNumeroLeccion()), 0) > 1)
+                .map(HorarioLeccion::getId)
+                .toList();
+        Set<Long> conListaSubgrupo = esHoy && !repetidasIds.isEmpty()
+                ? new HashSet<>(asistenciaRepository.findLeccionIdsConListaEnSubgrupo(direccionId, hoy, repetidasIds))
+                : Set.of();
+
         List<Leccion> lecciones = new ArrayList<>();
         Set<String> vistas = new HashSet<>();
-        for (HorarioLeccion h : horarioRepository.findDelDia(direccionId, periodo.getId(), dia)) {
+        for (HorarioLeccion h : delDia) {
             if (docenteId != null && (h.getDocente() == null || !docenteId.equals(h.getDocente().getId()))) {
                 continue;
             }
             if (nivelId != null && !nivelId.equals(h.getNivel().getId())) {
                 continue;
             }
-            String clave = clave(h.getNivel().getId(), h.getMateria().getId(), h.getNumeroLeccion());
-            if (!vistas.add(clave)) {
+            String claveBloque = clave(h.getNivel().getId(), h.getMateria().getId(), h.getNumeroLeccion());
+            boolean repetida = conteoBloque.getOrDefault(claveBloque, 0) > 1;
+            String claveVista = repetida
+                    ? claveBloque + "|" + (h.getDocente() == null ? "" : h.getDocente().getId())
+                    : claveBloque;
+            if (!vistas.add(claveVista)) {
                 continue;
             }
+            boolean listaPasada = repetida ? conListaSubgrupo.contains(h.getId()) : conLista.contains(claveBloque);
             lecciones.add(new Leccion(h.getNumeroLeccion(), h.getHoraInicio(), h.getHoraFin(),
                     h.getMateria().getNombre(), h.getNivel().getGrado() + "-" + h.getNivel().getSeccion(),
                     h.getDocente() == null ? null : h.getDocente().getNombre(),
                     h.getAula() == null ? null : h.getAula().getNombre(),
-                    conLista.contains(clave), estado(h.getHoraInicio(), h.getHoraFin(), ahora)));
+                    listaPasada, estado(h.getHoraInicio(), h.getHoraFin(), ahora)));
         }
         return lecciones;
     }

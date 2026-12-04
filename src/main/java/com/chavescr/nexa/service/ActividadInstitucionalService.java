@@ -18,7 +18,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
-import org.springframework.http.converter.json.MappingJackson2HttpMessageConverter;
+import org.springframework.http.converter.json.JacksonJsonHttpMessageConverter;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.client.RestClient;
@@ -33,9 +33,8 @@ import com.chavescr.nexa.repository.ActividadInstitucionalPropiaRepository;
 import com.chavescr.nexa.repository.ActividadMepSeleccionadaRepository;
 import com.chavescr.nexa.repository.DireccionRepository;
 import com.chavescr.nexa.repository.UsuarioRepository;
-import com.fasterxml.jackson.databind.DeserializationFeature;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+import tools.jackson.databind.DeserializationFeature;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Combina el calendario oficial de actividades del MEP
@@ -88,9 +87,9 @@ public class ActividadInstitucionalService {
         this.direccionRepository = direccionRepository;
         this.usuarioRepository = usuarioRepository;
 
-        ObjectMapper mapper = new ObjectMapper()
-                .registerModule(new JavaTimeModule())
-                .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES);
+        JsonMapper mapper = JsonMapper.builder()
+                .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
+                .build();
 
         SimpleClientHttpRequestFactory requestFactory = new SimpleClientHttpRequestFactory();
         requestFactory.setConnectTimeout(5000);
@@ -100,7 +99,7 @@ public class ActividadInstitucionalService {
                 .requestFactory(requestFactory)
                 .configureMessageConverters(clientBuilder -> clientBuilder
                         .disableDefaults()
-                        .withJsonConverter(new MappingJackson2HttpMessageConverter(mapper)))
+                        .withJsonConverter(new JacksonJsonHttpMessageConverter(mapper)))
                 .build();
     }
 

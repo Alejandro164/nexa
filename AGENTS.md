@@ -86,9 +86,13 @@ Textos de interfaz, validaciones y mensajes de error van en español.
 
 ## Esquema
 
-- Dev: `ddl-auto=update`. Hibernate altera las tablas al arrancar.
-- Prod: `ddl-auto=validate`. Un campo nuevo sin SQL previo impide el arranque.
-- No hay Flyway ni Liquibase. Cada cambio de esquema agrega un SQL idempotente en `docker/migraciones/AAAA-MM-DD-descripcion.sql`, con el comentario de cabecera de los archivos que ya están (orden, qué columnas, que en dev lo crea Hibernate y en prod hay que aplicarlo antes del deploy).
+- Dev: `ddl-auto=update` y `spring.flyway.enabled=false`. Hibernate altera las tablas al arrancar.
+- Prod: **Flyway** (`spring.flyway.enabled=true`) + `ddl-auto=validate`. Al arrancar el contenedor, Flyway aplica automáticamente las migraciones pendientes en `src/main/resources/db/migration/` antes de que Hibernate valide el esquema.
+- Cada cambio de esquema agrega un archivo SQL versionado en `src/main/resources/db/migration/V{AAAAMMDD}{NN}__descripcion_en_snake_case.sql` (doble guion bajo `__`, ej. `V2026120201__instituciones_regional_ubicacion.sql`):
+  - **No incluir `BEGIN;` ni `COMMIT;`** (Flyway envuelve cada script en su propia transacción de PostgreSQL).
+  - **Nunca modificar un archivo ya aplicado/mergeado** (Flyway valida checksums; para corregir algo se crea una versión nueva).
+  - Preferir DDL seguro/idempotente (`IF NOT EXISTS`) y, al agregar columnas `NOT NULL` en tablas con datos, crear nullable → rellenar con `UPDATE` → aplicar `SET NOT NULL`.
+- `docker/migraciones/` se conserva únicamente como archivo histórico pre-Flyway; todas las migraciones nuevas van en `src/main/resources/db/migration/`.
 - `docker/init/01-seed.sql` solo corre cuando el volumen de Postgres está vacío.
 - `spring.jpa.open-in-view` sigue activo a propósito. No lo apagues: las vistas navegan asociaciones lazy.
 

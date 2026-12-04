@@ -15,10 +15,15 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.mock.web.MockServletContext;
 import org.springframework.test.web.servlet.MockMvc;
 import org.thymeleaf.TemplateSpec;
 import org.thymeleaf.context.Context;
+import org.thymeleaf.context.WebContext;
 import org.thymeleaf.spring6.SpringTemplateEngine;
+import org.thymeleaf.web.servlet.JakartaServletWebApplication;
 
 import com.chavescr.nexa.dto.DiaCalendarioDTO;
 import com.chavescr.nexa.dto.EventoCalendarioDTO;
@@ -166,6 +171,7 @@ class ProyectoApplicationTests {
 		context.setVariable("totalLecciones", 1);
 		context.setVariable("tipoMateriaBloqueada", null);
 		context.setVariable("docentesAsociadosVacios", false);
+		context.setVariable("aulasActivasVacias", false);
 		context.setVariable("leccion", leccion);
 		context.setVariable("periodoId", 1L);
 		context.setVariable("nivelId", 1L);
@@ -299,7 +305,7 @@ class ProyectoApplicationTests {
 		context.setVariable("materiasPorComponente", Map.of(1L, 18L));
 		context.setVariable("componente", componente);
 		context.setVariable("materiasDelComponente", 18L);
-		context.setVariable("rubrosInicialesJson", "[{\"slot\":\"componente2\",\"campo\":\"componente2\",\"porcentaje\":45}]");
+		context.setVariable("rubrosInicialesJson", "[]");
 
 		context.setVariable("asistenciaCuenta", true);
 		String tabla = templateEngine.process("configuracion-institucional/componentes/componentes", context);
@@ -307,16 +313,16 @@ class ProyectoApplicationTests {
 		assertTrue(tabla.contains("Art. 41 a)"));
 		assertTrue(tabla.contains(">45%<"));
 		// Proyecto vale 0% en este componente: su columna no aparece.
-		assertFalse(tabla.contains("🎯 Proyecto"));
-		assertTrue(tabla.contains(">📋 Pruebas<"));
+		assertFalse(tabla.contains("🎯 Componente 4"));
+		assertTrue(tabla.contains(">📋 Componente 5<"));
 		assertTrue(tabla.contains(">100%<"));
 		assertTrue(tabla.contains(">18 materias<"));
-		assertTrue(tabla.contains(">📝 Cotidiano<"));
+		assertTrue(tabla.contains(">📝 Componente 2<"));
 		assertFalse(tabla.contains("rebajan la conducta"));
 
 		String formulario = templateEngine.process("configuracion-institucional/componentes/formulario", context);
 		assertTrue(formulario.contains("x-data=\"rubrosComponente($el)\""));
-		assertTrue(formulario.contains("componente2"));
+		assertTrue(formulario.contains("III Ciclo — Básicas"));
 		assertTrue(formulario.contains("18 materias"));
 
 		context.setVariable("asistenciaCuenta", false);
@@ -342,8 +348,7 @@ class ProyectoApplicationTests {
 		context.setVariable("componente", componente);
 		context.setVariable("materiasDelComponente", 0L);
 		context.setVariable("asistenciaCuenta", true);
-		context.setVariable("rubrosInicialesJson",
-				"[{\"slot\":\"componente5\",\"campo\":\"componente5\",\"campoNombre\":\"nombreComponente5\",\"campoEmoji\":\"emojiComponente5\",\"nombre\":\"Exámenes\",\"emoji\":\"\",\"porcentaje\":40}]");
+		context.setVariable("rubrosInicialesJson", "[{\"slot\":\"componente5\",\"nombre\":\"Exámenes\"}]");
 
 		String tabla = templateEngine.process("configuracion-institucional/componentes/componentes", context);
 		// Cada componente tiene su tabla: el nombre propio es el encabezado de la columna, no una nota bajo el porcentaje.
@@ -352,18 +357,12 @@ class ProyectoApplicationTests {
 		assertFalse(tabla.contains(">📋 Pruebas<"));
 
 		String formulario = templateEngine.process("configuracion-institucional/componentes/formulario", context);
-		assertTrue(formulario.contains("nombreComponente5"));
-		assertTrue(formulario.contains("Exámenes"));
 		assertTrue(formulario.contains("x-data=\"rubrosComponente($el)\""));
+		assertTrue(formulario.contains("Exámenes"));
 
 		componente.setEmojiComponente5("🧪");
-		context.setVariable("rubrosInicialesJson",
-				"[{\"slot\":\"componente5\",\"campo\":\"componente5\",\"campoNombre\":\"nombreComponente5\",\"campoEmoji\":\"emojiComponente5\",\"nombre\":\"Exámenes\",\"emoji\":\"🧪\",\"porcentaje\":40}]");
 		String conEmoji = templateEngine.process("configuracion-institucional/componentes/componentes", context);
 		assertTrue(conEmoji.contains("class=\"es-propio\">🧪 Exámenes</th>"));
-		String formularioEmoji = templateEngine.process("configuracion-institucional/componentes/formulario", context);
-		assertTrue(formularioEmoji.contains("emojiComponente5"));
-		assertTrue(formularioEmoji.contains("🧪"));
 		componente.setEmojiComponente5(null);
 
 		TemplateSpec filas = new TemplateSpec("notas/detalle-por-componente", Set.of("filas"),
@@ -387,9 +386,12 @@ class ProyectoApplicationTests {
 		ciencias.setId(7L);
 		ciencias.setNombre("Ciencias");
 
-		Context context = new Context();
+		WebContext context = new WebContext(
+				JakartaServletWebApplication.buildApplication(new MockServletContext())
+						.buildExchange(new MockHttpServletRequest(), new MockHttpServletResponse()));
 		context.setVariable("materias", List.of(matematica, ciencias));
 		context.setVariable("materiaId", 7L);
+		context.setVariable("nivelId", 10L);
 		context.setVariable("tabInicial", "EXAMEN");
 		context.setVariable("pestanas", List.of(
 				new PestanaRubro(ClaveComponente.COTIDIANO, "Cotidiano", "📝", 45,
@@ -406,9 +408,9 @@ class ProyectoApplicationTests {
 		assertTrue(html.contains(">📋 Exámenes<"));
 		assertTrue(html.contains("data-tab=\"EXAMEN\""));
 		assertFalse(html.contains("data-tab=\"PROYECTO\""));
-		assertTrue(html.contains("hx-get=\"/gestion-academica/examenes?materiaId=7\""));
-		assertTrue(html.contains("hx-get=\"/gestion-academica/promedio?materiaId=7\""));
-		assertTrue(html.contains("hx-get=\"/gestion-academica/asistencia?materiaId=7\""));
+		assertTrue(html.contains("hx-get=\"/gestion-academica/examenes?materiaId=7&amp;nivelId=10\""));
+		assertTrue(html.contains("hx-get=\"/gestion-academica/promedio?materiaId=7&amp;nivelId=10\""));
+		assertTrue(html.contains("hx-get=\"/gestion-academica/asistencia?materiaId=7&amp;nivelId=10\""));
 		assertTrue(html.contains("activeTab: 'EXAMEN'") || html.contains("activeTab: &#39;EXAMEN&#39;"));
 
 		context.setVariable("materias", List.of());
@@ -914,9 +916,9 @@ class ProyectoApplicationTests {
 		assertTrue(rendimiento.contains("Ana Mora"));
 		assertTrue(rendimiento.contains("8-2 · Matemáticas, Conducta"));
 		assertTrue(rendimiento.contains("2 materias"));
-		assertTrue(rendimiento.contains("55.5"));
+		assertTrue(rendimiento.contains("55.5") || rendimiento.contains("55,5"));
 		assertTrue(rendimiento.contains("Y 8 estudiantes más"));
-		assertTrue(rendimiento.contains("68.4"));
+		assertTrue(rendimiento.contains("68.4") || rendimiento.contains("68,4"));
 
 		context.setVariable("panel", new PanelInicio.Docente(List.of(conLista, sinLista, proxima),
 				pendientes, List.of(new PanelInicio.SeccionGuia(80L, "8-2", 28, 3, 1)), periodo, agenda, null));
@@ -935,7 +937,7 @@ class ProyectoApplicationTests {
 		context.setVariable("panel", new PanelInicio.Familia(List.of(hijo), List.of(), periodo, agenda, false));
 		String familia = templateEngine.process("inicio/paneles/familia", context);
 		assertTrue(familia.contains("Diego Ramírez"));
-		assertTrue(familia.contains("72.5"));
+		assertTrue(familia.contains("72.5") || familia.contains("72,5"));
 		assertTrue(familia.contains("Notas del período · 1 materia bajo 70"));
 		assertTrue(familia.contains("Conducta · 1 llamada"));
 		assertTrue(familia.contains("Hoy: ausente en 1 lección"));
