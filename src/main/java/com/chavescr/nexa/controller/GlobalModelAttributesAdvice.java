@@ -31,8 +31,7 @@ public class GlobalModelAttributesAdvice {
     }
 
     /**
-     * Si se muestra el botón del Chat Asistente. Vive en el shell, que solo se pinta en la página completa:
-     * en los fragmentos HTMX no se consulta.
+     * Queda en falso en un request HTMX. Inicio no depende de este atributo: pregunta al servicio al pintar el panel.
      */
     @ModelAttribute("asistenteDisponible")
     public boolean asistenteDisponible(@AuthenticationPrincipal CustomUserDetails usuario, HttpServletRequest request) {

@@ -1,0 +1,637 @@
+<aside th:fragment="panel" id="inicio-chat" class="inicio-chat" x-data="chatInicio()" x-init="init()"
+      th:data-rutas="${asistenteRutasJson}"
+      xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+    <script th:inline="none">
+        function chatEscaparHtml(texto) {
+            return String(texto || '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        function chatFormatearInline(texto, rutasSet) {
+            const regexEnlace = /\[([^\]\n]{1,80})\]\((\/[a-z0-9\-\/]{1,60})\)/g;
+            const aplicarNegritas = (seg) => chatEscaparHtml(seg)
+                .replace(/\*\*([^*\n]{1,200})\*\*/g, '<strong>$1</strong>');
+            let salida = '';
+            let ultimo = 0;
+            let match;
+            while ((match = regexEnlace.exec(texto)) !== null) {
+                salida += aplicarNegritas(texto.slice(ultimo, match.index));
+                const etiqueta = match[1].trim();
+                const ruta = match[2].trim();
+                if (rutasSet && rutasSet.has(ruta)) {
+                    const rutaEsc = chatEscaparHtml(ruta);
+                    salida += '<a class="chat-enlace" href="' + rutaEsc
+                        + '" hx-get="' + rutaEsc
+                        + '" hx-target=".content-area" hx-swap="innerHTML" hx-push-url="true">'
+                        + aplicarNegritas(etiqueta) + '</a>';
+                } else {
+                    salida += aplicarNegritas(etiqueta);
+                }
+                ultimo = regexEnlace.lastIndex;
+            }
+            salida += aplicarNegritas(texto.slice(ultimo));
+            return salida;
+        }
+
+        function chatFormatear(texto, rutasSet) {
+            if (!texto) {
+                return '';
+            }
+            const limpio = String(texto)
+                .replace(/\r\n/g, '\n')
+                .replace(/\r/g, '\n')
+                .replace(/^\s*```[a-zA-Z0-9_-]*\s*$/gm, '')
+                .replace(/^\s{0,3}#{1,6}\s+/gm, '')
+                .replace(/__([^_\n]+)__/g, '**$1**')
+                .replace(/`([^`\n]+)`/g, '$1')
+                .replace(/^\s*[•*]\s+/gm, '- ');
+            const lineas = limpio.split('\n');
+            let html = '';
+            let parrafo = [];
+            let lista = [];
+            const vaciarParrafo = () => {
+                if (!parrafo.length) return;
+                html += '<p>' + parrafo.map((l) => chatFormatearInline(l, rutasSet)).join('<br>') + '</p>';
+                parrafo = [];
+            };
+            const vaciarLista = () => {
+                if (!lista.length) return;
+                html += '<ul>' + lista.map((item) => '<li>' + chatFormatearInline(item, rutasSet) + '</li>').join('') + '</ul>';
+                lista = [];
+            };
+            for (const linea of lineas) {
+                const t = linea.trim();
+                if (!t) {
+                    vaciarParrafo();
+                    vaciarLista();
+                } else if (t.startsWith('- ')) {
+                    vaciarParrafo();
+                    lista.push(t.slice(2).trim());
+                } else {
+                    vaciarLista();
+                    parrafo.push(t);
+                }
+            }
+            vaciarParrafo();
+            vaciarLista();
+            return html;
+        }
+
+        function chatCrearElementoMensaje(delUsuario, texto, html, hora, esError, animar = true) {
+            const item = document.createElement('div');
+            item.className = 'chat-item ' + (delUsuario ? 'usuario' : 'asistente') + (animar ? ' chat-entrando' : '');
+
+            const burbuja = document.createElement('div');
+            burbuja.className = 'chat-burbuja ' + (delUsuario ? 'usuario' : 'asistente') + (esError ? ' error' : '');
+
+            const cuerpo = document.createElement('div');
+            if (delUsuario) {
+                cuerpo.className = 'chat-burbuja-texto';
+                cuerpo.textContent = texto || '';
+            } else {
+                cuerpo.className = 'chat-burbuja-html';
+                cuerpo.innerHTML = html || '';
+            }
+            burbuja.appendChild(cuerpo);
+            item.appendChild(burbuja);
+
+            const meta = document.createElement('div');
+            meta.className = 'chat-meta';
+            if (hora) {
+                const spanHora = document.createElement('span');
+                spanHora.textContent = hora;
+                meta.appendChild(spanHora);
+            }
+            if (!delUsuario && !esError) {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'chat-copiar';
+                btn.setAttribute('aria-label', 'Copiar respuesta');
+                btn.setAttribute('onclick', 'chatCopiar(this)');
+                btn.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg><span class="chat-copiar-txt">Copiar</span>';
+                meta.appendChild(btn);
+            }
+            item.appendChild(meta);
+            return item;
+        }
+
+        function chatHoraLocal() {
+            const ahora = new Date();
+            const hh = String(ahora.getHours()).padStart(2, '0');
+            const mm = String(ahora.getMinutes()).padStart(2, '0');
+            return hh + ':' + mm;
+        }
+
+        function chatInicio() {
+            return {
+                texto: '',
+                esperando: false,
+                borrador: '',
+                ultimoEnviado: '',
+                estadoTexto: 'Consultando…',
+                streamTexto: '',
+                streamHtml: '',
+                errorRed: '',
+                mostrarIrAbajo: false,
+                controlador: null,
+                rutasPermitidas: new Set(),
+                rafPendiente: false,
+                init() {
+                    const raiz = document.getElementById('inicio-chat');
+                    if (raiz && raiz.dataset.rutas) {
+                        try {
+                            this.rutasPermitidas = new Set(JSON.parse(raiz.dataset.rutas));
+                        } catch (e) {
+                            this.rutasPermitidas = new Set();
+                        }
+                    }
+                    this.bajar(false);
+                    this.$nextTick(() => this.actualizarScroll());
+                },
+                usar(pregunta) {
+                    if (this.esperando) {
+                        return;
+                    }
+                    const area = document.querySelector('#chat-form textarea');
+                    this.texto = pregunta;
+                    if (area) {
+                        area.value = pregunta;
+                        this.ajustarCampo(area);
+                    }
+                    this.enviar();
+                },
+                reintentar() {
+                    if (!this.ultimoEnviado || this.esperando) {
+                        return;
+                    }
+                    this.errorRed = '';
+                    this.enviarTexto(this.ultimoEnviado, true);
+                },
+                detener() {
+                    if (this.controlador) {
+                        this.controlador.abort();
+                    }
+                },
+                enviar() {
+                    const area = document.querySelector('#chat-form textarea');
+                    const pregunta = (area ? area.value : this.texto).trim();
+                    if (!pregunta || this.esperando) {
+                        return;
+                    }
+                    this.texto = '';
+                    if (area) {
+                        area.value = '';
+                        area.style.height = 'auto';
+                    }
+                    this.enviarTexto(pregunta, false);
+                },
+                async enviarTexto(pregunta, esReintento) {
+                    if (!pregunta || this.esperando) {
+                        return;
+                    }
+                    if (!esReintento) {
+                        this.agregarUsuarioAlDom(pregunta);
+                    }
+                    this.ultimoEnviado = pregunta;
+                    this.errorRed = '';
+                    this.estadoTexto = 'Consultando…';
+                    this.streamTexto = '';
+                    this.streamHtml = '';
+                    this.esperando = true;
+                    this.bajar(true);
+
+                    const token = document.querySelector('meta[name="_csrf"]')?.content;
+                    const header = document.querySelector('meta[name="_csrf_header"]')?.content || 'X-CSRF-TOKEN';
+                    const headers = {
+                        'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8',
+                        'Accept': 'text/event-stream',
+                        'HX-Request': 'true'
+                    };
+                    if (token) {
+                        headers[header] = token;
+                    }
+
+                    const controlador = new AbortController();
+                    this.controlador = controlador;
+                    let recibioFin = false;
+
+                    try {
+                        const resp = await fetch('/inicio/chat/stream', {
+                            method: 'POST',
+                            headers,
+                            body: new URLSearchParams({ pregunta }),
+                            signal: controlador.signal,
+                            credentials: 'same-origin'
+                        });
+
+                        const hxRedirect = resp.headers.get('HX-Redirect');
+                        if (hxRedirect) {
+                            window.location.href = hxRedirect;
+                            return;
+                        }
+                        if (!resp.ok || !resp.body) {
+                            throw new Error('HTTP ' + resp.status);
+                        }
+
+                        const lector = resp.body.getReader();
+                        const decodificador = new TextDecoder('utf-8');
+                        let buffer = '';
+
+                        while (true) {
+                            const { value, done } = await lector.read();
+                            if (done) {
+                                break;
+                            }
+                            buffer += decodificador.decode(value, { stream: true }).replace(/\r\n/g, '\n');
+                            let sep;
+                            while ((sep = buffer.indexOf('\n\n')) !== -1) {
+                                const bloque = buffer.slice(0, sep);
+                                buffer = buffer.slice(sep + 2);
+                                if (this.procesarBloqueSse(bloque, pregunta)) {
+                                    recibioFin = true;
+                                }
+                            }
+                        }
+                        if (buffer.trim() && this.procesarBloqueSse(buffer, pregunta)) {
+                            recibioFin = true;
+                        }
+                        if (!recibioFin) {
+                            this.errorRed = 'La respuesta se interrumpió. Intenta de nuevo.';
+                        }
+                    } catch (err) {
+                        if (err && err.name === 'AbortError') {
+                            this.finalizarDetenido(pregunta);
+                        } else {
+                            this.errorRed = 'No hubo conexión. Intenta de nuevo.';
+                        }
+                    } finally {
+                        this.controlador = null;
+                        this.esperando = false;
+                        this.enfocar();
+                    }
+                },
+                procesarBloqueSse(bloque, pregunta) {
+                    let tipo = 'message';
+                    const lineasDatos = [];
+                    for (const linea of bloque.split('\n')) {
+                        if (linea.startsWith('event:')) {
+                            tipo = linea.slice(6).trim();
+                        } else if (linea.startsWith('data:')) {
+                            lineasDatos.push(linea.slice(5).trim());
+                        }
+                    }
+                    if (!lineasDatos.length) {
+                        return false;
+                    }
+                    let datos;
+                    try {
+                        datos = JSON.parse(lineasDatos.join('\n'));
+                    } catch (e) {
+                        return false;
+                    }
+                    if (tipo === 'estado' && datos.texto) {
+                        this.estadoTexto = datos.texto;
+                        this.bajarSiCerca();
+                        return false;
+                    }
+                    if (tipo === 'delta' && datos.texto) {
+                        this.streamTexto += datos.texto;
+                        if (!this.rafPendiente) {
+                            this.rafPendiente = true;
+                            requestAnimationFrame(() => {
+                                this.rafPendiente = false;
+                                this.streamHtml = chatFormatear(this.streamTexto, this.rutasPermitidas);
+                                this.bajarSiCerca();
+                            });
+                        }
+                        return false;
+                    }
+                    if (tipo === 'fin') {
+                        const yaMostrado = Boolean(this.streamHtml);
+                        this.agregarRespuestaAlDom(datos, !yaMostrado);
+                        this.streamTexto = '';
+                        this.streamHtml = '';
+                        this.errorRed = '';
+                        this.bajarSiCerca();
+                        return true;
+                    }
+                    return false;
+                },
+                agregarUsuarioAlDom(pregunta) {
+                    const contenedor = document.getElementById('chat-mensajes');
+                    if (!contenedor) {
+                        return;
+                    }
+                    const bienvenida = contenedor.querySelector('.chat-bienvenida');
+                    if (bienvenida) {
+                        bienvenida.remove();
+                    }
+                    contenedor.appendChild(chatCrearElementoMensaje(true, pregunta, '', chatHoraLocal(), false, true));
+                },
+                agregarRespuestaAlDom(datos, animar) {
+                    const contenedor = document.getElementById('chat-mensajes');
+                    if (!contenedor) {
+                        return;
+                    }
+                    const hora = datos.hora || chatHoraLocal();
+                    const nodoAsistente = chatCrearElementoMensaje(false, datos.texto || '', datos.html || '', hora, Boolean(datos.error), animar);
+                    contenedor.appendChild(nodoAsistente);
+                    if (window.htmx) {
+                        window.htmx.process(nodoAsistente);
+                    }
+                },
+                finalizarDetenido() {
+                    const textoParcial = this.streamTexto.trim();
+                    if (textoParcial) {
+                        const htmlParcial = chatFormatear(textoParcial, this.rutasPermitidas)
+                            + '<p class="chat-detenido-nota">Respuesta detenida.</p>';
+                        this.agregarRespuestaAlDom({
+                            texto: textoParcial,
+                            html: htmlParcial,
+                            hora: chatHoraLocal(),
+                            error: false
+                        }, false);
+                    }
+                    this.streamTexto = '';
+                    this.streamHtml = '';
+                    this.errorRed = '';
+                    this.bajarSiCerca();
+                },
+                reiniciar() {
+                    if (this.controlador) {
+                        this.controlador.abort();
+                    }
+                    this.borrador = '';
+                    this.ultimoEnviado = '';
+                    this.streamTexto = '';
+                    this.streamHtml = '';
+                    this.errorRed = '';
+                    this.esperando = false;
+                    this.mostrarIrAbajo = false;
+                    this.bajar(false);
+                    this.enfocar();
+                },
+                tecla(event) {
+                    if (event.key === 'Enter' && !event.shiftKey) {
+                        event.preventDefault();
+                        if (this.texto.trim() && !this.esperando) {
+                            this.enviar();
+                        }
+                    }
+                },
+                ajustar(event) {
+                    this.ajustarCampo(event.target);
+                },
+                ajustarCampo(campo) {
+                    if (!campo) {
+                        return;
+                    }
+                    campo.style.height = 'auto';
+                    campo.style.height = Math.min(campo.scrollHeight, 104) + 'px';
+                },
+                actualizarScroll() {
+                    const historial = document.getElementById('chat-historial');
+                    if (!historial) {
+                        return;
+                    }
+                    const distancia = historial.scrollHeight - historial.scrollTop - historial.clientHeight;
+                    this.mostrarIrAbajo = distancia > 64;
+                },
+                bajarSiCerca() {
+                    const historial = document.getElementById('chat-historial');
+                    if (!historial) {
+                        return;
+                    }
+                    const distancia = historial.scrollHeight - historial.scrollTop - historial.clientHeight;
+                    if (distancia <= 120) {
+                        this.bajar(false);
+                    }
+                },
+                bajar(suave = true) {
+                    this.$nextTick(() => {
+                        const historial = document.getElementById('chat-historial');
+                        if (!historial) {
+                            return;
+                        }
+                        const sinAnimacion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+                        historial.scrollTo({
+                            top: historial.scrollHeight,
+                            behavior: suave && !sinAnimacion ? 'smooth' : 'auto'
+                        });
+                        this.mostrarIrAbajo = false;
+                    });
+                },
+                enfocar() {
+                    if (window.innerWidth <= 768) {
+                        return;
+                    }
+                    this.$nextTick(() => {
+                        const area = document.querySelector('#chat-form textarea');
+                        if (area) {
+                            area.focus();
+                        }
+                    });
+                }
+            };
+        }
+
+        function chatUsar(boton) {
+            const raiz = document.getElementById('inicio-chat');
+            if (!raiz || !window.Alpine) {
+                return;
+            }
+            const datos = Alpine.$data(raiz);
+            if (datos && datos.usar) {
+                datos.usar(boton.textContent.trim());
+            }
+        }
+
+        function chatCopiar(boton) {
+            const item = boton.closest('.chat-item');
+            const textoEl = item ? item.querySelector('.chat-burbuja-html, .chat-burbuja-texto') : null;
+            if (!textoEl) {
+                return;
+            }
+            const contenido = (textoEl.innerText || textoEl.textContent || '').trim();
+            const marcar = () => {
+                boton.classList.add('copiado');
+                const etiqueta = boton.querySelector('.chat-copiar-txt');
+                if (etiqueta) {
+                    etiqueta.textContent = 'Copiado';
+                }
+                setTimeout(() => {
+                    boton.classList.remove('copiado');
+                    if (etiqueta) {
+                        etiqueta.textContent = 'Copiar';
+                    }
+                }, 1600);
+            };
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(contenido).then(marcar).catch(() => {});
+            }
+        }
+    </script>
+
+    <div class="chat-cabecera">
+        <div class="chat-cabecera-izq">
+            <span class="chat-icono" aria-hidden="true">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                     stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
+                </svg>
+            </span>
+            <div>
+                <h3>Asistente Nexa</h3>
+                <div class="chat-estado" th:if="${asistenteDisponible and !asistenteSinDireccion}">
+                    <span class="chat-estado-punto" aria-hidden="true"></span>
+                    <span>Disponible</span>
+                </div>
+            </div>
+        </div>
+        <button type="button" class="chat-nueva"
+                th:if="${asistenteDisponible and !asistenteSinDireccion}"
+                :disabled="esperando"
+                hx-post="/inicio/chat/nueva" hx-target="#chat-mensajes" hx-swap="outerHTML"
+                @htmx:after-request="reiniciar()"
+                title="Iniciar una nueva conversación">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                 stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path>
+                <path d="M3 3v5h5"></path>
+            </svg>
+            <span>Nueva</span>
+        </button>
+    </div>
+
+    <p class="chat-aviso-rol" th:if="${vistaPreviaRol != null}">El chat usa tu rol real, no esta vista previa.</p>
+
+    <div class="chat-cuerpo">
+        <div class="chat-historial" id="chat-historial"
+             @scroll.passive="actualizarScroll()">
+            <div th:replace="~{inicio/chat :: mensajes}"></div>
+
+            <div class="chat-item usuario chat-entrando" x-show="borrador" style="display: none;">
+                <div class="chat-burbuja usuario">
+                    <div class="chat-burbuja-texto" x-text="borrador"></div>
+                </div>
+            </div>
+
+            <div class="chat-item asistente chat-entrando" x-show="esperando && !streamHtml && !errorRed"
+                 style="display: none;" role="status" aria-live="polite">
+                <div class="chat-estado-consulta">
+                    <span class="chat-estado-pulso" aria-hidden="true"></span>
+                    <span class="chat-estado-texto" x-text="estadoTexto">Consultando…</span>
+                </div>
+            </div>
+
+            <div class="chat-item asistente chat-entrando" x-show="esperando && streamHtml && !errorRed"
+                 style="display: none;" aria-live="polite">
+                <div class="chat-burbuja asistente chat-streaming">
+                    <div class="chat-burbuja-html" x-html="streamHtml"></div>
+                </div>
+            </div>
+
+            <div class="chat-item asistente chat-entrando" x-show="errorRed" style="display: none;" role="alert">
+                <div class="chat-burbuja asistente error">
+                    <div class="chat-burbuja-texto" x-text="errorRed"></div>
+                    <button type="button" class="chat-reintentar" @click="reintentar()">Reintentar</button>
+                </div>
+            </div>
+        </div>
+
+        <button type="button" class="chat-ir-abajo"
+                :class="{ 'visible': mostrarIrAbajo }"
+                @click="bajar(true)"
+                aria-label="Ir al último mensaje"
+                title="Ir al final">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                 stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="6 9 12 15 18 9"></polyline>
+            </svg>
+        </button>
+    </div>
+
+    <form id="chat-form" class="chat-form" th:if="${asistenteDisponible and !asistenteSinDireccion}"
+          @submit.prevent="enviar()">
+        <div class="chat-campo-wrap">
+            <textarea name="pregunta" rows="1" maxlength="2000" x-model="texto"
+                      @keydown="tecla($event)" @input="ajustar($event)"
+                      placeholder="Pregunta sobre hoy, notas, asistencia o saluda…"
+                      aria-label="Pregunta para el asistente"></textarea>
+            <span class="chat-contador" x-show="texto.length >= 1500"
+                  :class="{ 'limite': texto.length >= 1950 }"
+                  x-text="texto.length + ' / 2000'" style="display: none;"></span>
+        </div>
+        <button type="submit" class="chat-enviar" x-show="!esperando"
+                :disabled="!texto.trim()" aria-label="Enviar mensaje" title="Enviar (Enter)">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none"
+                 stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <line x1="22" y1="2" x2="11" y2="13"></line>
+                <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
+            </svg>
+        </button>
+        <button type="button" class="chat-detener" x-show="esperando" style="display: none;"
+                @click="detener()" aria-label="Detener respuesta" title="Detener">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <rect x="6" y="6" width="12" height="12" rx="2"></rect>
+            </svg>
+        </button>
+    </form>
+
+    <p class="chat-motivo" th:if="${!asistenteDisponible or asistenteSinDireccion}"
+       th:text="${asistenteMotivo}">El asistente no está disponible.</p>
+    <p class="chat-pie">Enter para enviar · Shift + Enter para salto de línea · Respuestas generadas por IA.</p>
+</aside>
+
+<div th:fragment="mensajes" id="chat-mensajes" class="chat-mensajes"
+     xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+    <div class="chat-bienvenida" th:if="${#lists.isEmpty(mensajesAsistente)}" x-show="!borrador">
+        <div class="chat-bienvenida-titulo">¿En qué te ayudo hoy?</div>
+        <p class="chat-bienvenida-sub">Puedes saludar o preguntar directamente por los datos que ya ves en Nexa.</p>
+        <!--/* Sugerencias ocultas temporalmente (se conserva el código intacto para reactivarlas cuando se necesite)
+        <div class="chat-sugerencias" th:if="${asistenteDisponible and !asistenteSinDireccion}">
+            <th:block sec:authorize="hasAnyAuthority('ROLE_ADMIN', 'ROLE_DIRECTOR', 'ROLE_SYSTEM_CONFIG')">
+                <button type="button" class="chat-sugerencia" onclick="chatUsar(this)">¿Cómo vamos hoy en la dirección?</button>
+                <button type="button" class="chat-sugerencia" onclick="chatUsar(this)">¿Qué estudiantes tienen materias bajo la nota de aprobación?</button>
+                <button type="button" class="chat-sugerencia" onclick="chatUsar(this)">¿Qué actividades hay esta semana?</button>
+            </th:block>
+            <th:block sec:authorize="hasAuthority('ROLE_DOCENTE') and !hasAnyAuthority('ROLE_ADMIN', 'ROLE_DIRECTOR', 'ROLE_SYSTEM_CONFIG')">
+                <button type="button" class="chat-sugerencia" onclick="chatUsar(this)">¿Qué lecciones tengo hoy?</button>
+                <button type="button" class="chat-sugerencia" onclick="chatUsar(this)">¿Quién faltó hoy en mi sección guía?</button>
+                <button type="button" class="chat-sugerencia" onclick="chatUsar(this)">¿Qué entregas académicas tengo pendientes?</button>
+            </th:block>
+            <th:block sec:authorize="hasAnyAuthority('ROLE_PADRE', 'ROLE_ESTUDIANTE') and !hasAnyAuthority('ROLE_ADMIN', 'ROLE_DIRECTOR', 'ROLE_SYSTEM_CONFIG', 'ROLE_DOCENTE')">
+                <button type="button" class="chat-sugerencia" onclick="chatUsar(this)">¿Cómo van las notas este período?</button>
+                <button type="button" class="chat-sugerencia" onclick="chatUsar(this)">¿Cuántas ausencias hay sin justificar?</button>
+                <button type="button" class="chat-sugerencia" onclick="chatUsar(this)">¿Qué actividades vienen esta semana?</button>
+            </th:block>
+        </div>
+        */-->
+    </div>
+
+    <div th:each="m : ${mensajesAsistente}" class="chat-item"
+         th:classappend="${m.delUsuario() ? 'usuario' : 'asistente'}">
+        <div class="chat-burbuja"
+             th:classappend="${m.delUsuario() ? 'usuario' : 'asistente'} + ${m.error() ? ' error' : ''}">
+            <div class="chat-burbuja-texto" th:if="${m.delUsuario()}" th:text="${m.texto()}">Mensaje</div>
+            <div class="chat-burbuja-html" th:unless="${m.delUsuario()}" th:utext="${m.html()}">Mensaje</div>
+        </div>
+        <div class="chat-meta">
+            <span th:if="${m.hora() != null and !m.hora().isEmpty()}" th:text="${m.hora()}">12:00</span>
+            <button type="button" class="chat-copiar"
+                    th:if="${!m.delUsuario() and !m.error()}"
+                    onclick="chatCopiar(this)" aria-label="Copiar respuesta">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                     stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+                    <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+                </svg>
+                <span class="chat-copiar-txt">Copiar</span>
+            </button>
+        </div>
+    </div>
+</div>

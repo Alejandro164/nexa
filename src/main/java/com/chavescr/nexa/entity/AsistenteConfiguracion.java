@@ -12,14 +12,12 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 
 /**
- * Conexión del Chat Asistente con la API de xAI (Grok). Es una sola para todo el sistema: la administra
- * System Config y la llave se guarda cifrada.
+ * Conexión del Chat Asistente con DeepSeek. Es una sola para todo el sistema: la administra System Config
+ * y la llave se guarda cifrada.
  */
 @Entity
 @Table(name = "asistente_configuracion")
 public class AsistenteConfiguracion {
-
-    public static final String MODELO_PREDETERMINADO = "grok-4.7";
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -28,9 +26,9 @@ public class AsistenteConfiguracion {
     @Column(name = "api_key_cifrada", columnDefinition = "TEXT")
     private String apiKeyCifrada;
 
-    @ColumnDefault("'" + MODELO_PREDETERMINADO + "'")
+    /** El nombre válido lo define el perfil (nexa.asistente.modelo-*). */
     @Column(nullable = false, length = 60)
-    private String modelo = MODELO_PREDETERMINADO;
+    private String modelo = "";
 
     @ColumnDefault("false")
     @Column(nullable = false)
@@ -46,7 +44,7 @@ public class AsistenteConfiguracion {
         return apiKeyCifrada != null && !apiKeyCifrada.isBlank();
     }
 
-    /** Activo y con llave: el botón del chat aparece para los usuarios. */
+    /** Activo y con llave. Que el nombre de modelo siga vigente lo decide el servicio de configuración. */
     public boolean isDisponible() {
         return Boolean.TRUE.equals(activo) && tieneApiKey();
     }
@@ -68,7 +66,7 @@ public class AsistenteConfiguracion {
     }
 
     public String getModelo() {
-        return modelo == null || modelo.isBlank() ? MODELO_PREDETERMINADO : modelo;
+        return modelo == null ? "" : modelo;
     }
 
     public void setModelo(String modelo) {

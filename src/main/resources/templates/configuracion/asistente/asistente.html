@@ -89,13 +89,14 @@
               hx-indicator="#asistente-loading">
             <div class="card-header">
                 <div>
-                    <h3 class="card-title">Asistente IA (Grok de xAI)</h3>
-                    <p class="asistente-help">Un chat en todas las páginas que responde preguntas sobre asistencia,
-                        conducta, notas, horario, agenda y pendientes. Solo lee datos y cada usuario ve lo mismo que
-                        ve en Nexa.</p>
+                    <h3 class="card-title">Asistente (DeepSeek)</h3>
+                    <p class="asistente-help">Un chat en Inicio que responde preguntas sobre lo que cada persona ya
+                        puede ver en Nexa. Solo lee datos. No consulta sitios externos ni modifica nada.</p>
                 </div>
-                <span class="badge" th:classappend="${asistenteConfig.isDisponible()} ? 'badge-success' : 'badge-secondary'"
-                      th:text="${asistenteConfig.isDisponible()} ? 'Activo' : 'Desactivado'">Desactivado</span>
+                <span class="badge"
+                      th:with="operativo=${asistenteConfig.isDisponible() and modelosAsistente.containsKey(asistenteConfig.modelo)}"
+                      th:classappend="${operativo} ? 'badge-success' : 'badge-secondary'"
+                      th:text="${operativo} ? 'Activo' : 'Desactivado'">Desactivado</span>
             </div>
 
             <div id="asistente-loading" class="htmx-indicator panel-loading-overlay"
@@ -107,20 +108,22 @@
             <div style="padding: 2rem;">
                 <div class="asistente-form-grid">
                     <div class="form-group">
-                        <label class="form-label" for="asistente-api-key">API key de xAI</label>
+                        <label class="form-label" for="asistente-api-key">API key de DeepSeek</label>
                         <input class="form-input" id="asistente-api-key" type="password" name="apiKey" autocomplete="off"
-                               th:placeholder="${asistenteConfig.tieneApiKey()} ? 'Dejar en blanco para mantener la llave actual' : 'xai-...'">
-                        <p class="asistente-help">Se crea en console.x.ai, en API Keys. Se guarda cifrada y es una
-                            sola para todo el sistema. La cuenta debe tener créditos.</p>
+                               th:placeholder="${asistenteConfig.tieneApiKey()} ? 'Pega una llave nueva o deja en blanco para mantener la actual' : 'Pega la API key'">
+                        <p class="asistente-help">Se crea en
+                            <a href="https://platform.deepseek.com/api_keys" target="_blank" rel="noopener">platform.deepseek.com/api_keys</a>.
+                            Se guarda cifrada y es una sola para todo el sistema. Una llave que empiece por xai- es del proveedor anterior.</p>
+                        <p class="asistente-help"
+                           th:if="${!#strings.isEmpty(asistenteConfig.modelo) and !modelosAsistente.containsKey(asistenteConfig.modelo)}">El modelo guardado no está en la lista de este ambiente. Elige uno y pega una llave nueva antes de activar.</p>
                     </div>
                     <div class="form-group">
                         <label class="form-label" for="asistente-modelo">Modelo</label>
                         <select class="form-input" id="asistente-modelo" name="modelo">
                             <option th:each="m : ${modelosAsistente}" th:value="${m.key}" th:text="${m.value}"
-                                    th:selected="${m.key == asistenteConfig.modelo}">Grok 4.7</option>
+                                    th:selected="${m.key == asistenteConfig.modelo}">DeepSeek Flash</option>
                         </select>
-                        <p class="asistente-help">Grok 4.7 cuesta $2 por millón de tokens de entrada y $6 por millón de
-                            salida. Cada pregunta usa varios miles de tokens.</p>
+                        <p class="asistente-help">DeepSeek Flash (V4.1) es el modelo vigente recomendado (más rápido y económico; DeepSeek está enrutando V4 Pro a Flash). El modo de pensamiento se mantiene apagado para respuestas rápidas y precisas con herramientas.</p>
                     </div>
                 </div>
 
@@ -146,8 +149,7 @@
                     <div>
                         <div style="font-size: 0.9rem; font-weight: 600; color: var(--text-primary);">Mostrar el
                             asistente a los usuarios</div>
-                        <div class="asistente-help">Con esto desactivado, la llave queda guardada pero el botón del
-                            chat no aparece.</div>
+                        <div class="asistente-help">Con esto desactivado, la llave queda guardada pero el chat de Inicio no se muestra.</div>
                     </div>
                 </div>
 

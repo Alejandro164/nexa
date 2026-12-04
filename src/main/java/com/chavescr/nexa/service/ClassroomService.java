@@ -132,6 +132,42 @@ public class ClassroomService {
         return tarjetas;
     }
 
+    /**
+     * Las mismas clases que vería el usuario, sin crear las que todavía no existen.
+     * El chat no puede llamar a {@link #listarClases} porque esa consulta inserta filas.
+     */
+    @Transactional(readOnly = true, rollbackFor = Exception.class)
+    public List<ClaseVisible> listarClasesLectura(Long direccionId, Long usuarioId, Set<String> roles) {
+        Usuario usuario = usuario(usuarioId);
+        PeriodoAcademico periodo = componenteService.obtenerPeriodoActivoOpcional(direccionId);
+        Long periodoId = periodo == null ? null : periodo.getId();
+        List<ClaseVisible> visibles = new ArrayList<>();
+        for (Grupo grupo : gruposHorario(direccionId)) {
+            RolClase rol = rolEn(direccionId, periodoId, grupo.nivel().getId(), grupo.materia().getId(),
+                    grupo.docentes(), usuario, roles);
+            if (rol == null) {
+                continue;
+            }
+            ClassroomClase clase = claseRepository.findByDireccionIdAndMateriaIdAndNivelId(direccionId,
+                    grupo.materia().getId(), grupo.nivel().getId()).orElse(null);
+            int estudiantes = subgrupoService.deMateria(direccionId, periodoId, grupo.nivel().getId(),
+                    grupo.materia().getId(),
+                    usuarioRepository.findEstudiantesActivosByNivelId(grupo.nivel().getId())).size();
+            long porRevisar = clase != null && rol.isDocente()
+                    ? entregaRepository.countByPublicacionClaseIdAndEstado(clase.getId(), EstadoEntrega.ENTREGADA)
+                    : 0;
+            visibles.add(new ClaseVisible(clase == null ? null : clase.getId(), grupo.materia().getNombre(),
+                    grupo.nivel().getGrado() + "-" + grupo.nivel().getSeccion(), nombres(grupo.docentes()),
+                    rol.name(), estudiantes, porRevisar));
+        }
+        return visibles;
+    }
+
+    /** Clase que el usuario ya puede ver, sin materializarla. */
+    public record ClaseVisible(Long id, String materia, String seccion, String docentes, String rol, int estudiantes,
+            long porRevisar) {
+    }
+
     /** Abre una clase validando que el usuario pertenezca a ella; si no, AccessDeniedException. */
     @Transactional(readOnly = true, rollbackFor = Exception.class)
     public ContextoClase contexto(Long direccionId, Long claseId, Long usuarioId, Set<String> roles) {

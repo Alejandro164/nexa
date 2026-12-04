@@ -53,6 +53,9 @@ public class MainController {
     @Autowired
     private DashboardService dashboardService;
 
+    @Autowired
+    private AsistenteController asistenteController;
+
     @GetMapping("/")
     public String index(@AuthenticationPrincipal CustomUserDetails usuario, Model model,
             HttpServletRequest request, HttpSession session) {
@@ -218,10 +221,12 @@ public class MainController {
             model.addAttribute("sinDireccion", true);
             model.addAttribute("vistaInicio", "global");
             cargarResumenGlobal(model);
+            asistenteController.preparar(model, session);
             return;
         }
 
         if (modoInicio != null && cargarVistaPrevia(model, direccionId, modoInicio)) {
+            asistenteController.preparar(model, session);
             return;
         }
 
@@ -240,6 +245,7 @@ public class MainController {
         } else {
             model.addAttribute("vistaInicio", "vacio");
         }
+        asistenteController.preparar(model, session);
     }
 
     /**

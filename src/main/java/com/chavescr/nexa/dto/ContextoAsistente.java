@@ -11,9 +11,24 @@ import java.util.Set;
 public record ContextoAsistente(Long direccionId, String direccionNombre, Long usuarioId, String nombre,
         Set<String> roles) {
 
-    /** Administración, dirección y System Config ven toda la dirección. */
+    /** Panel de inicio de la dirección: administración, dirección y System Config. */
     public boolean esGestion() {
         return roles.contains("ROLE_ADMIN") || roles.contains("ROLE_DIRECTOR") || roles.contains("ROLE_SYSTEM_CONFIG");
+    }
+
+    /** Rutas escolares de administración y dirección. System Config solo no entra. */
+    public boolean esGestionEscolar() {
+        return roles.contains("ROLE_ADMIN") || roles.contains("ROLE_DIRECTOR");
+    }
+
+    /** Admin, director o docente. System Config solo no entra. */
+    public boolean esStaffEscolar() {
+        return esGestionEscolar() || esDocente();
+    }
+
+    /** Quien puede abrir el horario, Classroom y la comunicación escolar. */
+    public boolean veEscolar() {
+        return esGestionEscolar() || esDocente() || esPadre() || esEstudiante();
     }
 
     public boolean esDocente() {
