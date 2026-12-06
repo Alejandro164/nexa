@@ -48,7 +48,7 @@ public class R2StorageService implements AlmacenObjetos {
     private static final Duration VIGENCIA_MINIMA = Duration.ofMinutes(1);
     private static final Duration VIGENCIA_MAXIMA = Duration.ofHours(24);
     private static final String TIPO_BINARIO = "application/octet-stream";
-    private static final String SIN_CONFIGURACION = "El almacenamiento de la nube (Cloudflare R2) no está configurado.";
+    private static final String SIN_CONFIGURACION = "El almacenamiento en la nube no está configurado.";
 
     private final S3Client cliente;
     private final S3Presigner presigner;

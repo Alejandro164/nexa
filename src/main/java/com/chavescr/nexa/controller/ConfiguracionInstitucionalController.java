@@ -271,6 +271,11 @@ public class ConfiguracionInstitucionalController {
             Model model, HttpSession session, HttpServletRequest request, HttpServletResponse response) {
         Long direccionId = requerirDireccion(session);
         boolean esAdmin = request.isUserInRole("ROLE_ADMIN");
+        if (!almacenObjetos.configurado()) {
+            notificarError(response, "El almacenamiento en la nube no está configurado.");
+            cargarPermisosNube(model, direccionId, esAdmin);
+            return "configuracion-institucional/nube/nube :: content";
+        }
         Map<String, PermisosEfectivosNube> solicitados = new LinkedHashMap<>();
         for (String rol : NubePermisoService.rolesConfigurables()) {
             boolean ver = "true".equalsIgnoreCase(params.get("perm_" + rol + "_ver"));

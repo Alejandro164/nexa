@@ -121,7 +121,7 @@ public class NubeArchivoController {
         if (!nubeNodoService.almacenConfigurado()) {
             return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
                     .contentType(MediaType.TEXT_PLAIN)
-                    .body("El almacenamiento de la nube (Cloudflare R2) no está configurado.");
+                    .body("El almacenamiento en la nube no está configurado.");
         }
         return ResponseEntity.notFound().build();
     }

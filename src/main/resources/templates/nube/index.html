@@ -27,21 +27,6 @@
                 min-height: 70vh;
             }
 
-            .nube-aviso-r2 {
-                display: flex;
-                align-items: center;
-                justify-content: space-between;
-                flex-wrap: wrap;
-                gap: 0.75rem;
-                padding: 0.85rem 1.2rem;
-                border-radius: 10px;
-                border: 1px solid #e2e8f0;
-                background: #ffffff;
-                color: #475569;
-                font-size: 0.84rem;
-            }
-            .nube-aviso-r2 strong { color: #0f172a; }
-
             .nube-loading-overlay {
                 position: absolute;
                 inset: 0;
@@ -832,19 +817,13 @@
             @keydown.escape.window="cerrarConEscape()"
             :class="{ 'vista-lista': vistaModo === 'lista' }">
 
-            <div class="nube-aviso-r2" th:if="${!almacenNubeConfigurado and puedeConfigurarPermisosNube}">
-                <span>
-                    <strong>Cloudflare R2 no está configurado.</strong>
-                    Define <code>R2_ENDPOINT</code>, <code>R2_BUCKET</code>, <code>R2_ACCESS_KEY_ID</code> y <code>R2_SECRET_ACCESS_KEY</code> para subir y descargar archivos.
-                </span>
-            </div>
-
             <div id="nube-loading" class="htmx-indicator nube-loading-overlay">
                 <div class="spinner"></div>
                 <span id="nube-loading-texto">Cargando...</span>
             </div>
 
             <div th:fragment="nube-content-area" id="nube-content-area"
+                th:attr="inert=${!almacenNubeConfigurado}"
                 th:data-recientes="${vistaRecientes ?: false}"
                 th:data-carpeta-actual-id="${carpetaActual?.id}"
                 th:data-cupo-disponible="${cupoNube != null ? cupoNube.disponible : 0}"
@@ -1940,6 +1919,28 @@
                     <div class="nube-min-footer">
                         <button type="button" class="nube-btn-outline" onclick="cerrarConfirmacionNube()">Cancelar</button>
                         <button type="button" id="nube-confirm-btn" class="nube-btn-solid" onclick="confirmarEliminacionNube()">Eliminar</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Modal bloqueante si el almacenamiento en la nube no está configurado -->
+            <div class="modal-backdrop" th:if="${!almacenNubeConfigurado}"
+                 role="dialog" aria-modal="true" aria-labelledby="nube-bloqueo-title"
+                 style="z-index: 3500; backdrop-filter: blur(2px); -webkit-backdrop-filter: blur(2px);">
+                <div class="modal-dialog nube-min-dialog" style="max-width: 440px;">
+                    <div class="nube-min-header">
+                        <h3 id="nube-bloqueo-title" class="nube-min-title">Almacenamiento no configurado</h3>
+                    </div>
+                    <div class="nube-min-body">
+                        <p class="nube-min-text">
+                            Nube Nexa no está disponible en este momento porque el almacenamiento en la nube aún no ha sido configurado. Contacta al administrador del sistema para completar la configuración.
+                        </p>
+                    </div>
+                    <div class="nube-min-footer">
+                        <a href="/inicio" hx-get="/inicio" hx-target=".content-area" hx-swap="innerHTML"
+                           hx-push-url="true" class="nube-btn-solid" style="text-decoration: none;">
+                            Volver a Inicio
+                        </a>
                     </div>
                 </div>
             </div>

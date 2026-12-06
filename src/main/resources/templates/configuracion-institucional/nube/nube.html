@@ -4,11 +4,52 @@
 <div th:fragment="content" id="institucional-nube-panel">
     <style>
         .nube-perm-card {
+            position: relative;
             background: #ffffff;
             border: 1px solid var(--border);
             border-radius: 14px;
             box-shadow: var(--shadow-sm);
             overflow: hidden;
+        }
+        .nube-perm-bloqueo {
+            position: absolute;
+            inset: 0;
+            z-index: 25;
+            background: rgba(15, 23, 42, 0.36);
+            backdrop-filter: blur(2px);
+            -webkit-backdrop-filter: blur(2px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 1.5rem;
+        }
+        .nube-perm-bloqueo-dialog {
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 12px;
+            box-shadow: 0 12px 32px rgba(15, 23, 42, 0.14);
+            width: 100%;
+            max-width: 440px;
+            overflow: hidden;
+        }
+        .nube-perm-bloqueo-header {
+            padding: 1.15rem 1.4rem 0.9rem;
+            border-bottom: 1px solid #f1f5f9;
+        }
+        .nube-perm-bloqueo-title {
+            margin: 0;
+            font-size: 1rem;
+            font-weight: 600;
+            color: #0f172a;
+        }
+        .nube-perm-bloqueo-body {
+            padding: 1.15rem 1.4rem 1.3rem;
+        }
+        .nube-perm-bloqueo-text {
+            margin: 0;
+            font-size: 0.88rem;
+            color: #475569;
+            line-height: 1.55;
         }
         .nube-perm-header {
             display: flex;
@@ -243,6 +284,7 @@
     </style>
 
     <div class="nube-perm-card">
+        <div th:attr="inert=${!nubeR2Configurado}">
         <div class="nube-perm-header">
             <div>
                 <h3 class="nube-perm-title">Permisos de Nube Nexa por rol</h3>
@@ -253,7 +295,7 @@
             </div>
             <span class="nube-perm-status" th:classappend="${nubeR2Configurado} ? 'is-ok' : 'is-warn'">
                 <span class="nube-perm-status-dot"></span>
-                <span th:text="${nubeR2Configurado} ? 'Cloudflare R2 conectado' : 'Cloudflare R2 pendiente de credenciales'">Estado R2</span>
+                <span th:text="${nubeR2Configurado} ? 'Almacenamiento activo' : 'Almacenamiento pendiente'">Estado</span>
             </span>
         </div>
 
@@ -261,9 +303,6 @@
             <span>
                 <strong>Administrador</strong> conserva acceso total permanente para evitar bloqueos.
                 Activar cualquier permiso avanzado habilita automáticamente <strong>Ver Nube</strong>.
-            </span>
-            <span th:if="${!nubeR2Configurado}" style="color: #92400e;">
-                Configura <code>R2_ENDPOINT</code>, <code>R2_BUCKET</code>, <code>R2_ACCESS_KEY_ID</code> y <code>R2_SECRET_ACCESS_KEY</code> para subir y descargar archivos.
             </span>
         </div>
 
@@ -495,12 +534,27 @@
                 <div class="nube-perm-legend">
                     Sin <strong>Ver todos</strong>, los permisos de subir, modificar, eliminar o compartir aplican únicamente sobre las carpetas y archivos compartidos con cada usuario.
                 </div>
-                <button type="submit" class="carga-btn-solid" :disabled="enviando">
+                <button type="submit" class="carga-btn-solid" :disabled="enviando" th:disabled="${!nubeR2Configurado}">
                     <span x-show="!enviando">Guardar permisos</span>
                     <span x-show="enviando" x-cloak>Guardando…</span>
                 </button>
             </div>
         </form>
+        </div>
+
+        <div class="nube-perm-bloqueo" th:if="${!nubeR2Configurado}" role="dialog" aria-modal="true"
+             aria-labelledby="nube-perm-bloqueo-title">
+            <div class="nube-perm-bloqueo-dialog">
+                <div class="nube-perm-bloqueo-header">
+                    <h4 id="nube-perm-bloqueo-title" class="nube-perm-bloqueo-title">Almacenamiento no configurado</h4>
+                </div>
+                <div class="nube-perm-bloqueo-body">
+                    <p class="nube-perm-bloqueo-text">
+                        Nube Nexa no está disponible en este momento porque el almacenamiento en la nube aún no ha sido configurado. Contacta al administrador del sistema para completar la configuración.
+                    </p>
+                </div>
+            </div>
+        </div>
     </div>
 </div>
 </body>
