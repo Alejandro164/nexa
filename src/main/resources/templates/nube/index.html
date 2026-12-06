@@ -15,7 +15,7 @@
     <h2 id="topbar-page-title" hx-swap-oob="true">Nube Nexa</h2>
     <p id="topbar-page-subtitle" hx-swap-oob="true">Gestiona, organiza y comparte los archivos de tu dirección</p>
 
-    <main layout:fragment="content" class="nube-page" hx-history="false">
+    <main layout:fragment="content" hx-history="false">
         <style>
             .nube-page [x-cloak] { display: none !important; }
 
@@ -813,6 +813,7 @@
             .nube-fab--secundario:hover { color: var(--primary); border-color: var(--primary); filter: none; }
         </style>
 
+        <div class="nube-page">
         <div class="nube-container" id="nube-container" x-data="nubeNexaComponente()"
             @keydown.escape.window="cerrarConEscape()"
             :class="{ 'vista-lista': vistaModo === 'lista' }">
@@ -823,7 +824,7 @@
             </div>
 
             <div th:fragment="nube-content-area" id="nube-content-area"
-                th:attr="inert=${!almacenNubeConfigurado}"
+                th:attr="inert=${!almacenNubeConfigurado ? '' : null}"
                 th:data-recientes="${vistaRecientes ?: false}"
                 th:data-carpeta-actual-id="${carpetaActual?.id}"
                 th:data-cupo-disponible="${cupoNube != null ? cupoNube.disponible : 0}"
@@ -1947,6 +1948,7 @@
 
             <!-- Contenedor de modales HTMX dinámicos (Compartir / Mover) -->
             <div id="modal-container" class="modal-overlay"></div>
+        </div>
         </div>
     </main>
     </th:block>

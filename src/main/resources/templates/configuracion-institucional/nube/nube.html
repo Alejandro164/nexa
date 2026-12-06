@@ -284,7 +284,7 @@
     </style>
 
     <div class="nube-perm-card">
-        <div th:attr="inert=${!nubeR2Configurado}">
+        <div th:attr="inert=${!nubeR2Configurado ? '' : null}">
         <div class="nube-perm-header">
             <div>
                 <h3 class="nube-perm-title">Permisos de Nube Nexa por rol</h3>
