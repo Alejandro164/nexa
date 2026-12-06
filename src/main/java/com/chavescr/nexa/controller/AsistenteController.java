@@ -2,10 +2,12 @@ package com.chavescr.nexa.controller;
 
 import java.io.IOException;
 import java.io.PrintWriter;
+import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -32,24 +34,32 @@ import com.chavescr.nexa.dto.MensajeAsistente;
 import com.chavescr.nexa.security.CustomUserDetails;
 import com.chavescr.nexa.service.AsistenteConfiguracionService;
 import com.chavescr.nexa.service.AsistenteFormato;
+import com.chavescr.nexa.service.AsistenteHistorialService;
+import com.chavescr.nexa.service.AsistenteHistorialService.ContextoDia;
+import com.chavescr.nexa.service.AsistenteHistorialService.MensajePersistido;
+import com.chavescr.nexa.service.AsistenteHistorialService.PaginaMensajes;
 import com.chavescr.nexa.service.AsistenteService;
+import com.chavescr.nexa.service.DashboardService;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
 
 /**
- * Chat de Inicio. La conversación vive en la sesión, una por dirección. El alcance es el rol real.
+ * Chat de Inicio. Las conversaciones se persisten por usuario, dirección y día en BD (una
+ * conversación diaria nueva con resumen silencioso del día anterior para el modelo, mostrada al
+ * usuario en un solo scroll continuo con paginación de 10 mensajes anteriores).
  */
 @Controller
 @RequestMapping("/inicio/chat")
 public class AsistenteController {
 
-    static final String SESSION_HISTORIAL = "SESSION_ASISTENTE_HISTORIAL_";
     private static final String SESSION_CUPO = "SESSION_ASISTENTE_CUPO_";
     private static final String SESSION_EN_CURSO = "SESSION_ASISTENTE_EN_CURSO";
-    private static final int MAX_HISTORIAL_SESION = 60;
+    private static final Locale ES_CR = Locale.forLanguageTag("es-CR");
     private static final DateTimeFormatter HORA_FMT = DateTimeFormatter.ofPattern("HH:mm");
+    private static final DateTimeFormatter FECHA_MISMO_ANIO = DateTimeFormatter.ofPattern("d 'de' MMMM", ES_CR);
+    private static final DateTimeFormatter FECHA_OTRO_ANIO = DateTimeFormatter.ofPattern("d 'de' MMMM 'de' yyyy", ES_CR);
     private static final ObjectMapper JSON = new ObjectMapper();
 
     @Autowired
@@ -58,11 +68,15 @@ public class AsistenteController {
     @Autowired
     private AsistenteConfiguracionService configuracionService;
 
+    @Autowired
+    private AsistenteHistorialService historialService;
+
     @SuppressWarnings("rawtypes")
     @Autowired(required = false)
     private SessionRepository sessionRepository;
 
-    public record MensajeVista(boolean delUsuario, boolean error, String texto, String html, String hora) {
+    public record MensajeVista(Long id, boolean delUsuario, boolean error, String texto, String html, String hora,
+            String fechaIso, String fechaEtiqueta, boolean mostrarFecha) {
     }
 
     @GetMapping
@@ -71,30 +85,48 @@ public class AsistenteController {
         return "inicio/chat :: panel";
     }
 
+    /** Devuelve un lote de hasta 10 mensajes anteriores a {@code antesDeId} para prepender al scroll. */
+    @GetMapping("/anteriores")
+    public String anteriores(@RequestParam Long antesDeId,
+            @AuthenticationPrincipal CustomUserDetails usuario, Model model, HttpSession session) {
+        Long direccionId = direccionActual(session);
+        Set<String> roles = usuario == null ? Set.of() : usuario.getRoles();
+        PaginaMensajes pagina = (usuario != null && direccionId != null)
+                ? historialService.cargarAnteriores(usuario.getId(), direccionId, antesDeId)
+                : PaginaMensajes.vacia();
+        List<MensajeVista> vista = construirVista(pagina.mensajes(), roles);
+        String ultimaFecha = vista.isEmpty() ? "" : vista.get(vista.size() - 1).fechaIso();
+        model.addAttribute("mensajesAnteriores", vista);
+        model.addAttribute("asistenteHayMas", pagina.hayMas());
+        model.addAttribute("asistenteMasAntiguoId", pagina.masAntiguoId());
+        model.addAttribute("asistenteUltimaFechaLote", ultimaFecha);
+        return "inicio/chat :: lote-anteriores";
+    }
+
     @PostMapping("/mensaje")
     public String mensaje(@RequestParam(required = false) String pregunta,
             @AuthenticationPrincipal CustomUserDetails usuario, Model model, HttpSession session) {
         String texto = pregunta == null ? "" : pregunta.trim();
         Long direccionId = direccionActual(session);
-        List<MensajeAsistente> historial = direccionId == null ? new ArrayList<>() : historial(session, direccionId);
         ContextoAsistente contexto = usuario == null ? null : contexto(usuario, session, direccionId);
         if (contexto != null) {
             CupoAsistente cupo = cupo(session, direccionId);
             ConsultaEnCursoAsistente enCurso = enCurso(session);
+            ContextoDia contextoDia = direccionId == null
+                    ? null
+                    : historialService.prepararContextoDia(usuario.getId(), direccionId);
+            String resumenDiaAnterior = resolverResumenSilencioso(contexto, contextoDia);
+            List<MensajeAsistente> historialHoy = contextoDia == null ? List.of() : contextoDia.historialHoy();
             MensajeAsistente respuesta;
             try {
-                respuesta = asistenteService.responder(contexto, historial, texto, cupo, enCurso);
+                respuesta = asistenteService.responder(contexto, historialHoy, resumenDiaAnterior, texto,
+                        cupo, enCurso, null);
             } finally {
-                // Re-guardar en sesión para que Spring Session (Redis en prod) persista los cambios y libere el bloqueo.
                 guardarCupo(session, direccionId, cupo);
                 session.setAttribute(SESSION_EN_CURSO, enCurso);
             }
-            if (!texto.isEmpty()) {
-                historial.add(MensajeAsistente.delUsuario(texto));
-            }
-            historial.add(respuesta);
-            if (direccionId != null) {
-                guardar(session, direccionId, historial);
+            if (contextoDia != null && !respuesta.error() && !texto.isEmpty()) {
+                historialService.registrarIntercambio(contextoDia.conversacionId(), texto, respuesta);
             }
         }
         preparar(model, session);
@@ -118,7 +150,6 @@ public class AsistenteController {
 
         String texto = pregunta == null ? "" : pregunta.trim();
         Long direccionId = direccionActual(session);
-        List<MensajeAsistente> historial = direccionId == null ? new ArrayList<>() : historial(session, direccionId);
         ContextoAsistente contexto = usuario == null ? null : contexto(usuario, session, direccionId);
         PrintWriter writer = response.getWriter();
 
@@ -134,8 +165,6 @@ public class AsistenteController {
         CupoAsistente cupo = cupo(session, direccionId);
         ConsultaEnCursoAsistente enCurso = enCurso(session);
         AtomicBoolean cancelado = new AtomicBoolean(false);
-        MensajeAsistente respuesta = null;
-        boolean guardarHistorial = false;
 
         try {
             AsistenteService.EscuchaStream escucha = new AsistenteService.EscuchaStream() {
@@ -162,13 +191,18 @@ public class AsistenteController {
                 }
             };
 
-            respuesta = asistenteService.responder(contexto, historial, texto, cupo, enCurso, escucha);
+            ContextoDia contextoDia = direccionId == null
+                    ? null
+                    : historialService.prepararContextoDia(usuario.getId(), direccionId);
+            String resumenDiaAnterior = resolverResumenSilencioso(contexto, contextoDia);
+            List<MensajeAsistente> historialHoy = contextoDia == null ? List.of() : contextoDia.historialHoy();
+
+            MensajeAsistente respuesta = asistenteService.responder(contexto, historialHoy, resumenDiaAnterior,
+                    texto, cupo, enCurso, escucha);
             if (!cancelado.get() && !Thread.currentThread().isInterrupted()) {
-                if (!texto.isEmpty()) {
-                    historial.add(MensajeAsistente.delUsuario(texto));
+                if (contextoDia != null && !respuesta.error() && !texto.isEmpty()) {
+                    historialService.registrarIntercambio(contextoDia.conversacionId(), texto, respuesta);
                 }
-                historial.add(respuesta);
-                guardarHistorial = direccionId != null;
 
                 String html = respuesta.error()
                         ? AsistenteFormato.renderizarHtml(respuesta.texto(), Set.of())
@@ -178,60 +212,91 @@ public class AsistenteController {
                 fin.put("texto", respuesta.texto());
                 fin.put("html", html);
                 fin.put("hora", hora);
+                fin.put("fechaIso", LocalDate.now(DashboardService.ZONA).toString());
                 fin.put("error", respuesta.error());
                 escribirEventoSeguro(writer, response, "fin", fin);
             }
         } finally {
-            // Limpiar bandera de interrupción antes de persistir en sesión/Redis.
             Thread.interrupted();
-            List<MensajeAsistente> acotado = guardarHistorial ? acotar(historial) : null;
-            persistirSesion(session, direccionId, acotado, cupo, enCurso);
+            persistirSesion(session, direccionId, cupo, enCurso);
         }
-    }
-
-    @PostMapping("/nueva")
-    public String nueva(Model model, HttpSession session) {
-        Long direccionId = direccionActual(session);
-        if (direccionId != null) {
-            session.removeAttribute(SESSION_HISTORIAL + direccionId);
-            session.removeAttribute("SESSION_ASISTENTE_CONVERSACION_" + direccionId);
-        }
-        preparar(model, session);
-        return "inicio/chat :: mensajes";
     }
 
     /** Lo llama también el inicio, para pintar el panel con el historial sin un segundo request. */
     public void preparar(Model model, HttpSession session) {
         Long direccionId = direccionActual(session);
+        Long usuarioId = usuarioActualId(session);
         boolean disponible = configuracionService.estaDisponible();
         Set<String> roles = rolesActuales();
-        List<MensajeAsistente> mensajes = direccionId == null ? List.of() : historial(session, direccionId);
-        List<MensajeVista> vista = new ArrayList<>(mensajes.size());
-        for (MensajeAsistente m : mensajes) {
-            String hora = m.fecha() == null ? "" : m.fecha().format(HORA_FMT);
-            String html = m.isDelUsuario()
-                    ? ""
-                    : AsistenteFormato.renderizarHtml(m.texto(), m.error() ? Set.of() : roles);
-            vista.add(new MensajeVista(m.isDelUsuario(), m.error(), m.texto(), html, hora));
-        }
+
+        PaginaMensajes pagina = (usuarioId != null && direccionId != null)
+                ? historialService.cargarPaginaInicial(usuarioId, direccionId)
+                : PaginaMensajes.vacia();
+        List<MensajeVista> vista = construirVista(pagina.mensajes(), roles);
+
         model.addAttribute("asistenteDisponible", disponible);
         model.addAttribute("asistenteSinDireccion", direccionId == null);
         model.addAttribute("asistenteMotivo", direccionId == null
                 ? "Elige una dirección para consultar sus datos."
                 : configuracionService.motivoNoDisponible());
         model.addAttribute("mensajesAsistente", vista);
+        model.addAttribute("asistenteHayMas", pagina.hayMas());
+        model.addAttribute("asistenteMasAntiguoId", pagina.masAntiguoId());
+        model.addAttribute("asistenteFechaHoy", LocalDate.now(DashboardService.ZONA).toString());
         model.addAttribute("asistenteRutasJson", jsonSeguro(AsistenteFormato.rutasPermitidas(roles).keySet()));
     }
 
+    private String resolverResumenSilencioso(ContextoAsistente contexto, ContextoDia contextoDia) {
+        if (contextoDia == null) {
+            return null;
+        }
+        if (!contextoDia.requiereResumen()) {
+            return contextoDia.resumenDiaAnterior();
+        }
+        String resumen = asistenteService.resumirDiaAnterior(contexto, contextoDia.mensajesDiaAnterior());
+        if (resumen != null) {
+            historialService.guardarResumenDiaAnterior(contextoDia.conversacionId(), resumen);
+        }
+        return resumen;
+    }
+
+    private static List<MensajeVista> construirVista(List<MensajePersistido> mensajes, Set<String> roles) {
+        List<MensajeVista> vista = new ArrayList<>(mensajes.size());
+        LocalDate hoy = LocalDate.now(DashboardService.ZONA);
+        LocalDate fechaAnterior = null;
+        for (MensajePersistido item : mensajes) {
+            MensajeAsistente m = item.mensaje();
+            LocalDate fechaConv = item.fechaConversacion() != null ? item.fechaConversacion() : hoy;
+            boolean mostrarFecha = !fechaConv.equals(fechaAnterior);
+            fechaAnterior = fechaConv;
+            String hora = m.fecha() == null ? "" : m.fecha().format(HORA_FMT);
+            String html = m.isDelUsuario()
+                    ? ""
+                    : AsistenteFormato.renderizarHtml(m.texto(), m.error() ? Set.of() : roles);
+            vista.add(new MensajeVista(item.id(), m.isDelUsuario(), m.error(), m.texto(), html, hora,
+                    fechaConv.toString(), etiquetaFecha(fechaConv, hoy), mostrarFecha));
+        }
+        return vista;
+    }
+
+    private static String etiquetaFecha(LocalDate fecha, LocalDate hoy) {
+        if (fecha.equals(hoy)) {
+            return "Hoy";
+        }
+        if (fecha.equals(hoy.minusDays(1))) {
+            return "Ayer";
+        }
+        if (fecha.getYear() == hoy.getYear()) {
+            return fecha.format(FECHA_MISMO_ANIO);
+        }
+        return fecha.format(FECHA_OTRO_ANIO);
+    }
+
     @SuppressWarnings("unchecked")
-    private void persistirSesion(HttpSession session, Long direccionId, List<MensajeAsistente> historialAcotado,
-            CupoAsistente cupo, ConsultaEnCursoAsistente enCurso) {
-        String claveHistorial = direccionId == null ? null : SESSION_HISTORIAL + direccionId;
+    private void persistirSesion(HttpSession session, Long direccionId, CupoAsistente cupo,
+            ConsultaEnCursoAsistente enCurso) {
         String claveCupo = direccionId == null ? null : claveCupo(session, direccionId);
         try {
-            if (claveHistorial != null && historialAcotado != null) {
-                session.setAttribute(claveHistorial, new ArrayList<>(historialAcotado));
-            }
             if (claveCupo != null && cupo != null) {
                 session.setAttribute(claveCupo, cupo);
             }
@@ -245,9 +310,6 @@ public class AsistenteController {
             try {
                 Session redisSession = sessionRepository.findById(session.getId());
                 if (redisSession != null) {
-                    if (claveHistorial != null && historialAcotado != null) {
-                        redisSession.setAttribute(claveHistorial, new ArrayList<>(historialAcotado));
-                    }
                     if (claveCupo != null && cupo != null) {
                         redisSession.setAttribute(claveCupo, cupo);
                     }
@@ -298,25 +360,18 @@ public class AsistenteController {
                 .collect(Collectors.toSet());
     }
 
+    private static Long usuarioActualId(HttpSession session) {
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        if (auth != null && auth.getPrincipal() instanceof CustomUserDetails usuario) {
+            return usuario.getId();
+        }
+        Object actual = session.getAttribute("SESSION_USUARIO_ID");
+        return actual instanceof Long id ? id : null;
+    }
+
     private static ContextoAsistente contexto(CustomUserDetails usuario, HttpSession session, Long direccionId) {
         return new ContextoAsistente(direccionId, (String) session.getAttribute("SESSION_DIRECCION_NOMBRE"),
                 usuario.getId(), usuario.getNombre(), usuario.getRoles());
-    }
-
-    @SuppressWarnings("unchecked")
-    private static List<MensajeAsistente> historial(HttpSession session, Long direccionId) {
-        Object guardado = session.getAttribute(SESSION_HISTORIAL + direccionId);
-        return guardado instanceof List<?> lista ? new ArrayList<>((List<MensajeAsistente>) lista) : new ArrayList<>();
-    }
-
-    private static List<MensajeAsistente> acotar(List<MensajeAsistente> historial) {
-        return historial.size() > MAX_HISTORIAL_SESION
-                ? new ArrayList<>(historial.subList(historial.size() - MAX_HISTORIAL_SESION, historial.size()))
-                : new ArrayList<>(historial);
-    }
-
-    private static void guardar(HttpSession session, Long direccionId, List<MensajeAsistente> historial) {
-        session.setAttribute(SESSION_HISTORIAL + direccionId, acotar(historial));
     }
 
     private static CupoAsistente cupo(HttpSession session, Long direccionId) {
