@@ -2,71 +2,142 @@
 <html lang="es" xmlns:th="http://www.thymeleaf.org">
 
 <body>
+    <th:block th:fragment="vacio"></th:block>
+
+    <th:block th:fragment="menu-item(nodoId)">
+        <button type="button" class="dropdown-item"
+            th:hx-get="@{/nube-nexa/compartir/{id}(id=${nodoId})}"
+            hx-target="#modal-container" hx-swap="innerHTML" hx-push-url="false"
+            @click.stop="activeContextMenu = null; document.getElementById('modal-container').classList.add('show')">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
+                <circle cx="9" cy="7" r="4"></circle>
+                <path d="M23 21v-2a4 4 0 0 0-3-3.87"></path>
+                <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
+            </svg>
+            Compartir
+        </button>
+    </th:block>
+
     <div th:fragment="modal-content">
-        <div class="modal-backdrop"
-            @click.self="document.getElementById('modal-container').classList.remove('show'); setTimeout(() => document.getElementById('modal-container').innerHTML = '', 300)">
-            <div class="modal-dialog" style="max-width: 560px;">
-                <div class="modal-header">
-                    <h3 class="modal-title">Compartir <span th:text="${nodo.nombre}">elemento</span></h3>
-                    <button type="button" class="close-btn"
-                        @click="document.getElementById('modal-container').classList.remove('show'); setTimeout(() => document.getElementById('modal-container').innerHTML = '', 300)">
-                        &times;
-                    </button>
+        <div class="modal-backdrop" @click.self="cerrarModalDinamicoNube()">
+            <div class="modal-dialog nube-min-dialog nube-compartir-dialog">
+                <div class="nube-min-header">
+                    <div style="min-width: 0;">
+                        <h3 class="nube-min-title">Compartir</h3>
+                        <p class="nube-compartir-subtitulo" th:text="${nodo.nombre}">elemento</p>
+                    </div>
+                    <button type="button" class="nube-min-close" @click="cerrarModalDinamicoNube()" aria-label="Cerrar">&times;</button>
                 </div>
-
-                <div class="modal-body">
-                    <form hx-post="/nube-nexa/compartir" hx-target="#modal-container" hx-swap="innerHTML">
-                        <input type="hidden" name="id" th:value="${nodo.id}">
-                        <div style="margin-bottom: 0.75rem;">
-                            <label class="form-label">Agregar persona</label>
-                            <select class="form-input" name="usuarioId" required style="width: 100%;">
-                                <option value="" disabled selected>Selecciona una persona</option>
-                                <option th:each="u : ${usuariosDisponibles}" th:value="${u.id}"
-                                    th:text="${u.nombre + ' (' + u.email + ')'}">Usuario</option>
-                            </select>
-                        </div>
-                        <div style="display: flex; gap: 8px; align-items: flex-end;">
-                            <div style="width: 140px;">
-                                <label class="form-label">Nivel</label>
-                                <select class="form-input" name="nivel" style="width: 100%; height: 38px;">
-                                    <option value="LECTOR">Lector</option>
-                                    <option value="EDITOR">Editor</option>
-                                </select>
+                <form hx-post="/nube-nexa/compartir" hx-target="#modal-container" hx-swap="innerHTML"
+                    hx-indicator="#nube-loading" x-data="nubeCompartirComponente()">
+                    <input type="hidden" name="nodoId" th:value="${nodo.id}">
+                    <div class="nube-min-body">
+                        <p class="nube-compartir-ok" th:if="${guardados != null}"
+                            th:text="${guardados == 1 ? 'Compartido con 1 persona.' : 'Compartido con ' + guardados + ' personas.'}">
+                            Compartido.</p>
+                        <p class="nube-compartir-vacio" th:if="${destinatarios.isEmpty()}">
+                            No hay otras personas activas en esta dirección.
+                        </p>
+                        <div th:unless="${destinatarios.isEmpty()}">
+                            <label class="form-label">Personas de la dirección</label>
+                            <div class="search-box nube-compartir-buscar" th:if="${destinatarios.size() > 6}" x-show="!todos" x-cloak>
+                                <svg class="search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                    <circle cx="11" cy="11" r="8"></circle>
+                                    <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                                </svg>
+                                <input type="search" class="form-input" placeholder="Buscar persona" x-model="busqueda"
+                                    @keydown.enter.prevent autocomplete="off">
                             </div>
-                            <button type="submit" class="btn btn-primary" style="height: 38px;" th:if="${!usuariosDisponibles.isEmpty()}">Compartir</button>
+                            <div class="nube-compartir-grupo">
+                                <label class="nube-compartir-todos">
+                                    <input type="checkbox" name="todos" value="true" x-model="todos">
+                                    <span class="nube-compartir-avatar es-grupo" aria-hidden="true">
+                                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                            <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
+                                            <circle cx="9" cy="7" r="4"></circle>
+                                            <path d="M23 21v-2a4 4 0 0 0-3-3.87"></path>
+                                            <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
+                                        </svg>
+                                    </span>
+                                    <span class="nube-compartir-nombre">Toda la dirección
+                                        <small th:text="'(' + ${destinatarios.size()} + ')'">(0)</small>
+                                    </span>
+                                </label>
+                                <div class="nube-compartir-lista" x-show="!todos" x-cloak>
+                                    <label class="nube-compartir-persona" th:each="usuario : ${destinatarios}"
+                                        th:with="etiqueta=${usuario.nombre != null and !#strings.isEmpty(usuario.nombre) ? usuario.nombre : (usuario.email != null ? usuario.email : 'Usuario')},
+                                                 sinAcceso=${idsSinVerNube != null and idsSinVerNube.contains(usuario.id)}"
+                                        th:data-persona="${etiqueta}"
+                                        th:attr="data-sin-ver=${sinAcceso}"
+                                        x-show="coincide($el.dataset.persona)">
+                                        <input type="checkbox" name="usuarioIds" th:value="${usuario.id}"
+                                            x-model="seleccionados" :disabled="todos">
+                                        <span class="nube-compartir-avatar" aria-hidden="true"
+                                            th:text="${#strings.toUpperCase(#strings.substring(etiqueta,0,1))}">A</span>
+                                        <span class="nube-compartir-nombre" th:text="${etiqueta}">Usuario</span>
+                                        <span class="nube-compartir-pill" th:if="${sinAcceso}"
+                                            title="Su rol aún no tiene permiso para ver Nube Nexa">Rol sin acceso</span>
+                                    </label>
+                                </div>
+                            </div>
+                            <p class="nube-compartir-ayuda" x-show="!todos && !sinResultados()" x-cloak x-text="textoSeleccion()"></p>
+                            <p class="nube-compartir-ayuda" x-show="sinResultados()" x-cloak>Nadie coincide con esa búsqueda.</p>
+                            <p class="nube-compartir-ayuda" x-show="todos" x-cloak>
+                                Incluye a todas las personas activas en esta dirección hoy.
+                            </p>
+                            <p class="nube-compartir-aviso" x-show="nombresSinVer().length > 0" x-cloak>
+                                Algunas personas seleccionadas pertenecen a un rol sin permiso de acceso a Nube Nexa. Podrán ver lo compartido cuando habilites su rol en <strong>Configuración Institucional → Nube Nexa</strong>.
+                            </p>
+                            <p class="nube-compartir-ayuda">
+                                Quien reciba el elemento podrá verlo y descargarlo. Subir, renombrar, eliminar o compartir depende de los permisos configurados para su rol.
+                            </p>
                         </div>
-                    </form>
-                    <p th:if="${usuariosDisponibles.isEmpty()}"
-                        style="color: var(--text-secondary); font-size: 0.85rem; margin-top: 0.5rem;">
-                        No hay más personas disponibles para compartir en tu dirección.
-                    </p>
 
-                    <div style="height: 1px; background: var(--border); margin: 1.25rem 0;"></div>
-
-                    <div th:if="${accesos.isEmpty()}"
-                        style="color: var(--text-secondary); font-size: 0.9rem; text-align: center; padding: 1rem 0;">
-                        Todavía no compartiste esto con nadie.
-                    </div>
-                    <div th:each="a : ${accesos}"
-                        style="display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0.6rem 0; border-bottom: 1px solid var(--border);">
-                        <div style="min-width: 0;">
-                            <div style="font-weight: 600; font-size: 0.9rem;" th:text="${a.usuario.nombre}">Nombre</div>
-                            <div style="font-size: 0.78rem; color: var(--text-secondary);" th:text="${a.usuario.email}">
-                                email</div>
+                        <div class="nube-compartir-actuales" th:if="${!accesos.isEmpty()}">
+                            <div class="form-label">Con acceso</div>
+                            <div class="nube-compartir-lista nube-compartir-accesos">
+                                <div class="nube-compartir-acceso" th:each="acceso : ${accesos}"
+                                    th:with="etiqueta=${acceso.usuario.nombre != null and !#strings.isEmpty(acceso.usuario.nombre) ? acceso.usuario.nombre : (acceso.usuario.email != null ? acceso.usuario.email : 'Usuario')}"
+                                    th:attr="data-acceso-id=${acceso.id}"
+                                    :class="confirmarId === Number($el.dataset.accesoId) ? 'es-confirmando' : ''">
+                                    <span class="nube-compartir-avatar" aria-hidden="true"
+                                        th:text="${#strings.toUpperCase(#strings.substring(etiqueta,0,1))}">A</span>
+                                    <div class="nube-compartir-acceso-texto"
+                                        x-show="confirmarId !== Number($el.closest('.nube-compartir-acceso').dataset.accesoId)">
+                                        <span class="nube-compartir-nombre" th:text="${etiqueta}">Usuario</span>
+                                    </div>
+                                    <button type="button" class="nube-compartir-retirar"
+                                        th:attr="aria-label=${'Dejar de compartir con ' + etiqueta}"
+                                        x-show="confirmarId !== Number($el.closest('.nube-compartir-acceso').dataset.accesoId)"
+                                        @click="confirmarId = Number($el.closest('.nube-compartir-acceso').dataset.accesoId)">
+                                        Retirar
+                                    </button>
+                                    <div class="nube-compartir-confirmar" x-cloak
+                                        x-show="confirmarId === Number($el.closest('.nube-compartir-acceso').dataset.accesoId)">
+                                        <p><strong th:text="${etiqueta}">Usuario</strong> ya no tendrá acceso.</p>
+                                        <div class="nube-compartir-confirmar-acciones">
+                                            <button type="button" class="nube-compartir-mantener" @click="confirmarId = null">Mantener</button>
+                                            <button type="button" class="nube-compartir-confirmar-si"
+                                                th:hx-delete="@{/nube-nexa/acceso/{id}(id=${acceso.id})}"
+                                                hx-target="#modal-container" hx-swap="innerHTML"
+                                                hx-disabled-elt="this" hx-indicator="this">
+                                                <span class="nube-quitar-texto">Retirar acceso</span>
+                                                <span class="htmx-indicator">Retirando…</span>
+                                            </button>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
                         </div>
-                        <div style="display: flex; align-items: center; gap: 8px; flex-shrink: 0;">
-                            <span
-                                style="font-size: 0.78rem; padding: 2px 8px; border-radius: 999px; background: var(--input-bg); color: var(--text-secondary);"
-                                th:text="${a.nivel.name() == 'EDITOR' ? 'Editor' : 'Lector'}">Nivel</span>
-                            <button type="button" class="btn-xs btn-danger-ghost" onclick="abrirConfirmacionAcademica(this)"
-                                th:attr="data-delete-url=@{/nube-nexa/compartir/{id}/{usuarioId}(id=${nodo.id}, usuarioId=${a.usuario.id})},
-                                         data-delete-target='#modal-container', data-delete-swap='innerHTML',
-                                         data-delete-title='Quitar acceso',
-                                         data-delete-message='¿Quitarle el acceso a ' + ${a.usuario.nombre} + '?'"
-                                title="Quitar acceso">✕</button>
-                        </div>
                     </div>
-                </div>
+                    <div class="nube-min-footer">
+                        <button type="button" class="nube-btn-outline" @click="cerrarModalDinamicoNube()">Cerrar</button>
+                        <button type="submit" class="nube-btn-solid" th:if="${!destinatarios.isEmpty()}"
+                            hx-disabled-elt="this"
+                            :disabled="!todos && seleccionados.length === 0">Compartir</button>
+                    </div>
+                </form>
             </div>
         </div>
     </div>

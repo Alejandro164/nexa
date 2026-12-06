@@ -3,23 +3,23 @@
 
 <body>
     <div th:fragment="modal-content">
-        <div class="modal-backdrop"
-            @click.self="document.getElementById('modal-container').classList.remove('show'); setTimeout(() => document.getElementById('modal-container').innerHTML = '', 300)">
-            <div class="modal-dialog" style="max-width: 480px;">
-                <div class="modal-header">
-                    <h3 class="modal-title">Mover <span th:text="${nodo.nombre}">elemento</span></h3>
-                    <button type="button" class="close-btn"
-                        @click="document.getElementById('modal-container').classList.remove('show'); setTimeout(() => document.getElementById('modal-container').innerHTML = '', 300)">
-                        &times;
-                    </button>
+        <div class="modal-backdrop" @click.self="cerrarModalDinamicoNube()">
+            <div class="modal-dialog nube-min-dialog" style="max-width: 480px;">
+                <div class="nube-min-header">
+                    <div style="min-width: 0;">
+                        <h3 class="nube-min-title">Mover elemento</h3>
+                        <p class="nube-compartir-subtitulo" th:text="${nodo.nombre}">elemento</p>
+                    </div>
+                    <button type="button" class="nube-min-close" @click="cerrarModalDinamicoNube()" aria-label="Cerrar">&times;</button>
                 </div>
 
-                <div class="modal-body" style="padding: 0;">
+                <div class="nube-min-body" style="padding: 0;">
                     <div class="nube-breadcrumbs"
-                        style="padding: 0.75rem 1.5rem; border-bottom: 1px solid var(--border); background: var(--input-bg);">
+                        style="padding: 0.75rem 1.4rem; border-bottom: 1px solid #f1f5f9; background: #f8fafc;">
                         <a th:hx-get="@{/nube-nexa/mover/{id}(id=${nodo.id}, padreId=${padreId})}"
                             hx-target="#modal-container" hx-swap="innerHTML"
-                            th:class="${destinoId == null} ? 'active' : ''">Mi Unidad</a>
+                            th:class="${destinoId == null} ? 'active' : ''"
+                            th:text="${verTodosNube} ? 'Mi Unidad' : 'Carpetas compartidas'">Mi Unidad</a>
 
                         <th:block th:each="bc : ${breadcrumbsDestino}">
                             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
@@ -33,22 +33,20 @@
                     </div>
 
                     <div th:if="${carpetasDestino.isEmpty()}"
-                        style="padding: 2rem 1.5rem; text-align: center; color: var(--text-secondary); font-size: 0.9rem;">
+                        style="padding: 2rem 1.4rem; text-align: center; color: var(--text-secondary); font-size: 0.88rem;">
                         No hay subcarpetas aquí.
                     </div>
 
-                    <div th:if="${!carpetasDestino.isEmpty()}" style="max-height: 320px; overflow-y: auto;">
+                    <div th:if="${!carpetasDestino.isEmpty()}" style="max-height: 300px; overflow-y: auto;">
                         <a th:each="c : ${carpetasDestino}"
                             th:hx-get="@{/nube-nexa/mover/{id}(id=${nodo.id}, destinoId=${c.id}, padreId=${padreId})}"
                             hx-target="#modal-container" hx-swap="innerHTML"
-                            style="display: flex; align-items: center; gap: 0.75rem; width: 100%; padding: 0.85rem 1.5rem; border: none; border-bottom: 1px solid var(--border); background: none; cursor: pointer; text-align: left; font-family: inherit; text-decoration: none; color: inherit;">
+                            class="nube-mover-fila">
                             <svg width="20" height="20" viewBox="0 0 24 24" stroke="#0ea5e9" stroke-width="1.5"
                                 fill="rgba(14,165,233,0.15)" stroke-linecap="round" stroke-linejoin="round">
-                                <path
-                                    d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z">
-                                </path>
+                                <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path>
                             </svg>
-                            <span th:text="${c.nombre}" style="flex: 1; font-size: 0.9rem;">Carpeta</span>
+                            <span th:text="${c.nombre}" style="flex: 1; font-size: 0.88rem; color: #0f172a;">Carpeta</span>
                             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#94a3b8"
                                 stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                                 <polyline points="9 18 15 12 9 6"></polyline>
@@ -58,14 +56,14 @@
 
                     <form hx-post="/nube-nexa/mover" hx-target="#nube-content-area" hx-swap="outerHTML"
                         hx-indicator="#nube-loading"
-                        hx-on:htmx:after-request="if(event.detail.successful){document.getElementById('modal-container').classList.remove('show'); setTimeout(() => document.getElementById('modal-container').innerHTML = '', 300)}">
+                        hx-on:htmx:after-request="if(event.detail.successful){cerrarModalDinamicoNube()}">
                         <input type="hidden" name="id" th:value="${nodo.id}">
                         <input type="hidden" name="destinoId" th:value="${destinoId}">
                         <input type="hidden" name="padreId" th:value="${padreId}">
-                        <div class="modal-footer" style="margin: 0;">
-                            <button type="button" class="btn btn-secondary"
-                                @click="document.getElementById('modal-container').classList.remove('show'); setTimeout(() => document.getElementById('modal-container').innerHTML = '', 300)">Cancelar</button>
-                            <button type="submit" class="btn btn-primary">Mover aquí</button>
+                        <div class="nube-min-footer">
+                            <button type="button" class="nube-btn-outline" @click="cerrarModalDinamicoNube()">Cancelar</button>
+                            <button type="submit" class="nube-btn-solid" hx-disabled-elt="this"
+                                th:disabled="${!verTodosNube and destinoId == null}">Mover aquí</button>
                         </div>
                     </form>
                 </div>

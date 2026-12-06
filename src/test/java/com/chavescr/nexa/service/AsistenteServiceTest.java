@@ -209,6 +209,60 @@ class AsistenteServiceTest {
         assertTrue(vacio);
     }
 
+    @Test
+    void guiaUsaInstruccionesSinHerramientas() throws Exception {
+        activar();
+        when(cliente.completar(any(), any())).thenReturn(
+                respuesta(clasificador("nexa", "guia")),
+                respuesta(JSON.readTree("{\"choices\":[{\"finish_reason\":\"stop\",\"message\":{\"content\":\"Ve a [Notas](/notas).\"}}]}")));
+
+        MensajeAsistente respuesta = service.responder(ctx, List.of(), "¿Cómo registro notas?", new CupoAsistente(),
+                new ConsultaEnCursoAsistente());
+
+        assertEquals("Ve a [Notas](/notas).", respuesta.texto());
+        verify(registro, never()).definiciones(any());
+        ArgumentCaptor<Map<String, Object>> cuerpos = ArgumentCaptor.forClass(Map.class);
+        verify(cliente, times(2)).completar(any(), cuerpos.capture());
+        Map<String, Object> cuerpoGuia = cuerpos.getAllValues().get(1);
+        assertFalse(cuerpoGuia.containsKey("tools"));
+        List<?> mensajes = (List<?>) cuerpoGuia.get("messages");
+        Map<?, ?> sistema = (Map<?, ?>) mensajes.get(0);
+        assertEquals(AsistenteService.INSTRUCCIONES_GUIA, sistema.get("content"));
+        assertFalse(sistema.get("content").toString().contains("resumen_de_hoy"));
+    }
+
+    @Test
+    void invocacionDsmlFiltradaEnTextoSeRecuperaYEjecuta() throws Exception {
+        activar();
+        when(registro.definiciones(any())).thenReturn(List.of(
+                Map.of("type", "function", "function", Map.of("name", "resumen_de_hoy"))));
+        when(registro.ejecutar(any(), any(), any())).thenReturn("{\"ausencias\":2}");
+        String dsmlFiltrado = "<｜｜DSML｜｜ calls>\n<｜｜DSML｜｜ invoke name=\"resumen_de_hoy\">\n\n</｜｜DSML｜｜ invoke>\n</｜｜DSML｜｜ calls>";
+        when(cliente.completar(any(), any())).thenReturn(
+                respuesta(clasificador("nexa", "consulta")),
+                respuesta(JSON.readTree(JSON.writeValueAsString(Map.of(
+                        "choices", List.of(Map.of(
+                                "finish_reason", "stop",
+                                "message", Map.of("content", dsmlFiltrado))))))),
+                respuesta(JSON.readTree("{\"choices\":[{\"finish_reason\":\"stop\",\"message\":{\"content\":\"Hoy hay 2 ausencias.\"}}]}")));
+
+        MensajeAsistente respuesta = service.responder(ctx, List.of(), "¿Cómo vamos hoy?", new CupoAsistente(),
+                new ConsultaEnCursoAsistente());
+
+        assertEquals("Hoy hay 2 ausencias.", respuesta.texto());
+        verify(registro, times(1)).ejecutar("resumen_de_hoy", Map.of(), ctx);
+        verify(cliente, times(3)).completar(any(), any());
+    }
+
+    @Test
+    void limpiarMarkdownEliminaMarcadoresDsmlFiltrados() {
+        String conDsml = "Resumen del día.\n<｜｜DSML｜｜ calls>\n<｜｜DSML｜｜ invoke name=\"resumen_de_hoy\">\n</｜｜DSML｜｜ invoke>\n</｜｜DSML｜｜ calls>";
+        String truncado = "Resumen parcial <｜DSML｜function_calls><｜DSML｜invoke name=\"agenda\">";
+
+        assertEquals("Resumen del día.", AsistenteService.limpiarMarkdown(conDsml));
+        assertEquals("Resumen parcial", AsistenteService.limpiarMarkdown(truncado));
+    }
+
     private void activar() {
         AsistenteConfiguracion config = new AsistenteConfiguracion();
         config.setModelo("deepseek-v4-pro");

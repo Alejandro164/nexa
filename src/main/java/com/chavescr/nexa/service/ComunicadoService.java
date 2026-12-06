@@ -511,16 +511,20 @@ public class ComunicadoService {
         if (nodo == null || nodo.getUrlArchivo() == null) {
             throw new IllegalArgumentException("El oficio no tiene documento");
         }
-        Path raiz = Paths.get(nubeNodoService.getRutaRecursos()).toAbsolutePath().normalize();
-        Path ruta = raiz.resolve(nodo.getUrlArchivo()).normalize();
-        if (!ruta.startsWith(raiz)) {
+        if (nodo.getUrlArchivo().contains("..")) {
             throw new IllegalArgumentException("Ruta de archivo inválida");
+        }
+        byte[] contenido;
+        try {
+            contenido = nubeNodoService.leerBytes(nodo.getId(), direccionId);
+        } catch (java.io.IOException e) {
+            throw new IllegalArgumentException("El documento del oficio no está disponible");
         }
         if (recibe) {
             registrarLectura(oficio, viewer);
         }
         boolean pdf = nodo.getExtension() != null && "pdf".equalsIgnoreCase(nodo.getExtension());
-        return new ComunicadosVista.Documento(ruta, nodo.getNombre(),
+        return new ComunicadosVista.Documento(contenido, nodo.getNombre(),
                 pdf ? "application/pdf" : "application/octet-stream", pdf && !descargar);
     }
 

@@ -200,18 +200,15 @@ public class OficioController {
             return ResponseEntity.notFound().build();
         }
         try {
-            Path filePath = Paths.get(oficioService.getRutaRecursos()).resolve(oficio.getNubeNodo().getUrlArchivo());
-            Resource resource = new UrlResource(filePath.toUri());
-            if (!resource.exists() || !resource.isReadable()) {
-                return ResponseEntity.notFound().build();
-            }
+            byte[] bytes = oficioService.leerDocumentoBytes(direccionId, id);
+            Resource resource = new org.springframework.core.io.ByteArrayResource(bytes);
             return ResponseEntity.ok()
                     .contentType(MediaType.APPLICATION_PDF)
                     .header(HttpHeaders.CONTENT_DISPOSITION,
                             "inline; filename=\"" + oficio.getNubeNodo().getNombre() + "\"")
                     .body(resource);
         } catch (Exception e) {
-            throw new RuntimeException("Error al abrir el documento: " + e.getMessage());
+            return ResponseEntity.notFound().build();
         }
     }
 

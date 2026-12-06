@@ -1,10 +1,11 @@
 package com.chavescr.nexa.controller;
 
+import java.net.URI;
 import java.nio.file.Path;
-import java.nio.file.Paths;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -13,26 +14,36 @@ import org.springframework.core.io.Resource;
 import org.springframework.core.io.UrlResource;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseBody;
-import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBody;
 
+import com.chavescr.nexa.dto.CupoNube;
+import com.chavescr.nexa.dto.PermisosEfectivosNube;
 import com.chavescr.nexa.entity.NubeNodo;
-import com.chavescr.nexa.entity.NubeNodoAcceso;
+import com.chavescr.nexa.entity.NubeNodoAcceso.NivelAcceso;
+import com.chavescr.nexa.entity.TipoNodo;
 import com.chavescr.nexa.entity.Usuario;
-import com.chavescr.nexa.repository.UsuarioRepository;
+import com.chavescr.nexa.exception.DireccionNoSeleccionadaException;
+import com.chavescr.nexa.security.CustomUserDetails;
+import com.chavescr.nexa.service.DisposicionContenido;
 import com.chavescr.nexa.service.NubeAccesoService;
+import com.chavescr.nexa.service.NubeEnvioService;
 import com.chavescr.nexa.service.NubeNodoService;
+import com.chavescr.nexa.service.NubePermisoService;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -46,553 +57,858 @@ public class NubeController {
     private NubeNodoService nubeNodoService;
 
     @Autowired
-    private NubeAccesoService accesoService;
+    private NubeAccesoService nubeAccesoService;
 
     @Autowired
-    private UsuarioRepository usuarioRepository;
+    private NubeEnvioService nubeEnvioService;
 
-    private Usuario usuarioActual(HttpSession session) {
-        Long id = (Long) session.getAttribute("SESSION_USUARIO_ID");
-        return id != null ? usuarioRepository.findById(id).orElse(null) : null;
+    @Autowired
+    private NubePermisoService nubePermisoService;
+
+    @ModelAttribute
+    public void poblarPermisosYCupo(@AuthenticationPrincipal CustomUserDetails usuario,
+            HttpSession session, Model model) {
+        Long direccionId = direccionOpcional(session);
+        PermisosEfectivosNube permisos = permisosDe(direccionId, usuario);
+        model.addAttribute("verTodosNube", permisos.verTodos());
+        model.addAttribute("puedeSubirNube", permisos.subir());
+        model.addAttribute("puedeModificarNube", permisos.modificar());
+        model.addAttribute("puedeEliminarNube", permisos.eliminar());
+        model.addAttribute("puedeCompartirNube", permisos.compartir());
+        model.addAttribute("puedeConfigurarPermisosNube", puedeConfigurarPermisos(usuario));
+        model.addAttribute("almacenNubeConfigurado", nubeNodoService.almacenConfigurado());
+        model.addAttribute("cupoNube", direccionId != null ? nubeNodoService.cupo(direccionId) : null);
+        model.addAttribute("maxBytesNube", nubeNodoService.tamanoMaximoArchivo());
     }
 
-    private boolean esAdmin(HttpServletRequest request) {
-        return request.isUserInRole("ROLE_ADMIN");
-    }
-
-    private void poblarModeloRaiz(Model model, Usuario usuario, boolean admin) {
-        List<NubeNodo> nodos = nubeNodoService.obtenerNodosRaiz().stream()
-                .filter(n -> accesoService.puedeVer(n, usuario, admin))
-                .collect(Collectors.toList());
-
-        model.addAttribute("carpetas",
-                nodos.stream().filter(n -> n.getTipo().name().equals("CARPETA")).collect(Collectors.toList()));
-        model.addAttribute("archivos",
-                nodos.stream().filter(n -> n.getTipo().name().equals("ARCHIVO")).collect(Collectors.toList()));
-        model.addAttribute("carpetaActual", null);
-        model.addAttribute("idsEditables", idsEditables(nodos, usuario, admin));
-    }
-
-    // Nodos sobre los que el usuario actual puede compartir/renombrar/mover/eliminar; se usa en
-    // la plantilla para ocultar "Compartir" en elementos donde solo tiene acceso de Lector.
-    private Set<Long> idsEditables(List<NubeNodo> nodos, Usuario usuario, boolean admin) {
-        return nodos.stream()
-                .filter(n -> accesoService.puedeEditar(n, usuario, admin))
-                .map(NubeNodo::getId)
-                .collect(Collectors.toSet());
-    }
-
-    // Vista Principal (Raíz)
-    @GetMapping
-    public String nubeNexa(@RequestHeader(value = "HX-Request", required = false) boolean htmxRequest,
-            @RequestHeader(value = "HX-Target", required = false) String hxTarget, Model model,
-            HttpSession session, HttpServletRequest request) {
-        poblarModeloRaiz(model, usuarioActual(session), esAdmin(request));
-
-        // Navegación interna del módulo (breadcrumb "Mi Unidad") apunta a #nube-content-area:
-        // debe recibir solo ese fragmento, no la página completa del módulo (que duplicaría
-        // #nube-container al hacer hx-swap="outerHTML" sobre un elemento interno).
-        if ("nube-content-area".equals(hxTarget)) {
-            return "nube/index :: nube-content-area";
+    @GetMapping("")
+    public String inicio(
+            @RequestHeader(value = "HX-Request", required = false) boolean htmxRequest,
+            @RequestHeader(value = "HX-History-Restore-Request", required = false) boolean historyRestore,
+            @RequestHeader(value = "HX-Target", required = false) String hxTarget,
+            @AuthenticationPrincipal CustomUserDetails usuario,
+            Model model, HttpSession session, HttpServletRequest request, HttpServletResponse response) {
+        Long direccionId = requerirDireccion(session);
+        PermisosEfectivosNube permisos = exigirVer(direccionId, usuario);
+        if (!permisos.verTodos()) {
+            if (htmxRequest && !historyRestore) {
+                response.setHeader("HX-Push-Url", urlConContexto(request, "/nube-nexa/compartidos"));
+                poblarCompartidos(model, direccionId, usuario, permisos);
+                return resolverVista(true, false, hxTarget);
+            }
+            return "redirect:/nube-nexa/compartidos";
         }
-
-        return htmxRequest ? "nube/index :: htmx-content" : "nube/index";
+        poblarModeloRaiz(model, direccionId, permisos);
+        return resolverVista(htmxRequest, historyRestore, hxTarget);
     }
 
-    // Vista de una Carpeta Específica
     @GetMapping("/carpeta/{id}")
-    public String verCarpeta(@PathVariable Long id, Model model, HttpSession session, HttpServletRequest request) {
-        Usuario usuario = usuarioActual(session);
-        boolean admin = esAdmin(request);
-        NubeNodo carpetaActual = nubeNodoService.obtenerNodo(id)
-                .orElseThrow(() -> new IllegalArgumentException("Carpeta no encontrada"));
-
-        if (!accesoService.puedeVer(carpetaActual, usuario, admin)) {
-            throw new IllegalArgumentException("No tienes acceso a esta carpeta");
+    public String verCarpeta(@PathVariable Long id,
+            @RequestHeader(value = "HX-Request", required = false) boolean htmxRequest,
+            @RequestHeader(value = "HX-History-Restore-Request", required = false) boolean historyRestore,
+            @RequestHeader(value = "HX-Target", required = false) String hxTarget,
+            @AuthenticationPrincipal CustomUserDetails usuario,
+            Model model, HttpSession session, HttpServletRequest request, HttpServletResponse response) {
+        Long direccionId = requerirDireccion(session);
+        PermisosEfectivosNube permisos = exigirVer(direccionId, usuario);
+        try {
+            poblarCarpeta(id, model, direccionId, usuario, permisos);
+            return resolverVista(htmxRequest, historyRestore, hxTarget);
+        } catch (IllegalArgumentException e) {
+            String respaldo = permisos.verTodos() ? "/nube-nexa" : "/nube-nexa/compartidos";
+            if (!htmxRequest || historyRestore) {
+                return "redirect:" + respaldo;
+            }
+            if (response != null) {
+                notificarError(response, e.getMessage());
+                response.setHeader("HX-Push-Url", urlConContexto(request, respaldo));
+            }
+            if (permisos.verTodos()) {
+                poblarModeloRaiz(model, direccionId, permisos);
+            } else {
+                poblarCompartidos(model, direccionId, usuario, permisos);
+            }
+            return resolverVista(true, false, hxTarget);
         }
-
-        nubeNodoService.registrarAcceso(id);
-
-        List<NubeNodo> nodos = nubeNodoService.obtenerNodosPorPadre(id);
-
-        List<NubeNodo> carpetas = nodos.stream().filter(n -> n.getTipo().name().equals("CARPETA"))
-                .collect(Collectors.toList());
-        List<NubeNodo> archivos = nodos.stream().filter(n -> n.getTipo().name().equals("ARCHIVO"))
-                .collect(Collectors.toList());
-
-        List<NubeNodo> breadcrumbs = nubeNodoService.obtenerRutaBreadcrumb(id);
-
-        model.addAttribute("carpetas", carpetas);
-        model.addAttribute("archivos", archivos);
-        model.addAttribute("carpetaActual", carpetaActual);
-        model.addAttribute("breadcrumbs", breadcrumbs);
-        model.addAttribute("idsEditables", idsEditables(nodos, usuario, admin));
-
-        return "nube/index :: nube-content-area";
     }
 
-    // Crear Nueva Carpeta
     @PostMapping("/crear-carpeta")
     public String crearCarpeta(@RequestParam String nombre, @RequestParam(required = false) Long padreId,
-            Model model, HttpSession session, HttpServletRequest request) {
-        Usuario usuario = usuarioActual(session);
-        boolean admin = esAdmin(request);
-        Long direccionId = (Long) session.getAttribute("SESSION_DIRECCION_ID");
-
-        if (padreId != null) {
-            NubeNodo padre = nubeNodoService.obtenerNodo(padreId)
-                    .orElseThrow(() -> new IllegalArgumentException("Carpeta padre no encontrada"));
-            if (!accesoService.puedeEditar(padre, usuario, admin)) {
-                throw new IllegalArgumentException("No tienes permiso para crear contenido en esta carpeta");
-            }
-        }
-
-        Long propietarioId = usuario != null ? usuario.getId() : null;
-        nubeNodoService.crearCarpeta(nombre, padreId, propietarioId, direccionId);
-
-        // Recargar la vista actual (padre o raíz)
-        if (padreId != null) {
-            return verCarpeta(padreId, model, session, request);
-        } else {
-            poblarModeloRaiz(model, usuario, admin);
-            return "nube/index :: nube-content-area";
-        }
-    }
-
-    // Subir Archivo
-    @PostMapping("/subir-archivo")
-    public String subirArchivo(@RequestParam("archivo") MultipartFile archivo,
-            @RequestParam(required = false) Long padreId,
-            Model model,
-            HttpSession session, HttpServletRequest request, HttpServletResponse response) {
-        Usuario usuario = usuarioActual(session);
-        boolean admin = esAdmin(request);
-        Long direccionId = (Long) session.getAttribute("SESSION_DIRECCION_ID");
-        if (direccionId == null) {
-            throw new IllegalStateException("Debe seleccionar una dirección");
-        }
-
-        if (padreId != null) {
-            NubeNodo padre = nubeNodoService.obtenerNodo(padreId)
-                    .orElseThrow(() -> new IllegalArgumentException("Carpeta padre no encontrada"));
-            if (!accesoService.puedeEditar(padre, usuario, admin)) {
-                throw new IllegalArgumentException("No tienes permiso para subir archivos a esta carpeta");
-            }
-        }
-
-        Long propietarioId = usuario != null ? usuario.getId() : null;
+            @AuthenticationPrincipal CustomUserDetails usuario,
+            Model model, HttpSession session, HttpServletResponse response) {
+        Long direccionId = requerirDireccion(session);
+        PermisosEfectivosNube permisos = exigirVer(direccionId, usuario);
         try {
-            nubeNodoService.subirArchivo(archivo, padreId, direccionId, propietarioId);
+            exigirSubir(padreId, direccionId, usuario, permisos);
+            nubeNodoService.crearCarpeta(nombre, padreId, usuarioId(usuario), direccionId);
+        } catch (AccessDeniedException e) {
+            notificarError(response, e.getMessage());
+            return padreId != null ? refrescarCarpeta(padreId, model, direccionId, usuario, permisos, response)
+                    : vistaInicial(model, direccionId, usuario, permisos);
         } catch (IllegalArgumentException e) {
             notificarError(response, e.getMessage());
+            return padreId != null ? refrescarCarpeta(padreId, model, direccionId, usuario, permisos, response)
+                    : vistaInicial(model, direccionId, usuario, permisos);
+        }
+        return padreId != null ? refrescarCarpeta(padreId, model, direccionId, usuario, permisos, null)
+                : vistaInicial(model, direccionId, usuario, permisos);
+    }
+
+    @PostMapping("/subir-url")
+    @ResponseBody
+    public ResponseEntity<?> subirUrl(@RequestParam String nombre,
+            @RequestParam(required = false) String contentType, @RequestParam long tamano,
+            @RequestParam(required = false) Long padreId,
+            @AuthenticationPrincipal CustomUserDetails usuario,
+            HttpSession session, HttpServletResponse response) {
+        Long direccionId = requerirDireccion(session);
+        PermisosEfectivosNube permisos = exigirVer(direccionId, usuario);
+        try {
+            exigirSubir(padreId, direccionId, usuario, permisos);
+            return ResponseEntity.ok(nubeNodoService.prepararSubida(nombre, contentType, tamano, padreId, direccionId));
+        } catch (AccessDeniedException e) {
+            notificarError(response, e.getMessage());
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("mensaje", e.getMessage()));
+        } catch (IllegalArgumentException | IllegalStateException e) {
+            notificarError(response, e.getMessage());
+            return ResponseEntity.badRequest().body(Map.of("mensaje", e.getMessage()));
+        }
+    }
+
+    @PostMapping("/confirmar-subida")
+    public String confirmarSubida(@RequestParam String clave, @RequestParam String nombre, @RequestParam long tamano,
+            @RequestParam(required = false) Long padreId,
+            @AuthenticationPrincipal CustomUserDetails usuario,
+            Model model, HttpSession session, HttpServletResponse response) {
+        Long direccionId = requerirDireccion(session);
+        PermisosEfectivosNube permisos = exigirVer(direccionId, usuario);
+        try {
+            exigirSubir(padreId, direccionId, usuario, permisos);
+            nubeNodoService.confirmarSubida(clave, nombre, tamano, padreId, direccionId, usuarioId(usuario));
+        } catch (AccessDeniedException e) {
+            notificarError(response, e.getMessage());
+            return padreId != null ? refrescarCarpeta(padreId, model, direccionId, usuario, permisos, response)
+                    : vistaInicial(model, direccionId, usuario, permisos);
+        } catch (IllegalArgumentException | IllegalStateException e) {
+            notificarError(response, e.getMessage());
         } catch (Exception e) {
-            e.printStackTrace();
             notificarError(response, "No se pudo subir el archivo.");
         }
-
-        if (padreId != null) {
-            return verCarpeta(padreId, model, session, request);
-        } else {
-            poblarModeloRaiz(model, usuario, admin);
-            return "nube/index :: nube-content-area";
+        if (padreId == null) {
+            return vistaInicial(model, direccionId, usuario, permisos);
         }
-    }
-
-    // Descargar Archivo
-    @GetMapping("/descargar/{id}")
-    public ResponseEntity<Resource> descargarArchivo(@PathVariable Long id, HttpSession session,
-            HttpServletRequest request) {
-        NubeNodo archivo = nubeNodoService.obtenerNodo(id)
-                .orElseThrow(() -> new IllegalArgumentException("Archivo no encontrado"));
-
-        if (!archivo.getTipo().name().equals("ARCHIVO")) {
-            throw new IllegalArgumentException("El nodo no es un archivo");
-        }
-
-        if (!accesoService.puedeVer(archivo, usuarioActual(session), esAdmin(request))) {
-            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
-        }
-
         try {
-            Path filePath = Paths.get(nubeNodoService.getRutaRecursos()).resolve(archivo.getUrlArchivo());
-            Resource resource = new UrlResource(filePath.toUri());
-
-            if (resource.exists() || resource.isReadable()) {
-                return ResponseEntity.ok()
-                        .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + archivo.getNombre() + "\"")
-                        .body(resource);
-            } else {
-                throw new RuntimeException("No se puede leer el archivo");
-            }
-        } catch (Exception e) {
-            throw new RuntimeException("Error al descargar el archivo: " + e.getMessage());
+            return refrescarCarpeta(padreId, model, direccionId, usuario, permisos, response);
+        } catch (RuntimeException e) {
+            return vistaInicial(model, direccionId, usuario, permisos);
         }
     }
 
-    // Descargar Carpeta como ZIP
-    @GetMapping("/descargar-carpeta/{id}")
-    public ResponseEntity<StreamingResponseBody> descargarCarpeta(@PathVariable Long id, HttpSession session,
-            HttpServletRequest request) {
-        NubeNodo carpeta = nubeNodoService.obtenerNodo(id)
-                .orElseThrow(() -> new IllegalArgumentException("Carpeta no encontrada"));
+    @GetMapping("/descargar/{id}")
+    public ResponseEntity<?> descargarArchivo(@PathVariable Long id,
+            @AuthenticationPrincipal CustomUserDetails usuario, HttpSession session) {
+        Long direccionId = requerirDireccion(session);
+        PermisosEfectivosNube permisos = exigirVer(direccionId, usuario);
+        if (!puedeVerNodo(id, direccionId, usuario, permisos)) {
+            return ResponseEntity.notFound().build();
+        }
+        return redirigirOServirArchivo(id, direccionId, true);
+    }
 
-        if (!carpeta.getTipo().name().equals("CARPETA")) {
+    @GetMapping("/descargar-carpeta/{id}")
+    public ResponseEntity<StreamingResponseBody> descargarCarpeta(@PathVariable Long id,
+            @AuthenticationPrincipal CustomUserDetails usuario, HttpSession session) {
+        Long direccionId = requerirDireccion(session);
+        PermisosEfectivosNube permisos = exigirVer(direccionId, usuario);
+        if (!puedeVerNodo(id, direccionId, usuario, permisos)) {
+            return ResponseEntity.notFound().build();
+        }
+        NubeNodo carpeta = nodoDeDireccion(id, direccionId);
+        if (carpeta.getTipo() != TipoNodo.CARPETA) {
             throw new IllegalArgumentException("El nodo no es una carpeta");
         }
-
-        if (!accesoService.puedeVer(carpeta, usuarioActual(session), esAdmin(request))) {
-            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
-        }
-
         StreamingResponseBody stream = out -> {
             try (java.util.zip.ZipOutputStream zos = new java.util.zip.ZipOutputStream(out)) {
-                agregarNodoAZip(carpeta, carpeta.getNombre() + "/", zos);
+                nubeNodoService.agregarAlZip(carpeta, carpeta.getNombre() + "/", zos, direccionId);
             }
         };
-
         return ResponseEntity.ok()
-                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + carpeta.getNombre() + ".zip\"")
-                .contentType(org.springframework.http.MediaType.parseMediaType("application/zip"))
+                .header(HttpHeaders.CONTENT_DISPOSITION,
+                        DisposicionContenido.adjunto(carpeta.getNombre() + ".zip"))
+                .contentType(MediaType.parseMediaType("application/zip"))
                 .body(stream);
     }
 
-    private void agregarNodoAZip(NubeNodo nodo, String pathActual, java.util.zip.ZipOutputStream zos)
-            throws java.io.IOException {
-        if (nodo.getTipo().name().equals("ARCHIVO")) {
-            Path filePath = Paths.get(nubeNodoService.getRutaRecursos()).resolve(nodo.getUrlArchivo());
-            if (java.nio.file.Files.exists(filePath)) {
-                zos.putNextEntry(new java.util.zip.ZipEntry(pathActual));
-                java.nio.file.Files.copy(filePath, zos);
-                zos.closeEntry();
-            }
-        } else if (nodo.getTipo().name().equals("CARPETA")) {
-            List<NubeNodo> hijos = nubeNodoService.obtenerNodosPorPadre(nodo.getId());
-            if (hijos == null || hijos.isEmpty()) {
-                zos.putNextEntry(new java.util.zip.ZipEntry(pathActual));
-                zos.closeEntry();
-            } else {
-                for (NubeNodo hijo : hijos) {
-                    String hijoPath = pathActual + hijo.getNombre()
-                            + (hijo.getTipo().name().equals("CARPETA") ? "/" : "");
-                    agregarNodoAZip(hijo, hijoPath, zos);
-                }
-            }
-        }
-    }
-
-    // Renombrar Archivo o Carpeta
     @PostMapping("/renombrar")
-    public String renombrar(@RequestParam Long id,
-            @RequestParam String nuevoNombre,
+    public String renombrar(@RequestParam Long id, @RequestParam String nuevoNombre,
             @RequestParam(required = false) Long padreId,
-            Model model, HttpSession session, HttpServletRequest request) {
-        NubeNodo nodo = nubeNodoService.obtenerNodo(id)
-                .orElseThrow(() -> new IllegalArgumentException("Nodo no encontrado"));
-        if (!accesoService.puedeEditar(nodo, usuarioActual(session), esAdmin(request))) {
-            throw new IllegalArgumentException("No tienes permiso para renombrar este elemento");
+            @AuthenticationPrincipal CustomUserDetails usuario,
+            Model model, HttpSession session, HttpServletResponse response) {
+        Long direccionId = requerirDireccion(session);
+        PermisosEfectivosNube permisos = exigirVer(direccionId, usuario);
+        try {
+            exigirModificar(id, direccionId, usuario, permisos);
+            nubeNodoService.renombrarNodo(id, nuevoNombre, direccionId);
+        } catch (AccessDeniedException e) {
+            notificarError(response, "No tienes permiso para modificar este elemento");
+            return padreId != null ? refrescarCarpeta(padreId, model, direccionId, usuario, permisos, response)
+                    : vistaInicial(model, direccionId, usuario, permisos);
+        } catch (IllegalArgumentException e) {
+            notificarError(response, e.getMessage());
+            return padreId != null ? refrescarCarpeta(padreId, model, direccionId, usuario, permisos, response)
+                    : vistaInicial(model, direccionId, usuario, permisos);
         }
-
-        nubeNodoService.renombrarNodo(id, nuevoNombre);
-
-        if (padreId != null) {
-            return verCarpeta(padreId, model, session, request);
-        } else {
-            return nubeNexa(false, null, model, session, request).replace("nube/index", "nube/index :: nube-content-area");
-        }
+        return padreId != null ? refrescarCarpeta(padreId, model, direccionId, usuario, permisos, null)
+                : vistaInicial(model, direccionId, usuario, permisos);
     }
 
-    // Eliminar Archivo o Carpeta (borrado lógico: va a la papelera)
     @DeleteMapping("/{id}")
-    public String eliminar(@PathVariable Long id,
-            @RequestParam(required = false) Long padreId,
-            Model model, HttpSession session, HttpServletRequest request) {
-        NubeNodo nodo = nubeNodoService.obtenerNodo(id)
-                .orElseThrow(() -> new IllegalArgumentException("Nodo no encontrado"));
-        if (!accesoService.puedeEditar(nodo, usuarioActual(session), esAdmin(request))) {
-            throw new IllegalArgumentException("No tienes permiso para eliminar este elemento");
+    public String eliminar(@PathVariable Long id, @RequestParam(required = false) Long padreId,
+            @AuthenticationPrincipal CustomUserDetails usuario,
+            Model model, HttpSession session, HttpServletResponse response) {
+        Long direccionId = requerirDireccion(session);
+        PermisosEfectivosNube permisos = exigirVer(direccionId, usuario);
+        try {
+            exigirEliminar(id, direccionId, usuario, permisos);
+            nubeNodoService.eliminarNodo(id, direccionId);
+        } catch (AccessDeniedException e) {
+            notificarError(response, "No tienes permiso para eliminar este elemento");
+            return padreId != null ? refrescarCarpeta(padreId, model, direccionId, usuario, permisos, response)
+                    : vistaInicial(model, direccionId, usuario, permisos);
+        } catch (IllegalArgumentException e) {
+            notificarError(response, e.getMessage());
+            return padreId != null ? refrescarCarpeta(padreId, model, direccionId, usuario, permisos, response)
+                    : vistaInicial(model, direccionId, usuario, permisos);
         }
-
-        nubeNodoService.eliminarNodo(id);
-
-        if (padreId != null) {
-            return verCarpeta(padreId, model, session, request);
-        } else {
-            return nubeNexa(false, null, model, session, request).replace("nube/index", "nube/index :: nube-content-area");
-        }
+        return padreId != null ? refrescarCarpeta(padreId, model, direccionId, usuario, permisos, null)
+                : vistaInicial(model, direccionId, usuario, permisos);
     }
 
-    // Vista de la Papelera (solo lo que el usuario es dueño; admin ve todo)
     @GetMapping("/papelera")
-    public String papelera(Model model, HttpSession session, HttpServletRequest request) {
-        Usuario usuario = usuarioActual(session);
-        boolean admin = esAdmin(request);
-
-        List<NubeNodo> items = nubeNodoService.obtenerPapelera().stream()
-                .filter(n -> admin || (usuario != null && n.getPropietario() != null
-                        && n.getPropietario().getId().equals(usuario.getId())))
-                .collect(Collectors.toList());
-
-        model.addAttribute("papeleraItems", items);
-        model.addAttribute("vistaPapelera", true);
-        model.addAttribute("carpetas", List.of());
-        model.addAttribute("archivos", List.of());
-        model.addAttribute("carpetaActual", null);
-
-        return "nube/index :: nube-content-area";
+    public String papelera(
+            @RequestHeader(value = "HX-Request", required = false) boolean htmxRequest,
+            @RequestHeader(value = "HX-History-Restore-Request", required = false) boolean historyRestore,
+            @RequestHeader(value = "HX-Target", required = false) String hxTarget,
+            @AuthenticationPrincipal CustomUserDetails usuario,
+            Model model, HttpSession session) {
+        Long direccionId = requerirDireccion(session);
+        PermisosEfectivosNube permisos = exigirVer(direccionId, usuario);
+        poblarPapelera(model, direccionId, usuario, permisos);
+        return resolverVista(htmxRequest, historyRestore, hxTarget);
     }
 
-    // Restaurar Archivo o Carpeta desde la Papelera (solo dueño o admin)
     @PostMapping("/restaurar/{id}")
-    public String restaurar(@PathVariable Long id, Model model, HttpSession session, HttpServletRequest request) {
-        NubeNodo nodo = nubeNodoService.obtenerNodo(id)
-                .orElseThrow(() -> new IllegalArgumentException("Nodo no encontrado"));
-        if (!accesoService.esPropietarioOAdmin(nodo, usuarioActual(session), esAdmin(request))) {
-            throw new IllegalArgumentException("No tienes permiso para restaurar este elemento");
+    public String restaurar(@PathVariable Long id, @AuthenticationPrincipal CustomUserDetails usuario,
+            Model model, HttpSession session) {
+        Long direccionId = requerirDireccion(session);
+        PermisosEfectivosNube permisos = exigirVer(direccionId, usuario);
+        if (!puedeVerPapelera(id, direccionId, usuario, permisos)) {
+            throw new AccessDeniedException("No tienes permiso para restaurar este elemento");
         }
-
-        nubeNodoService.restaurarNodo(id);
-        return papelera(model, session, request);
+        nubeNodoService.restaurarNodo(id, direccionId);
+        poblarPapelera(model, direccionId, usuario, permisos);
+        return "nube/index :: nube-content-area";
     }
 
-    // Eliminar Archivo o Carpeta definitivamente desde la Papelera (solo dueño o admin)
     @DeleteMapping("/papelera/{id}")
-    public String eliminarDefinitivamente(@PathVariable Long id, Model model, HttpSession session,
-            HttpServletRequest request) {
-        NubeNodo nodo = nubeNodoService.obtenerNodo(id)
-                .orElseThrow(() -> new IllegalArgumentException("Nodo no encontrado"));
-        if (!accesoService.esPropietarioOAdmin(nodo, usuarioActual(session), esAdmin(request))) {
-            throw new IllegalArgumentException("No tienes permiso para eliminar definitivamente este elemento");
+    public String eliminarDefinitivamente(@PathVariable Long id, @AuthenticationPrincipal CustomUserDetails usuario,
+            Model model, HttpSession session) {
+        Long direccionId = requerirDireccion(session);
+        PermisosEfectivosNube permisos = exigirVer(direccionId, usuario);
+        if (!puedeVerPapelera(id, direccionId, usuario, permisos)) {
+            throw new AccessDeniedException("No tienes permiso para eliminar este elemento");
         }
-
-        nubeNodoService.eliminarNodoDefinitivamente(id);
-        return papelera(model, session, request);
-    }
-
-    // Vista de Recientes (filtrada por acceso vigente)
-    @GetMapping("/recientes")
-    public String recientes(Model model, HttpSession session, HttpServletRequest request) {
-        Usuario usuario = usuarioActual(session);
-        boolean admin = esAdmin(request);
-
-        List<NubeNodo> items = nubeNodoService.obtenerRecientes().stream()
-                .filter(n -> accesoService.puedeVer(n, usuario, admin))
-                .collect(Collectors.toList());
-
-        model.addAttribute("recientesItems", items);
-        model.addAttribute("vistaRecientes", true);
-        model.addAttribute("carpetas", List.of());
-        model.addAttribute("archivos", List.of());
-        model.addAttribute("carpetaActual", null);
-        model.addAttribute("idsEditables", idsEditables(items, usuario, admin));
-
+        nubeNodoService.eliminarNodoDefinitivamente(id, direccionId);
+        poblarPapelera(model, direccionId, usuario, permisos);
         return "nube/index :: nube-content-area";
     }
 
-    // Vista de "Compartidos conmigo" (compartidos directamente con el usuario actual)
+    @GetMapping("/buscar")
+    public String buscar(@RequestParam(required = false) String q, @RequestParam(required = false) Long padreId,
+            @AuthenticationPrincipal CustomUserDetails usuario, Model model, HttpSession session) {
+        Long direccionId = requerirDireccion(session);
+        PermisosEfectivosNube permisos = exigirVer(direccionId, usuario);
+        String texto = q == null ? "" : q.trim();
+        List<NubeNodo> nodos;
+        if (texto.isEmpty()) {
+            if (padreId != null && puedeVerNodo(padreId, direccionId, usuario, permisos)) {
+                nodoDeDireccion(padreId, direccionId);
+                nodos = nubeNodoService.obtenerNodosPorPadre(direccionId, padreId);
+                model.addAttribute("carpetaActual", nubeNodoService.obtenerNodo(padreId).orElse(null));
+            } else if (padreId == null && permisos.verTodos()) {
+                nodos = nubeNodoService.obtenerNodosRaiz(direccionId);
+                model.addAttribute("carpetaActual", null);
+            } else {
+                nodos = List.of();
+                model.addAttribute("carpetaActual", null);
+            }
+            model.addAttribute("vistaBusqueda", false);
+        } else {
+            nodos = nubeNodoService.buscar(direccionId, texto);
+            model.addAttribute("carpetaActual", null);
+            model.addAttribute("vistaBusqueda", true);
+        }
+        nodos = visibles(nodos, direccionId, usuario, permisos);
+        model.addAttribute("carpetas", porTipo(nodos, "CARPETA"));
+        model.addAttribute("archivos", porTipo(nodos, "ARCHIVO"));
+        model.addAttribute("idsEditables", idsConEdicion(nodos, permisos));
+        model.addAttribute("q", texto);
+        return "nube/index :: nube-lista";
+    }
+
+    @GetMapping("/contactos")
+    public String contactos(@AuthenticationPrincipal CustomUserDetails usuario, Model model, HttpSession session) {
+        Long direccionId = requerirDireccion(session);
+        PermisosEfectivosNube permisos = exigirVer(direccionId, usuario);
+        if (!permisos.compartir()) {
+            throw new AccessDeniedException("No tienes permiso para enviar archivos");
+        }
+        model.addAttribute("contactos", nubeEnvioService.listarContactos(direccionId));
+        return "nube/modal-enviar :: opciones";
+    }
+
+    @PostMapping("/preparar-envio")
+    @ResponseBody
+    public ResponseEntity<?> prepararEnvio(@RequestParam Long id, @RequestParam String medio,
+            @RequestParam String tipo, @RequestParam(required = false) String destino,
+            @AuthenticationPrincipal CustomUserDetails usuario,
+            HttpSession session, HttpServletResponse response) {
+        Long direccionId = requerirDireccion(session);
+        PermisosEfectivosNube permisos = exigirVer(direccionId, usuario);
+        if (!permisos.compartir() || !puedeVerNodo(id, direccionId, usuario, permisos)) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                    .body(Map.of("mensaje", "No tienes permiso para enviar este archivo"));
+        }
+        try {
+            String abrir = nubeEnvioService.preparar(direccionId, id, medio, tipo, destino);
+            return ResponseEntity.ok(Map.of("abrir", abrir));
+        } catch (IllegalArgumentException | IllegalStateException e) {
+            notificarError(response, e.getMessage());
+            return ResponseEntity.badRequest().body(Map.of("mensaje", e.getMessage()));
+        }
+    }
+
     @GetMapping("/compartidos")
-    public String compartidos(Model model, HttpSession session, HttpServletRequest request) {
-        Usuario usuario = usuarioActual(session);
-        List<NubeNodoAcceso> items = accesoService.listarCompartidosConmigo(usuario);
-
-        model.addAttribute("compartidosItems", items);
-        model.addAttribute("vistaCompartidos", true);
-        model.addAttribute("carpetas", List.of());
-        model.addAttribute("archivos", List.of());
-        model.addAttribute("carpetaActual", null);
-
-        return "nube/index :: nube-content-area";
+    public String compartidos(
+            @RequestHeader(value = "HX-Request", required = false) boolean htmxRequest,
+            @RequestHeader(value = "HX-History-Restore-Request", required = false) boolean historyRestore,
+            @RequestHeader(value = "HX-Target", required = false) String hxTarget,
+            @AuthenticationPrincipal CustomUserDetails usuario,
+            Model model, HttpSession session) {
+        Long direccionId = requerirDireccion(session);
+        PermisosEfectivosNube permisos = exigirVer(direccionId, usuario);
+        poblarCompartidos(model, direccionId, usuario, permisos);
+        return resolverVista(htmxRequest, historyRestore, hxTarget);
     }
 
-    // Registrar que un nodo fue abierto (usado por el modal de vista previa, incluso cuando
-    // el archivo no tiene previsualización soportada y por eso nunca llega a golpear
-    // ArchivoController.verArchivo/previewArchivo)
+    @GetMapping("/compartir/{id}")
+    public String compartirModal(@PathVariable Long id, @AuthenticationPrincipal CustomUserDetails usuario,
+            Model model, HttpSession session, HttpServletResponse response) {
+        Long direccionId = requerirDireccion(session);
+        PermisosEfectivosNube permisos = exigirVer(direccionId, usuario);
+        try {
+            exigirCompartir(id, direccionId, usuario, permisos);
+            return vistaCompartir(id, model, direccionId, usuario, null);
+        } catch (AccessDeniedException e) {
+            return modalVacio(response, "No tienes permiso para compartir este elemento");
+        } catch (IllegalArgumentException e) {
+            return modalVacio(response, e.getMessage());
+        }
+    }
+
+    @PostMapping("/compartir")
+    public String compartir(@RequestParam Long nodoId,
+            @RequestParam(name = "usuarioIds", required = false) List<Long> usuarioIds,
+            @RequestParam(name = "todos", defaultValue = "false") boolean todos,
+            @AuthenticationPrincipal CustomUserDetails usuario,
+            Model model, HttpSession session, HttpServletResponse response) {
+        Long direccionId = requerirDireccion(session);
+        PermisosEfectivosNube permisos = exigirVer(direccionId, usuario);
+        try {
+            exigirCompartir(nodoId, direccionId, usuario, permisos);
+            int cantidad = nubeAccesoService.compartir(nodoId, usuarioIds, todos, NivelAcceso.LECTOR,
+                    direccionId, usuarioId(usuario));
+            return vistaCompartir(nodoId, model, direccionId, usuario, cantidad);
+        } catch (AccessDeniedException e) {
+            return modalVacio(response, "No tienes permiso para compartir este elemento");
+        } catch (IllegalArgumentException e) {
+            notificarError(response, e.getMessage());
+            try {
+                return vistaCompartir(nodoId, model, direccionId, usuario, null);
+            } catch (IllegalArgumentException ausente) {
+                return modalVacio(response, ausente.getMessage());
+            }
+        }
+    }
+
+    @DeleteMapping("/acceso/{id}")
+    public String revocarAcceso(@PathVariable Long id, @AuthenticationPrincipal CustomUserDetails usuario,
+            Model model, HttpSession session, HttpServletResponse response) {
+        Long direccionId = requerirDireccion(session);
+        PermisosEfectivosNube permisos = exigirVer(direccionId, usuario);
+        if (!permisos.compartir()) {
+            return modalVacio(response, "No tienes permiso para gestionar accesos");
+        }
+        try {
+            Long nodoId = nubeAccesoService.nodoIdDeAcceso(id, direccionId);
+            exigirCompartir(nodoId, direccionId, usuario, permisos);
+            nubeAccesoService.revocar(id, direccionId);
+            return vistaCompartir(nodoId, model, direccionId, usuario, null);
+        } catch (AccessDeniedException e) {
+            return modalVacio(response, "No tienes permiso para gestionar accesos");
+        } catch (IllegalArgumentException e) {
+            return modalVacio(response, e.getMessage());
+        }
+    }
+
+    @GetMapping("/recientes")
+    public String recientes(
+            @RequestHeader(value = "HX-Request", required = false) boolean htmxRequest,
+            @RequestHeader(value = "HX-History-Restore-Request", required = false) boolean historyRestore,
+            @RequestHeader(value = "HX-Target", required = false) String hxTarget,
+            @AuthenticationPrincipal CustomUserDetails usuario,
+            Model model, HttpSession session) {
+        Long direccionId = requerirDireccion(session);
+        PermisosEfectivosNube permisos = exigirVer(direccionId, usuario);
+        poblarRecientes(model, direccionId, usuario, permisos);
+        return resolverVista(htmxRequest, historyRestore, hxTarget);
+    }
+
     @PostMapping("/registrar-acceso/{id}")
     @ResponseBody
-    public void registrarAcceso(@PathVariable Long id, HttpSession session, HttpServletRequest request) {
-        NubeNodo nodo = nubeNodoService.obtenerNodo(id).orElse(null);
-        if (nodo != null && accesoService.puedeVer(nodo, usuarioActual(session), esAdmin(request))) {
+    public void registrarAcceso(@PathVariable Long id, @AuthenticationPrincipal CustomUserDetails usuario,
+            HttpSession session) {
+        Long direccionId = direccionOpcional(session);
+        if (direccionId == null) {
+            return;
+        }
+        PermisosEfectivosNube permisos = permisosDe(direccionId, usuario);
+        if (puedeVerNodo(id, direccionId, usuario, permisos)) {
             nubeNodoService.registrarAcceso(id);
         }
     }
 
-    // Abre/navega el selector de destino de "Mover a..."
     @GetMapping("/mover/{id}")
-    public String moverSelector(@PathVariable Long id,
-            @RequestParam(required = false) Long destinoId,
+    public String moverSelector(@PathVariable Long id, @RequestParam(required = false) Long destinoId,
             @RequestParam(required = false) Long padreId,
-            Model model, HttpSession session, HttpServletRequest request) {
-        Usuario usuario = usuarioActual(session);
-        boolean admin = esAdmin(request);
-        NubeNodo nodo = nubeNodoService.obtenerNodo(id)
-                .orElseThrow(() -> new IllegalArgumentException("Nodo no encontrado"));
-        if (!accesoService.puedeEditar(nodo, usuario, admin)) {
-            throw new IllegalArgumentException("No tienes permiso para mover este elemento");
+            @AuthenticationPrincipal CustomUserDetails usuario,
+            Model model, HttpSession session) {
+        Long direccionId = requerirDireccion(session);
+        PermisosEfectivosNube permisos = exigirVer(direccionId, usuario);
+        exigirModificar(id, direccionId, usuario, permisos);
+        NubeNodo nodo = nodoDeDireccion(id, direccionId);
+        if (destinoId != null && !puedeVerNodo(destinoId, direccionId, usuario, permisos)) {
+            throw new AccessDeniedException("No tienes permiso para mover a esa carpeta");
         }
-
+        List<NubeNodo> ruta = destinoId != null ? nubeNodoService.obtenerRutaBreadcrumb(destinoId) : List.of();
+        if (!permisos.verTodos()) {
+            ruta = nubeAccesoService.rutaVisible(ruta, usuarioId(usuario));
+        }
+        List<NubeNodo> carpetas = visibles(
+                nubeNodoService.obtenerCarpetasParaMover(direccionId, destinoId, id), direccionId, usuario, permisos);
         model.addAttribute("nodo", nodo);
         model.addAttribute("destinoId", destinoId);
         model.addAttribute("padreId", padreId);
-        model.addAttribute("breadcrumbsDestino",
-                destinoId != null ? nubeNodoService.obtenerRutaBreadcrumb(destinoId) : List.of());
-        List<NubeNodo> carpetasDestino = nubeNodoService.obtenerCarpetasParaMover(destinoId, id).stream()
-                .filter(c -> accesoService.puedeEditar(c, usuario, admin))
-                .collect(Collectors.toList());
-        model.addAttribute("carpetasDestino", carpetasDestino);
-
+        model.addAttribute("breadcrumbsDestino", ruta);
+        model.addAttribute("carpetasDestino", carpetas);
         return "nube/mover-modal :: modal-content";
     }
 
-    // Ejecuta el movimiento
     @PostMapping("/mover")
-    public String mover(@RequestParam Long id,
-            @RequestParam(required = false) Long destinoId,
+    public String mover(@RequestParam Long id, @RequestParam(required = false) Long destinoId,
             @RequestParam(required = false) Long padreId,
-            Model model, HttpSession session, HttpServletRequest request) {
-        Usuario usuario = usuarioActual(session);
-        boolean admin = esAdmin(request);
-        NubeNodo nodo = nubeNodoService.obtenerNodo(id)
-                .orElseThrow(() -> new IllegalArgumentException("Nodo no encontrado"));
-        if (!accesoService.puedeEditar(nodo, usuario, admin)) {
-            throw new IllegalArgumentException("No tienes permiso para mover este elemento");
-        }
-        if (destinoId != null) {
-            NubeNodo destino = nubeNodoService.obtenerNodo(destinoId)
-                    .orElseThrow(() -> new IllegalArgumentException("Carpeta de destino no encontrada"));
-            if (!accesoService.puedeEditar(destino, usuario, admin)) {
-                throw new IllegalArgumentException("No tienes permiso para mover elementos a esa carpeta");
+            @AuthenticationPrincipal CustomUserDetails usuario,
+            Model model, HttpSession session, HttpServletResponse response) {
+        Long direccionId = requerirDireccion(session);
+        PermisosEfectivosNube permisos = exigirVer(direccionId, usuario);
+        try {
+            exigirModificar(id, direccionId, usuario, permisos);
+            if (destinoId == null && !permisos.verTodos()) {
+                throw new IllegalArgumentException("Solo puedes mover dentro de una carpeta compartida que puedes ver");
             }
+            if (destinoId != null && !puedeVerNodo(destinoId, direccionId, usuario, permisos)) {
+                throw new AccessDeniedException("No tienes permiso para mover a esa carpeta");
+            }
+            nubeNodoService.moverNodo(id, destinoId, direccionId);
+        } catch (AccessDeniedException e) {
+            notificarError(response, "No tienes permiso para mover este elemento");
+            return padreId != null ? refrescarCarpeta(padreId, model, direccionId, usuario, permisos, response)
+                    : vistaInicial(model, direccionId, usuario, permisos);
+        } catch (IllegalArgumentException e) {
+            notificarError(response, e.getMessage());
+            return padreId != null ? refrescarCarpeta(padreId, model, direccionId, usuario, permisos, response)
+                    : vistaInicial(model, direccionId, usuario, permisos);
         }
-
-        nubeNodoService.moverNodo(id, destinoId);
-
-        if (padreId != null) {
-            return verCarpeta(padreId, model, session, request);
-        } else {
-            return nubeNexa(false, null, model, session, request).replace("nube/index", "nube/index :: nube-content-area");
-        }
+        return padreId != null ? refrescarCarpeta(padreId, model, direccionId, usuario, permisos, null)
+                : vistaInicial(model, direccionId, usuario, permisos);
     }
 
-    // Lista de quién tiene acceso a un nodo y con qué nivel (usada por el panel de "Ver
-    // detalles"); solo requiere poder ver el nodo, no editarlo, para que también un Lector
-    // pueda saber con quién más está compartido.
-    @GetMapping("/accesos/{id}")
-    @ResponseBody
-    public List<Map<String, Object>> listarAccesos(@PathVariable Long id, HttpSession session,
-            HttpServletRequest request) {
-        NubeNodo nodo = nubeNodoService.obtenerNodo(id)
-                .orElseThrow(() -> new IllegalArgumentException("Nodo no encontrado"));
-        if (!accesoService.puedeVer(nodo, usuarioActual(session), esAdmin(request))) {
-            throw new IllegalArgumentException("No tienes acceso a este elemento");
-        }
-
-        java.time.format.DateTimeFormatter fmt = java.time.format.DateTimeFormatter
-                .ofPattern("dd MMM yyyy, HH:mm", new java.util.Locale("es"));
-        return accesoService.listarAccesos(id).stream()
-                .map(a -> {
-                    Map<String, Object> m = new HashMap<>();
-                    m.put("nombre", a.getUsuario().getNombre());
-                    m.put("email", a.getUsuario().getEmail());
-                    m.put("nivel", a.getNivel().name());
-                    m.put("fechaCompartido", a.getFechaCompartido() != null ? a.getFechaCompartido().format(fmt) : "");
-                    return m;
-                })
-                .collect(Collectors.toList());
-    }
-
-    // Actualiza la descripción opcional de un archivo/carpeta (se edita desde el panel de
-    // "Ver detalles"); requiere poder editar el nodo, igual que renombrar.
     @PostMapping("/descripcion")
     @ResponseBody
-    public Map<String, Object> actualizarDescripcion(@RequestParam Long id,
-            @RequestParam(required = false) String descripcion, HttpSession session, HttpServletRequest request) {
-        NubeNodo nodo = nubeNodoService.obtenerNodo(id)
-                .orElseThrow(() -> new IllegalArgumentException("Nodo no encontrado"));
-        if (!accesoService.puedeEditar(nodo, usuarioActual(session), esAdmin(request))) {
-            throw new IllegalArgumentException("No tienes permiso para editar este elemento");
+    public ResponseEntity<Map<String, Object>> actualizarDescripcion(@RequestParam Long id,
+            @RequestParam(required = false) String descripcion,
+            @AuthenticationPrincipal CustomUserDetails usuario, HttpSession session) {
+        Long direccionId = requerirDireccion(session);
+        PermisosEfectivosNube permisos = exigirVer(direccionId, usuario);
+        nodoDeDireccion(id, direccionId);
+        if (!puedeModificarNodo(id, direccionId, usuario, permisos)) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                    .body(Map.of("mensaje", "No tienes permiso para editar este elemento"));
         }
-
-        nubeNodoService.actualizarDescripcion(id, descripcion);
-
+        try {
+            nubeNodoService.actualizarDescripcion(id, descripcion, direccionId);
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(Map.of("mensaje", e.getMessage()));
+        }
         String guardada = descripcion != null && !descripcion.isBlank() ? descripcion.trim() : null;
         Map<String, Object> m = new HashMap<>();
         m.put("descripcion", guardada);
-        return m;
+        return ResponseEntity.ok(m);
     }
 
-    // Vista del modal de "Compartir"
-    @GetMapping("/compartir/{id}")
-    public String compartirSelector(@PathVariable Long id, Model model, HttpSession session,
-            HttpServletRequest request) {
-        NubeNodo nodo = nubeNodoService.obtenerNodo(id)
-                .orElseThrow(() -> new IllegalArgumentException("Nodo no encontrado"));
-        if (!accesoService.puedeEditar(nodo, usuarioActual(session), esAdmin(request))) {
-            throw new IllegalArgumentException("No tienes permiso para compartir este elemento");
-        }
+    // ── Helpers de vista ──────────────────────────────────────────────────────
 
-        poblarModeloCompartir(model, nodo, session);
-        return "nube/compartir-modal :: modal-content";
+    private String modalVacio(HttpServletResponse response, String mensaje) {
+        notificarError(response, mensaje);
+        response.setStatus(HttpStatus.BAD_REQUEST.value());
+        response.setHeader("HX-Reswap", "none");
+        return "nube/compartir-modal :: vacio";
     }
 
-    // Agrega o actualiza el acceso de un usuario sobre un nodo
-    @PostMapping("/compartir")
-    public String compartir(@RequestParam Long id, @RequestParam Long usuarioId, @RequestParam String nivel,
-            Model model, HttpSession session, HttpServletRequest request) {
-        Usuario usuario = usuarioActual(session);
-        NubeNodo nodo = nubeNodoService.obtenerNodo(id)
-                .orElseThrow(() -> new IllegalArgumentException("Nodo no encontrado"));
-        if (!accesoService.puedeEditar(nodo, usuario, esAdmin(request))) {
-            throw new IllegalArgumentException("No tienes permiso para compartir este elemento");
-        }
-
-        accesoService.compartir(nodo, usuarioId, NubeNodoAcceso.NivelAcceso.valueOf(nivel), usuario);
-        poblarModeloCompartir(model, nodo, session);
-        return "nube/compartir-modal :: modal-content";
-    }
-
-    // Quita el acceso de un usuario sobre un nodo
-    @DeleteMapping("/compartir/{id}/{usuarioId}")
-    public String quitarAcceso(@PathVariable Long id, @PathVariable Long usuarioId, Model model,
-            HttpSession session, HttpServletRequest request) {
-        NubeNodo nodo = nubeNodoService.obtenerNodo(id)
-                .orElseThrow(() -> new IllegalArgumentException("Nodo no encontrado"));
-        if (!accesoService.puedeEditar(nodo, usuarioActual(session), esAdmin(request))) {
-            throw new IllegalArgumentException("No tienes permiso para modificar el acceso de este elemento");
-        }
-
-        accesoService.quitarAcceso(id, usuarioId);
-        poblarModeloCompartir(model, nodo, session);
-        return "nube/compartir-modal :: modal-content";
-    }
-
-    // Nodos creados antes de esta funcionalidad no tienen dirección asignada (no hay forma
-    // de inferirla retroactivamente); en ese caso se usa la dirección activa de la sesión
-    // para poder listar candidatos para compartir en vez de dejar la lista vacía.
-    private void poblarModeloCompartir(Model model, NubeNodo nodo, HttpSession session) {
-        List<NubeNodoAcceso> accesos = accesoService.listarAccesos(nodo.getId());
-        List<Long> idsConAcceso = accesos.stream().map(a -> a.getUsuario().getId()).collect(Collectors.toList());
-        Long direccionId = nodo.getDireccion() != null ? nodo.getDireccion().getId()
-                : (Long) session.getAttribute("SESSION_DIRECCION_ID");
-
-        List<Usuario> disponibles = direccionId != null
-                ? usuarioRepository.findActivosByDireccionId(direccionId).stream()
-                        .filter(u -> nodo.getPropietario() == null || !u.getId().equals(nodo.getPropietario().getId()))
-                        .filter(u -> !idsConAcceso.contains(u.getId()))
-                        .collect(Collectors.toList())
-                : List.of();
-
+    private String vistaCompartir(Long nodoId, Model model, Long direccionId, CustomUserDetails usuario,
+            Integer guardados) {
+        NubeNodo nodo = nodoDeDireccion(nodoId, direccionId);
         model.addAttribute("nodo", nodo);
-        model.addAttribute("accesos", accesos);
-        model.addAttribute("usuariosDisponibles", disponibles);
+        List<Usuario> destinatarios = nubeAccesoService.destinatarios(direccionId, usuarioId(usuario));
+        model.addAttribute("destinatarios", destinatarios);
+        model.addAttribute("idsSinVerNube", nubeAccesoService.idsSinVerNube(destinatarios, direccionId));
+        model.addAttribute("accesos", nubeAccesoService.listarDeNodo(nodoId, direccionId));
+        model.addAttribute("guardados", guardados);
+        return "nube/compartir-modal :: modal-content";
+    }
+
+    private void poblarCarpeta(Long id, Model model, Long direccionId, CustomUserDetails usuario,
+            PermisosEfectivosNube permisos) {
+        NubeNodo carpetaActual = nodoDeDireccion(id, direccionId);
+        if (carpetaActual.getTipo() != TipoNodo.CARPETA || carpetaActual.getFechaEliminacion() != null
+                || !puedeVerNodo(id, direccionId, usuario, permisos)) {
+            throw new IllegalArgumentException("Elemento no encontrado");
+        }
+        nubeNodoService.registrarAcceso(id);
+        List<NubeNodo> nodos = nubeNodoService.obtenerNodosPorPadre(direccionId, id);
+        List<NubeNodo> ruta = nubeNodoService.obtenerRutaBreadcrumb(id);
+        if (!permisos.verTodos()) {
+            ruta = nubeAccesoService.rutaVisible(ruta, usuarioId(usuario));
+        }
+        model.addAttribute("carpetas", porTipo(nodos, "CARPETA"));
+        model.addAttribute("archivos", porTipo(nodos, "ARCHIVO"));
+        model.addAttribute("carpetaActual", carpetaActual);
+        model.addAttribute("breadcrumbs", ruta);
+        model.addAttribute("idsEditables", idsConEdicion(nodos, permisos));
+        model.addAttribute("vistaPapelera", false);
+        model.addAttribute("vistaRecientes", false);
+        model.addAttribute("vistaCompartidos", false);
+        ponerCupo(model, direccionId);
+    }
+
+    private String refrescarCarpeta(Long id, Model model, Long direccionId, CustomUserDetails usuario,
+            PermisosEfectivosNube permisos, HttpServletResponse response) {
+        try {
+            poblarCarpeta(id, model, direccionId, usuario, permisos);
+            return "nube/index :: nube-content-area";
+        } catch (IllegalArgumentException e) {
+            if (response != null) {
+                notificarError(response, e.getMessage());
+            }
+            return vistaInicial(model, direccionId, usuario, permisos);
+        }
+    }
+
+    private void poblarPapelera(Model model, Long direccionId, CustomUserDetails usuario,
+            PermisosEfectivosNube permisos) {
+        if (!permisos.eliminar()) {
+            throw new AccessDeniedException("No tienes permiso para ver la papelera");
+        }
+        List<NubeNodo> items = nubeNodoService.obtenerPapelera(direccionId).stream()
+                .filter(item -> puedeVerPapelera(item.getId(), direccionId, usuario, permisos))
+                .toList();
+        model.addAttribute("papeleraItems", items);
+        model.addAttribute("vistaPapelera", true);
+        model.addAttribute("vistaRecientes", false);
+        model.addAttribute("vistaCompartidos", false);
+        model.addAttribute("carpetas", List.of());
+        model.addAttribute("archivos", List.of());
+        model.addAttribute("carpetaActual", null);
+        model.addAttribute("idsEditables", Set.of());
+        ponerCupo(model, direccionId);
+    }
+
+    private void poblarRecientes(Model model, Long direccionId, CustomUserDetails usuario,
+            PermisosEfectivosNube permisos) {
+        List<NubeNodo> items = visibles(nubeNodoService.obtenerRecientes(direccionId), direccionId, usuario, permisos);
+        model.addAttribute("recientesItems", items);
+        model.addAttribute("vistaRecientes", true);
+        model.addAttribute("vistaPapelera", false);
+        model.addAttribute("vistaCompartidos", false);
+        model.addAttribute("carpetas", List.of());
+        model.addAttribute("archivos", List.of());
+        model.addAttribute("carpetaActual", null);
+        model.addAttribute("idsEditables", idsConEdicion(items, permisos));
+        ponerCupo(model, direccionId);
+    }
+
+    private void poblarModeloRaiz(Model model, Long direccionId, PermisosEfectivosNube permisos) {
+        List<NubeNodo> nodos = nubeNodoService.obtenerNodosRaiz(direccionId);
+        model.addAttribute("carpetas", porTipo(nodos, "CARPETA"));
+        model.addAttribute("archivos", porTipo(nodos, "ARCHIVO"));
+        model.addAttribute("carpetaActual", null);
+        model.addAttribute("idsEditables", idsConEdicion(nodos, permisos));
+        model.addAttribute("vistaPapelera", false);
+        model.addAttribute("vistaRecientes", false);
+        model.addAttribute("vistaCompartidos", false);
+        model.addAttribute("breadcrumbs", List.of());
+        ponerCupo(model, direccionId);
+    }
+
+    private void poblarCompartidos(Model model, Long direccionId, CustomUserDetails usuario,
+            PermisosEfectivosNube permisos) {
+        model.addAttribute("compartidosItems", nubeAccesoService.listarRecibidos(direccionId, usuarioId(usuario)));
+        model.addAttribute("vistaCompartidos", true);
+        model.addAttribute("vistaPapelera", false);
+        model.addAttribute("vistaRecientes", false);
+        model.addAttribute("carpetas", List.of());
+        model.addAttribute("archivos", List.of());
+        model.addAttribute("carpetaActual", null);
+        model.addAttribute("idsEditables", Set.of());
+        ponerCupo(model, direccionId);
+    }
+
+    private String vistaInicial(Model model, Long direccionId, CustomUserDetails usuario,
+            PermisosEfectivosNube permisos) {
+        if (permisos.verTodos()) {
+            poblarModeloRaiz(model, direccionId, permisos);
+        } else {
+            poblarCompartidos(model, direccionId, usuario, permisos);
+        }
+        return "nube/index :: nube-content-area";
+    }
+
+    private String resolverVista(boolean htmxRequest, boolean historyRestore, String hxTarget) {
+        if (htmxRequest && !historyRestore) {
+            if ("nube-content-area".equals(hxTarget)) {
+                return "nube/index :: nube-content-area";
+            }
+            return "nube/index :: htmx-content";
+        }
+        return "nube/index";
+    }
+
+    private void ponerCupo(Model model, Long direccionId) {
+        CupoNube cupo = direccionId != null ? nubeNodoService.cupo(direccionId) : null;
+        model.addAttribute("cupoNube", cupo);
+    }
+
+    // ── Helpers de autorización y tenencia ───────────────────────────────────
+
+    private PermisosEfectivosNube permisosDe(Long direccionId, CustomUserDetails usuario) {
+        if (usuario == null) {
+            return PermisosEfectivosNube.ninguno();
+        }
+        return nubePermisoService.efectivos(direccionId, usuario.getRoles());
+    }
+
+    private PermisosEfectivosNube exigirVer(Long direccionId, CustomUserDetails usuario) {
+        PermisosEfectivosNube permisos = permisosDe(direccionId, usuario);
+        if (!permisos.ver()) {
+            throw new AccessDeniedException("No tienes acceso a Nube Nexa");
+        }
+        return permisos;
+    }
+
+    private boolean puedeVerNodo(Long nodoId, Long direccionId, CustomUserDetails usuario,
+            PermisosEfectivosNube permisos) {
+        if (!permisos.ver() || nodoId == null) {
+            return false;
+        }
+        try {
+            nodoDeDireccion(nodoId, direccionId);
+        } catch (RuntimeException e) {
+            return false;
+        }
+        if (permisos.verTodos()) {
+            return true;
+        }
+        return nubeAccesoService.nivelEfectivo(nodoId, usuarioId(usuario), direccionId).isPresent();
+    }
+
+    private boolean puedeModificarNodo(Long nodoId, Long direccionId, CustomUserDetails usuario,
+            PermisosEfectivosNube permisos) {
+        return permisos.modificar() && puedeVerNodo(nodoId, direccionId, usuario, permisos);
+    }
+
+    private boolean puedeVerPapelera(Long nodoId, Long direccionId, CustomUserDetails usuario,
+            PermisosEfectivosNube permisos) {
+        if (!permisos.eliminar() || nodoId == null) {
+            return false;
+        }
+        try {
+            nodoDeDireccion(nodoId, direccionId);
+        } catch (RuntimeException e) {
+            return false;
+        }
+        if (permisos.verTodos()) {
+            return true;
+        }
+        Long uid = usuarioId(usuario);
+        return uid != null && nubeAccesoService.tieneAccesoEnRuta(nodoId, uid, direccionId);
+    }
+
+    private void exigirSubir(Long padreId, Long direccionId, CustomUserDetails usuario,
+            PermisosEfectivosNube permisos) {
+        if (!permisos.subir()) {
+            throw new AccessDeniedException("No tienes permiso para subir archivos o crear carpetas");
+        }
+        if (padreId == null) {
+            if (!permisos.verTodos()) {
+                throw new IllegalArgumentException("Solo puedes subir contenido dentro de una carpeta compartida");
+            }
+            return;
+        }
+        if (!puedeVerNodo(padreId, direccionId, usuario, permisos)) {
+            throw new IllegalArgumentException("Elemento no encontrado");
+        }
+    }
+
+    private void exigirModificar(Long nodoId, Long direccionId, CustomUserDetails usuario,
+            PermisosEfectivosNube permisos) {
+        if (!puedeModificarNodo(nodoId, direccionId, usuario, permisos)) {
+            throw new AccessDeniedException("No tienes permiso para modificar este elemento");
+        }
+    }
+
+    private void exigirEliminar(Long nodoId, Long direccionId, CustomUserDetails usuario,
+            PermisosEfectivosNube permisos) {
+        if (!permisos.eliminar() || !puedeVerNodo(nodoId, direccionId, usuario, permisos)) {
+            throw new AccessDeniedException("No tienes permiso para eliminar este elemento");
+        }
+    }
+
+    private void exigirCompartir(Long nodoId, Long direccionId, CustomUserDetails usuario,
+            PermisosEfectivosNube permisos) {
+        if (!permisos.compartir() || !puedeVerNodo(nodoId, direccionId, usuario, permisos)) {
+            throw new AccessDeniedException("No tienes permiso para compartir este elemento");
+        }
+    }
+
+    private List<NubeNodo> visibles(List<NubeNodo> nodos, Long direccionId, CustomUserDetails usuario,
+            PermisosEfectivosNube permisos) {
+        if (permisos.verTodos()) {
+            return nodos;
+        }
+        return nodos.stream().filter(nodo -> puedeVerNodo(nodo.getId(), direccionId, usuario, permisos)).toList();
+    }
+
+    private Set<Long> idsConEdicion(List<NubeNodo> nodos, PermisosEfectivosNube permisos) {
+        if (!permisos.modificar()) {
+            return Set.of();
+        }
+        return nodos.stream().map(NubeNodo::getId).collect(Collectors.toSet());
+    }
+
+    private ResponseEntity<?> redirigirOServirArchivo(Long id, Long direccionId, boolean adjunto) {
+        NubeNodo archivo = nodoDeDireccion(id, direccionId);
+        if (archivo.getTipo() != TipoNodo.ARCHIVO || archivo.getUrlArchivo() == null) {
+            return ResponseEntity.notFound().build();
+        }
+        String prefijo = nubeNodoService.prefijoDe(direccionId);
+        if (nubeNodoService.almacenConfigurado() && archivo.getUrlArchivo().startsWith(prefijo + "/")) {
+            try {
+                String url = nubeNodoService.urlDescarga(id, direccionId, adjunto);
+                return ResponseEntity.status(HttpStatus.FOUND).location(URI.create(url)).build();
+            } catch (IllegalArgumentException e) {
+                return ResponseEntity.notFound().build();
+            } catch (IllegalStateException e) {
+                return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                        .contentType(MediaType.TEXT_PLAIN)
+                        .body(e.getMessage());
+            }
+        }
+        Optional<Path> local = nubeNodoService.archivoLocalLegado(archivo.getUrlArchivo());
+        if (local.isPresent()) {
+            try {
+                Resource resource = new UrlResource(local.get().toUri());
+                String disposicion = adjunto
+                        ? DisposicionContenido.adjunto(archivo.getNombre())
+                        : DisposicionContenido.inline(archivo.getNombre());
+                return ResponseEntity.ok()
+                        .header(HttpHeaders.CONTENT_DISPOSITION, disposicion)
+                        .body(resource);
+            } catch (Exception e) {
+                return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
+            }
+        }
+        if (!nubeNodoService.almacenConfigurado()) {
+            return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                    .contentType(MediaType.TEXT_PLAIN)
+                    .body("El almacenamiento de la nube (Cloudflare R2) no está configurado.");
+        }
+        return ResponseEntity.notFound().build();
+    }
+
+    private NubeNodo nodoDeDireccion(Long id, Long direccionId) {
+        NubeNodo nodo = nubeNodoService.obtenerNodo(id)
+                .orElseThrow(() -> new IllegalArgumentException("Elemento no encontrado"));
+        if (nodo.getDireccion() == null || !direccionId.equals(nodo.getDireccion().getId())) {
+            throw new IllegalArgumentException("Elemento no encontrado");
+        }
+        return nodo;
+    }
+
+    private static boolean puedeConfigurarPermisos(CustomUserDetails usuario) {
+        if (usuario == null || usuario.getRoles() == null) {
+            return false;
+        }
+        return usuario.getRoles().contains("ROLE_ADMIN") || usuario.getRoles().contains("ROLE_DIRECTOR");
+    }
+
+    private static Long usuarioId(CustomUserDetails usuario) {
+        return usuario != null ? usuario.getId() : null;
+    }
+
+    private static Long direccionOpcional(HttpSession session) {
+        Object raw = session.getAttribute("SESSION_DIRECCION_ID");
+        return raw instanceof Long id ? id : null;
+    }
+
+    private static Long requerirDireccion(HttpSession session) {
+        Long id = direccionOpcional(session);
+        if (id == null) {
+            throw new DireccionNoSeleccionadaException();
+        }
+        return id;
+    }
+
+    private static List<NubeNodo> porTipo(List<NubeNodo> nodos, String tipo) {
+        return nodos.stream().filter(n -> tipo.equals(n.getTipo().name())).collect(Collectors.toList());
+    }
+
+    private static String urlConContexto(HttpServletRequest request, String ruta) {
+        String contexto = request != null && request.getContextPath() != null ? request.getContextPath() : "";
+        return contexto + ruta;
     }
 
     private void notificarError(HttpServletResponse response, String mensaje) {
-        response.setHeader("HX-Trigger", "{\"nubeError\":{\"mensaje\":\"" + escaparJson(mensaje) + "\"}}");
+        if (response == null) {
+            return;
+        }
+        String limpio = escaparJson(mensaje);
+        response.setHeader("HX-Trigger", "{\"nubeError\":{\"mensaje\":\"" + limpio + "\"}}");
     }
 
-    private String escaparJson(String texto) {
+    private static String escaparJson(String texto) {
         if (texto == null) {
             return "";
         }
-        return texto.replace("\\", "\\\\").replace("\"", "\\\"");
+        return texto.replace("\\", "\\\\").replace("\"", "\\\"").replaceAll("[\\r\\n]+", " ").trim();
     }
 }

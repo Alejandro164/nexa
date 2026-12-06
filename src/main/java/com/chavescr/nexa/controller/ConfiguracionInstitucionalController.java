@@ -19,6 +19,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 
+import com.chavescr.nexa.dto.PermisosEfectivosNube;
 import com.chavescr.nexa.entity.CicloEducativo;
 import com.chavescr.nexa.entity.ComponenteEvaluacion;
 import com.chavescr.nexa.entity.DestinoRebajaAsistencia;
@@ -27,11 +28,13 @@ import com.chavescr.nexa.entity.ModoAsistencia;
 import com.chavescr.nexa.entity.QuienRegistraPuntosBoleta;
 import com.chavescr.nexa.entity.TipoMateria;
 import com.chavescr.nexa.exception.DireccionNoSeleccionadaException;
+import com.chavescr.nexa.service.AlmacenObjetos;
 import com.chavescr.nexa.service.CalculoRebaja;
 import com.chavescr.nexa.service.ComponenteEvaluacionService;
 import com.chavescr.nexa.service.ConfiguracionDireccionService;
 import com.chavescr.nexa.service.EscalaEvaluacionService;
 import com.chavescr.nexa.service.EscalaNotasService;
+import com.chavescr.nexa.service.NubePermisoService;
 import com.chavescr.nexa.service.RebajaConductaService;
 import com.chavescr.nexa.service.TipoMateriaService;
 import com.fasterxml.jackson.core.JsonProcessingException;
@@ -63,8 +66,14 @@ public class ConfiguracionInstitucionalController {
     @Autowired
     private RebajaConductaService rebajaConductaService;
 
+    @Autowired
+    private NubePermisoService nubePermisoService;
+
+    @Autowired
+    private AlmacenObjetos almacenObjetos;
+
     private static final Set<String> TABS_CONFIGURACION = Set.of(
-            "jornada", "componentes", "tipos-materia", "escala-notas", "cargas");
+            "jornada", "componentes", "tipos-materia", "escala-notas", "cargas", "nube");
 
     private static final ObjectMapper JSON = new ObjectMapper();
 
@@ -76,6 +85,7 @@ public class ConfiguracionInstitucionalController {
         cargarComponentes(model, direccionId);
         cargarTiposMateria(model, direccionId);
         cargarEscala(model, direccionId, null);
+        cargarPermisosNube(model, direccionId, request.isUserInRole("ROLE_ADMIN"));
         String solicitada = tab == null ? "" : tab.trim().toLowerCase();
         String tabNormalizada = TABS_CONFIGURACION.contains(solicitada) ? solicitada : "jornada";
         model.addAttribute("tabInicial", tabNormalizada);
@@ -248,6 +258,44 @@ public class ConfiguracionInstitucionalController {
         }
         cargarEscala(model, direccionId, ciclo);
         return "configuracion-institucional/escala-notas/escala-notas :: content";
+    }
+
+    @GetMapping("/nube")
+    public String permisosNube(Model model, HttpSession session, HttpServletRequest request) {
+        cargarPermisosNube(model, requerirDireccion(session), request.isUserInRole("ROLE_ADMIN"));
+        return "configuracion-institucional/nube/nube :: content";
+    }
+
+    @PostMapping("/nube")
+    public String guardarPermisosNube(@RequestParam Map<String, String> params,
+            Model model, HttpSession session, HttpServletRequest request, HttpServletResponse response) {
+        Long direccionId = requerirDireccion(session);
+        boolean esAdmin = request.isUserInRole("ROLE_ADMIN");
+        Map<String, PermisosEfectivosNube> solicitados = new LinkedHashMap<>();
+        for (String rol : NubePermisoService.rolesConfigurables()) {
+            boolean ver = "true".equalsIgnoreCase(params.get("perm_" + rol + "_ver"));
+            boolean verTodos = "true".equalsIgnoreCase(params.get("perm_" + rol + "_verTodos"));
+            boolean subir = "true".equalsIgnoreCase(params.get("perm_" + rol + "_subir"));
+            boolean modificar = "true".equalsIgnoreCase(params.get("perm_" + rol + "_modificar"));
+            boolean eliminar = "true".equalsIgnoreCase(params.get("perm_" + rol + "_eliminar"));
+            boolean compartir = "true".equalsIgnoreCase(params.get("perm_" + rol + "_compartir"));
+            solicitados.put(rol, new PermisosEfectivosNube(ver, verTodos, subir, modificar, eliminar, compartir));
+        }
+        try {
+            nubePermisoService.guardarMatriz(direccionId, solicitados, esAdmin);
+            response.setHeader("HX-Trigger",
+                    "{\"institucionalGuardado\":{\"mensaje\":\"Permisos de Nube Nexa actualizados\"}}");
+        } catch (IllegalArgumentException e) {
+            notificarError(response, e.getMessage());
+        }
+        cargarPermisosNube(model, direccionId, esAdmin);
+        return "configuracion-institucional/nube/nube :: content";
+    }
+
+    private void cargarPermisosNube(Model model, Long direccionId, boolean esAdmin) {
+        model.addAttribute("permisosNubeRoles", nubePermisoService.matriz(direccionId, esAdmin));
+        model.addAttribute("nubeR2Configurado", almacenObjetos.configurado());
+        model.addAttribute("esAdminPermisosNube", esAdmin);
     }
 
     private void cargarJornada(Model model, Long direccionId) {

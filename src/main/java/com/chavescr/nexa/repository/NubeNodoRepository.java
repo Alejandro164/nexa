@@ -3,8 +3,10 @@ package com.chavescr.nexa.repository;
 import java.util.List;
 import java.util.Optional;
 
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import com.chavescr.nexa.entity.NubeNodo;
@@ -13,28 +15,44 @@ import com.chavescr.nexa.entity.TipoNodo;
 @Repository
 public interface NubeNodoRepository extends JpaRepository<NubeNodo, Long> {
 
-    // Find all nodes inside a specific parent folder (excluye los que están en la papelera)
-    List<NubeNodo> findByPadreIdAndFechaEliminacionIsNullOrderByTipoAscNombreAsc(Long padreId);
+    List<NubeNodo> findByDireccionIdAndPadreIdAndFechaEliminacionIsNullOrderByTipoAscNombreAsc(Long direccionId,
+            Long padreId);
 
-    // Carpeta raíz de la dirección con este nombre (usado por módulos que integran su
-    // almacenamiento en Nube Nexa, ej. Oficios, para encontrar/crear su carpeta dedicada).
+    List<NubeNodo> findByDireccionIdAndPadreIsNullAndFechaEliminacionIsNullOrderByTipoAscNombreAsc(Long direccionId);
+
+    // Carpeta raíz de la dirección con este nombre (ej. Oficios).
     Optional<NubeNodo> findByNombreAndTipoAndDireccionIdAndPadreIsNullAndFechaEliminacionIsNull(
             String nombre, TipoNodo tipo, Long direccionId);
 
-    // Find all root nodes (where parent is null), excluye los que están en la papelera
-    List<NubeNodo> findByPadreIsNullAndFechaEliminacionIsNullOrderByTipoAscNombreAsc();
+    @Query("""
+            SELECT n FROM NubeNodo n LEFT JOIN n.padre p
+            WHERE n.direccion.id = :direccionId
+              AND n.fechaEliminacion IS NOT NULL
+              AND (p IS NULL OR p.fechaEliminacion IS NULL)
+            ORDER BY n.fechaEliminacion DESC
+            """)
+    List<NubeNodo> findRaicesEnPapelera(@Param("direccionId") Long direccionId);
 
-    // Raíces de subárboles eliminados: nodos en la papelera cuyo padre no está también en la papelera.
-    // LEFT JOIN explícito: un JOIN implícito vía "n.padre.fechaEliminacion" generaría un INNER JOIN,
-    // excluyendo los nodos raíz (padre_id NULL) antes de evaluar el WHERE.
-    @Query("SELECT n FROM NubeNodo n LEFT JOIN n.padre p WHERE n.fechaEliminacion IS NOT NULL " +
-            "AND (p IS NULL OR p.fechaEliminacion IS NULL) " +
-            "ORDER BY n.fechaEliminacion DESC")
-    List<NubeNodo> findRaicesEnPapelera();
+    List<NubeNodo> findTop50ByDireccionIdAndFechaEliminacionIsNullAndUltimoAccesoIsNotNullOrderByUltimoAccesoDesc(
+            Long direccionId);
 
-    // Nodos abiertos recientemente (excluye los que están en la papelera), más reciente primero
-    List<NubeNodo> findTop50ByFechaEliminacionIsNullAndUltimoAccesoIsNotNullOrderByUltimoAccesoDesc();
+    boolean existsByDireccionIdAndUrlArchivo(Long direccionId, String urlArchivo);
 
-    // Todos los archivos con ruta física (incluye papelera), usado por la migración a carpetas por cédula
-    List<NubeNodo> findByTipoAndUrlArchivoIsNotNull(TipoNodo tipo);
+    /** Incluye la papelera: el archivo sigue ocupando espacio hasta el borrado definitivo. */
+    @Query("""
+            SELECT COALESCE(SUM(n.tamanoBytes), 0)
+            FROM NubeNodo n
+            WHERE n.direccion.id = :direccionId
+              AND n.tipo = com.chavescr.nexa.entity.TipoNodo.ARCHIVO
+            """)
+    Long sumarTamano(@Param("direccionId") Long direccionId);
+
+    @Query("""
+            SELECT n FROM NubeNodo n
+            WHERE n.direccion.id = :direccionId
+              AND n.fechaEliminacion IS NULL
+              AND LOWER(n.nombre) LIKE LOWER(CONCAT('%', :q, '%')) ESCAPE '\\'
+            ORDER BY n.tipo ASC, n.nombre ASC
+            """)
+    List<NubeNodo> buscarPorNombre(@Param("direccionId") Long direccionId, @Param("q") String q, Pageable pageable);
 }

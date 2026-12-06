@@ -353,9 +353,8 @@ public class AsistenteRestoHerramientas implements ProveedorHerramientasAsistent
                 List.of(),
                 ContextoAsistente::veEscolar,
                 (entrada, ctx) -> {
-                    boolean esAdmin = ctx.roles().contains("ROLE_ADMIN");
                     List<Map<String, Object>> filas = new ArrayList<>();
-                    for (NubeNodo nodo : nubeNodoService.listarVisibles(ctx.usuarioId(), esAdmin,
+                    for (NubeNodo nodo : nubeNodoService.listarVisibles(ctx.direccionId(), ctx.usuarioId(), ctx.roles(),
                             AsistenteApoyo.numero(entrada.get("carpeta_id")))) {
                         if (filas.size() >= MAX_FILAS) {
                             break;

@@ -1183,10 +1183,59 @@ if (document.readyState === 'loading') {
 
 // ── Componente Alpine: Nube Nexa ─────────────────────────────────────────────
 
+function nubeCompartirComponente() {
+    return {
+        todos: false,
+        seleccionados: [],
+        busqueda: '',
+        confirmarId: null,
+        personas: [],
+        init() {
+            this.personas = Array.from(this.$el.querySelectorAll('[data-persona]'))
+                .map((el) => el.dataset.persona || '');
+        },
+        nombresSinVer() {
+            const marcas = Array.from(this.$el.querySelectorAll('[data-sin-ver="true"]'));
+            if (this.todos) {
+                return marcas.map((el) => el.dataset.persona).filter(Boolean);
+            }
+            const elegidos = new Set(this.seleccionados.map(String));
+            return marcas
+                .filter((el) => elegidos.has((el.querySelector('input') || {}).value))
+                .map((el) => el.dataset.persona)
+                .filter(Boolean);
+        },
+        coincide(nombre) {
+            const consulta = this.busqueda.trim().toLowerCase();
+            if (!consulta) {
+                return true;
+            }
+            return (nombre || '').toLowerCase().includes(consulta);
+        },
+        sinResultados() {
+            const consulta = this.busqueda.trim().toLowerCase();
+            if (!consulta || this.todos) {
+                return false;
+            }
+            return !this.personas.some((nombre) => nombre.toLowerCase().includes(consulta));
+        },
+        textoSeleccion() {
+            const cantidad = this.seleccionados.length;
+            if (cantidad === 0) {
+                return 'Selecciona al menos una persona.';
+            }
+            return cantidad === 1 ? '1 persona seleccionada.' : cantidad + ' personas seleccionadas.';
+        }
+    };
+}
+
 function nubeNexaComponente() {
     return {
         nuevoDropdownOpen: false,
         folderModalOpen: false,
+
+        vistaModo: localStorage.getItem('nubeVistaModo') === 'lista' ? 'lista' : 'cuadricula',
+        orden: localStorage.getItem('nubeOrden') || 'predeterminado',
 
         activeContextMenu: null,
 
@@ -1200,8 +1249,6 @@ function nubeNexaComponente() {
 
         detailsPanelOpen: false,
         detailsData: { id: null, nombre: '', esCarpeta: false, extension: '', tamanoBytes: null, itemCount: null, fecha: '', propietario: '', ultimoAcceso: '', descripcion: '', puedeEditar: false, iconoHtml: '' },
-        detailsAccesos: [],
-        detailsAccesosCargando: false,
         detailsDescripcionEditando: false,
         detailsDescripcionBorrador: '',
         detailsDescripcionGuardando: false,
@@ -1215,9 +1262,81 @@ function nubeNexaComponente() {
         _closeTimer: null,
 
         sendModalOpen: false,
-        sendMethod: 'whatsapp', // 'whatsapp' o 'email'
-        sendType: 'system', // 'system' o 'manual'
+        sendMethod: 'whatsapp',
+        sendType: 'system',
         sendDestination: '',
+        enviando: false,
+
+        init() {
+            this.$watch('vistaModo', (valor) => localStorage.setItem('nubeVistaModo', valor));
+            this.$watch('orden', (valor) => localStorage.setItem('nubeOrden', valor));
+            this.$el.addEventListener('htmx:afterSwap', (evento) => {
+                const el = evento.detail && evento.detail.elt;
+                if (!el || el.id === 'nube-content-area' || el.id === 'nube-lista') {
+                    this.marcarOrdenServidor();
+                    this.aplicarOrden();
+                }
+            });
+            this.marcarOrdenServidor();
+            this.aplicarOrden();
+        },
+
+        cerrarConEscape() {
+            if (this.sendModalOpen) {
+                this.closeSendModal();
+            } else if (this.previewModalOpen) {
+                this.closePreviewModal();
+            } else if (this.folderModalOpen) {
+                this.closeFolderModal();
+            } else if (this.renameModalOpen) {
+                this.closeRenameModal();
+            } else if (this.detailsPanelOpen) {
+                this.closeDetailsPanel();
+            } else {
+                cerrarModalDinamicoNube();
+                cerrarConfirmacionNube();
+            }
+        },
+
+        cambiarVista(modo) {
+            this.vistaModo = modo;
+        },
+
+        cambiarOrden(valor) {
+            this.orden = valor;
+            this.aplicarOrden();
+        },
+
+        marcarOrdenServidor() {
+            document.querySelectorAll('#nube-content-area .nube-grid').forEach((grid) => {
+                Array.from(grid.children)
+                    .filter((hijo) => hijo.classList && hijo.classList.contains('item-card'))
+                    .forEach((tarjeta, indice) => { tarjeta.dataset.ordenServidor = indice; });
+            });
+        },
+
+        aplicarOrden() {
+            const [campo, direccion] = (this.orden || 'predeterminado').split('-');
+            const factor = direccion === 'desc' ? -1 : 1;
+            document.querySelectorAll('#nube-content-area .nube-grid').forEach((grid) => {
+                const tarjetas = Array.from(grid.children)
+                    .filter((hijo) => hijo.classList && hijo.classList.contains('item-card'));
+                tarjetas.sort((a, b) => {
+                    if (campo === 'predeterminado') {
+                        return ((Number(a.dataset.ordenServidor) || 0) - (Number(b.dataset.ordenServidor) || 0)) * factor;
+                    }
+                    if (campo === 'fecha') {
+                        return ((Number(a.dataset.fecha) || 0) - (Number(b.dataset.fecha) || 0)) * factor;
+                    }
+                    if (campo === 'tamano') {
+                        return ((Number(a.dataset.tamano) || 0) - (Number(b.dataset.tamano) || 0)) * factor;
+                    }
+                    return (a.dataset.nombre || '')
+                        .localeCompare(b.dataset.nombre || '', 'es', { numeric: true, sensitivity: 'base' }) * factor;
+                });
+                tarjetas.forEach((tarjeta) => grid.appendChild(tarjeta));
+            });
+        },
 
         toggleNuevoDropdown() {
             this.nuevoDropdownOpen = !this.nuevoDropdownOpen;
@@ -1227,8 +1346,11 @@ function nubeNexaComponente() {
             this.folderModalOpen = true;
             this.nuevoDropdownOpen = false;
             setTimeout(() => {
-                let input = document.getElementById('newFolderInput');
-                if (input) input.focus();
+                const input = document.getElementById('newFolderInput');
+                if (input) {
+                    input.value = '';
+                    input.focus();
+                }
             }, 50);
         },
 
@@ -1244,7 +1366,7 @@ function nubeNexaComponente() {
             this.previewId = id;
             this.previewName = nombre;
 
-            let ext = (extension || '').replace('.', '').toLowerCase();
+            const ext = (extension || '').replace('.', '').toLowerCase();
             this.previewExtension = ext;
 
             if (['pdf'].includes(ext)) {
@@ -1264,11 +1386,6 @@ function nubeNexaComponente() {
             }
 
             this.previewModalOpen = true;
-
-            // Registrar el acceso explícitamente: para pdf/imagen/office/etc. el iframe/img ya lo
-            // hace como efecto secundario al pedir el archivo, pero un archivo sin previsualización
-            // soportada nunca llega a pedirle nada al servidor, así que "último acceso" nunca se
-            // actualizaría si no se registra acá también.
             htmx.ajax('POST', '/nube-nexa/registrar-acceso/' + id, { swap: 'none' });
         },
 
@@ -1282,19 +1399,13 @@ function nubeNexaComponente() {
                 this._closeTimer = null;
             }, 300);
 
-            // El archivo recién abierto actualizó su "último acceso" en el servidor;
-            // refrescar la lista para que se reordene/aparezca al tope de inmediato.
             if (estabaEnRecientes) {
                 htmx.ajax('GET', '/nube-nexa/recientes', { target: '#nube-content-area', swap: 'outerHTML' });
             }
         },
 
         toggleContextMenu(id) {
-            if (this.activeContextMenu === id) {
-                this.activeContextMenu = null;
-            } else {
-                this.activeContextMenu = id;
-            }
+            this.activeContextMenu = this.activeContextMenu === id ? null : id;
         },
 
         moverArrastrando(id, destinoId) {
@@ -1308,10 +1419,6 @@ function nubeNexaComponente() {
 
         openDetailsPanel(el) {
             const d = el.dataset;
-
-            // El ícono por extensión (color/forma según PDF, DOCX, ZIP, etc.) ya está resuelto
-            // server-side en la tarjeta de la que se abrió este panel; se clona en vez de
-            // duplicar todo ese mapeo de extensión→ícono acá.
             let iconoHtml = '';
             if (d.esCarpeta !== 'true') {
                 const card = el.closest('.item-card');
@@ -1340,23 +1447,13 @@ function nubeNexaComponente() {
             if (this.detailsPreviewTipo() === 'video') {
                 this.capturarFrameVideo(d.id);
             }
-
-            this.detailsAccesos = [];
-            this.detailsAccesosCargando = true;
-            fetch('/nube-nexa/accesos/' + d.id)
-                .then(r => r.ok ? r.json() : [])
-                .then(data => { this.detailsAccesos = data; })
-                .catch(() => { this.detailsAccesos = []; })
-                .finally(() => { this.detailsAccesosCargando = false; });
         },
 
-        // Captura un frame aleatorio del video en un <canvas> oculto para usarlo como miniatura
-        // estática, en vez de embeber el <video> completo (que invita a reproducirlo ahí mismo).
         capturarFrameVideo(id) {
             const video = document.createElement('video');
             video.preload = 'metadata';
             video.muted = true;
-            video.src = '/archivos/ver/' + id;
+            video.src = '/nube-nexa/archivos/ver/' + id;
 
             video.addEventListener('loadedmetadata', () => {
                 const dur = video.duration;
@@ -1387,7 +1484,7 @@ function nubeNexaComponente() {
             this.detailsDescripcionBorrador = this.detailsData.descripcion;
             this.detailsDescripcionEditando = true;
             setTimeout(() => {
-                let input = document.getElementById('detailsDescripcionInput');
+                const input = document.getElementById('detailsDescripcionInput');
                 if (input) input.focus();
             }, 50);
         },
@@ -1410,11 +1507,22 @@ function nubeNexaComponente() {
                 },
                 body: 'id=' + encodeURIComponent(id) + '&descripcion=' + encodeURIComponent(this.detailsDescripcionBorrador || '')
             })
-                .then(r => r.ok ? r.json() : Promise.reject())
-                .then(data => {
-                    this.detailsData.descripcion = data.descripcion || '';
+                .then((r) => r.json().then((data) => ({ ok: r.ok, data })).catch(() => ({ ok: r.ok, data: null })))
+                .then((respuesta) => {
+                    if (!respuesta.ok) {
+                        const mensaje = respuesta.data && respuesta.data.mensaje
+                            ? respuesta.data.mensaje
+                            : 'No se pudo guardar la descripción.';
+                        mostrarErrorNube(mensaje);
+                        return;
+                    }
+                    const guardada = (respuesta.data && respuesta.data.descripcion) || '';
+                    this.detailsData.descripcion = guardada;
                     this.detailsDescripcionEditando = false;
+                    document.querySelectorAll('#nube-content-area [data-id="' + id + '"][data-descripcion]')
+                        .forEach((btn) => { btn.dataset.descripcion = guardada; });
                 })
+                .catch(() => mostrarErrorNube('No se pudo guardar la descripción.'))
                 .finally(() => { this.detailsDescripcionGuardando = false; });
         },
 
@@ -1450,7 +1558,7 @@ function nubeNexaComponente() {
             this.renameModalOpen = true;
             this.activeContextMenu = null;
             setTimeout(() => {
-                let input = document.getElementById('renameInput');
+                const input = document.getElementById('renameInput');
                 if (input) {
                     input.focus();
                     input.select();
@@ -1468,6 +1576,10 @@ function nubeNexaComponente() {
             this.sendMethod = 'whatsapp';
             this.sendType = 'system';
             this.sendDestination = '';
+            htmx.ajax('GET', '/nube-nexa/contactos', {
+                target: '#nube-contactos-select',
+                swap: 'innerHTML'
+            });
         },
 
         closeSendModal() {
@@ -1475,9 +1587,356 @@ function nubeNexaComponente() {
         },
 
         executeSendDocument() {
-            // Aquí iría la llamada AJAX a los servicios propios de backend
-            alert(`Documento enviado exitosamente por ${this.sendMethod === 'whatsapp' ? 'WhatsApp' : 'Correo'}`);
-            this.closeSendModal();
+            if (!this.previewId || this.enviando) {
+                return;
+            }
+            if (!this.sendDestination || !this.sendDestination.trim()) {
+                mostrarErrorNube(this.sendType === 'system' ? 'Selecciona un contacto.' : 'Indica el destinatario.');
+                return;
+            }
+            this.enviando = true;
+            const valores = {
+                id: String(this.previewId),
+                medio: this.sendMethod,
+                tipo: this.sendType,
+                destino: this.sendDestination.trim()
+            };
+            solicitarNube('/nube-nexa/preparar-envio', valores, document.body, 'none')
+                .then((info) => {
+                    if (!respuestaNubeOk(info)) {
+                        avisarErrorNube(info, 'No se pudo preparar el envío.');
+                        return;
+                    }
+                    const datos = JSON.parse(info.xhr.responseText);
+                    if (!datos || !datos.abrir) {
+                        mostrarErrorNube('No se pudo preparar el envío.');
+                        return;
+                    }
+                    const ventana = window.open(datos.abrir, '_blank', 'noopener');
+                    if (!ventana) {
+                        mostrarErrorNube('El navegador bloqueó la ventana. Permite ventanas emergentes para enviar.');
+                        return;
+                    }
+                    this.closeSendModal();
+                })
+                .catch(() => mostrarErrorNube('No se pudo preparar el envío.'))
+                .finally(() => { this.enviando = false; });
         }
     };
+}
+
+function subirArchivoNube(input) {
+    if (!input || window.subidaNubeEnCurso) {
+        if (input) {
+            input.value = '';
+        }
+        return;
+    }
+    const archivo = input.files && input.files[0];
+    const padreInput = document.getElementById('uploadPadreId');
+    const padreId = padreInput && padreInput.value ? padreInput.value : '';
+    input.value = '';
+    if (!archivo) {
+        return;
+    }
+    const rechazo = rechazoDeSubidaNube(archivo.size);
+    if (rechazo) {
+        mostrarErrorNube(rechazo);
+        return;
+    }
+    window.subidaNubeEnCurso = true;
+    const valores = {
+        nombre: archivo.name,
+        contentType: archivo.type || '',
+        tamano: String(archivo.size)
+    };
+    if (padreId) {
+        valores.padreId = padreId;
+    }
+    const contenedor = document.getElementById('nube-container') || document.body;
+    solicitarNube('/nube-nexa/subir-url', valores, contenedor, 'none')
+        .then((info) => {
+            if (!respuestaNubeOk(info)) {
+                avisarErrorNube(info);
+                return null;
+            }
+            const datos = JSON.parse(info.xhr.responseText);
+            if (!datos || !datos.url || !datos.clave || !datos.contentType) {
+                mostrarErrorNube('No se pudo subir el archivo.');
+                return null;
+            }
+            mostrarVeloNube(textoSubidaNube(archivo.name, null));
+            return enviarArchivoAR2(datos.url, archivo, datos.contentType, (porcentaje) => {
+                mostrarVeloNube(textoSubidaNube(archivo.name, porcentaje));
+            }).then(() => datos);
+        })
+        .then((datos) => {
+            if (!datos) {
+                return;
+            }
+            mostrarVeloNube('Guardando...');
+            const confirmar = {
+                clave: datos.clave,
+                nombre: archivo.name,
+                tamano: String(archivo.size)
+            };
+            if (padreId) {
+                confirmar.padreId = padreId;
+            }
+            const area = document.getElementById('nube-content-area') || contenedor;
+            return solicitarNube('/nube-nexa/confirmar-subida', confirmar, area, 'outerHTML').then((info) => {
+                if (!respuestaNubeOk(info)) {
+                    avisarErrorNube(info);
+                }
+            });
+        })
+        .catch(() => {
+            mostrarErrorNube('No se pudo subir el archivo.');
+        })
+        .finally(() => {
+            window.subidaNubeEnCurso = false;
+            ocultarVeloNube();
+        });
+}
+
+function solicitarNube(url, valores, destino, intercambio) {
+    const fuente = document.querySelector('#nube-loading .spinner') || document.body;
+    const target = destino || fuente;
+    return new Promise((resolve, reject) => {
+        let cerrado = false;
+        const terminar = (accion, valor) => {
+            if (cerrado) {
+                return;
+            }
+            cerrado = true;
+            document.removeEventListener('htmx:afterRequest', alTerminar);
+            accion(valor);
+        };
+        const alTerminar = (evt) => {
+            const info = evt.detail || {};
+            const ruta = info.pathInfo && info.pathInfo.requestPath ? info.pathInfo.requestPath : '';
+            if (ruta !== url && !String(ruta).endsWith(url)) {
+                return;
+            }
+            terminar(resolve, info);
+        };
+        document.addEventListener('htmx:afterRequest', alTerminar);
+        htmx.ajax('POST', url, {
+            source: fuente,
+            target: target,
+            swap: intercambio,
+            values: valores
+        }).catch(() => terminar(reject, new Error('No se pudo completar la operación.')));
+    });
+}
+
+function enviarArchivoAR2(url, archivo, contentType, alProgreso) {
+    return new Promise((resolve, reject) => {
+        const xhr = new XMLHttpRequest();
+        xhr.open('PUT', url);
+        xhr.setRequestHeader('Content-Type', contentType);
+        xhr.upload.onprogress = (evt) => {
+            if (evt.lengthComputable && evt.total > 0) {
+                alProgreso(Math.round((evt.loaded / evt.total) * 100));
+            } else {
+                alProgreso(null);
+            }
+        };
+        xhr.onload = () => {
+            if (xhr.status === 200) {
+                resolve();
+            } else {
+                reject(new Error('estado'));
+            }
+        };
+        xhr.onerror = () => reject(new Error('red'));
+        xhr.onabort = () => reject(new Error('abortado'));
+        xhr.send(archivo);
+    });
+}
+
+function textoSubidaNube(nombre, porcentaje) {
+    if (porcentaje === null || porcentaje === undefined) {
+        return 'Subiendo ' + nombre + '...';
+    }
+    return 'Subiendo ' + nombre + ' · ' + porcentaje + '%';
+}
+
+function mostrarVeloNube(texto) {
+    const velo = document.getElementById('nube-loading');
+    if (!velo) {
+        return;
+    }
+    const etiqueta = document.getElementById('nube-loading-texto');
+    if (etiqueta) {
+        etiqueta.textContent = texto;
+    }
+    velo.classList.add('htmx-request');
+    velo.style.opacity = '1';
+    velo.style.pointerEvents = 'auto';
+}
+
+function ocultarVeloNube() {
+    const velo = document.getElementById('nube-loading');
+    if (!velo) {
+        return;
+    }
+    velo.classList.remove('htmx-request');
+    velo.style.opacity = '';
+    velo.style.pointerEvents = '';
+    const etiqueta = document.getElementById('nube-loading-texto');
+    if (etiqueta) {
+        etiqueta.textContent = 'Cargando...';
+    }
+}
+
+function rechazoDeSubidaNube(tamano) {
+    const area = document.getElementById('nube-content-area');
+    const maximo = area ? Number(area.dataset.maxBytes) : NaN;
+    const disponible = area ? Number(area.dataset.cupoDisponible) : NaN;
+    if (Number.isFinite(maximo) && tamano > maximo) {
+        return 'El archivo supera el tamaño máximo permitido.';
+    }
+    if (Number.isFinite(disponible) && tamano > disponible) {
+        if (disponible <= 0) {
+            return 'No hay espacio disponible. El cupo de 50 GB está lleno.';
+        }
+        return 'No hay espacio suficiente. Quedan ' + textoTamanoNube(disponible) + ' de 50 GB.';
+    }
+    return '';
+}
+
+function textoTamanoNube(bytes) {
+    let valor = bytes;
+    const unidades = ['B', 'KB', 'MB', 'GB'];
+    let indice = 0;
+    while (valor >= 1024 && indice < unidades.length - 1) {
+        valor /= 1024;
+        indice++;
+    }
+    const numero = valor >= 10 || valor === Math.round(valor) ? String(Math.round(valor)) : valor.toFixed(1);
+    return numero + ' ' + unidades[indice];
+}
+
+function mostrarErrorNube(mensaje) {
+    document.dispatchEvent(new CustomEvent('nubeError', { detail: { mensaje: mensaje } }));
+}
+
+function respuestaNubeOk(info) {
+    if (!info || !info.xhr) {
+        return false;
+    }
+    if (typeof info.successful === 'boolean') {
+        return info.successful;
+    }
+    return info.xhr.status >= 200 && info.xhr.status < 300;
+}
+
+function avisarErrorNube(info, reserva) {
+    if (yaAvisadoNube(info)) {
+        return;
+    }
+    const mensaje = mensajeJsonNube(info);
+    mostrarErrorNube(mensaje || reserva || 'No se pudo subir el archivo.');
+}
+
+function yaAvisadoNube(info) {
+    const xhr = info && info.xhr;
+    if (!xhr || !xhr.getResponseHeader) {
+        return false;
+    }
+    const header = xhr.getResponseHeader('HX-Trigger');
+    return !!header && header.indexOf('nubeError') !== -1;
+}
+
+function mensajeJsonNube(info) {
+    const xhr = info && info.xhr;
+    if (!xhr || !xhr.responseText) {
+        return '';
+    }
+    const texto = xhr.responseText.trim();
+    if (texto.charAt(0) !== '{') {
+        return '';
+    }
+    try {
+        const datos = JSON.parse(texto);
+        return datos && datos.mensaje ? String(datos.mensaje) : '';
+    } catch (error) {
+        return '';
+    }
+}
+
+function cerrarModalDinamicoNube() {
+    const modal = document.getElementById('modal-container');
+    if (!modal || !modal.classList.contains('show')) {
+        return;
+    }
+    modal.classList.remove('show');
+    setTimeout(() => { modal.innerHTML = ''; }, 250);
+}
+
+function abrirConfirmacionNube(trigger) {
+    window.nubeDeleteRequest = {
+        url: trigger.dataset.deleteUrl,
+        method: trigger.dataset.deleteMethod || 'DELETE',
+        target: trigger.dataset.deleteTarget || '#nube-content-area',
+        swap: trigger.dataset.deleteSwap || 'outerHTML'
+    };
+    const titleEl = document.getElementById('nube-confirm-title');
+    const msgEl = document.getElementById('nube-confirm-message');
+    const btnEl = document.getElementById('nube-confirm-btn');
+    if (titleEl) {
+        titleEl.textContent = trigger.dataset.deleteTitle || 'Confirmar eliminación';
+    }
+    if (msgEl) {
+        msgEl.textContent = trigger.dataset.deleteMessage || '¿Deseas eliminar este elemento?';
+    }
+    if (btnEl) {
+        btnEl.textContent = trigger.dataset.deleteConfirmLabel || 'Eliminar';
+        btnEl.disabled = false;
+    }
+    const modal = document.getElementById('nube-confirm-modal');
+    if (modal) {
+        modal.style.display = 'flex';
+    }
+}
+
+function cerrarConfirmacionNube() {
+    const modal = document.getElementById('nube-confirm-modal');
+    if (modal) {
+        modal.style.display = 'none';
+    }
+    window.nubeDeleteRequest = null;
+}
+
+function confirmarEliminacionNube() {
+    const req = window.nubeDeleteRequest;
+    if (!req || !req.url || !req.target) {
+        cerrarConfirmacionNube();
+        return;
+    }
+    const btnEl = document.getElementById('nube-confirm-btn');
+    if (btnEl) {
+        btnEl.disabled = true;
+    }
+    htmx.ajax(req.method, req.url, { target: req.target, swap: req.swap })
+        .finally(() => {
+            if (btnEl) {
+                btnEl.disabled = false;
+            }
+            cerrarConfirmacionNube();
+        });
+}
+
+if (!window.nubeEventsRegistrados) {
+    document.addEventListener('nubeError', (event) => {
+        const mensaje = event.detail && event.detail.mensaje;
+        if (!mensaje) {
+            return;
+        }
+        window.dispatchEvent(new CustomEvent('notify', {
+            detail: { type: 'error', message: mensaje }
+        }));
+    });
+    window.nubeEventsRegistrados = true;
 }

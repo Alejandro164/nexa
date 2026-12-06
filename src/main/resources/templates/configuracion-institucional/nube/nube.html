@@ -1,0 +1,507 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<body>
+<div th:fragment="content" id="institucional-nube-panel">
+    <style>
+        .nube-perm-card {
+            background: #ffffff;
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            box-shadow: var(--shadow-sm);
+            overflow: hidden;
+        }
+        .nube-perm-header {
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 1rem;
+            padding: 1.25rem 1.5rem;
+            border-bottom: 1px solid var(--border);
+        }
+        .nube-perm-title {
+            margin: 0;
+            font-size: 1.05rem;
+            font-weight: 700;
+            color: var(--text-primary);
+        }
+        .nube-perm-sub {
+            margin: 0.25rem 0 0;
+            font-size: 0.84rem;
+            color: var(--text-secondary);
+            max-width: 720px;
+            line-height: 1.45;
+        }
+        .nube-perm-status {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 0.35rem 0.7rem;
+            border-radius: 999px;
+            font-size: 0.76rem;
+            font-weight: 600;
+            border: 1px solid var(--border);
+            background: #f8fafc;
+            color: #475569;
+            white-space: nowrap;
+        }
+        .nube-perm-status-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: #94a3b8;
+        }
+        .nube-perm-status.is-ok .nube-perm-status-dot {
+            background: #16a34a;
+        }
+        .nube-perm-status.is-warn .nube-perm-status-dot {
+            background: #d97706;
+        }
+        .nube-perm-note {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 0.75rem;
+            padding: 0.85rem 1.5rem;
+            background: #f8fafc;
+            border-bottom: 1px solid var(--border);
+            font-size: 0.82rem;
+            color: #475569;
+        }
+        .nube-perm-note strong {
+            color: var(--text-primary);
+        }
+        .nube-perm-table-wrap {
+            width: 100%;
+            overflow-x: auto;
+        }
+        .nube-perm-table {
+            width: 100%;
+            border-collapse: collapse;
+            min-width: 780px;
+        }
+        .nube-perm-table th {
+            text-align: center;
+            padding: 0.85rem 0.75rem;
+            font-size: 0.76rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+            color: #64748b;
+            background: #ffffff;
+            border-bottom: 1px solid var(--border);
+            vertical-align: top;
+        }
+        .nube-perm-table th:first-child {
+            text-align: left;
+            padding-left: 1.5rem;
+            width: 240px;
+        }
+        .nube-perm-table th:last-child {
+            text-align: right;
+            padding-right: 1.5rem;
+            width: 170px;
+        }
+        .nube-perm-th-hint {
+            display: block;
+            margin-top: 2px;
+            font-size: 0.68rem;
+            font-weight: 500;
+            text-transform: none;
+            letter-spacing: 0;
+            color: #94a3b8;
+        }
+        .nube-perm-table td {
+            padding: 1rem 0.75rem;
+            border-bottom: 1px solid #f1f5f9;
+            text-align: center;
+            vertical-align: middle;
+        }
+        .nube-perm-table td:first-child {
+            text-align: left;
+            padding-left: 1.5rem;
+        }
+        .nube-perm-table td:last-child {
+            text-align: right;
+            padding-right: 1.5rem;
+        }
+        .nube-perm-table tbody tr:hover {
+            background: #fafcff;
+        }
+        .nube-perm-rol-name {
+            font-size: 0.9rem;
+            font-weight: 600;
+            color: var(--text-primary);
+            display: flex;
+            align-items: center;
+            gap: 0.45rem;
+        }
+        .nube-perm-rol-desc {
+            font-size: 0.76rem;
+            color: var(--text-secondary);
+            margin-top: 2px;
+        }
+        .nube-perm-pill-fijo {
+            font-size: 0.68rem;
+            font-weight: 600;
+            padding: 2px 7px;
+            border-radius: 999px;
+            background: #f1f5f9;
+            color: #475569;
+        }
+        .nube-perm-switch {
+            position: relative;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+        }
+        .nube-perm-switch input {
+            position: absolute;
+            opacity: 0;
+            width: 1px;
+            height: 1px;
+        }
+        .nube-perm-track {
+            width: 38px;
+            height: 22px;
+            border-radius: 999px;
+            background: #cbd5e1;
+            position: relative;
+            transition: background-color 0.18s ease;
+        }
+        .nube-perm-track::after {
+            content: "";
+            position: absolute;
+            top: 3px;
+            left: 3px;
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            background: #ffffff;
+            box-shadow: 0 1px 3px rgba(15, 23, 42, 0.2);
+            transition: transform 0.18s ease;
+        }
+        .nube-perm-switch input:checked + .nube-perm-track {
+            background: var(--primary);
+        }
+        .nube-perm-switch input:checked + .nube-perm-track::after {
+            transform: translateX(16px);
+        }
+        .nube-perm-switch input:focus-visible + .nube-perm-track {
+            outline: 2px solid var(--primary);
+            outline-offset: 2px;
+        }
+        .nube-perm-switch input:disabled + .nube-perm-track {
+            opacity: 0.55;
+            cursor: not-allowed;
+        }
+        .nube-perm-presets {
+            display: inline-flex;
+            align-items: center;
+            justify-content: flex-end;
+            gap: 4px;
+            flex-wrap: wrap;
+        }
+        .nube-perm-preset-btn {
+            border: 1px solid #e2e8f0;
+            background: #ffffff;
+            color: #475569;
+            border-radius: 7px;
+            padding: 4px 8px;
+            font-family: inherit;
+            font-size: 0.72rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: border-color 0.15s, color 0.15s, background-color 0.15s;
+        }
+        .nube-perm-preset-btn:hover:not(:disabled) {
+            border-color: var(--primary);
+            color: var(--primary);
+            background: #f8fafc;
+        }
+        .nube-perm-preset-btn:disabled {
+            opacity: 0.45;
+            cursor: not-allowed;
+        }
+        .nube-perm-footer {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 1rem;
+            padding: 1rem 1.5rem;
+            background: #ffffff;
+            border-top: 1px solid var(--border);
+        }
+        .nube-perm-legend {
+            font-size: 0.78rem;
+            color: var(--text-secondary);
+            line-height: 1.4;
+        }
+    </style>
+
+    <div class="nube-perm-card">
+        <div class="nube-perm-header">
+            <div>
+                <h3 class="nube-perm-title">Permisos de Nube Nexa por rol</h3>
+                <p class="nube-perm-sub">
+                    Define qué puede ver y hacer cada rol con los archivos de esta dirección.
+                    Si un rol no tiene activo <strong>Ver Nube</strong>, tampoco verá la entrada en el menú lateral.
+                </p>
+            </div>
+            <span class="nube-perm-status" th:classappend="${nubeR2Configurado} ? 'is-ok' : 'is-warn'">
+                <span class="nube-perm-status-dot"></span>
+                <span th:text="${nubeR2Configurado} ? 'Cloudflare R2 conectado' : 'Cloudflare R2 pendiente de credenciales'">Estado R2</span>
+            </span>
+        </div>
+
+        <div class="nube-perm-note">
+            <span>
+                <strong>Administrador</strong> conserva acceso total permanente para evitar bloqueos.
+                Activar cualquier permiso avanzado habilita automáticamente <strong>Ver Nube</strong>.
+            </span>
+            <span th:if="${!nubeR2Configurado}" style="color: #92400e;">
+                Configura <code>R2_ENDPOINT</code>, <code>R2_BUCKET</code>, <code>R2_ACCESS_KEY_ID</code> y <code>R2_SECRET_ACCESS_KEY</code> para subir y descargar archivos.
+            </span>
+        </div>
+
+        <form hx-post="/configuracion-institucional/nube"
+              hx-target="#institucional-nube-panel"
+              hx-swap="outerHTML"
+              x-data="{
+                  enviando: false,
+                  sincronizar(rol, campo, marcado, protegerVer) {
+                      const form = this.$el;
+                      const campos = ['ver', 'verTodos', 'subir', 'modificar', 'eliminar', 'compartir'];
+                      const get = (c) => form.querySelector('input[type=checkbox][name=\'perm_' + rol + '_' + c + '\']');
+                      if (campo === 'ver' && !marcado) {
+                          if (protegerVer) {
+                              const v = get('ver');
+                              if (v) v.checked = true;
+                              return;
+                          }
+                          campos.forEach((c) => {
+                              if (c !== 'ver') {
+                                  const el = get(c);
+                                  if (el) el.checked = false;
+                              }
+                          });
+                      } else if (campo !== 'ver' && marcado) {
+                          const v = get('ver');
+                          if (v) v.checked = true;
+                      }
+                  },
+                  aplicarPreset(rol, modo, protegerVer) {
+                      const form = this.$el;
+                      const set = (c, val) => {
+                          const el = form.querySelector('input[type=checkbox][name=\'perm_' + rol + '_' + c + '\']');
+                          if (el && !el.disabled) el.checked = val;
+                      };
+                      if (modo === 'ninguno') {
+                          set('ver', protegerVer);
+                          set('verTodos', false);
+                          set('subir', false);
+                          set('modificar', false);
+                          set('eliminar', false);
+                          set('compartir', false);
+                      } else if (modo === 'compartidos') {
+                          set('ver', true);
+                          set('verTodos', false);
+                          set('subir', false);
+                          set('modificar', false);
+                          set('eliminar', false);
+                          set('compartir', false);
+                      } else if (modo === 'todo') {
+                          set('ver', true);
+                          set('verTodos', true);
+                          set('subir', true);
+                          set('modificar', true);
+                          set('eliminar', true);
+                          set('compartir', true);
+                      }
+                  }
+              }"
+              @htmx:before-request="enviando = true"
+              @htmx:after-request="enviando = false">
+            <div class="nube-perm-table-wrap">
+                <table class="nube-perm-table">
+                    <thead>
+                        <tr>
+                            <th>Rol</th>
+                            <th>
+                                Ver Nube
+                                <span class="nube-perm-th-hint">Menú y compartidos</span>
+                            </th>
+                            <th>
+                                Ver todos
+                                <span class="nube-perm-th-hint">Toda la unidad</span>
+                            </th>
+                            <th>
+                                Subir
+                                <span class="nube-perm-th-hint">Archivos y carpetas</span>
+                            </th>
+                            <th>
+                                Modificar
+                                <span class="nube-perm-th-hint">Renombrar y mover</span>
+                            </th>
+                            <th>
+                                Eliminar
+                                <span class="nube-perm-th-hint">Papelera y borrado</span>
+                            </th>
+                            <th>
+                                Compartir
+                                <span class="nube-perm-th-hint">Accesos y envíos</span>
+                            </th>
+                            <th>Atajos</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <!-- Fila informativa de Administrador -->
+                        <tr style="background: #fcfdff;">
+                            <td>
+                                <div class="nube-perm-rol-name">
+                                    Administrador
+                                    <span class="nube-perm-pill-fijo">Siempre activo</span>
+                                </div>
+                                <div class="nube-perm-rol-desc">Administración general de la sede</div>
+                            </td>
+                            <td th:each="i : ${#numbers.sequence(1, 6)}">
+                                <label class="nube-perm-switch" aria-label="Permiso permanente de Administrador">
+                                    <input type="checkbox" checked disabled>
+                                    <span class="nube-perm-track"></span>
+                                </label>
+                            </td>
+                            <td>
+                                <span style="font-size: 0.74rem; color: #94a3b8;">Acceso total</span>
+                            </td>
+                        </tr>
+
+                        <!-- Roles configurables -->
+                        <tr th:each="fila : ${permisosNubeRoles}">
+                            <td>
+                                <div class="nube-perm-rol-name">
+                                    <span th:text="${fila.etiqueta}">Rol</span>
+                                    <span class="nube-perm-pill-fijo" th:if="${fila.protegerVer}"
+                                          title="Como Director no puedes desactivar tu propio acceso a Nube Nexa">Tu rol</span>
+                                </div>
+                                <div class="nube-perm-rol-desc" th:text="${fila.descripcion}">Descripción</div>
+                            </td>
+
+                            <td>
+                                <input type="hidden" th:if="${fila.protegerVer}"
+                                       th:name="${'perm_' + fila.rol + '_ver'}" value="true">
+                                <label class="nube-perm-switch" th:title="${fila.protegerVer} ? 'El acceso base de Director se mantiene activo para evitar bloqueos' : 'Permite ver el módulo Nube Nexa y los elementos compartidos'">
+                                    <input type="checkbox"
+                                           th:name="${'perm_' + fila.rol + '_ver'}"
+                                           value="true"
+                                           th:checked="${fila.ver}"
+                                           th:disabled="${fila.protegerVer}"
+                                           th:data-rol="${fila.rol}"
+                                           th:data-proteger="${fila.protegerVer}"
+                                           @change="sincronizar($el.dataset.rol, 'ver', $el.checked, $el.dataset.proteger === 'true')">
+                                    <span class="nube-perm-track"></span>
+                                </label>
+                            </td>
+
+                            <td>
+                                <label class="nube-perm-switch" title="Ver la raíz completa de archivos de la dirección">
+                                    <input type="checkbox"
+                                           th:name="${'perm_' + fila.rol + '_verTodos'}"
+                                           value="true"
+                                           th:checked="${fila.verTodos}"
+                                           th:data-rol="${fila.rol}"
+                                           th:data-proteger="${fila.protegerVer}"
+                                           @change="sincronizar($el.dataset.rol, 'verTodos', $el.checked, $el.dataset.proteger === 'true')">
+                                    <span class="nube-perm-track"></span>
+                                </label>
+                            </td>
+
+                            <td>
+                                <label class="nube-perm-switch" title="Crear carpetas y subir archivos">
+                                    <input type="checkbox"
+                                           th:name="${'perm_' + fila.rol + '_subir'}"
+                                           value="true"
+                                           th:checked="${fila.subir}"
+                                           th:data-rol="${fila.rol}"
+                                           th:data-proteger="${fila.protegerVer}"
+                                           @change="sincronizar($el.dataset.rol, 'subir', $el.checked, $el.dataset.proteger === 'true')">
+                                    <span class="nube-perm-track"></span>
+                                </label>
+                            </td>
+
+                            <td>
+                                <label class="nube-perm-switch" title="Renombrar, mover y editar descripción">
+                                    <input type="checkbox"
+                                           th:name="${'perm_' + fila.rol + '_modificar'}"
+                                           value="true"
+                                           th:checked="${fila.modificar}"
+                                           th:data-rol="${fila.rol}"
+                                           th:data-proteger="${fila.protegerVer}"
+                                           @change="sincronizar($el.dataset.rol, 'modificar', $el.checked, $el.dataset.proteger === 'true')">
+                                    <span class="nube-perm-track"></span>
+                                </label>
+                            </td>
+
+                            <td>
+                                <label class="nube-perm-switch" title="Enviar a papelera, restaurar y eliminar definitivamente">
+                                    <input type="checkbox"
+                                           th:name="${'perm_' + fila.rol + '_eliminar'}"
+                                           value="true"
+                                           th:checked="${fila.eliminar}"
+                                           th:data-rol="${fila.rol}"
+                                           th:data-proteger="${fila.protegerVer}"
+                                           @change="sincronizar($el.dataset.rol, 'eliminar', $el.checked, $el.dataset.proteger === 'true')">
+                                    <span class="nube-perm-track"></span>
+                                </label>
+                            </td>
+
+                            <td>
+                                <label class="nube-perm-switch" title="Compartir con personas y enviar enlaces por WhatsApp o correo">
+                                    <input type="checkbox"
+                                           th:name="${'perm_' + fila.rol + '_compartir'}"
+                                           value="true"
+                                           th:checked="${fila.compartir}"
+                                           th:data-rol="${fila.rol}"
+                                           th:data-proteger="${fila.protegerVer}"
+                                           @change="sincronizar($el.dataset.rol, 'compartir', $el.checked, $el.dataset.proteger === 'true')">
+                                    <span class="nube-perm-track"></span>
+                                </label>
+                            </td>
+
+                            <td>
+                                <div class="nube-perm-presets">
+                                    <button type="button" class="nube-perm-preset-btn"
+                                            th:if="${!fila.protegerVer}"
+                                            th:data-rol="${fila.rol}"
+                                            @click="aplicarPreset($el.dataset.rol, 'ninguno', false)">Ninguno</button>
+                                    <button type="button" class="nube-perm-preset-btn"
+                                            th:data-rol="${fila.rol}"
+                                            th:data-proteger="${fila.protegerVer}"
+                                            @click="aplicarPreset($el.dataset.rol, 'compartidos', $el.dataset.proteger === 'true')">Solo compartidos</button>
+                                    <button type="button" class="nube-perm-preset-btn"
+                                            th:data-rol="${fila.rol}"
+                                            th:data-proteger="${fila.protegerVer}"
+                                            @click="aplicarPreset($el.dataset.rol, 'todo', $el.dataset.proteger === 'true')">Todo</button>
+                                </div>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="nube-perm-footer">
+                <div class="nube-perm-legend">
+                    Sin <strong>Ver todos</strong>, los permisos de subir, modificar, eliminar o compartir aplican únicamente sobre las carpetas y archivos compartidos con cada usuario.
+                </div>
+                <button type="submit" class="carga-btn-solid" :disabled="enviando">
+                    <span x-show="!enviando">Guardar permisos</span>
+                    <span x-show="enviando" x-cloak>Guardando…</span>
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+</body>
+</html>

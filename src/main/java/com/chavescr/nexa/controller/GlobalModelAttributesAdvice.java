@@ -8,6 +8,7 @@ import org.springframework.web.bind.annotation.ModelAttribute;
 import com.chavescr.nexa.security.CustomUserDetails;
 import com.chavescr.nexa.service.AsistenteConfiguracionService;
 import com.chavescr.nexa.service.NotificacionService;
+import com.chavescr.nexa.service.NubePermisoService;
 import com.chavescr.nexa.service.SesionDireccionService;
 import com.chavescr.nexa.service.SesionDireccionService.Navegacion;
 
@@ -21,13 +22,16 @@ public class GlobalModelAttributesAdvice {
     private final NotificacionService notificacionService;
     private final SesionDireccionService sesionDireccionService;
     private final AsistenteConfiguracionService asistenteConfiguracionService;
+    private final NubePermisoService nubePermisoService;
 
     public GlobalModelAttributesAdvice(NotificacionService notificacionService,
             SesionDireccionService sesionDireccionService,
-            AsistenteConfiguracionService asistenteConfiguracionService) {
+            AsistenteConfiguracionService asistenteConfiguracionService,
+            NubePermisoService nubePermisoService) {
         this.notificacionService = notificacionService;
         this.sesionDireccionService = sesionDireccionService;
         this.asistenteConfiguracionService = asistenteConfiguracionService;
+        this.nubePermisoService = nubePermisoService;
     }
 
     /**
@@ -44,6 +48,19 @@ public class GlobalModelAttributesAdvice {
     @ModelAttribute("notificacionesNoLeidas")
     public long notificacionesNoLeidas(@AuthenticationPrincipal CustomUserDetails usuario) {
         return usuario == null ? 0 : notificacionService.contarNoLeidas(usuario.getId());
+    }
+
+    @ModelAttribute("puedeVerNube")
+    public boolean puedeVerNube(@AuthenticationPrincipal CustomUserDetails usuario, HttpSession session) {
+        if (usuario == null) {
+            return false;
+        }
+        Object actual = session.getAttribute("SESSION_DIRECCION_ID");
+        Long direccionId = actual instanceof Long id ? id : null;
+        if (direccionId == null) {
+            return false;
+        }
+        return nubePermisoService.efectivos(direccionId, usuario.getRoles()).ver();
     }
 
     @ModelAttribute("sinDireccionAdmin")

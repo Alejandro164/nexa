@@ -9,11 +9,11 @@
 <body>
 
     <h2 layout:fragment="page-title">Configuración Institucional</h2>
-    <p layout:fragment="page-subtitle">Jornada, componentes, tipos de materia, escala de notas, carga de estudiantes y lecciones bloqueadas o reservadas por tipo</p>
+    <p layout:fragment="page-subtitle">Jornada, componentes, tipos de materia, escala de notas, carga de estudiantes y permisos de Nube Nexa</p>
 
     <th:block th:fragment="htmx-content">
     <h2 id="topbar-page-title" hx-swap-oob="true">Configuración Institucional</h2>
-    <p id="topbar-page-subtitle" hx-swap-oob="true">Jornada, componentes, tipos de materia, escala de notas, carga de estudiantes y lecciones bloqueadas o reservadas por tipo</p>
+    <p id="topbar-page-subtitle" hx-swap-oob="true">Jornada, componentes, tipos de materia, escala de notas, carga de estudiantes y permisos de Nube Nexa</p>
     <main layout:fragment="content" hx-history="false">
         <style>
             .config-tabs-container {
@@ -1051,7 +1051,7 @@
         <div th:data-tab-inicial="${tabInicial != null ? tabInicial : 'jornada'}"
              x-data="{
                  activeTab: $el.dataset.tabInicial || 'jornada',
-                 tabsValidas: ['jornada', 'componentes', 'tipos-materia', 'escala-notas', 'cargas'],
+                 tabsValidas: ['jornada', 'componentes', 'tipos-materia', 'escala-notas', 'cargas', 'nube'],
                  _onPopState: null,
                  init() {
                      const params = new URLSearchParams(window.location.search);
@@ -1111,6 +1111,12 @@
                        @click.prevent="cambiarTab('cargas')">
                         Carga estudiantes
                     </a>
+                    <a href="/configuracion-institucional?tab=nube" class="config-tab-btn" role="tab"
+                       :aria-selected="activeTab === 'nube'"
+                       :class="{ 'active': activeTab === 'nube' }"
+                       @click.prevent="cambiarTab('nube')">
+                        Nube Nexa
+                    </a>
                 </div>
             </div>
 
@@ -1133,6 +1139,9 @@
                      hx-swap="innerHTML">
                     <p class="academic-help">Cargando el historial de cargas…</p>
                 </div>
+            </div>
+            <div x-show="activeTab === 'nube'" class="tab-pane" x-cloak>
+                <div th:replace="~{configuracion-institucional/nube/nube :: content}"></div>
             </div>
         </div>
 

@@ -289,10 +289,10 @@ class ComunicadoServiceTest {
     // ── Documento y lectura ───────────────────────────────────────────────────
 
     @Test
-    void abrirElDocumentoRegistraLaLecturaUnaSolaVez() {
+    void abrirElDocumentoRegistraLaLecturaUnaSolaVez() throws Exception {
         Oficio o = oficio(1L, "Docentes", grupo(TipoDestinatario.DOCENTES));
         when(oficioRepository.emitidoConDestinatarios(1L, DIRECCION)).thenReturn(Optional.of(o));
-        when(nubeNodoService.getRutaRecursos()).thenReturn("/datos");
+        when(nubeNodoService.leerBytes(any(), any())).thenReturn(new byte[] { 1, 2, 3 });
         conocer(docente);
         when(lecturaRepository.existsByOficioIdAndUsuarioId(1L, 2L)).thenReturn(false, true);
 
@@ -305,10 +305,10 @@ class ComunicadoServiceTest {
     }
 
     @Test
-    void descargarUnPdfLoEntregaComoAdjunto() {
+    void descargarUnPdfLoEntregaComoAdjunto() throws Exception {
         Oficio o = oficio(1L, "Todos", grupo(TipoDestinatario.COMUNIDAD));
         when(oficioRepository.emitidoConDestinatarios(1L, DIRECCION)).thenReturn(Optional.of(o));
-        when(nubeNodoService.getRutaRecursos()).thenReturn("/datos");
+        when(nubeNodoService.leerBytes(any(), any())).thenReturn(new byte[] { 1, 2, 3 });
         conocer(madre);
 
         assertFalse(service.documento(1L, DIRECCION, 3L, false, true).enLinea());
@@ -325,10 +325,10 @@ class ComunicadoServiceTest {
     }
 
     @Test
-    void laSupervisionPuedeAbrirCualquierOficioPeroSoloDejaLecturaSiLeLlega() {
+    void laSupervisionPuedeAbrirCualquierOficioPeroSoloDejaLecturaSiLeLlega() throws Exception {
         Oficio o = oficio(1L, "Docentes", grupo(TipoDestinatario.DOCENTES));
         when(oficioRepository.emitidoConDestinatarios(1L, DIRECCION)).thenReturn(Optional.of(o));
-        when(nubeNodoService.getRutaRecursos()).thenReturn("/datos");
+        when(nubeNodoService.leerBytes(any(), any())).thenReturn(new byte[] { 1, 2, 3 });
         conocer(directora);
 
         assertTrue(service.documento(1L, DIRECCION, 1L, true, false).enLinea());
@@ -340,7 +340,6 @@ class ComunicadoServiceTest {
         Oficio o = oficio(1L, "Todos", grupo(TipoDestinatario.COMUNIDAD));
         o.getNubeNodo().setUrlArchivo("../../etc/passwd");
         when(oficioRepository.emitidoConDestinatarios(1L, DIRECCION)).thenReturn(Optional.of(o));
-        when(nubeNodoService.getRutaRecursos()).thenReturn("/datos");
         conocer(madre);
 
         assertThrows(IllegalArgumentException.class, () -> service.documento(1L, DIRECCION, 3L, false, false));

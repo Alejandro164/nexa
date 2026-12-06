@@ -154,7 +154,7 @@ public class ComunicacionController {
         } catch (IllegalArgumentException e) {
             return ResponseEntity.notFound().build();
         }
-        if (!Files.exists(documento.ruta())) {
+        if (documento.contenido() == null) {
             return ResponseEntity.notFound().build();
         }
         ContentDisposition disposicion = (documento.enLinea() ? ContentDisposition.inline()
@@ -163,7 +163,7 @@ public class ComunicacionController {
                 .contentType(MediaType.parseMediaType(documento.tipoContenido()))
                 .header(HttpHeaders.CONTENT_DISPOSITION, disposicion.toString())
                 .header("X-Content-Type-Options", "nosniff")
-                .body(new FileSystemResource(documento.ruta()));
+                .body(new org.springframework.core.io.ByteArrayResource(documento.contenido()));
     }
 
 

@@ -3,32 +3,45 @@
     layout:decorate="~{index}">
 
 <head>
-    <title>Nube Nexa</title>
+    <title>Nube Nexa — Nexa</title>
 </head>
 
 <body>
 
-    <h2 layout:fragment="page-title">☁️ Nube Nexa</h2>
-    <p layout:fragment="page-subtitle">Gestiona tus documentos, plantillas y archivos institucionales en la nube
-    </p>
+    <h2 layout:fragment="page-title">Nube Nexa</h2>
+    <p layout:fragment="page-subtitle">Gestiona, organiza y comparte los archivos de tu dirección</p>
 
     <th:block th:fragment="htmx-content">
-    <!-- OOB: al navegar por htmx solo se reemplaza .content-area, así que el título del topbar
-         (fuera de ese contenedor) se sincroniza aparte para que no se quede con el de la página anterior. -->
-    <h2 id="topbar-page-title" hx-swap-oob="true">☁️ Nube Nexa</h2>
-    <p id="topbar-page-subtitle" hx-swap-oob="true">Gestiona tus documentos, plantillas y archivos institucionales en la nube</p>
-    <main layout:fragment="content">
+    <h2 id="topbar-page-title" hx-swap-oob="true">Nube Nexa</h2>
+    <p id="topbar-page-subtitle" hx-swap-oob="true">Gestiona, organiza y comparte los archivos de tu dirección</p>
+
+    <main layout:fragment="content" class="nube-page" hx-history="false">
         <style>
-            /* Nube Nexa UI Styles */
+            .nube-page [x-cloak] { display: none !important; }
+
             .nube-container {
                 position: relative;
                 display: flex;
                 flex-direction: column;
-                gap: 1.5rem;
+                gap: 1.25rem;
                 min-height: 70vh;
             }
 
-            /* Loading overlay (mismo patrón que agenda/index.html) */
+            .nube-aviso-r2 {
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                flex-wrap: wrap;
+                gap: 0.75rem;
+                padding: 0.85rem 1.2rem;
+                border-radius: 10px;
+                border: 1px solid #e2e8f0;
+                background: #ffffff;
+                color: #475569;
+                font-size: 0.84rem;
+            }
+            .nube-aviso-r2 strong { color: #0f172a; }
+
             .nube-loading-overlay {
                 position: absolute;
                 inset: 0;
@@ -37,34 +50,37 @@
                 flex-direction: column;
                 align-items: center;
                 justify-content: center;
-                gap: 14px;
-                background: rgba(255, 255, 255, 0.85);
+                gap: 12px;
+                background: rgba(255, 255, 255, 0.86);
                 backdrop-filter: blur(2px);
                 -webkit-backdrop-filter: blur(2px);
-                border-radius: 16px;
+                border-radius: 14px;
                 font-weight: 600;
                 color: var(--text-secondary);
-                font-size: 0.9rem;
+                font-size: 0.88rem;
                 pointer-events: none;
             }
-
             .htmx-request.nube-loading-overlay,
-            .htmx-request .nube-loading-overlay {
-                pointer-events: auto;
-            }
+            .htmx-request .nube-loading-overlay { pointer-events: auto; }
 
-            .nube-loading-overlay .spinner {
-                width: 32px;
-                height: 32px;
-                border-width: 3px;
+            .nube-page .spinner {
+                width: 30px;
+                height: 30px;
+                border: 3px solid rgba(45, 90, 135, 0.2);
+                border-top-color: var(--primary);
+                border-radius: 50%;
+                animation: nube-spin 0.8s linear infinite;
             }
+            @keyframes nube-spin { to { transform: rotate(360deg); } }
 
             .nube-toolbar {
                 display: flex;
                 justify-content: space-between;
                 align-items: center;
+                flex-wrap: wrap;
+                gap: 0.75rem;
                 background: #ffffff;
-                padding: 1rem 1.5rem;
+                padding: 0.9rem 1.35rem;
                 border-radius: 12px;
                 border: 1px solid var(--border);
                 box-shadow: var(--shadow-sm);
@@ -73,134 +89,233 @@
             .nube-breadcrumbs {
                 display: flex;
                 align-items: center;
-                gap: 8px;
-                font-size: 0.95rem;
+                flex-wrap: wrap;
+                gap: 6px;
+                font-size: 0.92rem;
                 font-weight: 500;
                 color: var(--text-secondary);
             }
-
             .nube-breadcrumbs a {
                 color: var(--text-secondary);
                 text-decoration: none;
-                transition: color 0.2s;
+                padding: 2px 6px;
+                border-radius: 6px;
+                transition: color 0.15s, background-color 0.15s;
                 cursor: pointer;
             }
-
-            .nube-breadcrumbs a:hover {
-                color: var(--primary);
-            }
-
-            .nube-breadcrumbs .active {
-                color: var(--text-primary);
-                font-weight: 600;
+            .nube-breadcrumbs a:hover { color: var(--primary); background: #f8fafc; }
+            .nube-breadcrumbs .active { color: var(--text-primary); font-weight: 600; }
+            .nube-breadcrumbs a.drag-over {
+                background: rgba(45, 90, 135, 0.12);
+                box-shadow: 0 0 0 2px var(--primary) inset;
             }
 
             .nube-actions {
                 display: flex;
-                gap: 1rem;
+                gap: 0.6rem;
                 align-items: center;
             }
 
-            /* Grid Layout for Files/Folders */
+            /* Botones sobrios del sistema */
+            .nube-btn-outline,
+            .nube-btn-solid {
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                gap: 0.45rem;
+                padding: 0.5rem 0.95rem;
+                border-radius: 8px;
+                font-family: inherit;
+                font-size: 0.85rem;
+                font-weight: 600;
+                line-height: 1.2;
+                cursor: pointer;
+                white-space: nowrap;
+                transition: border-color 0.15s, color 0.15s, background-color 0.15s, filter 0.15s;
+            }
+            .nube-btn-outline {
+                border: 1px solid #cbd5e1;
+                background: #ffffff;
+                color: #334155;
+            }
+            .nube-btn-outline:hover:not(:disabled) {
+                border-color: #94a3b8;
+                color: #0f172a;
+                background: #f8fafc;
+            }
+            .nube-btn-solid {
+                border: 1px solid var(--primary);
+                background: var(--primary);
+                color: #ffffff;
+            }
+            .nube-btn-solid:hover:not(:disabled) { filter: brightness(1.07); }
+            .nube-btn-outline:disabled,
+            .nube-btn-solid:disabled { opacity: 0.5; cursor: not-allowed; }
+
+            /* Controles de búsqueda, cupo, orden y vista */
+            .nube-lista-controles {
+                display: flex;
+                align-items: center;
+                gap: 0.65rem;
+                flex-wrap: wrap;
+                margin-top: 1rem;
+            }
+            .nube-page .search-box {
+                position: relative;
+                display: flex;
+                align-items: center;
+                flex: 1 1 260px;
+                min-width: 200px;
+                margin: 0;
+            }
+            .nube-page .search-box .search-icon {
+                position: absolute;
+                left: 12px;
+                top: 50%;
+                transform: translateY(-50%);
+                color: #94a3b8;
+                pointer-events: none;
+            }
+            .nube-page .search-box .form-input { padding-left: 2.25rem; }
+
+            .nube-controles-derecha {
+                display: flex;
+                align-items: center;
+                gap: 0.75rem;
+                margin-left: auto;
+                flex-wrap: wrap;
+            }
+
+            .nube-cupo {
+                display: flex;
+                align-items: center;
+                gap: 0.45rem;
+                min-width: 0;
+            }
+            .nube-cupo-pista {
+                width: 92px;
+                height: 7px;
+                flex: 0 0 92px;
+                border-radius: 999px;
+                background: #e2e8f0;
+                overflow: hidden;
+            }
+            .nube-cupo-pista span {
+                display: block;
+                height: 100%;
+                background: var(--primary);
+            }
+            .nube-cupo-pista span.es-lleno { background: #b45309; }
+            .nube-cupo-texto {
+                font-size: 0.75rem;
+                font-weight: 600;
+                color: #64748b;
+                white-space: nowrap;
+            }
+
+            .nube-orden-grupo {
+                display: flex;
+                align-items: center;
+                gap: 0.4rem;
+            }
+            .nube-orden-grupo .nube-orden-icon { flex: 0 0 auto; color: #94a3b8; }
+            .nube-orden-grupo .nube-orden-select {
+                width: auto;
+                min-width: 0;
+                padding: 0.42rem 0.65rem;
+                font-size: 0.8rem;
+                color: #475569;
+                border-radius: 8px;
+                cursor: pointer;
+            }
+
+            .nube-vista-toggle {
+                display: inline-flex;
+                background: #ffffff;
+                border: 1px solid #e2e8f0;
+                border-radius: 8px;
+                overflow: hidden;
+            }
+            .nube-vista-toggle button {
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                width: 35px;
+                height: 34px;
+                border: none;
+                background: transparent;
+                color: #64748b;
+                cursor: pointer;
+                transition: background 0.15s, color 0.15s;
+            }
+            .nube-vista-toggle button + button { border-left: 1px solid #e2e8f0; }
+            .nube-vista-toggle button:hover { background: #f8fafc; color: #1e293b; }
+            .nube-vista-toggle button.activo { background: var(--primary); color: #ffffff; }
+
+            /* Grid y tarjetas */
+            .nube-section-title {
+                font-size: 0.92rem;
+                font-weight: 600;
+                color: var(--text-secondary);
+                margin-bottom: 0.75rem;
+                margin-top: 1rem;
+                border-bottom: 1px solid var(--border);
+                padding-bottom: 0.45rem;
+            }
             .nube-grid {
                 display: grid;
                 grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
-                gap: 1.5rem;
+                gap: 1.25rem;
             }
+            .nube-lista-cabecera { display: none; }
 
-            /* Section Titles */
-            .nube-section-title {
-                font-size: 1rem;
-                font-weight: 600;
-                color: var(--text-secondary);
-                margin-bottom: 0.5rem;
-                margin-top: 1rem;
-                border-bottom: 1px solid var(--border);
-                padding-bottom: 0.5rem;
-            }
-
-            /* Cards */
-            .item-card {
+            .nube-page .item-card {
                 background: #ffffff;
                 border: 1px solid var(--border);
                 border-radius: 12px;
-                padding: 1.25rem;
+                padding: 1.2rem;
                 display: flex;
                 flex-direction: column;
                 align-items: center;
-                gap: 12px;
+                gap: 10px;
                 cursor: pointer;
-                transition: all 0.2s ease;
+                transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
                 position: relative;
             }
-
-            .item-card:hover {
-                transform: translateY(-3px);
-                box-shadow: 0 8px 24px rgba(0, 0, 0, 0.06);
+            .nube-page .item-card:hover {
+                transform: translateY(-2px);
+                box-shadow: 0 8px 20px rgba(15, 23, 42, 0.06);
                 border-color: var(--primary);
             }
-
-            /* .item-card:hover crea un stacking context nuevo (por el transform), lo que atrapa el
-               z-index del menú contextual (.profile-dropdown, z-index:100) dentro de esa tarjeta y
-               permite que una tarjeta vecina lo tape visualmente. Al subir el z-index de la tarjeta
-               mientras su menú está abierto, toda la tarjeta (menú incluido) pasa por encima. */
-            .item-card.menu-abierto {
-                z-index: 30;
-            }
-
-            /* Arrastrar y soltar para mover archivos/carpetas */
-            .item-card.dragging {
-                opacity: 0.4;
-            }
-
-            .item-card.folder-card.drag-over {
+            .nube-page .item-card.menu-abierto { z-index: 30; }
+            .nube-page .item-card.dragging { opacity: 0.4; }
+            .nube-page .item-card.folder-card.drag-over {
                 outline: 2px dashed var(--primary);
                 outline-offset: -2px;
-                background: rgba(45, 90, 135, 0.08);
+                background: rgba(45, 90, 135, 0.06);
             }
-
-            .nube-breadcrumbs a.drag-over {
-                background: rgba(45, 90, 135, 0.12);
-                border-radius: 6px;
-                box-shadow: 0 0 0 2px var(--primary) inset;
-            }
-
-            .item-card.folder-card {
+            .nube-page .item-card.folder-card {
                 flex-direction: row;
-                padding: 1rem 1.25rem;
+                padding: 0.95rem 1.2rem;
                 align-items: center;
                 justify-content: flex-start;
             }
-
-            .item-icon {
+            .nube-page .item-icon {
                 display: flex;
                 align-items: center;
                 justify-content: center;
             }
-
-            .folder-card .item-icon svg {
-                width: 32px;
-                height: 32px;
+            .nube-page .folder-card .item-icon svg {
+                width: 30px;
+                height: 30px;
                 color: #0ea5e9;
-                fill: rgba(14, 165, 233, 0.2);
+                fill: rgba(14, 165, 233, 0.18);
             }
-
-            .file-card .item-icon svg {
-                width: 48px;
-                height: 48px;
-            }
-
-            .item-details {
-                text-align: center;
-                width: 100%;
-            }
-
-            .folder-card .item-details {
-                text-align: left;
-            }
-
-            .item-name {
-                font-size: 0.9rem;
+            .nube-page .file-card .item-icon svg { width: 44px; height: 44px; }
+            .nube-page .item-details { text-align: center; width: 100%; min-width: 0; }
+            .nube-page .folder-card .item-details { text-align: left; }
+            .nube-page .item-name {
+                font-size: 0.88rem;
                 font-weight: 600;
                 color: var(--text-primary);
                 white-space: nowrap;
@@ -208,208 +323,592 @@
                 text-overflow: ellipsis;
                 width: 100%;
             }
-
-            .item-meta {
-                font-size: 0.75rem;
+            .nube-page .item-meta {
+                font-size: 0.74rem;
                 color: var(--text-secondary);
-                margin-top: 4px;
+                margin-top: 3px;
             }
+            .nube-page .item-col { display: none; }
 
-            /* Context Menu Icon */
-            .item-options {
+            .nube-page .item-options {
                 position: absolute;
                 top: 8px;
                 right: 8px;
-                color: var(--text-light);
+                color: #94a3b8;
                 padding: 4px;
                 border-radius: 50%;
                 opacity: 0;
-                transition: opacity 0.2s, background 0.2s;
+                transition: opacity 0.18s, background 0.18s, color 0.18s;
             }
+            .nube-page .item-card:hover .item-options,
+            .nube-page .item-card.menu-abierto .item-options { opacity: 1; }
+            .nube-page .item-options:hover { background: #f1f5f9; color: #0f172a; }
 
-            .item-card:hover .item-options {
+            /* Vista lista */
+            .nube-page .vista-lista .nube-grid {
+                display: flex;
+                flex-direction: column;
+                gap: 0.45rem;
+            }
+            .nube-page .vista-lista .nube-lista-cabecera {
+                display: grid;
+                grid-template-columns: minmax(0, 1fr) 150px 90px;
+                column-gap: 16px;
+                padding: 0 calc(3rem + 1px) 0.2rem calc(1rem + 39px);
+                font-size: 0.7rem;
+                font-weight: 600;
+                letter-spacing: 0.05em;
+                text-transform: uppercase;
+                color: #94a3b8;
+            }
+            .nube-page .vista-lista .item-card {
+                flex-direction: row;
+                align-items: center;
+                justify-content: flex-start;
+                gap: 12px;
+                padding: 0.6rem 3rem 0.6rem 1rem !important;
+                border-radius: 10px;
+            }
+            .nube-page .vista-lista .item-card:hover { transform: none; }
+            .nube-page .vista-lista .item-icon { flex: 0 0 auto; }
+            .nube-page .vista-lista .item-icon svg { width: 24px; height: 24px; }
+            .nube-page .vista-lista .file-card > a {
+                display: flex !important;
+                align-items: center;
+                gap: 12px;
+            }
+            .nube-page .vista-lista .item-details {
+                display: grid;
+                grid-template-columns: minmax(0, 1fr) 150px 90px;
+                column-gap: 16px;
+                align-items: center;
+                flex: 1;
+                min-width: 0;
+                text-align: left;
+            }
+            .nube-page .vista-lista .item-meta { display: none; }
+            .nube-page .vista-lista .item-col {
+                display: block;
+                font-size: 0.78rem;
+                color: var(--text-secondary);
+                white-space: nowrap;
+                overflow: hidden;
+                text-overflow: ellipsis;
+            }
+            .nube-page .vista-lista .item-options {
+                top: 50%;
+                right: 10px;
+                transform: translateY(-50%);
                 opacity: 1;
             }
 
-            .item-options:hover {
-                background: var(--input-bg);
-                color: var(--text-primary);
+            /* Menú contextual */
+            .nube-page .profile-dropdown {
+                position: absolute;
+                top: calc(100% + 6px);
+                right: 0;
+                width: 215px;
+                background: #ffffff;
+                border: 1px solid #e2e8f0;
+                border-radius: 10px;
+                box-shadow: 0 12px 28px rgba(15, 23, 42, 0.14);
+                padding: 6px;
+                display: flex;
+                flex-direction: column;
+                gap: 2px;
+                z-index: 100;
+            }
+            .nube-page .dropdown-item {
+                display: flex;
+                align-items: center;
+                gap: 9px;
+                padding: 7px 10px;
+                border-radius: 7px;
+                color: #475569;
+                text-decoration: none;
+                font-size: 0.84rem;
+                font-weight: 500;
+                cursor: pointer;
+                background: none;
+                border: none;
+                width: 100%;
+                text-align: left;
+                font-family: inherit;
+            }
+            .nube-page .dropdown-item svg { width: 15px; height: 15px; flex: 0 0 15px; }
+            .nube-page .dropdown-item:hover { background: #f8fafc; color: #0f172a; }
+            .nube-page .dropdown-item.danger,
+            .nube-page .dropdown-item.danger:hover { color: #b91c1c; }
+            .nube-page .dropdown-divider { height: 1px; background: #f1f5f9; margin: 4px 0; }
+
+            /* Modales minimalistas */
+            .nube-page .modal-overlay { display: none; }
+            .nube-page .modal-overlay.show { display: block; }
+            .nube-page .modal-backdrop {
+                position: fixed;
+                inset: 0;
+                width: 100vw;
+                height: 100vh;
+                background: rgba(15, 23, 42, 0.42);
+                z-index: 2000;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                padding: 1rem;
+            }
+            .nube-min-dialog {
+                background: #ffffff;
+                border: 1px solid #e2e8f0;
+                border-radius: 12px;
+                box-shadow: 0 12px 32px rgba(15, 23, 42, 0.12);
+                overflow: hidden;
+                width: 100%;
+                max-width: 460px;
+            }
+            .nube-min-header {
+                display: flex;
+                align-items: flex-start;
+                justify-content: space-between;
+                gap: 1rem;
+                padding: 1.15rem 1.4rem 0.9rem;
+                border-bottom: 1px solid #f1f5f9;
+            }
+            .nube-min-title {
+                font-size: 1rem;
+                font-weight: 600;
+                color: #0f172a;
+                margin: 0;
+                line-height: 1.35;
+            }
+            .nube-min-close {
+                background: none;
+                border: none;
+                color: #94a3b8;
+                font-size: 1.4rem;
+                line-height: 1;
+                cursor: pointer;
+                padding: 2px 4px;
+                border-radius: 6px;
+                transition: color 0.15s;
+            }
+            .nube-min-close:hover { color: #0f172a; }
+            .nube-min-body { padding: 1.15rem 1.4rem; }
+            .nube-min-text {
+                font-size: 0.88rem;
+                color: #475569;
+                line-height: 1.55;
+                margin: 0;
+            }
+            .nube-min-footer {
+                display: flex;
+                justify-content: flex-end;
+                align-items: center;
+                gap: 0.55rem;
+                padding: 0.9rem 1.4rem;
+                border-top: 1px solid #f1f5f9;
+                background: #ffffff;
             }
 
-            /* Panel de Detalles (estilo Google Drive) */
+            /* Modal compartir */
+            .nube-compartir-dialog {
+                max-width: 520px;
+                max-height: calc(100vh - 2rem);
+                display: flex;
+                flex-direction: column;
+            }
+            .nube-compartir-dialog form {
+                display: flex;
+                flex-direction: column;
+                min-height: 0;
+                flex: 1;
+                overflow: hidden;
+            }
+            .nube-compartir-dialog .nube-min-body {
+                overflow-y: auto;
+                min-height: 0;
+                flex: 1 1 auto;
+            }
+            .nube-compartir-subtitulo {
+                margin: 0.15rem 0 0;
+                font-size: 0.8rem;
+                color: #64748b;
+                max-width: 360px;
+                overflow: hidden;
+                text-overflow: ellipsis;
+                white-space: nowrap;
+            }
+            .nube-compartir-ok {
+                margin: 0 0 0.9rem;
+                padding: 0.6rem 0.75rem;
+                border-radius: 8px;
+                border: 1px solid #bbf7d0;
+                background: #f0fdf4;
+                color: #166534;
+                font-size: 0.84rem;
+                font-weight: 500;
+            }
+            .nube-compartir-aviso {
+                margin: 0.5rem 0 0.75rem;
+                padding: 0.6rem 0.75rem;
+                border-radius: 8px;
+                border: 1px solid #e2e8f0;
+                background: #f8fafc;
+                color: #475569;
+                font-size: 0.78rem;
+                line-height: 1.45;
+            }
+            .nube-compartir-vacio { margin: 0; color: #64748b; font-size: 0.88rem; }
+            .nube-compartir-buscar { margin-bottom: 0.6rem; }
+            .nube-compartir-grupo {
+                border: 1px solid #e2e8f0;
+                border-radius: 10px;
+                background: #ffffff;
+                overflow: hidden;
+                margin-bottom: 0.45rem;
+            }
+            .nube-compartir-todos,
+            .nube-compartir-persona {
+                display: flex;
+                align-items: center;
+                gap: 0.65rem;
+                margin: 0;
+                padding: 0.48rem 0.65rem;
+                font-size: 0.85rem;
+                color: #1e293b;
+                cursor: pointer;
+            }
+            .nube-compartir-todos { font-weight: 600; background: #ffffff; }
+            .nube-compartir-todos small { font-weight: 500; color: #64748b; }
+            .nube-compartir-todos input,
+            .nube-compartir-persona input { accent-color: var(--primary); flex: 0 0 auto; }
+            .nube-compartir-lista {
+                max-height: 210px;
+                overflow-y: auto;
+                border-top: 1px solid #f1f5f9;
+            }
+            .nube-compartir-persona:hover { background: #f8fafc; }
+            .nube-compartir-avatar {
+                width: 30px;
+                height: 30px;
+                flex: 0 0 30px;
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                border-radius: 50%;
+                background: #e8eef5;
+                color: #1e3a5f;
+                font-size: 0.76rem;
+                font-weight: 700;
+            }
+            .nube-compartir-avatar.es-grupo { background: #f1f5f9; color: var(--primary); }
+            .nube-compartir-nombre {
+                min-width: 0;
+                flex: 1;
+                overflow: hidden;
+                text-overflow: ellipsis;
+                white-space: nowrap;
+            }
+            .nube-compartir-pill {
+                flex: 0 0 auto;
+                padding: 2px 7px;
+                border-radius: 999px;
+                background: #f1f5f9;
+                color: #475569;
+                font-size: 0.68rem;
+                font-weight: 600;
+            }
+            .nube-compartir-ayuda { margin: 0 0 0.75rem; font-size: 0.78rem; color: #64748b; line-height: 1.4; }
+            .nube-compartir-actuales {
+                margin-top: 0.9rem;
+                padding-top: 0.85rem;
+                border-top: 1px solid #f1f5f9;
+            }
+            .nube-compartir-accesos {
+                max-height: none;
+                border: 1px solid #e2e8f0;
+                border-radius: 10px;
+            }
+            .nube-compartir-acceso {
+                display: flex;
+                align-items: center;
+                gap: 0.65rem;
+                padding: 0.5rem 0.65rem;
+            }
+            .nube-compartir-acceso + .nube-compartir-acceso { border-top: 1px solid #f1f5f9; }
+            .nube-compartir-acceso.es-confirmando { align-items: flex-start; background: #f8fafc; }
+            .nube-compartir-acceso-texto { display: flex; align-items: center; gap: 0.45rem; min-width: 0; flex: 1; }
+            .nube-compartir-retirar {
+                border: none;
+                border-radius: 7px;
+                background: transparent;
+                color: #64748b;
+                font-size: 0.78rem;
+                font-weight: 600;
+                cursor: pointer;
+                padding: 0.3rem 0.5rem;
+            }
+            .nube-compartir-retirar:hover { background: #f1f5f9; color: #0f172a; }
+            .nube-compartir-confirmar {
+                flex: 1;
+                display: flex;
+                flex-direction: column;
+                gap: 0.45rem;
+                color: #334155;
+                font-size: 0.82rem;
+            }
+            .nube-compartir-confirmar p { margin: 0; }
+            .nube-compartir-confirmar-acciones { display: flex; gap: 0.4rem; }
+            .nube-compartir-mantener,
+            .nube-compartir-confirmar-si {
+                border: 1px solid #e2e8f0;
+                border-radius: 7px;
+                background: #ffffff;
+                font-size: 0.76rem;
+                font-weight: 600;
+                cursor: pointer;
+                padding: 0.3rem 0.55rem;
+            }
+            .nube-compartir-mantener { color: #334155; }
+            .nube-compartir-confirmar-si { color: #b91c1c; border-color: #cbd5e1; }
+            .nube-compartir-confirmar-si:hover { background: #f8fafc; }
+            .nube-compartir-confirmar-si .htmx-indicator { display: none; }
+            .nube-compartir-confirmar-si.htmx-request .htmx-indicator { display: inline; }
+            .nube-compartir-confirmar-si.htmx-request .nube-quitar-texto { display: none; }
+
+            /* Modal mover */
+            .nube-mover-fila {
+                display: flex;
+                align-items: center;
+                gap: 0.75rem;
+                width: 100%;
+                padding: 0.8rem 1.4rem;
+                border-bottom: 1px solid #f1f5f9;
+                text-decoration: none;
+                color: inherit;
+                transition: background-color 0.15s;
+            }
+            .nube-mover-fila:hover { background: #f8fafc; }
+
+            /* Modal enviar */
+            .nube-enviar-medios {
+                display: grid;
+                grid-template-columns: 1fr 1fr;
+                gap: 0.65rem;
+                margin-top: 0.35rem;
+            }
+            .nube-enviar-opcion {
+                position: relative;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                gap: 0.5rem;
+                padding: 0.75rem 0.85rem;
+                border: 1px solid #cbd5e1;
+                border-radius: 10px;
+                background: #ffffff;
+                color: #334155;
+                font-size: 0.88rem;
+                font-weight: 600;
+                cursor: pointer;
+                transition: border-color 0.15s, color 0.15s, background-color 0.15s;
+            }
+            .nube-enviar-opcion input {
+                position: absolute;
+                opacity: 0;
+                width: 1px;
+                height: 1px;
+            }
+            .nube-enviar-opcion:hover { border-color: #94a3b8; background: #f8fafc; }
+            .nube-enviar-opcion.is-on {
+                border-color: var(--primary);
+                background: rgba(45, 90, 135, 0.06);
+                color: var(--primary);
+                box-shadow: 0 0 0 2px rgba(45, 90, 135, 0.12);
+            }
+
+            /* Panel de detalles */
             .nube-details-panel {
                 position: fixed;
                 top: 0;
                 right: 0;
                 bottom: 0;
-                width: 380px;
-                background: var(--surface-solid, #ffffff);
+                width: 370px;
+                max-width: 92vw;
+                background: #ffffff;
                 border-left: 1px solid var(--border);
-                box-shadow: -4px 0 24px rgba(0, 0, 0, 0.1);
+                box-shadow: -4px 0 24px rgba(15, 23, 42, 0.1);
                 z-index: 200;
                 display: flex;
                 flex-direction: column;
-                padding: 1.5rem;
+                padding: 1.4rem;
                 overflow-y: auto;
             }
-
-            .nube-details-enter { transition: opacity 200ms ease-out, transform 200ms cubic-bezier(.22,1,.36,1); }
-            .nube-details-enter-start { opacity: 0; transform: translateX(24px); }
-            .nube-details-enter-end { opacity: 1; transform: translateX(0); }
-            .nube-details-leave { transition: opacity 150ms ease-in, transform 150ms ease-in; }
-            .nube-details-leave-start { opacity: 1; transform: translateX(0); }
-            .nube-details-leave-end { opacity: 0; transform: translateX(24px); }
-
             .nube-details-header {
                 display: flex;
                 justify-content: space-between;
                 align-items: center;
-                margin-bottom: 1.5rem;
+                margin-bottom: 1.25rem;
             }
-
             .nube-details-icon {
-                width: 72px;
-                height: 72px;
+                width: 68px;
+                height: 68px;
                 margin: 0 auto 1rem;
                 display: flex;
                 align-items: center;
                 justify-content: center;
-                border-radius: 16px;
-                background: rgba(100, 116, 139, 0.1);
+                border-radius: 14px;
+                background: #f1f5f9;
                 color: #64748b;
             }
-
-            .nube-details-icon.is-folder {
-                background: rgba(14, 165, 233, 0.12);
-                color: #0ea5e9;
-            }
-
-            .nube-details-icon svg {
-                width: 36px;
-                height: 36px;
-            }
-
+            .nube-details-icon.is-folder { background: rgba(14, 165, 233, 0.12); color: #0ea5e9; }
+            .nube-details-icon svg { width: 34px; height: 34px; }
             .nube-details-preview {
                 width: 100%;
-                height: 200px;
+                height: 190px;
                 margin-bottom: 1rem;
-                border-radius: 12px;
+                border-radius: 10px;
                 overflow: hidden;
                 background: #0f172a;
                 display: flex;
                 align-items: center;
                 justify-content: center;
             }
-
-            .nube-details-preview img {
-                width: 100%;
-                height: 100%;
-                object-fit: contain;
-                background: #f1f5f9;
-            }
-
-            .nube-details-preview iframe,
-            .nube-details-preview video {
-                width: 100%;
-                height: 100%;
-                border: none;
-                background: #f1f5f9;
-            }
-
+            .nube-details-preview img,
+            .nube-details-preview iframe { width: 100%; height: 100%; border: none; object-fit: contain; background: #f1f5f9; }
             .nube-details-name {
                 text-align: center;
                 font-weight: 600;
-                font-size: 1rem;
+                font-size: 0.96rem;
                 color: var(--text-primary);
                 word-break: break-word;
-                margin-bottom: 1.5rem;
+                margin-bottom: 1.25rem;
             }
-
             .nube-details-rows {
                 border-top: 1px solid var(--border);
                 padding-top: 1rem;
                 display: flex;
                 flex-direction: column;
-                gap: 0.9rem;
+                gap: 0.8rem;
             }
+            .nube-details-row { display: flex; justify-content: space-between; gap: 1rem; font-size: 0.84rem; }
+            .nube-details-label { color: var(--text-secondary); }
+            .nube-details-value { color: var(--text-primary); font-weight: 500; text-align: right; }
 
-            .nube-details-row {
+            /* Botones flotantes inferiores */
+            .nube-fabs {
+                position: fixed;
+                right: 1.5rem;
+                bottom: 1.5rem;
+                z-index: 40;
                 display: flex;
-                justify-content: space-between;
-                gap: 1rem;
-                font-size: 0.85rem;
+                align-items: center;
+                gap: 0.7rem;
             }
-
-            .nube-details-label {
-                color: var(--text-secondary);
+            .nube-fab {
+                width: 48px;
+                height: 48px;
+                border: 1px solid var(--primary);
+                border-radius: 50%;
+                background: var(--primary);
+                color: #ffffff;
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                box-shadow: 0 4px 14px rgba(45, 90, 135, 0.28);
+                cursor: pointer;
+                transition: transform 0.15s ease, filter 0.15s ease;
             }
-
-            .nube-details-value {
-                color: var(--text-primary);
-                font-weight: 500;
-                text-align: right;
+            .nube-fab:hover { transform: translateY(-2px); filter: brightness(1.07); }
+            .nube-fab--secundario {
+                background: #ffffff;
+                color: #334155;
+                border-color: #cbd5e1;
+                box-shadow: 0 4px 12px rgba(15, 23, 42, 0.1);
             }
-
+            .nube-fab--secundario:hover { color: var(--primary); border-color: var(--primary); filter: none; }
         </style>
 
-        <div class="nube-container" id="nube-container" x-data="nubeNexaComponente()">
+        <div class="nube-container" id="nube-container" x-data="nubeNexaComponente()"
+            @keydown.escape.window="cerrarConEscape()"
+            :class="{ 'vista-lista': vistaModo === 'lista' }">
+
+            <div class="nube-aviso-r2" th:if="${!almacenNubeConfigurado and puedeConfigurarPermisosNube}">
+                <span>
+                    <strong>Cloudflare R2 no está configurado.</strong>
+                    Define <code>R2_ENDPOINT</code>, <code>R2_BUCKET</code>, <code>R2_ACCESS_KEY_ID</code> y <code>R2_SECRET_ACCESS_KEY</code> para subir y descargar archivos.
+                </span>
+            </div>
+
             <div id="nube-loading" class="htmx-indicator nube-loading-overlay">
                 <div class="spinner"></div>
-                <span>Cargando...</span>
+                <span id="nube-loading-texto">Cargando...</span>
             </div>
-            <div th:fragment="nube-content-area" id="nube-content-area" th:data-recientes="${vistaRecientes ?: false}"
+
+            <div th:fragment="nube-content-area" id="nube-content-area"
+                th:data-recientes="${vistaRecientes ?: false}"
                 th:data-carpeta-actual-id="${carpetaActual?.id}"
+                th:data-cupo-disponible="${cupoNube != null ? cupoNube.disponible : 0}"
+                th:data-max-bytes="${maxBytesNube}"
                 style="width: 100%;">
+
                 <!-- Toolbar -->
                 <div class="nube-toolbar">
                     <div class="nube-breadcrumbs" th:if="${vistaPapelera}">
-                        <a hx-get="/nube-nexa" hx-target="#nube-content-area" hx-swap="outerHTML"
-                            hx-indicator="#nube-loading">Mi Unidad</a>
-                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                            stroke-width="2">
+                        <a th:href="${verTodosNube} ? @{/nube-nexa} : @{/nube-nexa/compartidos}"
+                            th:hx-get="${verTodosNube} ? @{/nube-nexa} : @{/nube-nexa/compartidos}"
+                            hx-target="#nube-content-area" hx-swap="outerHTML" hx-push-url="true"
+                            hx-indicator="#nube-loading"
+                            th:text="${verTodosNube} ? 'Mi Unidad' : 'Compartidos conmigo'">Mi Unidad</a>
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                             <polyline points="9 18 15 12 9 6"></polyline>
                         </svg>
                         <span class="active">Papelera</span>
                     </div>
 
                     <div class="nube-breadcrumbs" th:if="${vistaRecientes}">
-                        <a hx-get="/nube-nexa" hx-target="#nube-content-area" hx-swap="outerHTML"
-                            hx-indicator="#nube-loading">Mi Unidad</a>
-                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                            stroke-width="2">
+                        <a th:href="${verTodosNube} ? @{/nube-nexa} : @{/nube-nexa/compartidos}"
+                            th:hx-get="${verTodosNube} ? @{/nube-nexa} : @{/nube-nexa/compartidos}"
+                            hx-target="#nube-content-area" hx-swap="outerHTML" hx-push-url="true"
+                            hx-indicator="#nube-loading"
+                            th:text="${verTodosNube} ? 'Mi Unidad' : 'Compartidos conmigo'">Mi Unidad</a>
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                             <polyline points="9 18 15 12 9 6"></polyline>
                         </svg>
                         <span class="active">Recientes</span>
                     </div>
 
                     <div class="nube-breadcrumbs" th:if="${vistaCompartidos}">
-                        <a hx-get="/nube-nexa" hx-target="#nube-content-area" hx-swap="outerHTML"
-                            hx-indicator="#nube-loading">Mi Unidad</a>
-                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                            stroke-width="2">
-                            <polyline points="9 18 15 12 9 6"></polyline>
-                        </svg>
+                        <th:block th:if="${verTodosNube}">
+                            <a th:href="@{/nube-nexa}" th:hx-get="@{/nube-nexa}" hx-target="#nube-content-area" hx-swap="outerHTML"
+                                hx-push-url="true" hx-indicator="#nube-loading">Mi Unidad</a>
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <polyline points="9 18 15 12 9 6"></polyline>
+                            </svg>
+                        </th:block>
                         <span class="active">Compartidos conmigo</span>
                     </div>
 
                     <div class="nube-breadcrumbs"
                         th:unless="${(vistaPapelera ?: false) or (vistaRecientes ?: false) or (vistaCompartidos ?: false)}">
-                        <a hx-get="/nube-nexa" hx-target="#nube-content-area" hx-swap="outerHTML"
+                        <a th:href="${verTodosNube} ? @{/nube-nexa} : @{/nube-nexa/compartidos}"
+                            th:hx-get="${verTodosNube} ? @{/nube-nexa} : @{/nube-nexa/compartidos}"
+                            hx-target="#nube-content-area" hx-swap="outerHTML" hx-push-url="true"
                             hx-indicator="#nube-loading" data-nodo-id=""
-                            :class="{ 'drag-over': draggingId && dragOverId === '' }"
-                            @dragover.prevent="if(draggingId) dragOverId = ''"
+                            th:attr="data-permite-raiz=${verTodosNube}"
+                            :class="{ 'drag-over': draggingId && dragOverId === '' && $el.dataset.permiteRaiz === 'true' }"
+                            @dragover.prevent="if(draggingId && $el.dataset.permiteRaiz === 'true') dragOverId = ''"
                             @dragleave="if(dragOverId === '') dragOverId = null"
-                            @drop.prevent.stop="if(draggingId) moverArrastrando(draggingId, null); dragOverId = null; draggingId = null">Mi
-                            Unidad</a>
+                            @drop.prevent.stop="if(draggingId && $el.dataset.permiteRaiz === 'true') moverArrastrando(draggingId, null); dragOverId = null; draggingId = null"
+                            th:text="${verTodosNube} ? 'Mi Unidad' : 'Compartidos conmigo'">Mi Unidad</a>
 
                         <th:block th:if="${breadcrumbs != null}">
                             <th:block th:each="bc : ${breadcrumbs}">
-                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                                    stroke-width="2">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                                     <polyline points="9 18 15 12 9 6"></polyline>
                                 </svg>
-                                <a th:hx-get="@{/nube-nexa/carpeta/{id}(id=${bc.id})}" hx-target="#nube-content-area"
-                                    hx-swap="outerHTML" hx-indicator="#nube-loading" th:text="${bc.nombre}"
+                                <a th:href="@{/nube-nexa/carpeta/{id}(id=${bc.id})}"
+                                    th:hx-get="@{/nube-nexa/carpeta/{id}(id=${bc.id})}" hx-target="#nube-content-area"
+                                    hx-swap="outerHTML" hx-push-url="true" hx-indicator="#nube-loading" th:text="${bc.nombre}"
                                     th:data-nodo-id="${bc.id}"
                                     th:class="${bc.id == carpetaActual?.id ? 'active' : ''}"
                                     :class="{ 'drag-over': draggingId && dragOverId === $el.dataset.nodoId }"
@@ -420,547 +919,523 @@
                         </th:block>
                     </div>
 
-                    <div class="nube-actions" th:unless="${(vistaPapelera ?: false) or (vistaRecientes ?: false) or (vistaCompartidos ?: false)}">
+                    <div class="nube-actions">
+                        <a th:if="${puedeConfigurarPermisosNube}"
+                           href="/configuracion-institucional?tab=nube"
+                           hx-get="/configuracion-institucional?tab=nube"
+                           hx-target=".content-area"
+                           hx-swap="innerHTML"
+                           hx-push-url="true"
+                           class="nube-btn-outline"
+                           style="text-decoration: none;"
+                           title="Configurar qué puede hacer cada rol en Nube Nexa">
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                                 stroke-linecap="round" stroke-linejoin="round">
+                                <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+                                <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+                            </svg>
+                            Permisos
+                        </a>
 
-
-                        <!-- Dropdown Button Nuevo -->
-                        <div class="dropdown-container" style="position: relative;"
-                            @click.outside="nuevoDropdownOpen = false">
-                            <button type="button" class="btn btn-primary" @click="toggleNuevoDropdown()">
-                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                                    stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                    <line x1="12" y1="5" x2="12" y2="19"></line>
-                                    <line x1="5" y1="12" x2="19" y2="12"></line>
-                                </svg>
-                                Nuevo
-                            </button>
-                            <div class="profile-dropdown" style="display: none;"
-                                x-show="nuevoDropdownOpen" x-cloak
-                                x-transition:enter="dropdown-enter" x-transition:enter-start="dropdown-enter-start"
-                                x-transition:enter-end="dropdown-enter-end" x-transition:leave="dropdown-leave"
-                                x-transition:leave-start="dropdown-leave-start" x-transition:leave-end="dropdown-leave-end">
-                                <button type="button" class="dropdown-item" @click="openFolderModal()">
-                                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                        <th:block th:if="${puedeSubirNube and !((vistaPapelera ?: false) or (vistaRecientes ?: false) or (vistaCompartidos ?: false)) and (verTodosNube or carpetaActual != null)}">
+                            <div class="dropdown-container" style="position: relative;"
+                                @click.outside="nuevoDropdownOpen = false">
+                                <button type="button" class="nube-btn-solid" @click="toggleNuevoDropdown()">
+                                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
                                         stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                        <path
-                                            d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z">
-                                        </path>
-                                        <line x1="12" y1="11" x2="12" y2="17"></line>
-                                        <line x1="9" y1="14" x2="15" y2="14"></line>
+                                        <line x1="12" y1="5" x2="12" y2="19"></line>
+                                        <line x1="5" y1="12" x2="19" y2="12"></line>
                                     </svg>
-                                    Nueva Carpeta
+                                    Nuevo
                                 </button>
-                                <div class="dropdown-divider"></div>
-                                <button type="button" class="dropdown-item"
-                                    @click="document.getElementById('fileUploadInput').click(); nuevoDropdownOpen = false;">
-                                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                                        stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-                                        <polyline points="17 8 12 3 7 8"></polyline>
-                                        <line x1="12" y1="3" x2="12" y2="15"></line>
-                                    </svg>
-                                    Subir Archivo
-                                </button>
+                                <div class="profile-dropdown" style="display: none;"
+                                    x-show="nuevoDropdownOpen" x-cloak>
+                                    <button type="button" class="dropdown-item" @click="openFolderModal()">
+                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                            <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path>
+                                            <line x1="12" y1="11" x2="12" y2="17"></line>
+                                            <line x1="9" y1="14" x2="15" y2="14"></line>
+                                        </svg>
+                                        Nueva carpeta
+                                    </button>
+                                    <div class="dropdown-divider"></div>
+                                    <button type="button" class="dropdown-item"
+                                        @click="document.getElementById('fileUploadInput').click(); nuevoDropdownOpen = false;">
+                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                                            <polyline points="17 8 12 3 7 8"></polyline>
+                                            <line x1="12" y1="3" x2="12" y2="15"></line>
+                                        </svg>
+                                        Subir archivo
+                                    </button>
+                                </div>
                             </div>
-                        </div>
 
-                        <!-- Hidden File Upload Form -->
-                        <form id="uploadForm" hx-post="/nube-nexa/subir-archivo" hx-target="#nube-content-area"
-                            hx-swap="outerHTML" hx-indicator="#nube-loading" hx-encoding="multipart/form-data"
-                            style="position: absolute; width: 0; height: 0; overflow: hidden; opacity: 0;">
-                            <input type="hidden" name="padreId" th:value="${carpetaActual?.id}">
-                            <input type="file" id="fileUploadInput" name="archivo"
-                                onchange="if(this.files.length > 0) document.getElementById('uploadSubmitBtn').click();">
-                            <button type="submit" id="uploadSubmitBtn"></button>
-                        </form>
+                            <form id="uploadForm"
+                                style="position: absolute; width: 0; height: 0; overflow: hidden; opacity: 0;">
+                                <input type="hidden" id="uploadPadreId" name="padreId" th:value="${carpetaActual?.id}">
+                                <input type="file" id="fileUploadInput" onchange="subirArchivoNube(this)">
+                            </form>
+                        </th:block>
                     </div>
                 </div>
 
-                <!-- Content Area -->
-                <div style="margin-top: 1.5rem;" th:unless="${(vistaPapelera ?: false) or (vistaRecientes ?: false) or (vistaCompartidos ?: false)}">
-
-                    <!-- Buscador -->
-                    <div class="search-box" style="margin-bottom: 1.5rem; width: 100%; max-width: none;">
+                <!-- Buscador, cupo, orden y tipo de vista -->
+                <div class="nube-lista-controles">
+                    <div class="search-box"
+                        th:if="${!((vistaPapelera ?: false) or (vistaRecientes ?: false) or (vistaCompartidos ?: false))}">
                         <svg class="search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none"
                             stroke="currentColor" stroke-width="2">
                             <circle cx="11" cy="11" r="8"></circle>
                             <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
                         </svg>
-                        <input type="text" class="form-input" placeholder="Buscar en Nube Nexa...">
+                        <input type="search" id="nube-buscar" name="q" class="form-input" placeholder="Buscar en Nube Nexa..."
+                            autocomplete="off"
+                            hx-get="/nube-nexa/buscar"
+                            hx-trigger="input changed delay:400ms, search"
+                            hx-target="#nube-lista"
+                            hx-swap="outerHTML"
+                            hx-include="#nube-buscar, #nube-buscar-padre"
+                            hx-indicator="#nube-loading"
+                            hx-sync="this:replace">
                     </div>
 
-                    <div class="nube-section-title" th:if="${!carpetas.isEmpty()}">Carpetas</div>
+                    <div class="nube-controles-derecha">
+                        <div class="nube-cupo" th:if="${cupoNube != null and verTodosNube}">
+                            <div class="nube-cupo-pista" role="progressbar"
+                                th:attr="aria-valuenow=${cupoNube.porcentaje}, aria-valuemin=0, aria-valuemax=100, aria-label=${cupoNube.etiqueta}">
+                                <span th:style="|width:${cupoNube.porcentaje}%|"
+                                    th:classappend="${cupoNube.porcentaje >= 90} ? 'es-lleno' : ''"></span>
+                            </div>
+                            <span class="nube-cupo-texto" th:text="${cupoNube.etiqueta}">0 B de 50 GB</span>
+                        </div>
 
-                    <div class="nube-grid" th:if="${!carpetas.isEmpty()}">
-
-                        <!-- Folder Items -->
-                        <div class="item-card folder-card" th:each="carpeta : ${carpetas}"
-                            th:data-ctx-id="${'folder-' + carpeta.id}" th:data-nodo-id="${carpeta.id}"
-                            :class="{ 'menu-abierto': activeContextMenu === $el.dataset.ctxId,
-                                      'dragging': draggingId === $el.dataset.nodoId,
-                                      'drag-over': dragOverId === $el.dataset.nodoId }"
-                            draggable="true"
-                            @dragstart="draggingId = $el.dataset.nodoId; $event.dataTransfer.effectAllowed = 'move'"
-                            @dragend="draggingId = null; dragOverId = null"
-                            @dragover.prevent="if(draggingId && draggingId !== $el.dataset.nodoId) dragOverId = $el.dataset.nodoId"
-                            @dragleave="if(dragOverId === $el.dataset.nodoId) dragOverId = null"
-                            @drop.prevent.stop="if(draggingId && draggingId !== $el.dataset.nodoId) moverArrastrando(draggingId, $el.dataset.nodoId); dragOverId = null; draggingId = null"
-                            th:hx-get="@{/nube-nexa/carpeta/{id}(id=${carpeta.id})}" hx-target="#nube-content-area"
-                            hx-swap="outerHTML" hx-indicator="#nube-loading">
-                            <div class="item-icon">
-                                <svg viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"
-                                    stroke-linejoin="round">
-                                    <path
-                                        d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z">
-                                    </path>
-                                </svg>
-                            </div>
-                            <div class="item-details">
-                                <div class="item-name" th:text="${carpeta.nombre}">Nombre</div>
-                                <div class="item-meta">
-                                    <div th:text="${#temporals.format(carpeta.fechaCreacion, 'dd MMM yyyy')}"
-                                        style="margin-bottom: 2px;"></div>
-                                    <div th:text="${carpeta.hijos.size() == 0 ? 'Vacía' : (carpeta.hijos.size() + ' elemento' + (carpeta.hijos.size() > 1 ? 's' : ''))}"
-                                        style="color: var(--primary); font-weight: 500;"></div>
-                                </div>
-                            </div>
-                            <!-- Options Menu -->
-                            <div class="item-options" th:data-ctx-id="${'folder-' + carpeta.id}"
-                                @click.prevent.stop="toggleContextMenu($el.dataset.ctxId)">
-                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                                    stroke-width="2">
-                                    <circle cx="12" cy="12" r="1"></circle>
-                                    <circle cx="12" cy="5" r="1"></circle>
-                                    <circle cx="12" cy="19" r="1"></circle>
-                                </svg>
-                            </div>
-                            <div class="profile-dropdown" th:data-ctx-id="${'folder-' + carpeta.id}"
-                                x-show="activeContextMenu === $el.dataset.ctxId"
-                                @click.outside="if(activeContextMenu === $el.dataset.ctxId) activeContextMenu = null"
-                                x-transition:enter="dropdown-enter" x-transition:enter-start="dropdown-enter-start"
-                                x-transition:enter-end="dropdown-enter-end" x-transition:leave="dropdown-leave"
-                                x-transition:leave-start="dropdown-leave-start" x-transition:leave-end="dropdown-leave-end"
-                                style="display: none; position: absolute; right: 8px; top: 36px; z-index: 100;">
-                                <button type="button" class="dropdown-item"
-                                    th:data-url="@{/nube-nexa/descargar-carpeta/{id}(id=${carpeta.id})}"
-                                    @click.prevent.stop="activeContextMenu = null; window.location.href=$el.dataset.url">
-                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-                                        <polyline points="7 10 12 15 17 10"></polyline>
-                                        <line x1="12" y1="15" x2="12" y2="3"></line>
+                        <div class="nube-orden-grupo">
+                            <svg class="nube-orden-icon" width="15" height="15" viewBox="0 0 24 24" fill="none"
+                                stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
+                                aria-hidden="true">
+                                <path d="M7 4v16"></path>
+                                <polyline points="3 8 7 4 11 8"></polyline>
+                                <path d="M17 20V4"></path>
+                                <polyline points="21 16 17 20 13 16"></polyline>
+                            </svg>
+                            <select id="nube-orden" class="form-select nube-orden-select" :value="orden"
+                                title="Ordenar por" aria-label="Ordenar por"
+                                @change="cambiarOrden($event.target.value)">
+                                <option value="predeterminado">Predeterminado</option>
+                                <option value="nombre-asc">Nombre (A–Z)</option>
+                                <option value="nombre-desc">Nombre (Z–A)</option>
+                                <option value="fecha-desc">Fecha (más reciente)</option>
+                                <option value="fecha-asc">Fecha (más antigua)</option>
+                                <option value="tamano-desc">Tamaño (mayor)</option>
+                                <option value="tamano-asc">Tamaño (menor)</option>
+                            </select>
+                            <div class="nube-vista-toggle" role="group" aria-label="Tipo de vista">
+                                <button type="button" :class="{ activo: vistaModo === 'cuadricula' }"
+                                    @click="cambiarVista('cuadricula')" title="Vista de cuadrícula"
+                                    aria-label="Vista de cuadrícula">
+                                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                        <rect x="3" y="3" width="7" height="7" rx="1"></rect>
+                                        <rect x="14" y="3" width="7" height="7" rx="1"></rect>
+                                        <rect x="3" y="14" width="7" height="7" rx="1"></rect>
+                                        <rect x="14" y="14" width="7" height="7" rx="1"></rect>
                                     </svg>
-                                    Descargar
                                 </button>
-                                <button type="button" class="dropdown-item" th:data-id="${carpeta.id}"
-                                    th:data-nombre="${carpeta.nombre}"
-                                    @click.prevent.stop="openRenameModal($el.dataset.id, $el.dataset.nombre)">
-                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                                        <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
-                                        <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
+                                <button type="button" :class="{ activo: vistaModo === 'lista' }"
+                                    @click="cambiarVista('lista')" title="Lista compacta" aria-label="Vista de lista">
+                                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                        <line x1="8" y1="6" x2="21" y2="6"></line>
+                                        <line x1="8" y1="12" x2="21" y2="12"></line>
+                                        <line x1="8" y1="18" x2="21" y2="18"></line>
+                                        <line x1="3" y1="6" x2="3.01" y2="6"></line>
+                                        <line x1="3" y1="12" x2="3.01" y2="12"></line>
+                                        <line x1="3" y1="18" x2="3.01" y2="18"></line>
                                     </svg>
-                                    Cambiar nombre
-                                </button>
-                                <button type="button" class="dropdown-item" th:if="${idsEditables.contains(carpeta.id)}"
-                                    th:hx-get="@{/nube-nexa/compartir/{id}(id=${carpeta.id})}"
-                                    hx-target="#modal-container" hx-swap="innerHTML"
-                                    @click="activeContextMenu = null; document.getElementById('modal-container').classList.add('show')">
-                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                                        <circle cx="18" cy="5" r="3"></circle>
-                                        <circle cx="6" cy="12" r="3"></circle>
-                                        <circle cx="18" cy="19" r="3"></circle>
-                                        <line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line>
-                                        <line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line>
-                                    </svg>
-                                    Compartir
-                                </button>
-                                <button type="button" class="dropdown-item"
-                                    th:hx-get="@{/nube-nexa/mover/{id}(id=${carpeta.id}, padreId=${carpetaActual?.id})}"
-                                    hx-target="#modal-container" hx-swap="innerHTML"
-                                    @click="activeContextMenu = null; document.getElementById('modal-container').classList.add('show')">
-                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                                        <path d="M21 8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L8.11 3.9A2 2 0 0 0 6.42 3H5a2 2 0 0 0-2 2"></path>
-                                        <path d="M2 13h10"></path>
-                                        <path d="m9 16 3-3-3-3"></path>
-                                        <path d="M2 8v11a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V10a2 2 0 0 0-2-2h-8"></path>
-                                    </svg>
-                                    Mover a...
-                                </button>
-                                <button type="button" class="dropdown-item"
-                                    th:data-id="${carpeta.id}"
-                                    th:data-nombre="${carpeta.nombre}" data-es-carpeta="true"
-                                    th:data-item-count="${carpeta.hijos.size()}"
-                                    th:data-fecha="${#temporals.format(carpeta.fechaCreacion, 'dd MMM yyyy, HH:mm')}"
-                                    th:data-propietario="${carpeta.propietario != null ? carpeta.propietario.nombre : ''}"
-                                    th:data-ultimo-acceso="${carpeta.ultimoAcceso != null ? #temporals.format(carpeta.ultimoAcceso, 'dd MMM yyyy, HH:mm') : ''}"
-                                    th:data-descripcion="${carpeta.descripcion ?: ''}"
-                                    th:data-puede-editar="${idsEditables.contains(carpeta.id)}"
-                                    @click.prevent.stop="activeContextMenu = null; openDetailsPanel($el)">
-                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                                        <circle cx="12" cy="12" r="10"></circle>
-                                        <line x1="12" y1="16" x2="12" y2="12"></line>
-                                        <line x1="12" y1="8" x2="12.01" y2="8"></line>
-                                    </svg>
-                                    Ver detalles
-                                </button>
-                                <div class="dropdown-divider"></div>
-                                <button type="button" class="dropdown-item danger"
-                                    th:attr="data-delete-url=@{/nube-nexa/{id}(id=${carpeta.id}, padreId=${carpetaActual?.id})}"
-                                    data-delete-target="#nube-content-area" data-delete-swap="outerHTML"
-                                    data-delete-title="Eliminar carpeta"
-                                    th:data-delete-message="'¿Deseas eliminar la carpeta &quot;' + ${carpeta.nombre} + '&quot;? Esta acción no se puede deshacer.'"
-                                    @click.prevent.stop="activeContextMenu = null; abrirConfirmacionAcademica($el)">
-                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                                        <polyline points="3 6 5 6 21 6"></polyline>
-                                        <path
-                                            d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2">
-                                        </path>
-                                    </svg>
-                                    Eliminar
                                 </button>
                             </div>
                         </div>
-
                     </div>
+                </div>
 
-                    <div class="nube-section-title" style="margin-top: 2rem;" th:if="${!archivos.isEmpty()}">Archivos
-                    </div>
-                    <div class="nube-grid" th:if="${!archivos.isEmpty()}">
+                <!-- Contenido principal (raíz o carpeta) -->
+                <div style="margin-top: 1.25rem;"
+                     th:unless="${(vistaPapelera ?: false) or (vistaRecientes ?: false) or (vistaCompartidos ?: false)}">
 
-                        <!-- File Items -->
-                        <div class="item-card file-card" th:each="archivo : ${archivos}"
-                            th:data-ctx-id="${'file-' + archivo.id}" th:data-nodo-id="${archivo.id}"
-                            :class="{ 'menu-abierto': activeContextMenu === $el.dataset.ctxId,
-                                      'dragging': draggingId === $el.dataset.nodoId }"
-                            draggable="true"
-                            @dragstart="draggingId = $el.dataset.nodoId; $event.dataTransfer.effectAllowed = 'move'"
-                            @dragend="draggingId = null; dragOverId = null"
-                            style="position: relative;">
-                            <a href="#" th:data-id="${archivo.id}" th:data-nombre="${archivo.nombre}"
-                                th:data-ext="${archivo.extension}"
-                                @click.prevent="openPreviewModal($el.getAttribute('data-id'), $el.getAttribute('data-nombre'), $el.getAttribute('data-ext'))"
-                                style="text-decoration: none; color: inherit; display: block; width: 100%;">
-                                <div class="item-icon" th:switch="${archivo.extension}">
-                                    <!-- PDF -->
-                                    <svg th:case="'PDF'" viewBox="0 0 24 24" fill="none" stroke="#DC2626" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-                                        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
-                                        <polyline points="14 2 14 8 20 8"/>
-                                        <path d="M8 13h1.5a1.5 1.5 0 0 1 0 3H8"/>
-                                        <path d="M8 13v3"/>
-                                    </svg>
-                                    <!-- Word -->
-                                    <svg th:case="'DOCX'" viewBox="0 0 24 24" fill="none" stroke="#2563EB" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-                                        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
-                                        <polyline points="14 2 14 8 20 8"/>
-                                        <path d="M8 13l2 4 2-4 2 4"/>
-                                    </svg>
-                                    <svg th:case="'DOC'" viewBox="0 0 24 24" fill="none" stroke="#2563EB" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-                                        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
-                                        <polyline points="14 2 14 8 20 8"/>
-                                        <path d="M8 13l2 4 2-4 2 4"/>
-                                    </svg>
-                                    <!-- Excel -->
-                                    <svg th:case="'XLSX'" viewBox="0 0 24 24" fill="none" stroke="#16A34A" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-                                        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
-                                        <polyline points="14 2 14 8 20 8"/>
-                                        <rect x="8" y="11" width="8" height="6" rx="1"/>
-                                        <line x1="8" y1="14" x2="16" y2="14"/>
-                                        <line x1="12" y1="11" x2="12" y2="17"/>
-                                    </svg>
-                                    <svg th:case="'XLS'" viewBox="0 0 24 24" fill="none" stroke="#16A34A" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-                                        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
-                                        <polyline points="14 2 14 8 20 8"/>
-                                        <rect x="8" y="11" width="8" height="6" rx="1"/>
-                                        <line x1="8" y1="14" x2="16" y2="14"/>
-                                        <line x1="12" y1="11" x2="12" y2="17"/>
-                                    </svg>
-                                    <svg th:case="'CSV'" viewBox="0 0 24 24" fill="none" stroke="#16A34A" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-                                        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
-                                        <polyline points="14 2 14 8 20 8"/>
-                                        <rect x="8" y="11" width="8" height="6" rx="1"/>
-                                        <line x1="8" y1="14" x2="16" y2="14"/>
-                                        <line x1="12" y1="11" x2="12" y2="17"/>
-                                    </svg>
-                                    <!-- PowerPoint -->
-                                    <svg th:case="'PPTX'" viewBox="0 0 24 24" fill="none" stroke="#EA580C" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-                                        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
-                                        <polyline points="14 2 14 8 20 8"/>
-                                        <circle cx="11" cy="14" r="3"/>
-                                        <line x1="11" y1="11" x2="11" y2="17"/>
-                                    </svg>
-                                    <svg th:case="'PPT'" viewBox="0 0 24 24" fill="none" stroke="#EA580C" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-                                        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
-                                        <polyline points="14 2 14 8 20 8"/>
-                                        <circle cx="11" cy="14" r="3"/>
-                                        <line x1="11" y1="11" x2="11" y2="17"/>
-                                    </svg>
-                                    <!-- Images -->
-                                    <svg th:case="'JPG'" viewBox="0 0 24 24" fill="none" stroke="#7C3AED" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-                                        <rect x="3" y="3" width="18" height="18" rx="2"/>
-                                        <circle cx="8.5" cy="8.5" r="1.5"/>
-                                        <path d="m21 15-5-5L5 21"/>
-                                    </svg>
-                                    <svg th:case="'JPEG'" viewBox="0 0 24 24" fill="none" stroke="#7C3AED" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-                                        <rect x="3" y="3" width="18" height="18" rx="2"/>
-                                        <circle cx="8.5" cy="8.5" r="1.5"/>
-                                        <path d="m21 15-5-5L5 21"/>
-                                    </svg>
-                                    <svg th:case="'PNG'" viewBox="0 0 24 24" fill="none" stroke="#7C3AED" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-                                        <rect x="3" y="3" width="18" height="18" rx="2"/>
-                                        <circle cx="8.5" cy="8.5" r="1.5"/>
-                                        <path d="m21 15-5-5L5 21"/>
-                                    </svg>
-                                    <svg th:case="'GIF'" viewBox="0 0 24 24" fill="none" stroke="#7C3AED" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-                                        <rect x="3" y="3" width="18" height="18" rx="2"/>
-                                        <circle cx="8.5" cy="8.5" r="1.5"/>
-                                        <path d="m21 15-5-5L5 21"/>
-                                    </svg>
-                                    <svg th:case="'SVG'" viewBox="0 0 24 24" fill="none" stroke="#7C3AED" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-                                        <rect x="3" y="3" width="18" height="18" rx="2"/>
-                                        <circle cx="8.5" cy="8.5" r="1.5"/>
-                                        <path d="m21 15-5-5L5 21"/>
-                                    </svg>
-                                    <svg th:case="'WEBP'" viewBox="0 0 24 24" fill="none" stroke="#7C3AED" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-                                        <rect x="3" y="3" width="18" height="18" rx="2"/>
-                                        <circle cx="8.5" cy="8.5" r="1.5"/>
-                                        <path d="m21 15-5-5L5 21"/>
-                                    </svg>
-                                    <svg th:case="'BMP'" viewBox="0 0 24 24" fill="none" stroke="#7C3AED" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-                                        <rect x="3" y="3" width="18" height="18" rx="2"/>
-                                        <circle cx="8.5" cy="8.5" r="1.5"/>
-                                        <path d="m21 15-5-5L5 21"/>
-                                    </svg>
-                                    <!-- Video -->
-                                    <svg th:case="'MP4'" viewBox="0 0 24 24" fill="none" stroke="#4F46E5" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-                                        <rect x="2" y="4" width="20" height="16" rx="2"/>
-                                        <polygon points="10 9 10 15 15 12" fill="#4F46E5" fill-opacity="0.2"/>
-                                    </svg>
-                                    <svg th:case="'AVI'" viewBox="0 0 24 24" fill="none" stroke="#4F46E5" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-                                        <rect x="2" y="4" width="20" height="16" rx="2"/>
-                                        <polygon points="10 9 10 15 15 12" fill="#4F46E5" fill-opacity="0.2"/>
-                                    </svg>
-                                    <svg th:case="'MOV'" viewBox="0 0 24 24" fill="none" stroke="#4F46E5" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-                                        <rect x="2" y="4" width="20" height="16" rx="2"/>
-                                        <polygon points="10 9 10 15 15 12" fill="#4F46E5" fill-opacity="0.2"/>
-                                    </svg>
-                                    <svg th:case="'WMV'" viewBox="0 0 24 24" fill="none" stroke="#4F46E5" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-                                        <rect x="2" y="4" width="20" height="16" rx="2"/>
-                                        <polygon points="10 9 10 15 15 12" fill="#4F46E5" fill-opacity="0.2"/>
-                                    </svg>
-                                    <svg th:case="'MKV'" viewBox="0 0 24 24" fill="none" stroke="#4F46E5" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-                                        <rect x="2" y="4" width="20" height="16" rx="2"/>
-                                        <polygon points="10 9 10 15 15 12" fill="#4F46E5" fill-opacity="0.2"/>
-                                    </svg>
-                                    <!-- Audio -->
-                                    <svg th:case="'MP3'" viewBox="0 0 24 24" fill="none" stroke="#DB2777" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-                                        <path d="M9 18V5l12-2v13"/>
-                                        <circle cx="6" cy="18" r="3"/>
-                                        <circle cx="18" cy="16" r="3"/>
-                                    </svg>
-                                    <svg th:case="'WAV'" viewBox="0 0 24 24" fill="none" stroke="#DB2777" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-                                        <path d="M9 18V5l12-2v13"/>
-                                        <circle cx="6" cy="18" r="3"/>
-                                        <circle cx="18" cy="16" r="3"/>
-                                    </svg>
-                                    <svg th:case="'FLAC'" viewBox="0 0 24 24" fill="none" stroke="#DB2777" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-                                        <path d="M9 18V5l12-2v13"/>
-                                        <circle cx="6" cy="18" r="3"/>
-                                        <circle cx="18" cy="16" r="3"/>
-                                    </svg>
-                                    <svg th:case="'AAC'" viewBox="0 0 24 24" fill="none" stroke="#DB2777" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-                                        <path d="M9 18V5l12-2v13"/>
-                                        <circle cx="6" cy="18" r="3"/>
-                                        <circle cx="18" cy="16" r="3"/>
-                                    </svg>
-                                    <svg th:case="'OGG'" viewBox="0 0 24 24" fill="none" stroke="#DB2777" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-                                        <path d="M9 18V5l12-2v13"/>
-                                        <circle cx="6" cy="18" r="3"/>
-                                        <circle cx="18" cy="16" r="3"/>
-                                    </svg>
-                                    <!-- Archive -->
-                                    <svg th:case="'ZIP'" viewBox="0 0 24 24" fill="none" stroke="#D97706" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-                                        <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/>
-                                        <polyline points="3.27 6.96 12 12.01 20.73 6.96"/>
-                                        <line x1="12" y1="22.08" x2="12" y2="12"/>
-                                    </svg>
-                                    <svg th:case="'RAR'" viewBox="0 0 24 24" fill="none" stroke="#D97706" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-                                        <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/>
-                                        <polyline points="3.27 6.96 12 12.01 20.73 6.96"/>
-                                        <line x1="12" y1="22.08" x2="12" y2="12"/>
-                                    </svg>
-                                    <svg th:case="'7Z'" viewBox="0 0 24 24" fill="none" stroke="#D97706" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-                                        <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/>
-                                        <polyline points="3.27 6.96 12 12.01 20.73 6.96"/>
-                                        <line x1="12" y1="22.08" x2="12" y2="12"/>
-                                    </svg>
-                                    <svg th:case="'TAR'" viewBox="0 0 24 24" fill="none" stroke="#D97706" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-                                        <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/>
-                                        <polyline points="3.27 6.96 12 12.01 20.73 6.96"/>
-                                        <line x1="12" y1="22.08" x2="12" y2="12"/>
-                                    </svg>
-                                    <svg th:case="'GZ'" viewBox="0 0 24 24" fill="none" stroke="#D97706" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-                                        <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/>
-                                        <polyline points="3.27 6.96 12 12.01 20.73 6.96"/>
-                                        <line x1="12" y1="22.08" x2="12" y2="12"/>
-                                    </svg>
-                                    <!-- Text -->
-                                    <svg th:case="'TXT'" viewBox="0 0 24 24" fill="none" stroke="#475569" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-                                        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
-                                        <polyline points="14 2 14 8 20 8"/>
-                                        <line x1="8" y1="13" x2="16" y2="13"/>
-                                        <line x1="8" y1="17" x2="16" y2="17"/>
-                                    </svg>
-                                    <!-- Default / Generic -->
-                                    <svg th:case="*" viewBox="0 0 24 24" fill="none" stroke="#64748B" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-                                        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
-                                        <polyline points="14 2 14 8 20 8"/>
-                                        <line x1="16" y1="13" x2="8" y2="13"/>
-                                        <line x1="16" y1="17" x2="8" y2="17"/>
-                                        <polyline points="10 9 9 9 8 9"/>
+                    <input type="hidden" id="nube-buscar-padre" name="padreId" th:value="${carpetaActual?.id}">
+
+                    <div id="nube-lista" th:fragment="nube-lista">
+                        <div class="nube-section-title" th:if="${vistaBusqueda ?: false}">Resultados</div>
+                        <div class="nube-section-title" th:if="${!carpetas.isEmpty()}">Carpetas</div>
+
+                        <div class="nube-grid" th:if="${!carpetas.isEmpty()}">
+                            <div class="nube-lista-cabecera" aria-hidden="true">
+                                <span>Nombre</span>
+                                <span>Fecha</span>
+                                <span>Elementos</span>
+                            </div>
+
+                            <div class="item-card folder-card" th:each="carpeta : ${carpetas}"
+                                th:data-ctx-id="${'folder-' + carpeta.id}" th:data-nodo-id="${carpeta.id}"
+                                th:data-nombre="${carpeta.nombre}"
+                                th:data-fecha="${#temporals.format(carpeta.fechaCreacion, 'yyyyMMddHHmmss')}"
+                                th:data-tamano="0"
+                                :class="{ 'menu-abierto': activeContextMenu === $el.dataset.ctxId,
+                                          'dragging': draggingId === $el.dataset.nodoId,
+                                          'drag-over': dragOverId === $el.dataset.nodoId }"
+                                th:draggable="${puedeModificarNube}"
+                                @contextmenu.prevent.stop="toggleContextMenu($el.dataset.ctxId)"
+                                @dragstart="draggingId = $el.dataset.nodoId; $event.dataTransfer.effectAllowed = 'move'"
+                                @dragend="draggingId = null; dragOverId = null"
+                                @dragover.prevent="if(draggingId && draggingId !== $el.dataset.nodoId) dragOverId = $el.dataset.nodoId"
+                                @dragleave="if(dragOverId === $el.dataset.nodoId) dragOverId = null"
+                                @drop.prevent.stop="if(draggingId && draggingId !== $el.dataset.nodoId) moverArrastrando(draggingId, $el.dataset.nodoId); dragOverId = null; draggingId = null"
+                                th:hx-get="@{/nube-nexa/carpeta/{id}(id=${carpeta.id})}" hx-target="#nube-content-area"
+                                hx-swap="outerHTML" hx-push-url="true" hx-disinherit="hx-push-url" hx-indicator="#nube-loading">
+                                <div class="item-icon">
+                                    <svg viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                                        <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path>
                                     </svg>
                                 </div>
                                 <div class="item-details">
-                                    <div class="item-name" th:title="${archivo.nombre}" th:text="${archivo.nombre}">
+                                    <div class="item-name" th:text="${carpeta.nombre}" th:title="${carpeta.nombre}">Nombre</div>
+                                    <div class="item-meta">
+                                        <div th:text="${#temporals.format(carpeta.fechaCreacion, 'dd MMM yyyy')}" style="margin-bottom: 2px;"></div>
+                                        <div th:text="${carpeta.hijos.size() == 0 ? 'Vacía' : (carpeta.hijos.size() + ' elemento' + (carpeta.hijos.size() > 1 ? 's' : ''))}"
+                                            style="color: var(--primary); font-weight: 500;"></div>
                                     </div>
-                                    <div class="item-meta"
-                                        th:text="${archivo.extension + ' • ' + (archivo.tamanoBytes != null ? (archivo.tamanoBytes/1024) + ' KB' : '0 KB')}">
-                                    </div>
+                                    <span class="item-col" th:text="${#temporals.format(carpeta.fechaCreacion, 'dd MMM yyyy')}"></span>
+                                    <span class="item-col" th:text="${carpeta.hijos.size()}"></span>
                                 </div>
-                            </a>
 
-                            <!-- Options Menu -->
-                            <div class="item-options" th:data-ctx-id="${'file-' + archivo.id}"
-                                @click.prevent.stop="toggleContextMenu($el.dataset.ctxId)">
-                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                                    stroke-width="2">
-                                    <circle cx="12" cy="12" r="1"></circle>
-                                    <circle cx="12" cy="5" r="1"></circle>
-                                    <circle cx="12" cy="19" r="1"></circle>
-                                </svg>
-                            </div>
-                            <div class="profile-dropdown" th:data-ctx-id="${'file-' + archivo.id}"
-                                x-show="activeContextMenu === $el.dataset.ctxId"
-                                @click.outside="if(activeContextMenu === $el.dataset.ctxId) activeContextMenu = null"
-                                x-transition:enter="dropdown-enter" x-transition:enter-start="dropdown-enter-start"
-                                x-transition:enter-end="dropdown-enter-end" x-transition:leave="dropdown-leave"
-                                x-transition:leave-start="dropdown-leave-start" x-transition:leave-end="dropdown-leave-end"
-                                style="display: none; position: absolute; right: 8px; top: 36px; z-index: 100;">
-                                <button type="button" class="dropdown-item"
-                                    th:data-url="@{/nube-nexa/descargar/{id}(id=${archivo.id})}"
-                                    @click.prevent.stop="activeContextMenu = null; window.location.href=$el.dataset.url">
-                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-                                        <polyline points="7 10 12 15 17 10"></polyline>
-                                        <line x1="12" y1="15" x2="12" y2="3"></line>
+                                <div class="item-options" th:data-ctx-id="${'folder-' + carpeta.id}"
+                                    @click.prevent.stop="toggleContextMenu($el.dataset.ctxId)">
+                                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                        <circle cx="12" cy="12" r="1"></circle>
+                                        <circle cx="12" cy="5" r="1"></circle>
+                                        <circle cx="12" cy="19" r="1"></circle>
                                     </svg>
-                                    Descargar
-                                </button>
-                                <button type="button" class="dropdown-item" th:data-id="${archivo.id}"
-                                    th:data-nombre="${archivo.nombre}"
-                                    @click.prevent.stop="openRenameModal($el.dataset.id, $el.dataset.nombre)">
-                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                                        <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
-                                        <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
-                                    </svg>
-                                    Cambiar nombre
-                                </button>
-                                <button type="button" class="dropdown-item" th:if="${idsEditables.contains(archivo.id)}"
-                                    th:hx-get="@{/nube-nexa/compartir/{id}(id=${archivo.id})}"
-                                    hx-target="#modal-container" hx-swap="innerHTML"
-                                    @click="activeContextMenu = null; document.getElementById('modal-container').classList.add('show')">
-                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                                        <circle cx="18" cy="5" r="3"></circle>
-                                        <circle cx="6" cy="12" r="3"></circle>
-                                        <circle cx="18" cy="19" r="3"></circle>
-                                        <line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line>
-                                        <line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line>
-                                    </svg>
-                                    Compartir
-                                </button>
-                                <button type="button" class="dropdown-item"
-                                    th:hx-get="@{/nube-nexa/mover/{id}(id=${archivo.id}, padreId=${carpetaActual?.id})}"
-                                    hx-target="#modal-container" hx-swap="innerHTML"
-                                    @click="activeContextMenu = null; document.getElementById('modal-container').classList.add('show')">
-                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                                        <path d="M21 8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L8.11 3.9A2 2 0 0 0 6.42 3H5a2 2 0 0 0-2 2"></path>
-                                        <path d="M2 13h10"></path>
-                                        <path d="m9 16 3-3-3-3"></path>
-                                        <path d="M2 8v11a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V10a2 2 0 0 0-2-2h-8"></path>
-                                    </svg>
-                                    Mover a...
-                                </button>
-                                <button type="button" class="dropdown-item"
-                                    th:data-id="${archivo.id}"
-                                    th:data-nombre="${archivo.nombre}" data-es-carpeta="false"
-                                    th:data-extension="${archivo.extension}"
-                                    th:data-tamano-bytes="${archivo.tamanoBytes}"
-                                    th:data-fecha="${#temporals.format(archivo.fechaCreacion, 'dd MMM yyyy, HH:mm')}"
-                                    th:data-propietario="${archivo.propietario != null ? archivo.propietario.nombre : ''}"
-                                    th:data-ultimo-acceso="${archivo.ultimoAcceso != null ? #temporals.format(archivo.ultimoAcceso, 'dd MMM yyyy, HH:mm') : ''}"
-                                    th:data-descripcion="${archivo.descripcion ?: ''}"
-                                    th:data-puede-editar="${idsEditables.contains(archivo.id)}"
-                                    @click.prevent.stop="activeContextMenu = null; openDetailsPanel($el)">
-                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                                        <circle cx="12" cy="12" r="10"></circle>
-                                        <line x1="12" y1="16" x2="12" y2="12"></line>
-                                        <line x1="12" y1="8" x2="12.01" y2="8"></line>
-                                    </svg>
-                                    Ver detalles
-                                </button>
-                                <div class="dropdown-divider"></div>
-                                <button type="button" class="dropdown-item danger"
-                                    th:attr="data-delete-url=@{/nube-nexa/{id}(id=${archivo.id}, padreId=${carpetaActual?.id})}"
-                                    data-delete-target="#nube-content-area" data-delete-swap="outerHTML"
-                                    data-delete-title="Eliminar archivo"
-                                    th:data-delete-message="'¿Deseas eliminar el archivo &quot;' + ${archivo.nombre} + '&quot;? Esta acción no se puede deshacer.'"
-                                    @click.prevent.stop="activeContextMenu = null; abrirConfirmacionAcademica($el)">
-                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                                        <polyline points="3 6 5 6 21 6"></polyline>
-                                        <path
-                                            d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2">
-                                        </path>
-                                    </svg>
-                                    Eliminar
-                                </button>
+                                </div>
+
+                                <div class="profile-dropdown" th:data-ctx-id="${'folder-' + carpeta.id}"
+                                    x-show="activeContextMenu === $el.dataset.ctxId"
+                                    @click.outside="if(activeContextMenu === $el.dataset.ctxId) activeContextMenu = null"
+                                    style="display: none; position: absolute; right: -8px; top: 36px; z-index: 100;">
+                                    <button type="button" class="dropdown-item"
+                                        th:data-url="@{/nube-nexa/descargar-carpeta/{id}(id=${carpeta.id})}"
+                                        @click.prevent.stop="activeContextMenu = null; window.location.href=$el.dataset.url">
+                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                                            <polyline points="7 10 12 15 17 10"></polyline>
+                                            <line x1="12" y1="15" x2="12" y2="3"></line>
+                                        </svg>
+                                        Descargar ZIP
+                                    </button>
+                                    <th:block th:if="${puedeModificarNube}">
+                                        <button type="button" class="dropdown-item" th:data-id="${carpeta.id}"
+                                            th:data-nombre="${carpeta.nombre}"
+                                            @click.prevent.stop="openRenameModal($el.dataset.id, $el.dataset.nombre)">
+                                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                                <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
+                                                <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
+                                            </svg>
+                                            Cambiar nombre
+                                        </button>
+                                        <button type="button" class="dropdown-item"
+                                            th:hx-get="@{/nube-nexa/mover/{id}(id=${carpeta.id}, padreId=${carpetaActual?.id})}"
+                                            hx-target="#modal-container" hx-swap="innerHTML" hx-push-url="false"
+                                            @click.stop="activeContextMenu = null; document.getElementById('modal-container').classList.add('show')">
+                                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                                <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path>
+                                                <polyline points="12 11 15 14 12 17"></polyline>
+                                                <line x1="9" y1="14" x2="15" y2="14"></line>
+                                            </svg>
+                                            Mover a…
+                                        </button>
+                                    </th:block>
+                                    <th:block th:if="${puedeCompartirNube}">
+                                        <th:block th:replace="~{nube/compartir-modal :: menu-item(nodoId=${carpeta.id})}"></th:block>
+                                    </th:block>
+                                    <button type="button" class="dropdown-item"
+                                        th:data-id="${carpeta.id}"
+                                        th:data-nombre="${carpeta.nombre}" data-es-carpeta="true"
+                                        th:data-item-count="${carpeta.hijos.size()}"
+                                        th:data-fecha="${#temporals.format(carpeta.fechaCreacion, 'dd MMM yyyy, HH:mm')}"
+                                        th:data-propietario="${carpeta.propietario != null ? carpeta.propietario.nombre : ''}"
+                                        th:data-ultimo-acceso="${carpeta.ultimoAcceso != null ? #temporals.format(carpeta.ultimoAcceso, 'dd MMM yyyy, HH:mm') : ''}"
+                                        th:data-descripcion="${carpeta.descripcion ?: ''}"
+                                        th:data-puede-editar="${idsEditables.contains(carpeta.id)}"
+                                        @click.prevent.stop="activeContextMenu = null; openDetailsPanel($el)">
+                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                            <circle cx="12" cy="12" r="10"></circle>
+                                            <line x1="12" y1="16" x2="12" y2="12"></line>
+                                            <line x1="12" y1="8" x2="12.01" y2="8"></line>
+                                        </svg>
+                                        Ver detalles
+                                    </button>
+                                    <th:block th:if="${puedeEliminarNube}">
+                                        <div class="dropdown-divider"></div>
+                                        <button type="button" class="dropdown-item danger"
+                                            th:attr="data-delete-url=@{/nube-nexa/{id}(id=${carpeta.id}, padreId=${carpetaActual?.id})}"
+                                            data-delete-target="#nube-content-area" data-delete-swap="outerHTML"
+                                            data-delete-title="Mover a la papelera"
+                                            data-delete-confirm-label="Mover a papelera"
+                                            th:data-delete-message="'¿Deseas mover la carpeta &quot;' + ${carpeta.nombre} + '&quot; y su contenido a la papelera?'"
+                                            @click.prevent.stop="activeContextMenu = null; abrirConfirmacionNube($el)">
+                                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                                <polyline points="3 6 5 6 21 6"></polyline>
+                                                <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+                                            </svg>
+                                            Eliminar
+                                        </button>
+                                    </th:block>
+                                </div>
                             </div>
                         </div>
 
-                    </div>
+                        <div class="nube-section-title" style="margin-top: 1.75rem;" th:if="${!archivos.isEmpty()}">Archivos</div>
+                        <div class="nube-grid" th:if="${!archivos.isEmpty()}">
+                            <div class="nube-lista-cabecera" aria-hidden="true">
+                                <span>Nombre</span>
+                                <span>Fecha</span>
+                                <span>Tamaño</span>
+                            </div>
 
-                    <!-- Empty State -->
-                    <div th:if="${carpetas.isEmpty() and archivos.isEmpty()}"
-                        style="text-align: center; padding: 4rem 2rem; color: var(--text-secondary);">
-                        <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                            stroke-width="1.5" style="margin-bottom: 1rem; opacity: 0.5;">
-                            <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z">
-                            </path>
-                        </svg>
-                        <p style="font-size: 1.1rem; font-weight: 500;">Esta carpeta está vacía</p>
-                        <p style="font-size: 0.9rem; margin-top: 0.5rem;">Crea una nueva carpeta para empezar a
-                            organizar.</p>
-                    </div>
+                            <div class="item-card file-card" th:each="archivo : ${archivos}"
+                                th:data-ctx-id="${'file-' + archivo.id}" th:data-nodo-id="${archivo.id}"
+                                th:data-nombre="${archivo.nombre}"
+                                th:data-fecha="${#temporals.format(archivo.fechaCreacion, 'yyyyMMddHHmmss')}"
+                                th:data-tamano="${archivo.tamanoBytes ?: 0}"
+                                :class="{ 'menu-abierto': activeContextMenu === $el.dataset.ctxId,
+                                          'dragging': draggingId === $el.dataset.nodoId }"
+                                th:draggable="${puedeModificarNube}"
+                                @contextmenu.prevent.stop="toggleContextMenu($el.dataset.ctxId)"
+                                @dragstart="draggingId = $el.dataset.nodoId; $event.dataTransfer.effectAllowed = 'move'"
+                                @dragend="draggingId = null; dragOverId = null">
 
+                                <a href="#" th:data-id="${archivo.id}" th:data-nombre="${archivo.nombre}"
+                                    th:data-ext="${archivo.extension}"
+                                    @click.prevent="openPreviewModal($el.getAttribute('data-id'), $el.getAttribute('data-nombre'), $el.getAttribute('data-ext'))"
+                                    style="text-decoration: none; color: inherit; display: block; width: 100%;">
+                                    <div class="item-icon" th:switch="${archivo.extension}">
+                                        <svg th:case="'PDF'" viewBox="0 0 24 24" fill="none" stroke="#DC2626" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                                            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                                            <polyline points="14 2 14 8 20 8"/>
+                                            <path d="M8 13h1.5a1.5 1.5 0 0 1 0 3H8"/>
+                                            <path d="M8 13v3"/>
+                                        </svg>
+                                        <svg th:case="'DOCX'" viewBox="0 0 24 24" fill="none" stroke="#2563EB" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                                            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                                            <polyline points="14 2 14 8 20 8"/>
+                                            <path d="M8 13l2 4 2-4 2 4"/>
+                                        </svg>
+                                        <svg th:case="'DOC'" viewBox="0 0 24 24" fill="none" stroke="#2563EB" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                                            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                                            <polyline points="14 2 14 8 20 8"/>
+                                            <path d="M8 13l2 4 2-4 2 4"/>
+                                        </svg>
+                                        <svg th:case="'XLSX'" viewBox="0 0 24 24" fill="none" stroke="#16A34A" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                                            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                                            <polyline points="14 2 14 8 20 8"/>
+                                            <rect x="8" y="11" width="8" height="6" rx="1"/>
+                                            <line x1="8" y1="14" x2="16" y2="14"/>
+                                            <line x1="12" y1="11" x2="12" y2="17"/>
+                                        </svg>
+                                        <svg th:case="'XLS'" viewBox="0 0 24 24" fill="none" stroke="#16A34A" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                                            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                                            <polyline points="14 2 14 8 20 8"/>
+                                            <rect x="8" y="11" width="8" height="6" rx="1"/>
+                                            <line x1="8" y1="14" x2="16" y2="14"/>
+                                            <line x1="12" y1="11" x2="12" y2="17"/>
+                                        </svg>
+                                        <svg th:case="'CSV'" viewBox="0 0 24 24" fill="none" stroke="#16A34A" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                                            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                                            <polyline points="14 2 14 8 20 8"/>
+                                            <rect x="8" y="11" width="8" height="6" rx="1"/>
+                                            <line x1="8" y1="14" x2="16" y2="14"/>
+                                            <line x1="12" y1="11" x2="12" y2="17"/>
+                                        </svg>
+                                        <svg th:case="'PPTX'" viewBox="0 0 24 24" fill="none" stroke="#EA580C" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                                            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                                            <polyline points="14 2 14 8 20 8"/>
+                                            <circle cx="11" cy="14" r="3"/>
+                                        </svg>
+                                        <svg th:case="'PPT'" viewBox="0 0 24 24" fill="none" stroke="#EA580C" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                                            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                                            <polyline points="14 2 14 8 20 8"/>
+                                            <circle cx="11" cy="14" r="3"/>
+                                        </svg>
+                                        <svg th:case="'PNG'" viewBox="0 0 24 24" fill="none" stroke="#7C3AED" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                                            <rect x="3" y="3" width="18" height="18" rx="2"/>
+                                            <circle cx="8.5" cy="8.5" r="1.5"/>
+                                            <path d="m21 15-5-5L5 21"/>
+                                        </svg>
+                                        <svg th:case="'JPG'" viewBox="0 0 24 24" fill="none" stroke="#7C3AED" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                                            <rect x="3" y="3" width="18" height="18" rx="2"/>
+                                            <circle cx="8.5" cy="8.5" r="1.5"/>
+                                            <path d="m21 15-5-5L5 21"/>
+                                        </svg>
+                                        <svg th:case="'JPEG'" viewBox="0 0 24 24" fill="none" stroke="#7C3AED" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                                            <rect x="3" y="3" width="18" height="18" rx="2"/>
+                                            <circle cx="8.5" cy="8.5" r="1.5"/>
+                                            <path d="m21 15-5-5L5 21"/>
+                                        </svg>
+                                        <svg th:case="'WEBP'" viewBox="0 0 24 24" fill="none" stroke="#7C3AED" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                                            <rect x="3" y="3" width="18" height="18" rx="2"/>
+                                            <circle cx="8.5" cy="8.5" r="1.5"/>
+                                            <path d="m21 15-5-5L5 21"/>
+                                        </svg>
+                                        <svg th:case="'MP4'" viewBox="0 0 24 24" fill="none" stroke="#4F46E5" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                                            <rect x="2" y="4" width="20" height="16" rx="2"/>
+                                            <polygon points="10 9 10 15 15 12" fill="#4F46E5" fill-opacity="0.2"/>
+                                        </svg>
+                                        <svg th:case="'MP3'" viewBox="0 0 24 24" fill="none" stroke="#DB2777" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                                            <path d="M9 18V5l12-2v13"/>
+                                            <circle cx="6" cy="18" r="3"/>
+                                            <circle cx="18" cy="16" r="3"/>
+                                        </svg>
+                                        <svg th:case="*" viewBox="0 0 24 24" fill="none" stroke="#64748B" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                                            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                                            <polyline points="14 2 14 8 20 8"/>
+                                            <line x1="16" y1="13" x2="8" y2="13"/>
+                                            <line x1="16" y1="17" x2="8" y2="17"/>
+                                        </svg>
+                                    </div>
+                                    <div class="item-details">
+                                        <div class="item-name" th:title="${archivo.nombre}" th:text="${archivo.nombre}">archivo.pdf</div>
+                                        <div class="item-meta">
+                                            <div th:text="${#temporals.format(archivo.fechaCreacion, 'dd MMM yyyy')}" style="margin-bottom: 2px;"></div>
+                                            <div th:text="${archivo.tamanoBytes == null ? '—' : (archivo.tamanoBytes >= 1048576 ? #numbers.formatDecimal(archivo.tamanoBytes / 1048576.0, 1, 1) + ' MB' : (archivo.tamanoBytes >= 1024 ? (archivo.tamanoBytes / 1024) + ' KB' : archivo.tamanoBytes + ' B'))}"></div>
+                                        </div>
+                                        <span class="item-col" th:text="${#temporals.format(archivo.fechaCreacion, 'dd MMM yyyy')}"></span>
+                                        <span class="item-col" th:text="${archivo.tamanoBytes == null ? '—' : (archivo.tamanoBytes >= 1048576 ? #numbers.formatDecimal(archivo.tamanoBytes / 1048576.0, 1, 1) + ' MB' : (archivo.tamanoBytes >= 1024 ? (archivo.tamanoBytes / 1024) + ' KB' : archivo.tamanoBytes + ' B'))}"></span>
+                                    </div>
+                                </a>
+
+                                <div class="item-options" th:data-ctx-id="${'file-' + archivo.id}"
+                                    @click.prevent.stop="toggleContextMenu($el.dataset.ctxId)">
+                                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                        <circle cx="12" cy="12" r="1"></circle>
+                                        <circle cx="12" cy="5" r="1"></circle>
+                                        <circle cx="12" cy="19" r="1"></circle>
+                                    </svg>
+                                </div>
+
+                                <div class="profile-dropdown" th:data-ctx-id="${'file-' + archivo.id}"
+                                    x-show="activeContextMenu === $el.dataset.ctxId"
+                                    @click.outside="if(activeContextMenu === $el.dataset.ctxId) activeContextMenu = null"
+                                    style="display: none; position: absolute; right: -8px; top: 36px; z-index: 100;">
+                                    <button type="button" class="dropdown-item"
+                                        th:data-url="@{/nube-nexa/descargar/{id}(id=${archivo.id})}"
+                                        @click.prevent.stop="activeContextMenu = null; window.location.href=$el.dataset.url">
+                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                                            <polyline points="7 10 12 15 17 10"></polyline>
+                                            <line x1="12" y1="15" x2="12" y2="3"></line>
+                                        </svg>
+                                        Descargar
+                                    </button>
+                                    <th:block th:if="${puedeModificarNube}">
+                                        <button type="button" class="dropdown-item" th:data-id="${archivo.id}"
+                                            th:data-nombre="${archivo.nombre}"
+                                            @click.prevent.stop="openRenameModal($el.dataset.id, $el.dataset.nombre)">
+                                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                                <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
+                                                <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
+                                            </svg>
+                                            Cambiar nombre
+                                        </button>
+                                        <button type="button" class="dropdown-item"
+                                            th:hx-get="@{/nube-nexa/mover/{id}(id=${archivo.id}, padreId=${carpetaActual?.id})}"
+                                            hx-target="#modal-container" hx-swap="innerHTML" hx-push-url="false"
+                                            @click.stop="activeContextMenu = null; document.getElementById('modal-container').classList.add('show')">
+                                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                                <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path>
+                                                <polyline points="12 11 15 14 12 17"></polyline>
+                                                <line x1="9" y1="14" x2="15" y2="14"></line>
+                                            </svg>
+                                            Mover a…
+                                        </button>
+                                    </th:block>
+                                    <th:block th:if="${puedeCompartirNube}">
+                                        <th:block th:replace="~{nube/compartir-modal :: menu-item(nodoId=${archivo.id})}"></th:block>
+                                    </th:block>
+                                    <button type="button" class="dropdown-item"
+                                        th:data-id="${archivo.id}"
+                                        th:data-nombre="${archivo.nombre}" data-es-carpeta="false"
+                                        th:data-extension="${archivo.extension}"
+                                        th:data-tamano-bytes="${archivo.tamanoBytes}"
+                                        th:data-fecha="${#temporals.format(archivo.fechaCreacion, 'dd MMM yyyy, HH:mm')}"
+                                        th:data-propietario="${archivo.propietario != null ? archivo.propietario.nombre : ''}"
+                                        th:data-ultimo-acceso="${archivo.ultimoAcceso != null ? #temporals.format(archivo.ultimoAcceso, 'dd MMM yyyy, HH:mm') : ''}"
+                                        th:data-descripcion="${archivo.descripcion ?: ''}"
+                                        th:data-puede-editar="${idsEditables.contains(archivo.id)}"
+                                        @click.prevent.stop="activeContextMenu = null; openDetailsPanel($el)">
+                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                            <circle cx="12" cy="12" r="10"></circle>
+                                            <line x1="12" y1="16" x2="12" y2="12"></line>
+                                            <line x1="12" y1="8" x2="12.01" y2="8"></line>
+                                        </svg>
+                                        Ver detalles
+                                    </button>
+                                    <th:block th:if="${puedeEliminarNube}">
+                                        <div class="dropdown-divider"></div>
+                                        <button type="button" class="dropdown-item danger"
+                                            th:attr="data-delete-url=@{/nube-nexa/{id}(id=${archivo.id}, padreId=${carpetaActual?.id})}"
+                                            data-delete-target="#nube-content-area" data-delete-swap="outerHTML"
+                                            data-delete-title="Mover a la papelera"
+                                            data-delete-confirm-label="Mover a papelera"
+                                            th:data-delete-message="'¿Deseas mover &quot;' + ${archivo.nombre} + '&quot; a la papelera?'"
+                                            @click.prevent.stop="activeContextMenu = null; abrirConfirmacionNube($el)">
+                                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                                <polyline points="3 6 5 6 21 6"></polyline>
+                                                <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+                                            </svg>
+                                            Eliminar
+                                        </button>
+                                    </th:block>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div th:if="${carpetas.isEmpty() and archivos.isEmpty()}"
+                            style="text-align: center; padding: 4rem 2rem; color: var(--text-secondary);">
+                            <svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                stroke-width="1.5" style="margin-bottom: 0.9rem; opacity: 0.45;">
+                                <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path>
+                            </svg>
+                            <p style="font-size: 1rem; font-weight: 600; color: var(--text-primary); margin: 0;"
+                                th:text="${(vistaBusqueda ?: false) ? 'No hay resultados' : 'Esta carpeta está vacía'}">Esta carpeta está vacía</p>
+                            <p th:if="${!(vistaBusqueda ?: false) and puedeSubirNube}" style="font-size: 0.86rem; margin-top: 0.4rem;">
+                                Crea una carpeta o sube un archivo desde el botón Nuevo.
+                            </p>
+                        </div>
+                    </div>
                 </div>
 
                 <!-- Papelera -->
-                <div style="margin-top: 1.5rem;" th:if="${vistaPapelera}">
+                <div style="margin-top: 1.25rem;" th:if="${vistaPapelera}">
                     <div class="nube-section-title">Papelera</div>
                     <div class="nube-grid" th:if="${!papeleraItems.isEmpty()}">
+                        <div class="nube-lista-cabecera" aria-hidden="true">
+                            <span>Nombre</span>
+                            <span>Eliminado</span>
+                            <span>Tamaño</span>
+                        </div>
                         <div class="item-card" th:each="item : ${papeleraItems}"
                             th:classappend="${item.tipo.name() == 'CARPETA'} ? 'folder-card' : 'file-card'"
                             th:data-ctx-id="${'trash-' + item.id}"
+                            th:data-nombre="${item.nombre}"
+                            th:data-fecha="${item.fechaEliminacion != null ? #temporals.format(item.fechaEliminacion, 'yyyyMMddHHmmss') : ''}"
+                            th:data-tamano="${item.tamanoBytes ?: 0}"
                             :class="{ 'menu-abierto': activeContextMenu === $el.dataset.ctxId }"
-                            style="position: relative;">
+                            @contextmenu.prevent.stop="toggleContextMenu($el.dataset.ctxId)">
                             <div class="item-icon" th:if="${item.tipo.name() == 'CARPETA'}">
-                                <svg viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"
-                                    stroke-linejoin="round">
-                                    <path
-                                        d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z">
-                                    </path>
+                                <svg viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path>
                                 </svg>
                             </div>
                             <div class="item-icon" th:unless="${item.tipo.name() == 'CARPETA'}">
-                                <svg viewBox="0 0 24 24" fill="none" stroke="#64748B" stroke-width="1.5"
-                                    stroke-linecap="round" stroke-linejoin="round">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="#64748B" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
                                     <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
                                     <polyline points="14 2 14 8 20 8"></polyline>
                                     <line x1="16" y1="13" x2="8" y2="13"></line>
@@ -968,16 +1443,15 @@
                                 </svg>
                             </div>
                             <div class="item-details">
-                                <div class="item-name" th:text="${item.nombre}">Nombre</div>
-                                <div class="item-meta"
-                                    th:text="${'Eliminado: ' + #temporals.format(item.fechaEliminacion, 'dd MMM yyyy, HH:mm')}">
-                                </div>
+                                <div class="item-name" th:text="${item.nombre}" th:title="${item.nombre}">Nombre</div>
+                                <div class="item-meta" th:text="${'Eliminado: ' + #temporals.format(item.fechaEliminacion, 'dd MMM yyyy, HH:mm')}"></div>
+                                <span class="item-col" th:text="${item.fechaEliminacion != null ? #temporals.format(item.fechaEliminacion, 'dd MMM yyyy') : '—'}"></span>
+                                <span class="item-col" th:text="${item.tamanoBytes == null ? '—' : (item.tamanoBytes >= 1048576 ? (item.tamanoBytes / 1048576) + ' MB' : (item.tamanoBytes / 1024) + ' KB')}"></span>
                             </div>
-                            <!-- Options Menu -->
+
                             <div class="item-options" th:data-ctx-id="${'trash-' + item.id}"
                                 @click.prevent.stop="toggleContextMenu($el.dataset.ctxId)">
-                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                                    stroke-width="2">
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                                     <circle cx="12" cy="12" r="1"></circle>
                                     <circle cx="12" cy="5" r="1"></circle>
                                     <circle cx="12" cy="19" r="1"></circle>
@@ -986,10 +1460,7 @@
                             <div class="profile-dropdown" th:data-ctx-id="${'trash-' + item.id}"
                                 x-show="activeContextMenu === $el.dataset.ctxId"
                                 @click.outside="if(activeContextMenu === $el.dataset.ctxId) activeContextMenu = null"
-                                x-transition:enter="dropdown-enter" x-transition:enter-start="dropdown-enter-start"
-                                x-transition:enter-end="dropdown-enter-end" x-transition:leave="dropdown-leave"
-                                x-transition:leave-start="dropdown-leave-start" x-transition:leave-end="dropdown-leave-end"
-                                style="display: none; position: absolute; right: 8px; top: 36px; z-index: 100;">
+                                style="display: none; position: absolute; right: -8px; top: 36px; z-index: 100;">
                                 <button type="button" class="dropdown-item"
                                     th:hx-post="@{/nube-nexa/restaurar/{id}(id=${item.id})}"
                                     hx-target="#nube-content-area" hx-swap="outerHTML" hx-indicator="#nube-loading"
@@ -1005,13 +1476,12 @@
                                     th:attr="data-delete-url=@{/nube-nexa/papelera/{id}(id=${item.id})}"
                                     data-delete-target="#nube-content-area" data-delete-swap="outerHTML"
                                     data-delete-title="Eliminar definitivamente"
+                                    data-delete-confirm-label="Eliminar definitivamente"
                                     th:data-delete-message="'¿Eliminar &quot;' + ${item.nombre} + '&quot; de forma permanente? Esta acción no se puede deshacer.'"
-                                    @click.prevent.stop="activeContextMenu = null; abrirConfirmacionAcademica($el)">
+                                    @click.prevent.stop="activeContextMenu = null; abrirConfirmacionNube($el)">
                                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                                         <polyline points="3 6 5 6 21 6"></polyline>
-                                        <path
-                                            d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2">
-                                        </path>
+                                        <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
                                     </svg>
                                     Eliminar definitivamente
                                 </button>
@@ -1020,43 +1490,45 @@
                     </div>
                     <div th:if="${papeleraItems.isEmpty()}"
                         style="text-align: center; padding: 4rem 2rem; color: var(--text-secondary);">
-                        <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                            stroke-width="1.5" style="margin-bottom: 1rem; opacity: 0.5;">
-                            <polyline points="3 6 5 6 21 6"></polyline>
-                            <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2">
-                            </path>
-                        </svg>
-                        <p style="font-size: 1.1rem; font-weight: 500;">La papelera está vacía</p>
+                        <p style="font-size: 1rem; font-weight: 600; color: var(--text-primary); margin: 0;">La papelera está vacía</p>
                     </div>
                 </div>
 
                 <!-- Recientes -->
-                <div style="margin-top: 1.5rem;" th:if="${vistaRecientes}">
+                <div style="margin-top: 1.25rem;" th:if="${vistaRecientes}">
                     <div class="nube-section-title">Recientes</div>
                     <div class="nube-grid" th:if="${!recientesItems.isEmpty()}">
+                        <div class="nube-lista-cabecera" aria-hidden="true">
+                            <span>Nombre</span>
+                            <span>Último acceso</span>
+                            <span>Tamaño</span>
+                        </div>
                         <div class="item-card" th:each="item : ${recientesItems}"
                             th:classappend="${item.tipo.name() == 'CARPETA'} ? 'folder-card' : 'file-card'"
                             th:data-ctx-id="${'recent-' + item.id}"
+                            th:data-nombre="${item.nombre}"
+                            th:data-fecha="${item.ultimoAcceso != null ? #temporals.format(item.ultimoAcceso, 'yyyyMMddHHmmss') : ''}"
+                            th:data-tamano="${item.tamanoBytes ?: 0}"
                             :class="{ 'menu-abierto': activeContextMenu === $el.dataset.ctxId }"
+                            @contextmenu.prevent.stop="toggleContextMenu($el.dataset.ctxId)"
                             th:hx-get="${item.tipo.name() == 'CARPETA'} ? @{/nube-nexa/carpeta/{id}(id=${item.id})} : null"
                             th:hx-target="${item.tipo.name() == 'CARPETA'} ? '#nube-content-area' : null"
                             th:hx-swap="${item.tipo.name() == 'CARPETA'} ? 'outerHTML' : null"
-                            hx-indicator="#nube-loading" style="position: relative;">
+                            th:hx-push-url="${item.tipo.name() == 'CARPETA'} ? 'true' : null"
+                            hx-disinherit="hx-push-url"
+                            hx-indicator="#nube-loading">
 
                             <th:block th:if="${item.tipo.name() == 'CARPETA'}">
                                 <div class="item-icon">
-                                    <svg viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5"
-                                        stroke-linecap="round" stroke-linejoin="round">
-                                        <path
-                                            d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z">
-                                        </path>
+                                    <svg viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                                        <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path>
                                     </svg>
                                 </div>
                                 <div class="item-details">
                                     <div class="item-name" th:text="${item.nombre}">Nombre</div>
-                                    <div class="item-meta"
-                                        th:text="${'Abierto: ' + #temporals.format(item.ultimoAcceso, 'dd MMM yyyy, HH:mm')}">
-                                    </div>
+                                    <div class="item-meta" th:text="${'Abierto: ' + #temporals.format(item.ultimoAcceso, 'dd MMM yyyy, HH:mm')}"></div>
+                                    <span class="item-col" th:text="${item.ultimoAcceso != null ? #temporals.format(item.ultimoAcceso, 'dd MMM yyyy') : '—'}"></span>
+                                    <span class="item-col">—</span>
                                 </div>
                             </th:block>
 
@@ -1065,8 +1537,7 @@
                                 @click.prevent="openPreviewModal($el.getAttribute('data-id'), $el.getAttribute('data-nombre'), $el.getAttribute('data-ext'))"
                                 style="text-decoration: none; color: inherit; display: block; width: 100%;">
                                 <div class="item-icon">
-                                    <svg viewBox="0 0 24 24" fill="none" stroke="#64748B" stroke-width="1.5"
-                                        stroke-linecap="round" stroke-linejoin="round">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="#64748B" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
                                         <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
                                         <polyline points="14 2 14 8 20 8"></polyline>
                                         <line x1="16" y1="13" x2="8" y2="13"></line>
@@ -1074,19 +1545,16 @@
                                     </svg>
                                 </div>
                                 <div class="item-details">
-                                    <div class="item-name" th:title="${item.nombre}" th:text="${item.nombre}">Nombre
-                                    </div>
-                                    <div class="item-meta"
-                                        th:text="${'Abierto: ' + #temporals.format(item.ultimoAcceso, 'dd MMM yyyy, HH:mm')}">
-                                    </div>
+                                    <div class="item-name" th:title="${item.nombre}" th:text="${item.nombre}">Nombre</div>
+                                    <div class="item-meta" th:text="${'Abierto: ' + #temporals.format(item.ultimoAcceso, 'dd MMM yyyy, HH:mm')}"></div>
+                                    <span class="item-col" th:text="${item.ultimoAcceso != null ? #temporals.format(item.ultimoAcceso, 'dd MMM yyyy') : '—'}"></span>
+                                    <span class="item-col" th:text="${item.tamanoBytes == null ? '—' : (item.tamanoBytes >= 1048576 ? (item.tamanoBytes / 1048576) + ' MB' : (item.tamanoBytes / 1024) + ' KB')}"></span>
                                 </div>
                             </a>
 
-                            <!-- Options Menu -->
                             <div class="item-options" th:data-ctx-id="${'recent-' + item.id}"
                                 @click.prevent.stop="toggleContextMenu($el.dataset.ctxId)">
-                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                                    stroke-width="2">
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                                     <circle cx="12" cy="12" r="1"></circle>
                                     <circle cx="12" cy="5" r="1"></circle>
                                     <circle cx="12" cy="19" r="1"></circle>
@@ -1095,10 +1563,7 @@
                             <div class="profile-dropdown" th:data-ctx-id="${'recent-' + item.id}"
                                 x-show="activeContextMenu === $el.dataset.ctxId"
                                 @click.outside="if(activeContextMenu === $el.dataset.ctxId) activeContextMenu = null"
-                                x-transition:enter="dropdown-enter" x-transition:enter-start="dropdown-enter-start"
-                                x-transition:enter-end="dropdown-enter-end" x-transition:leave="dropdown-leave"
-                                x-transition:leave-start="dropdown-leave-start" x-transition:leave-end="dropdown-leave-end"
-                                style="display: none; position: absolute; right: 8px; top: 36px; z-index: 100;">
+                                style="display: none; position: absolute; right: -8px; top: 36px; z-index: 100;">
                                 <button type="button" class="dropdown-item"
                                     th:data-url="${item.tipo.name() == 'CARPETA'} ? @{/nube-nexa/descargar-carpeta/{id}(id=${item.id})} : @{/nube-nexa/descargar/{id}(id=${item.id})}"
                                     @click.prevent.stop="activeContextMenu = null; window.location.href=$el.dataset.url">
@@ -1109,6 +1574,9 @@
                                     </svg>
                                     Descargar
                                 </button>
+                                <th:block th:if="${puedeCompartirNube}">
+                                    <th:block th:replace="~{nube/compartir-modal :: menu-item(nodoId=${item.id})}"></th:block>
+                                </th:block>
                                 <button type="button" class="dropdown-item"
                                     th:data-id="${item.id}"
                                     th:data-nombre="${item.nombre}"
@@ -1118,7 +1586,7 @@
                                     th:data-item-count="${item.tipo.name() == 'CARPETA'} ? ${item.hijos.size()} : null"
                                     th:data-fecha="${#temporals.format(item.fechaCreacion, 'dd MMM yyyy, HH:mm')}"
                                     th:data-propietario="${item.propietario != null ? item.propietario.nombre : ''}"
-                                    th:data-ultimo-acceso="${#temporals.format(item.ultimoAcceso, 'dd MMM yyyy, HH:mm')}"
+                                    th:data-ultimo-acceso="${item.ultimoAcceso != null ? #temporals.format(item.ultimoAcceso, 'dd MMM yyyy, HH:mm') : ''}"
                                     th:data-descripcion="${item.descripcion ?: ''}"
                                     th:data-puede-editar="${idsEditables.contains(item.id)}"
                                     @click.prevent.stop="activeContextMenu = null; openDetailsPanel($el)">
@@ -1134,43 +1602,46 @@
                     </div>
                     <div th:if="${recientesItems.isEmpty()}"
                         style="text-align: center; padding: 4rem 2rem; color: var(--text-secondary);">
-                        <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                            stroke-width="1.5" style="margin-bottom: 1rem; opacity: 0.5;">
-                            <circle cx="12" cy="12" r="10"></circle>
-                            <polyline points="12 6 12 12 16 14"></polyline>
-                        </svg>
-                        <p style="font-size: 1.1rem; font-weight: 500;">No tienes archivos recientes</p>
+                        <p style="font-size: 1rem; font-weight: 600; color: var(--text-primary); margin: 0;">No tienes archivos recientes</p>
                     </div>
                 </div>
 
                 <!-- Compartidos conmigo -->
-                <div style="margin-top: 1.5rem;" th:if="${vistaCompartidos}">
+                <div style="margin-top: 1.25rem;" th:if="${vistaCompartidos}">
                     <div class="nube-section-title">Compartidos conmigo</div>
                     <div class="nube-grid" th:if="${!compartidosItems.isEmpty()}">
+                        <div class="nube-lista-cabecera" aria-hidden="true">
+                            <span>Nombre</span>
+                            <span>Fecha</span>
+                            <span>Tamaño</span>
+                        </div>
                         <div class="item-card" th:each="acceso : ${compartidosItems}"
                             th:with="item=${acceso.nodo}"
                             th:classappend="${item.tipo.name() == 'CARPETA'} ? 'folder-card' : 'file-card'"
                             th:data-ctx-id="${'shared-' + item.id}"
+                            th:data-nombre="${item.nombre}"
+                            th:data-fecha="${item.ultimoAcceso != null ? #temporals.format(item.ultimoAcceso, 'yyyyMMddHHmmss') : #temporals.format(item.fechaCreacion, 'yyyyMMddHHmmss')}"
+                            th:data-tamano="${item.tamanoBytes ?: 0}"
                             :class="{ 'menu-abierto': activeContextMenu === $el.dataset.ctxId }"
+                            @contextmenu.prevent.stop="toggleContextMenu($el.dataset.ctxId)"
                             th:hx-get="${item.tipo.name() == 'CARPETA'} ? @{/nube-nexa/carpeta/{id}(id=${item.id})} : null"
                             th:hx-target="${item.tipo.name() == 'CARPETA'} ? '#nube-content-area' : null"
                             th:hx-swap="${item.tipo.name() == 'CARPETA'} ? 'outerHTML' : null"
-                            hx-indicator="#nube-loading" style="position: relative; padding-bottom: 2.75rem;">
+                            th:hx-push-url="${item.tipo.name() == 'CARPETA'} ? 'true' : null"
+                            hx-disinherit="hx-push-url"
+                            hx-indicator="#nube-loading">
 
                             <th:block th:if="${item.tipo.name() == 'CARPETA'}">
                                 <div class="item-icon">
-                                    <svg viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5"
-                                        stroke-linecap="round" stroke-linejoin="round">
-                                        <path
-                                            d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z">
-                                        </path>
+                                    <svg viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                                        <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path>
                                     </svg>
                                 </div>
                                 <div class="item-details">
                                     <div class="item-name" th:text="${item.nombre}">Nombre</div>
-                                    <div class="item-meta"
-                                        th:text="${'Compartido por ' + (acceso.compartidoPor != null ? acceso.compartidoPor.nombre : '?')}">
-                                    </div>
+                                    <div class="item-meta" th:text="${'Compartido por ' + (acceso.compartidoPor != null ? acceso.compartidoPor.nombre : 'Dirección')}"></div>
+                                    <span class="item-col" th:text="${#temporals.format(item.ultimoAcceso != null ? item.ultimoAcceso : item.fechaCreacion, 'dd MMM yyyy')}"></span>
+                                    <span class="item-col">—</span>
                                 </div>
                             </th:block>
 
@@ -1179,8 +1650,7 @@
                                 @click.prevent="openPreviewModal($el.getAttribute('data-id'), $el.getAttribute('data-nombre'), $el.getAttribute('data-ext'))"
                                 style="text-decoration: none; color: inherit; display: block; width: 100%;">
                                 <div class="item-icon">
-                                    <svg viewBox="0 0 24 24" fill="none" stroke="#64748B" stroke-width="1.5"
-                                        stroke-linecap="round" stroke-linejoin="round">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="#64748B" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
                                         <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
                                         <polyline points="14 2 14 8 20 8"></polyline>
                                         <line x1="16" y1="13" x2="8" y2="13"></line>
@@ -1188,23 +1658,16 @@
                                     </svg>
                                 </div>
                                 <div class="item-details">
-                                    <div class="item-name" th:title="${item.nombre}" th:text="${item.nombre}">Nombre
-                                    </div>
-                                    <div class="item-meta"
-                                        th:text="${'Compartido por ' + (acceso.compartidoPor != null ? acceso.compartidoPor.nombre : '?')}">
-                                    </div>
+                                    <div class="item-name" th:title="${item.nombre}" th:text="${item.nombre}">Nombre</div>
+                                    <div class="item-meta" th:text="${'Compartido por ' + (acceso.compartidoPor != null ? acceso.compartidoPor.nombre : 'Dirección')}"></div>
+                                    <span class="item-col" th:text="${#temporals.format(item.ultimoAcceso != null ? item.ultimoAcceso : item.fechaCreacion, 'dd MMM yyyy')}"></span>
+                                    <span class="item-col" th:text="${item.tamanoBytes == null ? '—' : (item.tamanoBytes >= 1048576 ? (item.tamanoBytes / 1048576) + ' MB' : (item.tamanoBytes / 1024) + ' KB')}"></span>
                                 </div>
                             </a>
 
-                            <span class="nube-badge-nivel"
-                                th:text="${acceso.nivel.name() == 'EDITOR' ? 'Editor' : 'Lector'}"
-                                style="position: absolute; left: 12px; bottom: 10px; font-size: 0.7rem; padding: 2px 8px; border-radius: 999px; background: var(--input-bg); color: var(--text-secondary);">Nivel</span>
-
-                            <!-- Options Menu -->
                             <div class="item-options" th:data-ctx-id="${'shared-' + item.id}"
                                 @click.prevent.stop="toggleContextMenu($el.dataset.ctxId)">
-                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                                    stroke-width="2">
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                                     <circle cx="12" cy="12" r="1"></circle>
                                     <circle cx="12" cy="5" r="1"></circle>
                                     <circle cx="12" cy="19" r="1"></circle>
@@ -1213,10 +1676,7 @@
                             <div class="profile-dropdown" th:data-ctx-id="${'shared-' + item.id}"
                                 x-show="activeContextMenu === $el.dataset.ctxId"
                                 @click.outside="if(activeContextMenu === $el.dataset.ctxId) activeContextMenu = null"
-                                x-transition:enter="dropdown-enter" x-transition:enter-start="dropdown-enter-start"
-                                x-transition:enter-end="dropdown-enter-end" x-transition:leave="dropdown-leave"
-                                x-transition:leave-start="dropdown-leave-start" x-transition:leave-end="dropdown-leave-end"
-                                style="display: none; position: absolute; right: 8px; top: 36px; z-index: 100;">
+                                style="display: none; position: absolute; right: -8px; top: 36px; z-index: 100;">
                                 <button type="button" class="dropdown-item"
                                     th:data-url="${item.tipo.name() == 'CARPETA'} ? @{/nube-nexa/descargar-carpeta/{id}(id=${item.id})} : @{/nube-nexa/descargar/{id}(id=${item.id})}"
                                     @click.prevent.stop="activeContextMenu = null; window.location.href=$el.dataset.url">
@@ -1227,6 +1687,20 @@
                                     </svg>
                                     Descargar
                                 </button>
+                                <th:block th:if="${puedeModificarNube}">
+                                    <button type="button" class="dropdown-item" th:data-id="${item.id}"
+                                        th:data-nombre="${item.nombre}"
+                                        @click.prevent.stop="openRenameModal($el.dataset.id, $el.dataset.nombre)">
+                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                            <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
+                                            <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
+                                        </svg>
+                                        Cambiar nombre
+                                    </button>
+                                </th:block>
+                                <th:block th:if="${puedeCompartirNube}">
+                                    <th:block th:replace="~{nube/compartir-modal :: menu-item(nodoId=${item.id})}"></th:block>
+                                </th:block>
                                 <button type="button" class="dropdown-item"
                                     th:data-id="${item.id}"
                                     th:data-nombre="${item.nombre}"
@@ -1238,7 +1712,7 @@
                                     th:data-propietario="${item.propietario != null ? item.propietario.nombre : ''}"
                                     th:data-ultimo-acceso="${item.ultimoAcceso != null ? #temporals.format(item.ultimoAcceso, 'dd MMM yyyy, HH:mm') : ''}"
                                     th:data-descripcion="${item.descripcion ?: ''}"
-                                    th:data-puede-editar="${acceso.nivel.name() == 'EDITOR'}"
+                                    th:data-puede-editar="${puedeModificarNube}"
                                     @click.prevent.stop="activeContextMenu = null; openDetailsPanel($el)">
                                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                                         <circle cx="12" cy="12" r="10"></circle>
@@ -1247,169 +1721,165 @@
                                     </svg>
                                     Ver detalles
                                 </button>
+                                <th:block th:if="${puedeEliminarNube}">
+                                    <div class="dropdown-divider"></div>
+                                    <button type="button" class="dropdown-item danger"
+                                        th:attr="data-delete-url=@{/nube-nexa/{id}(id=${item.id})}"
+                                        data-delete-target="#nube-content-area" data-delete-swap="outerHTML"
+                                        data-delete-title="Mover a la papelera"
+                                        data-delete-confirm-label="Mover a papelera"
+                                        th:data-delete-message="'¿Deseas mover &quot;' + ${item.nombre} + '&quot; a la papelera?'"
+                                        @click.prevent.stop="activeContextMenu = null; abrirConfirmacionNube($el)">
+                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                            <polyline points="3 6 5 6 21 6"></polyline>
+                                            <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+                                        </svg>
+                                        Eliminar
+                                    </button>
+                                </th:block>
                             </div>
                         </div>
                     </div>
                     <div th:if="${compartidosItems.isEmpty()}"
                         style="text-align: center; padding: 4rem 2rem; color: var(--text-secondary);">
-                        <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                            stroke-width="1.5" style="margin-bottom: 1rem; opacity: 0.5;">
+                        <p style="font-size: 1rem; font-weight: 600; color: var(--text-primary); margin: 0;">Aún no han compartido archivos contigo</p>
+                    </div>
+                </div>
+
+                <!-- Modal Nueva Carpeta (minimalista) -->
+                <div id="folderModal" class="modal-backdrop" x-show="folderModalOpen" x-cloak
+                     @click.self="closeFolderModal()" style="display: none;">
+                    <div class="modal-dialog nube-min-dialog" style="max-width: 420px;">
+                        <div class="nube-min-header">
+                            <h3 class="nube-min-title">Nueva carpeta</h3>
+                            <button @click="closeFolderModal()" class="nube-min-close" type="button" aria-label="Cerrar">&times;</button>
+                        </div>
+                        <form hx-post="/nube-nexa/crear-carpeta" hx-target="#nube-content-area" hx-swap="outerHTML"
+                              hx-indicator="#nube-loading"
+                              hx-on:htmx:after-request="if(event.detail.successful){document.getElementById('folderModal').style.display='none'}">
+                            <input type="hidden" name="padreId" th:value="${carpetaActual?.id}">
+                            <div class="nube-min-body">
+                                <label for="newFolderInput" class="form-label">Nombre de la carpeta</label>
+                                <input type="text" name="nombre" id="newFolderInput" class="form-input"
+                                    placeholder="Carpeta sin título" required autocomplete="off">
+                            </div>
+                            <div class="nube-min-footer">
+                                <button type="button" class="nube-btn-outline" @click="closeFolderModal()">Cancelar</button>
+                                <button type="submit" class="nube-btn-solid" hx-disabled-elt="this"
+                                        @click="folderModalOpen = false">Crear</button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+
+                <!-- Modal Renombrar (minimalista) -->
+                <div class="modal-backdrop" x-show="renameModalOpen" x-cloak
+                     @click.self="closeRenameModal()" style="display: none;">
+                    <div class="modal-dialog nube-min-dialog" style="max-width: 420px;">
+                        <div class="nube-min-header">
+                            <h3 class="nube-min-title">Cambiar nombre</h3>
+                            <button @click="closeRenameModal()" class="nube-min-close" type="button" aria-label="Cerrar">&times;</button>
+                        </div>
+                        <form hx-post="/nube-nexa/renombrar" hx-target="#nube-content-area" hx-swap="outerHTML"
+                              hx-indicator="#nube-loading">
+                            <input type="hidden" name="padreId" th:value="${carpetaActual?.id}">
+                            <input type="hidden" name="id" :value="nodeId">
+                            <div class="nube-min-body">
+                                <label for="renameInput" class="form-label">Nuevo nombre</label>
+                                <input type="text" name="nuevoNombre" id="renameInput" class="form-input"
+                                    x-model="nodeName" required autocomplete="off">
+                            </div>
+                            <div class="nube-min-footer">
+                                <button type="button" class="nube-btn-outline" @click="closeRenameModal()">Cancelar</button>
+                                <button type="submit" class="nube-btn-solid" hx-disabled-elt="this"
+                                        @click="renameModalOpen = false">Guardar</button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+
+                <!-- Botones flotantes inferiores -->
+                <div class="nube-fabs">
+                    <button type="button" class="nube-fab nube-fab--secundario"
+                        th:if="${verTodosNube and !((vistaPapelera ?: false) or (vistaRecientes ?: false) or (vistaCompartidos ?: false))}"
+                        th:hx-get="@{/nube-nexa/compartidos}" hx-target="#nube-content-area" hx-swap="outerHTML"
+                        hx-push-url="true" hx-indicator="#nube-loading" title="Compartidos conmigo" aria-label="Compartidos conmigo">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                            stroke-linecap="round" stroke-linejoin="round">
                             <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
                             <circle cx="9" cy="7" r="4"></circle>
                             <path d="M23 21v-2a4 4 0 0 0-3-3.87"></path>
                             <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
                         </svg>
-                        <p style="font-size: 1.1rem; font-weight: 500;">Nadie compartió nada contigo todavía</p>
-                    </div>
+                    </button>
+
+                    <button type="button" class="nube-fab nube-fab--secundario"
+                        th:if="${!((vistaPapelera ?: false) or (vistaRecientes ?: false))}"
+                        th:hx-get="@{/nube-nexa/recientes}" hx-target="#nube-content-area" hx-swap="outerHTML"
+                        hx-push-url="true" hx-indicator="#nube-loading" title="Recientes" aria-label="Recientes">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                            stroke-linecap="round" stroke-linejoin="round">
+                            <circle cx="12" cy="12" r="10"></circle>
+                            <polyline points="12 6 12 12 16 14"></polyline>
+                        </svg>
+                    </button>
+
+                    <button type="button" class="nube-fab"
+                        th:if="${puedeEliminarNube and !((vistaPapelera ?: false))}"
+                        th:hx-get="@{/nube-nexa/papelera}" hx-target="#nube-content-area" hx-swap="outerHTML"
+                        hx-push-url="true" hx-indicator="#nube-loading" title="Papelera" aria-label="Papelera">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                            stroke-linecap="round" stroke-linejoin="round">
+                            <polyline points="3 6 5 6 21 6"></polyline>
+                            <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+                        </svg>
+                    </button>
                 </div>
-
-                <!-- Modals -->
-
-                <!-- Modal for New Folder -->
-                <div id="folderModal" class="modal-backdrop" x-show="folderModalOpen" style="display: none;">
-                    <div class="modal-dialog" @click.outside="closeFolderModal()">
-                        <div class="modal-header">
-                            <h3 class="modal-title">Nueva Carpeta</h3>
-                            <button @click="closeFolderModal()" class="close-btn" type="button">&times;</button>
-                        </div>
-                        <form hx-post="/nube-nexa/crear-carpeta" hx-target="#nube-content-area" hx-swap="outerHTML"
-                            hx-indicator="#nube-loading">
-                            <input type="hidden" name="padreId" th:value="${carpetaActual?.id}">
-                            <div class="modal-body">
-                                <div class="form-group" style="margin-bottom: 1.5rem;">
-                                    <input type="text" name="nombre" id="newFolderInput" class="form-input"
-                                        placeholder="Carpeta sin título" required>
-                                </div>
-                                <div class="modal-footer">
-                                    <button type="button" class="btn btn-secondary" @click="closeFolderModal()">Cancelar</button>
-                                    <button type="submit" class="btn btn-primary" @click="folderModalOpen = false">Crear</button>
-                                </div>
-                            </div>
-                        </form>
-                    </div>
-                </div>
-
-                <!-- Modal Rename -->
-                <div class="modal-backdrop" x-show="renameModalOpen" style="display: none;">
-                    <div class="modal-dialog" @click.outside="closeRenameModal()">
-                        <div class="modal-header">
-                            <h3 class="modal-title">Cambiar nombre</h3>
-                            <button @click="closeRenameModal()" class="close-btn" type="button">&times;</button>
-                        </div>
-                        <form hx-post="/nube-nexa/renombrar" hx-target="#nube-content-area" hx-swap="outerHTML"
-                            hx-indicator="#nube-loading">
-                            <input type="hidden" name="padreId" th:value="${carpetaActual?.id}">
-                            <input type="hidden" name="id" :value="nodeId">
-                            <div class="modal-body">
-                                <div class="form-group" style="margin-bottom: 1.5rem;">
-                                    <input type="text" name="nuevoNombre" id="renameInput" class="form-input"
-                                        x-model="nodeName" required>
-                                </div>
-                                <div class="modal-footer">
-                                    <button type="button" class="btn btn-secondary" @click="closeRenameModal()">Cancelar</button>
-                                    <button type="submit" class="btn btn-primary"
-                                        @click="renameModalOpen = false">Guardar</button>
-                                </div>
-                            </div>
-                        </form>
-                    </div>
-                </div>
-
-                <!-- Modal Enviar Documento -->
-                <div th:replace="~{nube/modal-enviar :: modal}"></div>
-
-                <!-- Modal Preview inyectado directamente desde fragments -->
-                <div th:replace="~{fragments/preview-archivo :: modal}"></div>
-                <!-- Floating Action Button for Recientes -->
-                <button type="button" class="btn-fab" th:unless="${(vistaPapelera ?: false) or (vistaRecientes ?: false) or (vistaCompartidos ?: false)}"
-                    hx-get="/nube-nexa/recientes" hx-target="#nube-content-area" hx-swap="outerHTML"
-                    hx-indicator="#nube-loading" style="right: 6rem;" title="Recientes">
-                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-                        stroke-linecap="round" stroke-linejoin="round">
-                        <circle cx="12" cy="12" r="10"></circle>
-                        <polyline points="12 6 12 12 16 14"></polyline>
-                    </svg>
-                </button>
-
-                <!-- Floating Action Button for Papelera -->
-                <button type="button" class="btn-fab" th:unless="${(vistaPapelera ?: false) or (vistaRecientes ?: false) or (vistaCompartidos ?: false)}"
-                    hx-get="/nube-nexa/papelera" hx-target="#nube-content-area" hx-swap="outerHTML"
-                    hx-indicator="#nube-loading"
-                    style="background: linear-gradient(135deg, #d93025, #b3271f); box-shadow: 0 4px 14px rgba(217, 48, 37, 0.4);"
-                    title="Papelera">
-                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-                        stroke-linecap="round" stroke-linejoin="round">
-                        <polyline points="3 6 5 6 21 6"></polyline>
-                        <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
-                    </svg>
-                </button>
-
-                <!-- Floating Action Button for Compartidos conmigo -->
-                <button type="button" class="btn-fab" th:unless="${(vistaPapelera ?: false) or (vistaRecientes ?: false) or (vistaCompartidos ?: false)}"
-                    hx-get="/nube-nexa/compartidos" hx-target="#nube-content-area" hx-swap="outerHTML"
-                    hx-indicator="#nube-loading"
-                    style="right: 10rem; background: linear-gradient(135deg, #7e57c2, #5e35b1); box-shadow: 0 4px 14px rgba(94, 53, 177, 0.4);"
-                    title="Compartidos conmigo">
-                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-                        stroke-linecap="round" stroke-linejoin="round">
-                        <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
-                        <circle cx="9" cy="7" r="4"></circle>
-                        <path d="M23 21v-2a4 4 0 0 0-3-3.87"></path>
-                        <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
-                    </svg>
-                </button>
-
             </div>
 
-            <!-- Panel de Detalles (estilo Google Drive) -->
+            <!-- Modales globales de Nube Nexa -->
+            <div th:replace="~{nube/modal-enviar :: modal}"></div>
+            <div th:replace="~{nube/preview-archivo :: modal}"></div>
+
+            <!-- Panel lateral de detalles -->
             <div class="nube-details-panel" x-show="detailsPanelOpen" x-cloak
-                @click.outside="closeDetailsPanel()"
-                x-transition:enter="nube-details-enter" x-transition:enter-start="nube-details-enter-start"
-                x-transition:enter-end="nube-details-enter-end" x-transition:leave="nube-details-leave"
-                x-transition:leave-start="nube-details-leave-start" x-transition:leave-end="nube-details-leave-end"
-                style="display: none;">
+                @click.outside="closeDetailsPanel()" style="display: none;">
                 <div class="nube-details-header">
-                    <h3 class="modal-title">Detalles</h3>
-                    <button type="button" class="close-btn" @click="closeDetailsPanel()">&times;</button>
+                    <h3 class="nube-min-title">Detalles</h3>
+                    <button type="button" class="nube-min-close" @click="closeDetailsPanel()" aria-label="Cerrar">&times;</button>
                 </div>
+
                 <div class="nube-details-preview" x-show="detailsPreviewTipo()">
                     <template x-if="detailsPreviewTipo() === 'image'">
-                        <img :src="'/archivos/ver/' + detailsData.id" :alt="detailsData.nombre">
+                        <img :src="'/nube-nexa/archivos/ver/' + detailsData.id" :alt="detailsData.nombre">
                     </template>
                     <template x-if="detailsPreviewTipo() === 'pdf'">
-                        <iframe :src="'/archivos/ver/' + detailsData.id"></iframe>
+                        <iframe :src="'/nube-nexa/archivos/ver/' + detailsData.id"></iframe>
                     </template>
                     <template x-if="detailsPreviewTipo() === 'video'">
                         <div style="position: relative; width: 100%; height: 100%;">
                             <img x-show="detailsVideoThumb" :src="detailsVideoThumb" :alt="detailsData.nombre">
                             <div x-show="!detailsVideoThumb"
                                 style="width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; color: #94a3b8; font-size: 0.8rem;">
-                                Generando miniatura...
-                            </div>
-                            <div x-show="detailsVideoThumb"
-                                style="position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; pointer-events: none;">
-                                <div style="width: 44px; height: 44px; border-radius: 50%; background: rgba(0,0,0,0.55); display: flex; align-items: center; justify-content: center;">
-                                    <svg width="18" height="18" viewBox="0 0 24 24" fill="white">
-                                        <path d="M8 5v14l11-7z"></path>
-                                    </svg>
-                                </div>
+                                Generando miniatura…
                             </div>
                         </div>
                     </template>
                 </div>
+
                 <div class="nube-details-icon" x-show="!detailsPreviewTipo()" :class="{ 'is-folder': detailsData.esCarpeta }">
-                    <svg x-show="detailsData.esCarpeta" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                        stroke-width="1.5">
+                    <svg x-show="detailsData.esCarpeta" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
                         <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path>
                     </svg>
                     <span x-show="!detailsData.esCarpeta && detailsData.iconoHtml" x-html="detailsData.iconoHtml"></span>
-                    <svg x-show="!detailsData.esCarpeta && !detailsData.iconoHtml" viewBox="0 0 24 24" fill="none"
-                        stroke="currentColor" stroke-width="1.5">
+                    <svg x-show="!detailsData.esCarpeta && !detailsData.iconoHtml" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
                         <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
                         <polyline points="14 2 14 8 20 8"></polyline>
                     </svg>
                 </div>
+
                 <div class="nube-details-name" x-text="detailsData.nombre"></div>
+
                 <div class="nube-details-rows">
                     <div class="nube-details-row">
                         <span class="nube-details-label">Tipo</span>
@@ -1420,82 +1890,65 @@
                         <span class="nube-details-value" x-text="detailsTamanoTexto()"></span>
                     </div>
                     <div class="nube-details-row">
-                        <span class="nube-details-label">Propietario</span>
-                        <span class="nube-details-value" x-text="detailsData.propietario || '—'"></span>
-                    </div>
-                    <div class="nube-details-row">
                         <span class="nube-details-label">Creado</span>
-                        <span class="nube-details-value" x-text="detailsData.fecha"></span>
+                        <span class="nube-details-value" x-text="detailsData.fecha || '—'"></span>
                     </div>
-                    <div class="nube-details-row">
+                    <div class="nube-details-row" x-show="detailsData.propietario">
+                        <span class="nube-details-label">Subido por</span>
+                        <span class="nube-details-value" x-text="detailsData.propietario"></span>
+                    </div>
+                    <div class="nube-details-row" x-show="detailsData.ultimoAcceso">
                         <span class="nube-details-label">Último acceso</span>
-                        <span class="nube-details-value" x-text="detailsData.ultimoAcceso || 'Nunca'"></span>
+                        <span class="nube-details-value" x-text="detailsData.ultimoAcceso"></span>
                     </div>
                 </div>
 
-                <div style="margin: 1.25rem 0 0.5rem; display: flex; align-items: center; justify-content: space-between;">
-                    <span style="font-size: 0.85rem; font-weight: 600; color: var(--text-secondary);">Descripción</span>
-                    <button type="button" class="btn-xs btn-ghost" x-show="detailsData.puedeEditar && !detailsDescripcionEditando"
-                        @click="iniciarEdicionDescripcion()">
-                        <span x-text="detailsData.descripcion ? 'Editar' : 'Agregar'"></span>
-                    </button>
-                </div>
-                <div x-show="!detailsDescripcionEditando">
-                    <p style="font-size: 0.85rem; color: var(--text-primary); white-space: pre-wrap; margin: 0;"
-                        x-show="detailsData.descripcion" x-text="detailsData.descripcion"></p>
-                    <p style="font-size: 0.85rem; color: var(--text-secondary); margin: 0;"
-                        x-show="!detailsData.descripcion">Sin descripción.</p>
-                </div>
-                <div x-show="detailsDescripcionEditando" x-cloak>
-                    <textarea id="detailsDescripcionInput" class="form-input" rows="3" maxlength="800"
-                        style="width: 100%; resize: vertical; padding-left: 0.75rem;"
-                        x-model="detailsDescripcionBorrador"></textarea>
-                    <div style="display: flex; justify-content: flex-end; gap: 8px; margin-top: 0.5rem;">
-                        <button type="button" class="btn-secondary" :disabled="detailsDescripcionGuardando"
-                            @click="cancelarEdicionDescripcion()">Cancelar</button>
-                        <button type="button" class="btn-primary" :disabled="detailsDescripcionGuardando"
-                            @click="guardarDescripcion()">Guardar</button>
+                <div style="margin-top: 1.25rem; padding-top: 1rem; border-top: 1px solid var(--border);">
+                    <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.45rem;">
+                        <span style="font-size: 0.82rem; font-weight: 600; color: var(--text-secondary);">Descripción</span>
+                        <button type="button" class="nube-compartir-retirar"
+                            x-show="detailsData.puedeEditar && !detailsDescripcionEditando"
+                            @click="iniciarEdicionDescripcion()">Editar</button>
                     </div>
-                </div>
-
-                <div style="margin: 1.25rem 0 0.5rem; font-size: 0.85rem; font-weight: 600; color: var(--text-secondary);">
-                    Quién tiene acceso
-                </div>
-                <div x-show="detailsAccesosCargando" style="font-size: 0.85rem; color: var(--text-secondary);">
-                    Cargando...
-                </div>
-                <div x-show="!detailsAccesosCargando && detailsAccesos.length === 0"
-                    style="font-size: 0.85rem; color: var(--text-secondary);">
-                    Solo el propietario tiene acceso.
-                </div>
-                <template x-for="acceso in detailsAccesos" :key="acceso.email">
-                    <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0.4rem 0;">
-                        <div style="min-width: 0;">
-                            <div style="font-size: 0.85rem; font-weight: 500;" x-text="acceso.nombre"></div>
-                            <div style="font-size: 0.75rem; color: var(--text-secondary);" x-text="acceso.email"></div>
-                            <div style="font-size: 0.72rem; color: var(--text-light);"
-                                x-text="'Acceso desde ' + acceso.fechaCompartido"></div>
+                    <p x-show="!detailsDescripcionEditando"
+                       style="font-size: 0.84rem; color: var(--text-primary); margin: 0; white-space: pre-wrap; line-height: 1.45;"
+                       x-text="detailsData.descripcion || 'Sin descripción.'"></p>
+                    <div x-show="detailsDescripcionEditando" x-cloak>
+                        <textarea id="detailsDescripcionInput" class="form-input" rows="3" maxlength="800"
+                            x-model="detailsDescripcionBorrador" placeholder="Agrega una descripción breve…"></textarea>
+                        <div style="display: flex; justify-content: flex-end; gap: 0.5rem; margin-top: 0.6rem;">
+                            <button type="button" class="nube-btn-outline" :disabled="detailsDescripcionGuardando"
+                                @click="cancelarEdicionDescripcion()">Cancelar</button>
+                            <button type="button" class="nube-btn-solid" :disabled="detailsDescripcionGuardando"
+                                @click="guardarDescripcion()">Guardar</button>
                         </div>
-                        <span
-                            style="font-size: 0.7rem; padding: 2px 8px; border-radius: 999px; background: var(--input-bg); color: var(--text-secondary); flex-shrink: 0;"
-                            x-text="acceso.nivel === 'EDITOR' ? 'Editor' : 'Lector'"></span>
                     </div>
-                </template>
+                </div>
             </div>
+
+            <!-- Modal de confirmación minimalista -->
+            <div id="nube-confirm-modal" class="modal-backdrop" style="display: none; z-index: 3000;"
+                 onclick="if (event.target === this) cerrarConfirmacionNube()">
+                <div class="modal-dialog nube-min-dialog" style="max-width: 420px;">
+                    <div class="nube-min-header">
+                        <h3 id="nube-confirm-title" class="nube-min-title">Confirmar eliminación</h3>
+                        <button type="button" class="nube-min-close" onclick="cerrarConfirmacionNube()" aria-label="Cerrar">&times;</button>
+                    </div>
+                    <div class="nube-min-body">
+                        <p id="nube-confirm-message" class="nube-min-text">¿Deseas eliminar este elemento?</p>
+                    </div>
+                    <div class="nube-min-footer">
+                        <button type="button" class="nube-btn-outline" onclick="cerrarConfirmacionNube()">Cancelar</button>
+                        <button type="button" id="nube-confirm-btn" class="nube-btn-solid" onclick="confirmarEliminacionNube()">Eliminar</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Contenedor de modales HTMX dinámicos (Compartir / Mover) -->
+            <div id="modal-container" class="modal-overlay"></div>
         </div>
-        <script>
-            if (!window.nubeEventsRegistrados) {
-                document.addEventListener('nubeError', function (event) {
-                    if (typeof showNotification === 'function' && event.detail && event.detail.mensaje) {
-                        showNotification(event.detail.mensaje, 'error');
-                    }
-                });
-                window.nubeEventsRegistrados = true;
-            }
-        </script>
     </main>
     </th:block>
 
 </body>
-
 </html>
