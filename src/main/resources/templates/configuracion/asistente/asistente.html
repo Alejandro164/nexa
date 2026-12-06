@@ -82,6 +82,58 @@
             color: var(--text-secondary);
             line-height: 1.6;
         }
+
+        .permisos-tabla-wrap {
+            overflow-x: auto;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+        }
+
+        .permisos-tabla {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.84rem;
+            min-width: 760px;
+        }
+
+        .permisos-tabla th,
+        .permisos-tabla td {
+            padding: 0.45rem 0.6rem;
+            border-bottom: 1px solid var(--border);
+            text-align: center;
+            vertical-align: middle;
+        }
+
+        .permisos-tabla th:first-child,
+        .permisos-tabla td:first-child {
+            text-align: left;
+        }
+
+        .permisos-tabla thead th {
+            font-size: 0.78rem;
+            color: var(--text-secondary);
+            white-space: nowrap;
+        }
+
+        .permisos-grupo td {
+            background: #f8fafc;
+            font-weight: 600;
+            color: var(--text-primary);
+            text-align: left;
+        }
+
+        .permisos-tabla input[type="checkbox"] {
+            width: 16px;
+            height: 16px;
+            accent-color: var(--primary);
+            cursor: pointer;
+        }
+
+        .permisos-sensible {
+            font-size: 0.72rem;
+            color: #b45309;
+            white-space: nowrap;
+        }
     </style>
 
     <div class="card">
@@ -129,11 +181,8 @@
 
                 <div class="form-group">
                     <span class="form-label">Qué puede consultar cada rol</span>
-                    <ul class="asistente-permisos">
-                        <li>Dirección y administración: toda la dirección (asistencia, pendientes, rendimiento, notas, horario y agenda).</li>
-                        <li>Docente: sus lecciones, sus pendientes y los estudiantes de su sección guía.</li>
-                        <li>Padres de familia: sus hijos. Estudiantes: sus propios datos.</li>
-                    </ul>
+                    <p class="asistente-help">Lo define la matriz de permisos de abajo. Los valores iniciales son los
+                        mismos de siempre; solo System Config puede cambiarlos.</p>
                 </div>
 
                 <p class="asistente-help" th:if="${asistenteConfig.ultimaPruebaExitosa != null}"
@@ -158,6 +207,61 @@
                             hx-post="/configuracion/asistente/probar" hx-target="#asistente-config-panel"
                             hx-swap="outerHTML" hx-indicator="#asistente-loading">Probar conexión</button>
                     <button type="submit" class="btn btn-primary">Guardar configuración</button>
+                </div>
+            </div>
+        </form>
+    </div>
+
+    <!-- Permisos por rol: solo llega aquí System Config (/configuracion/**). El servidor vuelve a
+         comprobar el permiso al ofrecer cada herramienta y al ejecutarla; esta tabla solo edita. -->
+    <div class="card" style="margin-top: 1.5rem;" th:if="${permisosAsistente != null}">
+        <form hx-post="/configuracion/asistente/permisos" hx-target="#asistente-config-panel" hx-swap="outerHTML"
+              hx-indicator="#asistente-loading">
+            <div class="card-header">
+                <div>
+                    <h3 class="card-title">Permisos del chat por rol</h3>
+                    <p class="asistente-help">Marca qué puede consultar cada rol en el chat de Inicio. Una casilla
+                        apagada oculta la consulta y también bloquea su ejecución si alguien la fuerza. El permiso
+                        abre la consulta: cada respuesta sigue limitada a la dirección en sesión y a los datos que
+                        la persona ya puede ver (sus hijos, sus secciones, lo propio). Otorgar una consulta marcada
+                        como sensible puede exponer datos personales; hazlo solo a propósito.</p>
+                </div>
+            </div>
+            <div style="padding: 2rem;">
+                <div class="permisos-tabla-wrap">
+                    <table class="permisos-tabla">
+                        <thead>
+                            <tr>
+                                <th>Consulta</th>
+                                <th th:each="r : ${permisosAsistente.roles()}" th:text="${r.etiqueta()}">Rol</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <th:block th:each="g : ${permisosAsistente.grupos()}">
+                                <tr class="permisos-grupo">
+                                    <td th:colspan="${1 + permisosAsistente.roles().size()}" th:text="${g}">Grupo</td>
+                                </tr>
+                                <tr th:each="f : ${permisosAsistente.filas()}" th:if="${f.grupo() == g}">
+                                    <td>
+                                        <span th:text="${f.etiqueta()}">Consulta</span>
+                                        <span class="permisos-sensible" th:if="${f.sensible()}">· datos sensibles</span>
+                                    </td>
+                                    <td th:each="r : ${permisosAsistente.roles()}">
+                                        <input type="checkbox" th:name="${r.rol()}" th:value="${f.herramienta()}"
+                                               th:checked="${f.porRol()[r.rol()]}"
+                                               th:aria-label="${f.etiqueta() + ' para ' + r.etiqueta()}">
+                                    </td>
+                                </tr>
+                            </th:block>
+                        </tbody>
+                    </table>
+                </div>
+                <div style="display: flex; justify-content: flex-end; gap: 0.75rem; border-top: 1px solid var(--border); padding-top: 1.5rem; margin-top: 1.5rem;">
+                    <button type="button" class="btn btn-secondary"
+                            hx-post="/configuracion/asistente/permisos/restablecer" hx-target="#asistente-config-panel"
+                            hx-swap="outerHTML" hx-indicator="#asistente-loading"
+                            hx-confirm="¿Restablecer los permisos del chat a los valores por defecto?">Restablecer por defecto</button>
+                    <button type="submit" class="btn btn-primary">Guardar permisos</button>
                 </div>
             </div>
         </form>

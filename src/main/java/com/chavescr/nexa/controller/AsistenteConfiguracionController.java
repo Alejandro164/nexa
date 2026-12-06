@@ -1,5 +1,10 @@
 package com.chavescr.nexa.controller;
 
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.Map;
+import java.util.Set;
+
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -9,13 +14,18 @@ import org.springframework.web.bind.annotation.RequestParam;
 
 import com.chavescr.nexa.exception.AsistenteApiException;
 import com.chavescr.nexa.service.AsistenteConfiguracionService;
+import com.chavescr.nexa.service.AsistentePermisoService;
+import com.chavescr.nexa.service.AsistenteRegistro;
 import com.chavescr.nexa.service.AsistenteService;
 
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
 /**
- * Conexión del Chat Asistente con DeepSeek (Configuración → Integraciones → Asistente). Es una sola
- * para todo el sistema; /configuracion/** solo lo abre System Config.
+ * Conexión del Chat Asistente con DeepSeek y permisos por rol de sus consultas
+ * (Configuración → Integraciones → Asistente). Es una sola configuración para todo el sistema;
+ * {@code /configuracion/**} solo lo abre System Config en {@code SecurityConfig}, así que ningún
+ * otro rol llega a estos métodos ni por la pantalla ni por la URL directa.
  */
 @Controller
 @RequestMapping("/configuracion/asistente")
@@ -26,6 +36,12 @@ public class AsistenteConfiguracionController {
 
     @Autowired
     private AsistenteService asistenteService;
+
+    @Autowired
+    private AsistentePermisoService permisoService;
+
+    @Autowired
+    private AsistenteRegistro registro;
 
     @PostMapping
     public String guardar(@RequestParam(required = false) String apiKey, @RequestParam String modelo,
@@ -56,9 +72,58 @@ public class AsistenteConfiguracionController {
         return "configuracion/asistente/asistente :: content";
     }
 
+    /**
+     * Guarda la matriz de permisos del chat. Cada casilla llega como un valor repetido con el
+     * nombre del rol ({@code ROLE_DOCENTE=desglose_de_notas}); las herramientas no marcadas de un
+     * rol quedan denegadas para ese rol. La validación de nombres la hace el servicio.
+     */
+    @PostMapping("/permisos")
+    public String guardarPermisos(HttpServletRequest request, Model model, HttpServletResponse response) {
+        try {
+            permisoService.guardar(marcadasPorRol(request), registro.herramientas());
+            notificar(response, "asistenteGuardado", "Permisos del chat guardados.");
+        } catch (IllegalArgumentException e) {
+            notificar(response, "asistenteError", e.getMessage());
+        }
+        cargar(model);
+        return "configuracion/asistente/asistente :: content";
+    }
+
+    /** Reescribe los permisos con los valores por defecto, los mismos de antes de esta pantalla. */
+    @PostMapping("/permisos/restablecer")
+    public String restablecerPermisos(Model model, HttpServletResponse response) {
+        try {
+            permisoService.restablecer(registro.herramientas());
+            notificar(response, "asistenteGuardado", "Permisos restablecidos a los valores por defecto.");
+        } catch (IllegalArgumentException e) {
+            notificar(response, "asistenteError", e.getMessage());
+        }
+        cargar(model);
+        return "configuracion/asistente/asistente :: content";
+    }
+
     private void cargar(Model model) {
         model.addAttribute("asistenteConfig", configuracionService.obtener());
         model.addAttribute("modelosAsistente", configuracionService.modelos());
+        model.addAttribute("permisosAsistente", permisoService.matriz(registro.herramientas()));
+    }
+
+    /** Casillas marcadas por rol, solo con los roles que la matriz conoce. */
+    private Map<String, Set<String>> marcadasPorRol(HttpServletRequest request) {
+        Map<String, Set<String>> marcadas = new LinkedHashMap<>();
+        for (var rol : AsistentePermisoService.ROLES) {
+            String[] valores = request.getParameterValues(rol.rol());
+            Set<String> herramientas = new LinkedHashSet<>();
+            if (valores != null) {
+                for (String valor : valores) {
+                    if (valor != null && !valor.isBlank()) {
+                        herramientas.add(valor.trim());
+                    }
+                }
+            }
+            marcadas.put(rol.rol(), herramientas);
+        }
+        return marcadas;
     }
 
     private static void notificar(HttpServletResponse response, String evento, String mensaje) {

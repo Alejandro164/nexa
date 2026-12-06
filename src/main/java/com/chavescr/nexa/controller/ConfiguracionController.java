@@ -8,6 +8,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import com.chavescr.nexa.entity.CorreoConfiguracion;
 import com.chavescr.nexa.entity.WhatsAppConfiguracion;
 import com.chavescr.nexa.service.AsistenteConfiguracionService;
+import com.chavescr.nexa.service.AsistentePermisoService;
+import com.chavescr.nexa.service.AsistenteRegistro;
 import com.chavescr.nexa.service.CorreoConfiguracionService;
 import com.chavescr.nexa.service.WhatsAppConfiguracionService;
 
@@ -21,13 +23,18 @@ public class ConfiguracionController {
     private final WhatsAppConfiguracionService whatsAppConfiguracionService;
     private final CorreoConfiguracionService correoConfiguracionService;
     private final AsistenteConfiguracionService asistenteConfiguracionService;
+    private final AsistentePermisoService asistentePermisoService;
+    private final AsistenteRegistro asistenteRegistro;
 
     public ConfiguracionController(WhatsAppConfiguracionService whatsAppConfiguracionService,
             CorreoConfiguracionService correoConfiguracionService,
-            AsistenteConfiguracionService asistenteConfiguracionService) {
+            AsistenteConfiguracionService asistenteConfiguracionService,
+            AsistentePermisoService asistentePermisoService, AsistenteRegistro asistenteRegistro) {
         this.whatsAppConfiguracionService = whatsAppConfiguracionService;
         this.correoConfiguracionService = correoConfiguracionService;
         this.asistenteConfiguracionService = asistenteConfiguracionService;
+        this.asistentePermisoService = asistentePermisoService;
+        this.asistenteRegistro = asistenteRegistro;
     }
 
     @GetMapping
@@ -42,6 +49,7 @@ public class ConfiguracionController {
                 : CorreoConfiguracion.predeterminada(null));
         model.addAttribute("asistenteConfig", asistenteConfiguracionService.obtener());
         model.addAttribute("modelosAsistente", asistenteConfiguracionService.modelos());
+        model.addAttribute("permisosAsistente", asistentePermisoService.matriz(asistenteRegistro.herramientas()));
         if ("true".equals(request.getHeader("HX-Request"))) {
             return "configuracion/index :: htmx-content";
         }

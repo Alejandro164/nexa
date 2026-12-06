@@ -55,9 +55,10 @@ public final class AsistenteApoyo {
 
             @Override
             public Object ejecutar(Map<String, Object> entrada, ContextoAsistente ctx) {
-                if (!disponible.test(ctx)) {
-                    throw new ErrorHerramienta("La herramienta " + nombre + " no está disponible.");
-                }
+                // Sin control de permiso aquí: la autorización vive solo en AsistenteRegistro, que
+                // la comprueba al ofrecer la herramienta y otra vez antes de ejecutar. Repetir el
+                // predicado por defecto en este punto impediría que la matriz configurable ampliara
+                // un acceso que System Config otorgó a propósito.
                 return ejecutar.apply(entrada == null ? Map.of() : entrada, ctx);
             }
         };

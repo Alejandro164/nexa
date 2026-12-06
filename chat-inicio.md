@@ -311,6 +311,14 @@ Cambios de esa pantalla:
 
 Con eso, dejar el chat funcionando es: pegar la llave, elegir `deepseek-flash`, guardar y activar.
 
+### Permisos por rol configurables
+
+Qué herramienta puede usar cada rol ya no está fijo en el código: vive en la tabla `asistente_permiso_rol` (una fila por rol y herramienta) y se edita en la misma pantalla, en la matriz "Permisos del chat por rol". Solo llega ahí System Config, porque `/configuracion/**` ya lo exige en `SecurityConfig`; los endpoints nuevos (`POST /configuracion/asistente/permisos` y `.../restablecer`) heredan ese matcher.
+
+- `AsistentePermisoService` resuelve el permiso efectivo: manda lo guardado; si una combinación no tiene fila, vale el permiso por defecto de la herramienta (`HerramientaAsistente.disponiblePara` con ese rol solo). Con varios roles vale la unión, igual que los grupos de antes.
+- `AsistenteRegistro` es el único punto que lo hace cumplir, dos veces con la misma resolución: al armar `tools` (lo no otorgado no se ofrece) y en `ejecutar` (forzar el nombre no llama a ningún servicio). El predicado ya no se repite dentro de cada herramienta, para que la matriz sí pueda ampliar un acceso otorgado a propósito.
+- La migración `V2026120601__asistente_permisos_rol.sql` siembra la matriz completa con el acceso exacto que cada rol ya tenía; sin sembrar, el respaldo por defecto se comporta igual. El permiso abre la consulta: la dirección en sesión y la visibilidad de cada fila las siguen aplicando los servicios de dominio, así que otorgar una herramienta no salta ese filtro. Las consultas con datos personales van marcadas como sensibles en la matriz.
+
 ## Archivos que toca la implementación
 
 | Archivo | Cambio |
