@@ -8,6 +8,7 @@ import java.util.Set;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -72,6 +73,13 @@ public class AsistenteConfiguracionController {
         return "configuracion/asistente/asistente :: content";
     }
 
+    /** Fragmento de la pestaña «Permisos del chat»; lo carga la shell por HTMX, como en /estudiantes. */
+    @GetMapping("/permisos")
+    public String permisos(Model model) {
+        cargarPermisos(model);
+        return "configuracion/asistente/permisos :: content";
+    }
+
     /**
      * Guarda la matriz de permisos del chat. Cada casilla llega como un valor repetido con el
      * nombre del rol ({@code ROLE_DOCENTE=desglose_de_notas}); las herramientas no marcadas de un
@@ -85,8 +93,8 @@ public class AsistenteConfiguracionController {
         } catch (IllegalArgumentException e) {
             notificar(response, "asistenteError", e.getMessage());
         }
-        cargar(model);
-        return "configuracion/asistente/asistente :: content";
+        cargarPermisos(model);
+        return "configuracion/asistente/permisos :: content";
     }
 
     /** Reescribe los permisos con los valores por defecto, los mismos de antes de esta pantalla. */
@@ -98,13 +106,16 @@ public class AsistenteConfiguracionController {
         } catch (IllegalArgumentException e) {
             notificar(response, "asistenteError", e.getMessage());
         }
-        cargar(model);
-        return "configuracion/asistente/asistente :: content";
+        cargarPermisos(model);
+        return "configuracion/asistente/permisos :: content";
     }
 
     private void cargar(Model model) {
         model.addAttribute("asistenteConfig", configuracionService.obtener());
         model.addAttribute("modelosAsistente", configuracionService.modelos());
+    }
+
+    private void cargarPermisos(Model model) {
         model.addAttribute("permisosAsistente", permisoService.matriz(registro.herramientas()));
     }
 
