@@ -150,6 +150,7 @@
 
         <div class="configuracion-container"
              th:data-tab-inicial="${tabInicial != null ? tabInicial : 'asistente'}"
+             @config-cambiar-tab.window="cambiarTab($event.detail)"
              x-data="{
                  activeTab: $el.dataset.tabInicial || 'asistente',
                  tabsValidas: ['direccion', 'ano-lectivo', 'periodos', 'niveles-educativos', 'materias-nivel', 'grupos-secciones', 'subgrupos-especialidades', 'asignacion-docente', 'aulas-espacios', 'bloques-horarios', 'horarios-grupo', 'feriados', 'whatsapp', 'correo', 'asistente', 'permisos-chat'],

@@ -63,6 +63,7 @@ public class AsistenteService {
             "La consulta necesitó demasiados pasos. Intenta con una pregunta más concreta.";
     static final String TEXTO_REFUSAL = "No puedo ayudarte con esa solicitud.";
     static final String TEXTO_VACIO_MODELO = "No encontré una respuesta para esa pregunta.";
+    static final String TEXTO_SIN_PERMISOS = "Tu rol no tiene consultas habilitadas en el chat.";
 
     static final String INSTRUCCIONES = """
             Eres el asistente de Nexa, el sistema de gestión escolar usado por centros educativos de Costa Rica \
@@ -380,6 +381,13 @@ public class AsistenteService {
         }
         registrarFiltro(ctx, esGuia ? "guia" : "consulta", null);
         List<Map<String, Object>> tools = esGuia ? List.of() : registro.definiciones(ctx);
+        if (esConsultaDatos && (tools == null || tools.isEmpty())) {
+            registrarFiltro(ctx, "sin-permisos", null);
+            if (escucha != null) {
+                emitirEnFragmentos(escucha, TEXTO_SIN_PERMISOS);
+            }
+            return MensajeAsistente.delAsistente(TEXTO_SIN_PERMISOS);
+        }
         List<Object> mensajes = new ArrayList<>();
         mensajes.add(mensaje("system", esGuia ? INSTRUCCIONES_GUIA : INSTRUCCIONES));
         mensajes.add(mensaje("system", contexto(ctx)));

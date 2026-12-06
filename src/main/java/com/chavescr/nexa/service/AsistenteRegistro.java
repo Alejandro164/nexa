@@ -65,10 +65,14 @@ public class AsistenteRegistro {
     }
 
     public List<Map<String, Object>> definiciones(ContextoAsistente ctx) {
+        if (ctx == null || ctx.roles() == null || ctx.roles().isEmpty()) {
+            return List.of();
+        }
         Set<String> permitidas = permitidas(ctx, herramientas);
         List<Map<String, Object>> tools = new ArrayList<>();
         for (HerramientaAsistente herramienta : herramientas) {
             if (herramienta.efecto() == HerramientaAsistente.Efecto.LECTURA
+                    && herramienta.disponiblePara(ctx)
                     && permitidas.contains(herramienta.nombre())) {
                 tools.add(herramienta.definicion());
             }
@@ -81,7 +85,9 @@ public class AsistenteRegistro {
         if (herramienta == null) {
             throw new ErrorHerramienta("La herramienta " + nombre + " no existe.");
         }
-        if (herramienta.efecto() != HerramientaAsistente.Efecto.LECTURA
+        if (ctx == null || ctx.roles() == null || ctx.roles().isEmpty()
+                || herramienta.efecto() != HerramientaAsistente.Efecto.LECTURA
+                || !herramienta.disponiblePara(ctx)
                 || !permitidas(ctx, List.of(herramienta)).contains(nombre)) {
             throw new ErrorHerramienta("La herramienta " + nombre + " no está disponible.");
         }
@@ -115,6 +121,9 @@ public class AsistenteRegistro {
      * si no, el permiso por defecto de cada herramienta.
      */
     private Set<String> permitidas(ContextoAsistente ctx, List<HerramientaAsistente> candidatas) {
+        if (ctx == null || ctx.roles() == null || ctx.roles().isEmpty()) {
+            return Set.of();
+        }
         if (permisoService != null) {
             return permisoService.permitidas(ctx, candidatas);
         }

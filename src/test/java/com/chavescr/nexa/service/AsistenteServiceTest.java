@@ -265,7 +265,7 @@ class AsistenteServiceTest {
 
     private void activar() {
         AsistenteConfiguracion config = new AsistenteConfiguracion();
-        config.setModelo("deepseek-v4-pro");
+        config.setModelo("deepseek-flash");
         config.setActivo(true);
         config.setApiKeyCifrada("cifrada");
         when(configuracion.estaDisponible()).thenReturn(true);
