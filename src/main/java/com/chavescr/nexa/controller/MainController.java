@@ -23,6 +23,7 @@ import com.chavescr.nexa.entity.Usuario;
 import com.chavescr.nexa.security.CustomUserDetails;
 import com.chavescr.nexa.service.DashboardService;
 import com.chavescr.nexa.service.DireccionService;
+import com.chavescr.nexa.service.RendimientoAcademicoService;
 import com.chavescr.nexa.service.SesionDireccionService;
 import com.chavescr.nexa.service.UsuarioService;
 
@@ -55,6 +56,9 @@ public class MainController {
 
     @Autowired
     private AsistenteController asistenteController;
+
+    @Autowired
+    private RendimientoAcademicoService rendimientoAcademicoService;
 
     @GetMapping("/")
     public String index(@AuthenticationPrincipal CustomUserDetails usuario, Model model,
@@ -122,6 +126,7 @@ public class MainController {
 
     @PostMapping("/inicio/cambiar-direccion")
     public String cambiarDireccion(@RequestParam Long direccionId,
+            @AuthenticationPrincipal CustomUserDetails principal,
             HttpServletRequest request,
             HttpServletResponse response,
             HttpSession session,
@@ -133,6 +138,7 @@ public class MainController {
             response.sendError(HttpServletResponse.SC_FORBIDDEN);
             return null;
         }
+        session.removeAttribute(RendimientoAcademicoService.SESSION_ESTUDIANTE_ID);
         if (!"true".equalsIgnoreCase(request.getHeader("HX-Request"))) {
             response.sendRedirect("/inicio");
             return null;
@@ -149,6 +155,10 @@ public class MainController {
         Long actualId = actual instanceof Long id ? id : null;
         var nav = sesionDireccionService.navegacion(veTodas, actualId);
         model.addAttribute("menuDireccion", nav.menu());
+        if (principal != null) {
+            model.addAttribute("menuEstudiante",
+                    rendimientoAcademicoService.menuEstudiante(actualId, principal.getId(), principal.getRoles(), null));
+        }
         model.addAttribute("puedeCambiarInstitucion", nav.puedeCambiarInstitucion());
         session.setAttribute("SESSION_PUEDE_CAMBIAR_INSTITUCION", nav.puedeCambiarInstitucion());
         model.addAttribute("sincronizarSwitcher", true);

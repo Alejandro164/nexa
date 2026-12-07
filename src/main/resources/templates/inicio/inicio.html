@@ -589,6 +589,7 @@
     <!-- Al cambiar de dirección el selector del menú se actualiza en el mismo paso.
          Si la institución nueva tiene una sola dirección, el hueco llega vacío: el botón no se pinta. -->
     <th:block th:if="${sincronizarSwitcher}" th:insert="~{layout/aside :: switcher}"></th:block>
+    <th:block th:if="${sincronizarSwitcher}" th:insert="~{layout/aside :: estudiante-switcher}"></th:block>
     <!-- OOB: al navegar por htmx solo se reemplaza .content-area, así que el título del topbar
          (fuera de ese contenedor) se sincroniza aparte para que no se quede con el de la página anterior. -->
     <h2 id="topbar-page-title" hx-swap-oob="true">Inicio</h2>

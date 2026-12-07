@@ -9,6 +9,7 @@ import com.chavescr.nexa.security.CustomUserDetails;
 import com.chavescr.nexa.service.AsistenteConfiguracionService;
 import com.chavescr.nexa.service.NotificacionService;
 import com.chavescr.nexa.service.NubePermisoService;
+import com.chavescr.nexa.service.RendimientoAcademicoService;
 import com.chavescr.nexa.service.SesionDireccionService;
 import com.chavescr.nexa.service.SesionDireccionService.Navegacion;
 
@@ -23,15 +24,18 @@ public class GlobalModelAttributesAdvice {
     private final SesionDireccionService sesionDireccionService;
     private final AsistenteConfiguracionService asistenteConfiguracionService;
     private final NubePermisoService nubePermisoService;
+    private final RendimientoAcademicoService rendimientoAcademicoService;
 
     public GlobalModelAttributesAdvice(NotificacionService notificacionService,
             SesionDireccionService sesionDireccionService,
             AsistenteConfiguracionService asistenteConfiguracionService,
-            NubePermisoService nubePermisoService) {
+            NubePermisoService nubePermisoService,
+            RendimientoAcademicoService rendimientoAcademicoService) {
         this.notificacionService = notificacionService;
         this.sesionDireccionService = sesionDireccionService;
         this.asistenteConfiguracionService = asistenteConfiguracionService;
         this.nubePermisoService = nubePermisoService;
+        this.rendimientoAcademicoService = rendimientoAcademicoService;
     }
 
     /**
@@ -80,11 +84,13 @@ public class GlobalModelAttributesAdvice {
             HttpSession session, Model model) {
         if (usuario == null) {
             model.addAttribute("menuDireccion", null);
+            model.addAttribute("menuEstudiante", null);
             model.addAttribute("puedeCambiarInstitucion", false);
             return;
         }
         if ("true".equalsIgnoreCase(request.getHeader("HX-Request"))) {
             model.addAttribute("menuDireccion", null);
+            model.addAttribute("menuEstudiante", null);
             model.addAttribute("puedeCambiarInstitucion",
                     Boolean.TRUE.equals(session.getAttribute("SESSION_PUEDE_CAMBIAR_INSTITUCION")));
             return;
@@ -96,5 +102,9 @@ public class GlobalModelAttributesAdvice {
         model.addAttribute("menuDireccion", nav.menu());
         model.addAttribute("puedeCambiarInstitucion", nav.puedeCambiarInstitucion());
         session.setAttribute("SESSION_PUEDE_CAMBIAR_INSTITUCION", nav.puedeCambiarInstitucion());
+        Object rawEst = session.getAttribute(RendimientoAcademicoService.SESSION_ESTUDIANTE_ID);
+        Long estudianteId = rawEst instanceof Long id ? id : null;
+        model.addAttribute("menuEstudiante",
+                rendimientoAcademicoService.menuEstudiante(actualId, usuario.getId(), usuario.getRoles(), estudianteId));
     }
 }
