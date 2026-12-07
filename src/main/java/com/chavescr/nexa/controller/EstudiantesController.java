@@ -49,6 +49,7 @@ import com.chavescr.nexa.repository.NivelAcademicoRepository;
 import com.chavescr.nexa.repository.UsuarioRepository;
 import com.chavescr.nexa.service.DocumentoEstudianteService;
 import com.chavescr.nexa.service.EstudiantePeriodoService;
+import com.chavescr.nexa.service.ExpedientePdfService;
 import com.chavescr.nexa.service.HaciendaService;
 import com.chavescr.nexa.service.MatriculaEstudianteService;
 import com.chavescr.nexa.service.NotificacionMatriculaService;
@@ -87,6 +88,9 @@ public class EstudiantesController {
     @Autowired
     private EstudiantePeriodoService estudiantePeriodoService;
 
+    @Autowired
+    private ExpedientePdfService expedientePdfService;
+
     // ─── EXPEDIENTES ─────────────────────────────────────────────
 
     @GetMapping("/expedientes")
@@ -122,6 +126,19 @@ public class EstudiantesController {
         Long direccionId = requerirDireccion(session);
         cargarModeloFicha(model, direccionId, id, request);
         return "estudiantes/expedientes/ficha :: modal";
+    }
+
+    @GetMapping("/expedientes/{id}/pdf")
+    public ResponseEntity<byte[]> expedientesDescargarPdf(@PathVariable Long id, HttpSession session) {
+        Long direccionId = requerirDireccion(session);
+        ExpedientePdfService.PdfGenerado pdf = expedientePdfService.generarPdfExpediente(direccionId, id);
+        ContentDisposition disposition = ContentDisposition.attachment()
+                .filename(pdf.nombreArchivo(), StandardCharsets.UTF_8)
+                .build();
+        return ResponseEntity.ok()
+                .header(HttpHeaders.CONTENT_DISPOSITION, disposition.toString())
+                .contentType(MediaType.APPLICATION_PDF)
+                .body(pdf.contenido());
     }
 
     @PostMapping("/expedientes/ficha/{id}")
@@ -894,6 +911,19 @@ public class EstudiantesController {
         Long direccionId = requerirDireccion(session);
         cargarModeloFichaMatricula(model, direccionId, id, request);
         return "estudiantes/matricula/ficha :: modal";
+    }
+
+    @GetMapping("/matricula/{id}/pdf")
+    public ResponseEntity<byte[]> matriculaDescargarPdf(@PathVariable Long id, HttpSession session) {
+        Long direccionId = requerirDireccion(session);
+        ExpedientePdfService.PdfGenerado pdf = expedientePdfService.generarPdfMatricula(direccionId, id);
+        ContentDisposition disposition = ContentDisposition.attachment()
+                .filename(pdf.nombreArchivo(), StandardCharsets.UTF_8)
+                .build();
+        return ResponseEntity.ok()
+                .header(HttpHeaders.CONTENT_DISPOSITION, disposition.toString())
+                .contentType(MediaType.APPLICATION_PDF)
+                .body(pdf.contenido());
     }
 
     @PostMapping("/matricula/ficha/{id}")
