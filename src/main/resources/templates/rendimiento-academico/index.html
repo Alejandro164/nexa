@@ -47,6 +47,7 @@
                 font-weight: 650;
                 line-height: 1;
                 white-space: nowrap;
+                text-decoration: none;
                 cursor: pointer;
                 transition: color 0.2s ease, background-color 0.2s ease, box-shadow 0.2s ease;
             }
@@ -96,49 +97,76 @@
             }
         </style>
 
-        <div class="rendimiento" x-data="{
-            tab: 'conducta',
-            tabs: ['conducta', 'notas', 'asistencia', 'llamadas', 'boletas', 'apelaciones'],
-            textos: {
-                notas: 'Calificaciones de cada materia, por componente.',
-                asistencia: 'Ausencias, tardías y lecciones registradas.',
-                llamadas: 'Llamadas de atención y su estado.',
-                boletas: 'Boletas, faltas y sanciones del periodo.',
-                conducta: 'Nota de conducta del periodo y lo que la rebaja.',
-                apelaciones: 'Solicitudes para revisar una nota, una boleta o la conducta.'
-            },
-            ir(id) { this.tab = id },
-            mover(event) {
-                const delta = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0;
-                if (!delta) return;
-                event.preventDefault();
-                const indice = this.tabs.indexOf(this.tab);
-                this.tab = this.tabs[(indice + delta + this.tabs.length) % this.tabs.length];
-                this.$nextTick(() => {
-                    const activo = this.$root.querySelector('.rendimiento-tab.is-active');
-                    if (activo) activo.focus();
-                });
-            }
-        }">
+        <div class="rendimiento"
+             th:data-tab-inicial="${tabInicial != null ? tabInicial : 'conducta'}"
+             x-data="{
+                 tab: $el.dataset.tabInicial || 'conducta',
+                 tabs: ['conducta', 'notas', 'asistencia', 'llamadas', 'boletas', 'apelaciones'],
+                 _onPopState: null,
+                 textos: {
+                     notas: 'Calificaciones de cada materia, por componente.',
+                     asistencia: 'Ausencias, tardías y lecciones registradas.',
+                     llamadas: 'Llamadas de atención y su estado.',
+                     boletas: 'Boletas, faltas y sanciones del periodo.',
+                     conducta: 'Nota de conducta del periodo y lo que la rebaja.',
+                     apelaciones: 'Solicitudes para revisar una nota, una boleta o la conducta.'
+                 },
+                 init() {
+                     const params = new URLSearchParams(window.location.search);
+                     if (window.location.pathname === '/rendimiento-academico' && !params.has('tab')) {
+                         window.history.replaceState(window.history.state, '', '/rendimiento-academico?tab=' + encodeURIComponent(this.tab));
+                     }
+                     this._onPopState = () => {
+                         if (window.location.pathname !== '/rendimiento-academico') return;
+                         const solicitada = (new URLSearchParams(window.location.search).get('tab') || 'conducta').trim().toLowerCase();
+                         this.tab = this.tabs.includes(solicitada) ? solicitada : 'conducta';
+                     };
+                     window.addEventListener('popstate', this._onPopState);
+                 },
+                 destroy() {
+                     if (this._onPopState) {
+                         window.removeEventListener('popstate', this._onPopState);
+                     }
+                 },
+                 ir(id) {
+                     if (!this.tabs.includes(id)) return;
+                     this.tab = id;
+                     const url = '/rendimiento-academico?tab=' + encodeURIComponent(id);
+                     if (window.location.pathname + window.location.search !== url) {
+                         window.history.pushState({ rendimientoAcademicoTab: id }, '', url);
+                     }
+                 },
+                 mover(event) {
+                     const delta = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0;
+                     if (!delta) return;
+                     event.preventDefault();
+                     const indice = this.tabs.indexOf(this.tab);
+                     this.ir(this.tabs[(indice + delta + this.tabs.length) % this.tabs.length]);
+                     this.$nextTick(() => {
+                         const activo = this.$root.querySelector('.rendimiento-tab.is-active');
+                         if (activo) activo.focus();
+                     });
+                 }
+             }">
             <div class="rendimiento-menu" role="tablist" aria-label="Rendimiento académico" @keydown="mover($event)">
-                <button type="button" class="rendimiento-tab" role="tab" id="tab-conducta"
-                        :class="{ 'is-active': tab === 'conducta' }"
-                        :aria-selected="tab === 'conducta'"
-                        :tabindex="tab === 'conducta' ? 0 : -1"
-                        aria-controls="panel-conducta"
-                        @click="ir('conducta')">
+                <a href="/rendimiento-academico?tab=conducta" class="rendimiento-tab" role="tab" id="tab-conducta"
+                   :class="{ 'is-active': tab === 'conducta' }"
+                   :aria-selected="tab === 'conducta'"
+                   :tabindex="tab === 'conducta' ? 0 : -1"
+                   aria-controls="panel-conducta"
+                   @click.prevent="ir('conducta')">
                     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                         <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
                         <path d="M9 12l2 2 4-4" />
                     </svg>
                     Conducta
-                </button>
-                <button type="button" class="rendimiento-tab" role="tab" id="tab-notas"
-                        :class="{ 'is-active': tab === 'notas' }"
-                        :aria-selected="tab === 'notas'"
-                        :tabindex="tab === 'notas' ? 0 : -1"
-                        aria-controls="panel-notas"
-                        @click="ir('notas')">
+                </a>
+                <a href="/rendimiento-academico?tab=notas" class="rendimiento-tab" role="tab" id="tab-notas"
+                   :class="{ 'is-active': tab === 'notas' }"
+                   :aria-selected="tab === 'notas'"
+                   :tabindex="tab === 'notas' ? 0 : -1"
+                   aria-controls="panel-notas"
+                   @click.prevent="ir('notas')">
                     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                         <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2" />
                         <rect x="8" y="2" width="8" height="4" rx="1" ry="1" />
@@ -146,13 +174,13 @@
                         <line x1="8" y1="16" x2="13" y2="16" />
                     </svg>
                     Notas
-                </button>
-                <button type="button" class="rendimiento-tab" role="tab" id="tab-asistencia"
-                        :class="{ 'is-active': tab === 'asistencia' }"
-                        :aria-selected="tab === 'asistencia'"
-                        :tabindex="tab === 'asistencia' ? 0 : -1"
-                        aria-controls="panel-asistencia"
-                        @click="ir('asistencia')">
+                </a>
+                <a href="/rendimiento-academico?tab=asistencia" class="rendimiento-tab" role="tab" id="tab-asistencia"
+                   :class="{ 'is-active': tab === 'asistencia' }"
+                   :aria-selected="tab === 'asistencia'"
+                   :tabindex="tab === 'asistencia' ? 0 : -1"
+                   aria-controls="panel-asistencia"
+                   @click.prevent="ir('asistencia')">
                     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                         <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
                         <line x1="16" y1="2" x2="16" y2="6" />
@@ -161,24 +189,24 @@
                         <path d="M8 15l2 2 4-4" />
                     </svg>
                     Asistencia
-                </button>
-                <button type="button" class="rendimiento-tab" role="tab" id="tab-llamadas"
-                        :class="{ 'is-active': tab === 'llamadas' }"
-                        :aria-selected="tab === 'llamadas'"
-                        :tabindex="tab === 'llamadas' ? 0 : -1"
-                        aria-controls="panel-llamadas"
-                        @click="ir('llamadas')">
+                </a>
+                <a href="/rendimiento-academico?tab=llamadas" class="rendimiento-tab" role="tab" id="tab-llamadas"
+                   :class="{ 'is-active': tab === 'llamadas' }"
+                   :aria-selected="tab === 'llamadas'"
+                   :tabindex="tab === 'llamadas' ? 0 : -1"
+                   aria-controls="panel-llamadas"
+                   @click.prevent="ir('llamadas')">
                     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                         <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.362 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.338 1.85.573 2.81.7A2 2 0 0 1 22 16.92z" />
                     </svg>
                     Llamadas de atención
-                </button>
-                <button type="button" class="rendimiento-tab" role="tab" id="tab-boletas"
-                        :class="{ 'is-active': tab === 'boletas' }"
-                        :aria-selected="tab === 'boletas'"
-                        :tabindex="tab === 'boletas' ? 0 : -1"
-                        aria-controls="panel-boletas"
-                        @click="ir('boletas')">
+                </a>
+                <a href="/rendimiento-academico?tab=boletas" class="rendimiento-tab" role="tab" id="tab-boletas"
+                   :class="{ 'is-active': tab === 'boletas' }"
+                   :aria-selected="tab === 'boletas'"
+                   :tabindex="tab === 'boletas' ? 0 : -1"
+                   aria-controls="panel-boletas"
+                   @click.prevent="ir('boletas')">
                     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                         <path d="M4 4h16v16H4z" />
                         <path d="M8 8h8" />
@@ -186,13 +214,13 @@
                         <path d="M8 16h5" />
                     </svg>
                     Boletas
-                </button>
-                <button type="button" class="rendimiento-tab" role="tab" id="tab-apelaciones"
-                        :class="{ 'is-active': tab === 'apelaciones' }"
-                        :aria-selected="tab === 'apelaciones'"
-                        :tabindex="tab === 'apelaciones' ? 0 : -1"
-                        aria-controls="panel-apelaciones"
-                        @click="ir('apelaciones')">
+                </a>
+                <a href="/rendimiento-academico?tab=apelaciones" class="rendimiento-tab" role="tab" id="tab-apelaciones"
+                   :class="{ 'is-active': tab === 'apelaciones' }"
+                   :aria-selected="tab === 'apelaciones'"
+                   :tabindex="tab === 'apelaciones' ? 0 : -1"
+                   aria-controls="panel-apelaciones"
+                   @click.prevent="ir('apelaciones')">
                     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                         <path d="M12 3v18" />
                         <path d="M8 21h8" />
@@ -202,13 +230,13 @@
                         <path d="M17 8l-2 6a3 3 0 0 0 6 0l-2-6" />
                     </svg>
                     Apelaciones
-                </button>
+                </a>
             </div>
 
             <p class="rendimiento-ayuda" x-text="textos[tab]">Nota de conducta del periodo y lo que la rebaja.</p>
 
             <div class="rendimiento-panel" role="tabpanel" id="panel-conducta" aria-labelledby="tab-conducta"
-                 x-show="tab === 'conducta'">
+                 x-show="tab === 'conducta'" x-cloak>
                 <div th:replace="~{rendimiento-academico/conducta/conducta :: content}"></div>
             </div>
 

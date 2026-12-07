@@ -1,22 +1,36 @@
 package com.chavescr.nexa.controller;
 
+import java.util.Set;
+
 import org.springframework.stereotype.Controller;
+import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 
 import com.chavescr.nexa.exception.DireccionNoSeleccionadaException;
 
-import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
 
 @Controller
 @RequestMapping("/rendimiento-academico")
 public class RendimientoAcademicoController {
 
+    private static final Set<String> TABS_VALIDAS = Set.of(
+            "conducta", "notas", "asistencia", "llamadas", "boletas", "apelaciones");
+
     @GetMapping
-    public String index(HttpServletRequest request, HttpSession session) {
+    public String index(
+            @RequestHeader(value = "HX-Request", required = false) boolean htmxRequest,
+            @RequestParam(required = false) String tab,
+            Model model,
+            HttpSession session) {
         requerirDireccion(session);
-        if ("true".equals(request.getHeader("HX-Request"))) {
+        String solicitada = tab == null ? "" : tab.trim().toLowerCase();
+        String tabNormalizada = TABS_VALIDAS.contains(solicitada) ? solicitada : "conducta";
+        model.addAttribute("tabInicial", tabNormalizada);
+        if (htmxRequest) {
             return "rendimiento-academico/index :: htmx-content";
         }
         return "rendimiento-academico/index";
