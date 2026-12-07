@@ -12,8 +12,10 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalLong;
 import java.util.Set;
@@ -112,6 +114,24 @@ public class NubeNodoService {
     }
 
     @Transactional(readOnly = true, rollbackFor = Exception.class)
+    public List<NubeNodo> obtenerNodosRaizDePropietario(Long direccionId, Long propietarioId) {
+        if (direccionId == null || propietarioId == null) {
+            return List.of();
+        }
+        return repository.findByDireccionIdAndPadreIsNullAndPropietarioIdAndFechaEliminacionIsNullOrderByTipoAscNombreAsc(
+                direccionId, propietarioId);
+    }
+
+    @Transactional(readOnly = true, rollbackFor = Exception.class)
+    public boolean tieneNodosRaizDePropietario(Long direccionId, Long propietarioId) {
+        if (direccionId == null || propietarioId == null) {
+            return false;
+        }
+        return repository.existsByDireccionIdAndPadreIsNullAndPropietarioIdAndFechaEliminacionIsNull(
+                direccionId, propietarioId);
+    }
+
+    @Transactional(readOnly = true, rollbackFor = Exception.class)
     public List<NubeNodo> obtenerNodosPorPadre(Long direccionId, Long padreId) {
         return repository.findByDireccionIdAndPadreIdAndFechaEliminacionIsNullOrderByTipoAscNombreAsc(direccionId,
                 padreId);
@@ -172,11 +192,19 @@ public class NubeNodoService {
             return obtenerNodosPorPadre(direccionId, padreId);
         }
         if (padreId == null) {
-            return accesoService.listarRecibidos(direccionId, usuarioId).stream()
-                    .map(NubeNodoAcceso::getNodo)
-                    .toList();
+            Map<Long, NubeNodo> combinados = new LinkedHashMap<>();
+            for (NubeNodo propio : obtenerNodosRaizDePropietario(direccionId, usuarioId)) {
+                combinados.put(propio.getId(), propio);
+            }
+            for (NubeNodoAcceso acceso : accesoService.listarRecibidos(direccionId, usuarioId)) {
+                NubeNodo nodo = acceso.getNodo();
+                if (nodo != null) {
+                    combinados.putIfAbsent(nodo.getId(), nodo);
+                }
+            }
+            return List.copyOf(combinados.values());
         }
-        if (accesoService.nivelEfectivo(padreId, usuarioId, direccionId).isEmpty()) {
+        if (!accesoService.tieneAccesoActivo(padreId, usuarioId, direccionId)) {
             return List.of();
         }
         return obtenerNodosPorPadre(direccionId, padreId);
@@ -205,8 +233,31 @@ public class NubeNodoService {
     public List<NubeNodo> obtenerCarpetasParaMover(Long direccionId, Long padreId, Long idExcluir) {
         List<NubeNodo> nivel = padreId != null ? obtenerNodosPorPadre(direccionId, padreId)
                 : obtenerNodosRaiz(direccionId);
-        return nivel.stream()
-                .filter(n -> n.getTipo() == TipoNodo.CARPETA)
+        return filtrarCarpetasParaMover(nivel, idExcluir);
+    }
+
+    /**
+     * Carpetas destino en el primer nivel del selector de mover para usuarios sin {@code verTodos}:
+     * incluye sus carpetas raíz propias y las carpetas compartidas con ellos.
+     */
+    @Transactional(readOnly = true, rollbackFor = Exception.class)
+    public List<NubeNodo> obtenerCarpetasDestinoIniciales(Long direccionId, Long usuarioId, Long idExcluir) {
+        Map<Long, NubeNodo> candidatas = new LinkedHashMap<>();
+        for (NubeNodo propia : obtenerNodosRaizDePropietario(direccionId, usuarioId)) {
+            candidatas.put(propia.getId(), propia);
+        }
+        for (NubeNodoAcceso acceso : accesoService.listarRecibidos(direccionId, usuarioId)) {
+            NubeNodo nodo = acceso.getNodo();
+            if (nodo != null) {
+                candidatas.putIfAbsent(nodo.getId(), nodo);
+            }
+        }
+        return filtrarCarpetasParaMover(candidatas.values(), idExcluir);
+    }
+
+    private List<NubeNodo> filtrarCarpetasParaMover(Collection<NubeNodo> candidatas, Long idExcluir) {
+        return candidatas.stream()
+                .filter(n -> n.getTipo() == TipoNodo.CARPETA && n.getFechaEliminacion() == null)
                 .filter(n -> !n.getId().equals(idExcluir) && !esDescendienteOMismo(n.getId(), idExcluir))
                 .collect(Collectors.toList());
     }

@@ -478,6 +478,14 @@
             }
             .nube-min-close:hover { color: #0f172a; }
             .nube-min-body { padding: 1.15rem 1.4rem; }
+            .nube-min-body .form-input,
+            .nube-min-body .form-select,
+            .nube-details-panel .form-input {
+                padding: 0.5rem 0.75rem;
+            }
+            .nube-min-body .search-box .form-input {
+                padding-left: 2.25rem;
+            }
             .nube-min-text {
                 font-size: 0.88rem;
                 color: #475569;
@@ -834,11 +842,11 @@
                 <!-- Toolbar -->
                 <div class="nube-toolbar">
                     <div class="nube-breadcrumbs" th:if="${vistaPapelera}">
-                        <a th:href="${verTodosNube} ? @{/nube-nexa} : @{/nube-nexa/compartidos}"
-                            th:hx-get="${verTodosNube} ? @{/nube-nexa} : @{/nube-nexa/compartidos}"
+                        <a th:href="${tieneVistaRaizNube} ? @{/nube-nexa} : @{/nube-nexa/compartidos}"
+                            th:hx-get="${tieneVistaRaizNube} ? @{/nube-nexa} : @{/nube-nexa/compartidos}"
                             hx-target="#nube-content-area" hx-swap="outerHTML" hx-push-url="true"
                             hx-indicator="#nube-loading"
-                            th:text="${verTodosNube} ? 'Mi Unidad' : 'Compartidos conmigo'">Mi Unidad</a>
+                            th:text="${verTodosNube} ? 'Mi Unidad' : (${tieneVistaRaizNube} ? 'Mis archivos' : 'Compartidos conmigo')">Mi Unidad</a>
                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                             <polyline points="9 18 15 12 9 6"></polyline>
                         </svg>
@@ -846,11 +854,11 @@
                     </div>
 
                     <div class="nube-breadcrumbs" th:if="${vistaRecientes}">
-                        <a th:href="${verTodosNube} ? @{/nube-nexa} : @{/nube-nexa/compartidos}"
-                            th:hx-get="${verTodosNube} ? @{/nube-nexa} : @{/nube-nexa/compartidos}"
+                        <a th:href="${tieneVistaRaizNube} ? @{/nube-nexa} : @{/nube-nexa/compartidos}"
+                            th:hx-get="${tieneVistaRaizNube} ? @{/nube-nexa} : @{/nube-nexa/compartidos}"
                             hx-target="#nube-content-area" hx-swap="outerHTML" hx-push-url="true"
                             hx-indicator="#nube-loading"
-                            th:text="${verTodosNube} ? 'Mi Unidad' : 'Compartidos conmigo'">Mi Unidad</a>
+                            th:text="${verTodosNube} ? 'Mi Unidad' : (${tieneVistaRaizNube} ? 'Mis archivos' : 'Compartidos conmigo')">Mi Unidad</a>
                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                             <polyline points="9 18 15 12 9 6"></polyline>
                         </svg>
@@ -858,9 +866,10 @@
                     </div>
 
                     <div class="nube-breadcrumbs" th:if="${vistaCompartidos}">
-                        <th:block th:if="${verTodosNube}">
+                        <th:block th:if="${tieneVistaRaizNube}">
                             <a th:href="@{/nube-nexa}" th:hx-get="@{/nube-nexa}" hx-target="#nube-content-area" hx-swap="outerHTML"
-                                hx-push-url="true" hx-indicator="#nube-loading">Mi Unidad</a>
+                                hx-push-url="true" hx-indicator="#nube-loading"
+                                th:text="${verTodosNube} ? 'Mi Unidad' : 'Mis archivos'">Mi Unidad</a>
                             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                                 <polyline points="9 18 15 12 9 6"></polyline>
                             </svg>
@@ -870,16 +879,16 @@
 
                     <div class="nube-breadcrumbs"
                         th:unless="${(vistaPapelera ?: false) or (vistaRecientes ?: false) or (vistaCompartidos ?: false)}">
-                        <a th:href="${verTodosNube} ? @{/nube-nexa} : @{/nube-nexa/compartidos}"
-                            th:hx-get="${verTodosNube} ? @{/nube-nexa} : @{/nube-nexa/compartidos}"
+                        <a th:href="${tieneVistaRaizNube} ? @{/nube-nexa} : @{/nube-nexa/compartidos}"
+                            th:hx-get="${tieneVistaRaizNube} ? @{/nube-nexa} : @{/nube-nexa/compartidos}"
                             hx-target="#nube-content-area" hx-swap="outerHTML" hx-push-url="true"
                             hx-indicator="#nube-loading" data-nodo-id=""
-                            th:attr="data-permite-raiz=${verTodosNube}"
+                            th:attr="data-permite-raiz=${tieneVistaRaizNube}"
                             :class="{ 'drag-over': draggingId && dragOverId === '' && $el.dataset.permiteRaiz === 'true' }"
                             @dragover.prevent="if(draggingId && $el.dataset.permiteRaiz === 'true') dragOverId = ''"
                             @dragleave="if(dragOverId === '') dragOverId = null"
                             @drop.prevent.stop="if(draggingId && $el.dataset.permiteRaiz === 'true') moverArrastrando(draggingId, null); dragOverId = null; draggingId = null"
-                            th:text="${verTodosNube} ? 'Mi Unidad' : 'Compartidos conmigo'">Mi Unidad</a>
+                            th:text="${verTodosNube} ? 'Mi Unidad' : (${tieneVistaRaizNube} ? 'Mis archivos' : 'Compartidos conmigo')">Mi Unidad</a>
 
                         <th:block th:if="${breadcrumbs != null}">
                             <th:block th:each="bc : ${breadcrumbs}">
@@ -917,7 +926,7 @@
                             Permisos
                         </a>
 
-                        <th:block th:if="${puedeSubirNube and !((vistaPapelera ?: false) or (vistaRecientes ?: false) or (vistaCompartidos ?: false)) and (verTodosNube or carpetaActual != null)}">
+                        <th:block th:if="${puedeSubirNube and !((vistaPapelera ?: false) or (vistaRecientes ?: false) or (vistaCompartidos ?: false))}">
                             <div class="dropdown-container" style="position: relative;"
                                 @click.outside="nuevoDropdownOpen = false">
                                 <button type="button" class="nube-btn-solid" @click="toggleNuevoDropdown()">
@@ -1384,7 +1393,7 @@
                                 <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path>
                             </svg>
                             <p style="font-size: 1rem; font-weight: 600; color: var(--text-primary); margin: 0;"
-                                th:text="${(vistaBusqueda ?: false) ? 'No hay resultados' : 'Esta carpeta está vacía'}">Esta carpeta está vacía</p>
+                                th:text="${(vistaBusqueda ?: false) ? 'No hay resultados' : (carpetaActual != null ? 'Esta carpeta está vacía' : (verTodosNube ? 'Esta unidad está vacía' : 'Aún no tienes archivos'))}">Esta carpeta está vacía</p>
                             <p th:if="${!(vistaBusqueda ?: false) and puedeSubirNube}" style="font-size: 0.86rem; margin-top: 0.4rem;">
                                 Crea una carpeta o sube un archivo desde el botón Nuevo.
                             </p>
@@ -1554,6 +1563,28 @@
                                     </svg>
                                     Descargar
                                 </button>
+                                <th:block th:if="${puedeModificarNube}">
+                                    <button type="button" class="dropdown-item" th:data-id="${item.id}"
+                                        th:data-nombre="${item.nombre}"
+                                        @click.prevent.stop="openRenameModal($el.dataset.id, $el.dataset.nombre)">
+                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                            <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
+                                            <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
+                                        </svg>
+                                        Cambiar nombre
+                                    </button>
+                                    <button type="button" class="dropdown-item"
+                                        th:hx-get="@{/nube-nexa/mover/{id}(id=${item.id}, vista='recientes')}"
+                                        hx-target="#modal-container" hx-swap="innerHTML" hx-push-url="false"
+                                        @click.stop="activeContextMenu = null; document.getElementById('modal-container').classList.add('show')">
+                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                            <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path>
+                                            <polyline points="12 11 15 14 12 17"></polyline>
+                                            <line x1="9" y1="14" x2="15" y2="14"></line>
+                                        </svg>
+                                        Mover a…
+                                    </button>
+                                </th:block>
                                 <th:block th:if="${puedeCompartirNube}">
                                     <th:block th:replace="~{nube/compartir-modal :: menu-item(nodoId=${item.id})}"></th:block>
                                 </th:block>
@@ -1577,6 +1608,22 @@
                                     </svg>
                                     Ver detalles
                                 </button>
+                                <th:block th:if="${puedeEliminarNube}">
+                                    <div class="dropdown-divider"></div>
+                                    <button type="button" class="dropdown-item danger"
+                                        th:attr="data-delete-url=@{/nube-nexa/{id}(id=${item.id}, vista='recientes')}"
+                                        data-delete-target="#nube-content-area" data-delete-swap="outerHTML"
+                                        data-delete-title="Mover a la papelera"
+                                        data-delete-confirm-label="Mover a papelera"
+                                        th:data-delete-message="'¿Deseas mover &quot;' + ${item.nombre} + '&quot; a la papelera?'"
+                                        @click.prevent.stop="activeContextMenu = null; abrirConfirmacionNube($el)">
+                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                            <polyline points="3 6 5 6 21 6"></polyline>
+                                            <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+                                        </svg>
+                                        Eliminar
+                                    </button>
+                                </th:block>
                             </div>
                         </div>
                     </div>
@@ -1677,6 +1724,17 @@
                                         </svg>
                                         Cambiar nombre
                                     </button>
+                                    <button type="button" class="dropdown-item"
+                                        th:hx-get="@{/nube-nexa/mover/{id}(id=${item.id}, vista='compartidos')}"
+                                        hx-target="#modal-container" hx-swap="innerHTML" hx-push-url="false"
+                                        @click.stop="activeContextMenu = null; document.getElementById('modal-container').classList.add('show')">
+                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                            <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path>
+                                            <polyline points="12 11 15 14 12 17"></polyline>
+                                            <line x1="9" y1="14" x2="15" y2="14"></line>
+                                        </svg>
+                                        Mover a…
+                                    </button>
                                 </th:block>
                                 <th:block th:if="${puedeCompartirNube}">
                                     <th:block th:replace="~{nube/compartir-modal :: menu-item(nodoId=${item.id})}"></th:block>
@@ -1704,7 +1762,7 @@
                                 <th:block th:if="${puedeEliminarNube}">
                                     <div class="dropdown-divider"></div>
                                     <button type="button" class="dropdown-item danger"
-                                        th:attr="data-delete-url=@{/nube-nexa/{id}(id=${item.id})}"
+                                        th:attr="data-delete-url=@{/nube-nexa/{id}(id=${item.id}, vista='compartidos')}"
                                         data-delete-target="#nube-content-area" data-delete-swap="outerHTML"
                                         data-delete-title="Mover a la papelera"
                                         data-delete-confirm-label="Mover a papelera"
@@ -1763,6 +1821,7 @@
                         <form hx-post="/nube-nexa/renombrar" hx-target="#nube-content-area" hx-swap="outerHTML"
                               hx-indicator="#nube-loading">
                             <input type="hidden" name="padreId" th:value="${carpetaActual?.id}">
+                            <input type="hidden" name="vista" th:value="${(vistaCompartidos ?: false) ? 'compartidos' : ((vistaRecientes ?: false) ? 'recientes' : '')}">
                             <input type="hidden" name="id" :value="nodeId">
                             <div class="nube-min-body">
                                 <label for="renameInput" class="form-label">Nuevo nombre</label>
@@ -1781,7 +1840,7 @@
                 <!-- Botones flotantes inferiores -->
                 <div class="nube-fabs">
                     <button type="button" class="nube-fab nube-fab--secundario"
-                        th:if="${verTodosNube and !((vistaPapelera ?: false) or (vistaRecientes ?: false) or (vistaCompartidos ?: false))}"
+                        th:if="${tieneVistaRaizNube and !((vistaPapelera ?: false) or (vistaRecientes ?: false) or (vistaCompartidos ?: false))}"
                         th:hx-get="@{/nube-nexa/compartidos}" hx-target="#nube-content-area" hx-swap="outerHTML"
                         hx-push-url="true" hx-indicator="#nube-loading" title="Compartidos conmigo" aria-label="Compartidos conmigo">
                         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"

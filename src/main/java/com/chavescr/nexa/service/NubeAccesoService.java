@@ -79,7 +79,42 @@ public class NubeAccesoService {
     }
 
     /**
-     * Hay un acceso en el nodo o en una carpeta superior, aunque el nodo esté en la papelera.
+     * Indica si el usuario puede acceder activamente al nodo (sin {@code verTodos}):
+     * es propietario o tiene acceso compartido en el nodo o en una carpeta superior,
+     * y ningún elemento de la ruta está eliminado ni pertenece a otra dirección.
+     */
+    @Transactional(readOnly = true, rollbackFor = Exception.class)
+    public boolean tieneAccesoActivo(Long nodoId, Long usuarioId, Long direccionId) {
+        if (nodoId == null || usuarioId == null || direccionId == null) {
+            return false;
+        }
+        NubeNodo actual = nodos.findById(nodoId).orElse(null);
+        if (actual == null) {
+            return false;
+        }
+        boolean autorizado = false;
+        int pasos = 0;
+        while (actual != null && pasos++ < 64) {
+            if (actual.getDireccion() == null || !direccionId.equals(actual.getDireccion().getId())) {
+                return false;
+            }
+            if (actual.getFechaEliminacion() != null) {
+                return false;
+            }
+            if (!autorizado) {
+                boolean esPropio = actual.getPropietario() != null
+                        && usuarioId.equals(actual.getPropietario().getId());
+                if (esPropio || accesos.existsByNodoIdAndUsuarioId(actual.getId(), usuarioId)) {
+                    autorizado = true;
+                }
+            }
+            actual = actual.getPadre();
+        }
+        return autorizado;
+    }
+
+    /**
+     * Hay propiedad o acceso compartido en el nodo o en una carpeta superior, aunque el nodo esté en la papelera.
      */
     @Transactional(readOnly = true, rollbackFor = Exception.class)
     public boolean tieneAccesoEnRuta(Long nodoId, Long usuarioId, Long direccionId) {
@@ -92,7 +127,9 @@ public class NubeAccesoService {
             if (actual.getDireccion() == null || !direccionId.equals(actual.getDireccion().getId())) {
                 return false;
             }
-            if (accesos.findByNodoIdAndUsuarioId(actual.getId(), usuarioId).isPresent()) {
+            boolean esPropio = actual.getPropietario() != null
+                    && usuarioId.equals(actual.getPropietario().getId());
+            if (esPropio || accesos.existsByNodoIdAndUsuarioId(actual.getId(), usuarioId)) {
                 return true;
             }
             actual = actual.getPadre();
@@ -122,7 +159,7 @@ public class NubeAccesoService {
         return sinVer;
     }
 
-    /** Quita las carpetas anteriores al primer acceso directo, para no mostrar nombres ajenos. */
+    /** Quita las carpetas anteriores al primer nodo propio o compartido, para no mostrar nombres ajenos. */
     @Transactional(readOnly = true, rollbackFor = Exception.class)
     public List<NubeNodo> rutaVisible(List<NubeNodo> ruta, Long usuarioId) {
         if (ruta == null || ruta.isEmpty()) {
@@ -133,9 +170,12 @@ public class NubeAccesoService {
         }
         for (int i = 0; i < ruta.size(); i++) {
             NubeNodo nodo = ruta.get(i);
-            if (nodo != null && nodo.getId() != null
-                    && accesos.findByNodoIdAndUsuarioId(nodo.getId(), usuarioId).isPresent()) {
-                return List.copyOf(ruta.subList(i, ruta.size()));
+            if (nodo != null && nodo.getId() != null) {
+                boolean esPropio = nodo.getPropietario() != null
+                        && usuarioId.equals(nodo.getPropietario().getId());
+                if (esPropio || accesos.existsByNodoIdAndUsuarioId(nodo.getId(), usuarioId)) {
+                    return List.copyOf(ruta.subList(i, ruta.size()));
+                }
             }
         }
         return List.of(ruta.get(ruta.size() - 1));

@@ -178,7 +178,7 @@ public class NubeArchivoController {
         if (permisos.verTodos()) {
             return archivo;
         }
-        if (nubeAccesoService.nivelEfectivo(id, usuario.getId(), direccionId).isEmpty()) {
+        if (!nubeAccesoService.tieneAccesoActivo(id, usuario.getId(), direccionId)) {
             return null;
         }
         return archivo;

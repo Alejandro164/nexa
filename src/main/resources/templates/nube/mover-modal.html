@@ -16,17 +16,17 @@
                 <div class="nube-min-body" style="padding: 0;">
                     <div class="nube-breadcrumbs"
                         style="padding: 0.75rem 1.4rem; border-bottom: 1px solid #f1f5f9; background: #f8fafc;">
-                        <a th:hx-get="@{/nube-nexa/mover/{id}(id=${nodo.id}, padreId=${padreId})}"
+                        <a th:hx-get="@{/nube-nexa/mover/{id}(id=${nodo.id}, padreId=${padreId}, vista=${vista})}"
                             hx-target="#modal-container" hx-swap="innerHTML"
                             th:class="${destinoId == null} ? 'active' : ''"
-                            th:text="${verTodosNube} ? 'Mi Unidad' : 'Carpetas compartidas'">Mi Unidad</a>
+                            th:text="${verTodosNube} ? 'Mi Unidad' : (${permiteMoverARaiz} ? 'Mis archivos' : 'Carpetas disponibles')">Mi Unidad</a>
 
                         <th:block th:each="bc : ${breadcrumbsDestino}">
                             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
                                 stroke-width="2">
                                 <polyline points="9 18 15 12 9 6"></polyline>
                             </svg>
-                            <a th:hx-get="@{/nube-nexa/mover/{id}(id=${nodo.id}, destinoId=${bc.id}, padreId=${padreId})}"
+                            <a th:hx-get="@{/nube-nexa/mover/{id}(id=${nodo.id}, destinoId=${bc.id}, padreId=${padreId}, vista=${vista})}"
                                 hx-target="#modal-container" hx-swap="innerHTML" th:text="${bc.nombre}"
                                 th:class="${bc.id == destinoId} ? 'active' : ''">Carpeta</a>
                         </th:block>
@@ -39,7 +39,7 @@
 
                     <div th:if="${!carpetasDestino.isEmpty()}" style="max-height: 300px; overflow-y: auto;">
                         <a th:each="c : ${carpetasDestino}"
-                            th:hx-get="@{/nube-nexa/mover/{id}(id=${nodo.id}, destinoId=${c.id}, padreId=${padreId})}"
+                            th:hx-get="@{/nube-nexa/mover/{id}(id=${nodo.id}, destinoId=${c.id}, padreId=${padreId}, vista=${vista})}"
                             hx-target="#modal-container" hx-swap="innerHTML"
                             class="nube-mover-fila">
                             <svg width="20" height="20" viewBox="0 0 24 24" stroke="#0ea5e9" stroke-width="1.5"
@@ -60,10 +60,11 @@
                         <input type="hidden" name="id" th:value="${nodo.id}">
                         <input type="hidden" name="destinoId" th:value="${destinoId}">
                         <input type="hidden" name="padreId" th:value="${padreId}">
+                        <input type="hidden" name="vista" th:value="${vista}">
                         <div class="nube-min-footer">
                             <button type="button" class="nube-btn-outline" @click="cerrarModalDinamicoNube()">Cancelar</button>
                             <button type="submit" class="nube-btn-solid" hx-disabled-elt="this"
-                                th:disabled="${!verTodosNube and destinoId == null}">Mover aquí</button>
+                                th:disabled="${!permiteMoverARaiz and destinoId == null}">Mover aquí</button>
                         </div>
                     </form>
                 </div>

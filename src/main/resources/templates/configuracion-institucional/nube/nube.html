@@ -120,7 +120,7 @@
         .nube-perm-table {
             width: 100%;
             border-collapse: collapse;
-            min-width: 780px;
+            min-width: 680px;
         }
         .nube-perm-table th {
             text-align: center;
@@ -140,9 +140,7 @@
             width: 240px;
         }
         .nube-perm-table th:last-child {
-            text-align: right;
             padding-right: 1.5rem;
-            width: 170px;
         }
         .nube-perm-th-hint {
             display: block;
@@ -164,7 +162,6 @@
             padding-left: 1.5rem;
         }
         .nube-perm-table td:last-child {
-            text-align: right;
             padding-right: 1.5rem;
         }
         .nube-perm-table tbody tr:hover {
@@ -238,34 +235,6 @@
             opacity: 0.55;
             cursor: not-allowed;
         }
-        .nube-perm-presets {
-            display: inline-flex;
-            align-items: center;
-            justify-content: flex-end;
-            gap: 4px;
-            flex-wrap: wrap;
-        }
-        .nube-perm-preset-btn {
-            border: 1px solid #e2e8f0;
-            background: #ffffff;
-            color: #475569;
-            border-radius: 7px;
-            padding: 4px 8px;
-            font-family: inherit;
-            font-size: 0.72rem;
-            font-weight: 600;
-            cursor: pointer;
-            transition: border-color 0.15s, color 0.15s, background-color 0.15s;
-        }
-        .nube-perm-preset-btn:hover:not(:disabled) {
-            border-color: var(--primary);
-            color: var(--primary);
-            background: #f8fafc;
-        }
-        .nube-perm-preset-btn:disabled {
-            opacity: 0.45;
-            cursor: not-allowed;
-        }
         .nube-perm-footer {
             display: flex;
             align-items: center;
@@ -312,7 +281,7 @@
               x-data="{
                   enviando: false,
                   sincronizar(rol, campo, marcado, protegerVer) {
-                      const form = this.$el;
+                      const form = this.$root;
                       const campos = ['ver', 'verTodos', 'subir', 'modificar', 'eliminar', 'compartir'];
                       const get = (c) => form.querySelector('input[type=checkbox][name=\'perm_' + rol + '_' + c + '\']');
                       if (campo === 'ver' && !marcado) {
@@ -331,35 +300,6 @@
                           const v = get('ver');
                           if (v) v.checked = true;
                       }
-                  },
-                  aplicarPreset(rol, modo, protegerVer) {
-                      const form = this.$el;
-                      const set = (c, val) => {
-                          const el = form.querySelector('input[type=checkbox][name=\'perm_' + rol + '_' + c + '\']');
-                          if (el && !el.disabled) el.checked = val;
-                      };
-                      if (modo === 'ninguno') {
-                          set('ver', protegerVer);
-                          set('verTodos', false);
-                          set('subir', false);
-                          set('modificar', false);
-                          set('eliminar', false);
-                          set('compartir', false);
-                      } else if (modo === 'compartidos') {
-                          set('ver', true);
-                          set('verTodos', false);
-                          set('subir', false);
-                          set('modificar', false);
-                          set('eliminar', false);
-                          set('compartir', false);
-                      } else if (modo === 'todo') {
-                          set('ver', true);
-                          set('verTodos', true);
-                          set('subir', true);
-                          set('modificar', true);
-                          set('eliminar', true);
-                          set('compartir', true);
-                      }
                   }
               }"
               @htmx:before-request="enviando = true"
@@ -371,7 +311,7 @@
                             <th>Rol</th>
                             <th>
                                 Ver Nube
-                                <span class="nube-perm-th-hint">Menú y compartidos</span>
+                                <span class="nube-perm-th-hint">Menú y acceso</span>
                             </th>
                             <th>
                                 Ver todos
@@ -393,7 +333,6 @@
                                 Compartir
                                 <span class="nube-perm-th-hint">Accesos y envíos</span>
                             </th>
-                            <th>Atajos</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -411,9 +350,6 @@
                                     <input type="checkbox" checked disabled>
                                     <span class="nube-perm-track"></span>
                                 </label>
-                            </td>
-                            <td>
-                                <span style="font-size: 0.74rem; color: #94a3b8;">Acceso total</span>
                             </td>
                         </tr>
 
@@ -508,23 +444,6 @@
                                     <span class="nube-perm-track"></span>
                                 </label>
                             </td>
-
-                            <td>
-                                <div class="nube-perm-presets">
-                                    <button type="button" class="nube-perm-preset-btn"
-                                            th:if="${!fila.protegerVer}"
-                                            th:data-rol="${fila.rol}"
-                                            @click="aplicarPreset($el.dataset.rol, 'ninguno', false)">Ninguno</button>
-                                    <button type="button" class="nube-perm-preset-btn"
-                                            th:data-rol="${fila.rol}"
-                                            th:data-proteger="${fila.protegerVer}"
-                                            @click="aplicarPreset($el.dataset.rol, 'compartidos', $el.dataset.proteger === 'true')">Solo compartidos</button>
-                                    <button type="button" class="nube-perm-preset-btn"
-                                            th:data-rol="${fila.rol}"
-                                            th:data-proteger="${fila.protegerVer}"
-                                            @click="aplicarPreset($el.dataset.rol, 'todo', $el.dataset.proteger === 'true')">Todo</button>
-                                </div>
-                            </td>
                         </tr>
                     </tbody>
                 </table>
@@ -532,7 +451,7 @@
 
             <div class="nube-perm-footer">
                 <div class="nube-perm-legend">
-                    Sin <strong>Ver todos</strong>, los permisos de subir, modificar, eliminar o compartir aplican únicamente sobre las carpetas y archivos compartidos con cada usuario.
+                    Sin <strong>Ver todos</strong>, cada usuario ve únicamente sus propios archivos y lo que compartan con él; los permisos de subir, modificar, eliminar y compartir aplican sobre ese contenido.
                 </div>
                 <button type="submit" class="carga-btn-solid" :disabled="enviando" th:disabled="${!nubeR2Configurado}">
                     <span x-show="!enviando">Guardar permisos</span>

@@ -20,6 +20,12 @@ public interface NubeNodoRepository extends JpaRepository<NubeNodo, Long> {
 
     List<NubeNodo> findByDireccionIdAndPadreIsNullAndFechaEliminacionIsNullOrderByTipoAscNombreAsc(Long direccionId);
 
+    List<NubeNodo> findByDireccionIdAndPadreIsNullAndPropietarioIdAndFechaEliminacionIsNullOrderByTipoAscNombreAsc(
+            Long direccionId, Long propietarioId);
+
+    boolean existsByDireccionIdAndPadreIsNullAndPropietarioIdAndFechaEliminacionIsNull(
+            Long direccionId, Long propietarioId);
+
     // Carpeta raíz de la dirección con este nombre (ej. Oficios).
     Optional<NubeNodo> findByNombreAndTipoAndDireccionIdAndPadreIsNullAndFechaEliminacionIsNull(
             String nombre, TipoNodo tipo, Long direccionId);
