@@ -113,6 +113,40 @@ public class RendimientoAcademicoController {
         return "notas/detalle-por-materia :: registros";
     }
 
+    @GetMapping("/notas/promedio-materia")
+    public String promedioMateria(
+            @RequestParam Long materiaId,
+            @RequestParam(required = false) Long periodoId,
+            @AuthenticationPrincipal CustomUserDetails usuario,
+            Model model,
+            HttpSession session) {
+        Long direccionId = requerirDireccion(session);
+        try {
+            model.addAttribute("resumen", rendimientoService.detallePromedioMateria(
+                    direccionId, usuario.getId(), usuario.getRoles(), estudianteActual(session),
+                    periodoId, materiaId));
+        } catch (IllegalArgumentException e) {
+            model.addAttribute("error", e.getMessage());
+        }
+        return "rendimiento-academico/notas/resumen-promedio :: materia";
+    }
+
+    @GetMapping("/notas/promedio-general")
+    public String promedioGeneral(
+            @RequestParam(required = false) Long periodoId,
+            @AuthenticationPrincipal CustomUserDetails usuario,
+            Model model,
+            HttpSession session) {
+        Long direccionId = requerirDireccion(session);
+        try {
+            model.addAttribute("resumen", rendimientoService.detallePromedioGeneral(
+                    direccionId, usuario.getId(), usuario.getRoles(), estudianteActual(session), periodoId));
+        } catch (IllegalArgumentException e) {
+            model.addAttribute("error", e.getMessage());
+        }
+        return "rendimiento-academico/notas/resumen-promedio :: general";
+    }
+
     @GetMapping("/asistencia")
     public String asistencia(
             @RequestParam(required = false) Long periodoId,

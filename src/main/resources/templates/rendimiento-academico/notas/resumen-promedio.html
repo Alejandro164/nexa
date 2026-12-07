@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<body>
+
+<div th:fragment="materia">
+    <p th:if="${error != null}" class="notas-mat-estado" th:text="${error}">No se pudo cargar el resumen.</p>
+    <p th:if="${error == null and resumen == null}" class="notas-mat-estado">No se pudo cargar el resumen.</p>
+
+    <div th:if="${error == null and resumen != null}">
+        <div class="notas-mat-kpis">
+            <div class="notas-mat-kpi">
+                <span>Promedio final</span>
+                <div class="notas-mat-valor">
+                    <strong th:if="${resumen.promedio == null}">—</strong>
+                    <strong th:if="${resumen.promedio != null}"
+                            th:classappend="${resumen.tramoTono}"
+                            th:text="${resumen.promedioTexto}">0.00</strong>
+                    <span th:if="${resumen.promedio != null}" class="notas-pill"
+                          th:classappend="${resumen.tramoTono}"
+                          th:text="${resumen.tramoNombre}">Excelente</span>
+                </div>
+            </div>
+            <div class="notas-mat-kpi">
+                <span>Evaluados</span>
+                <div class="notas-mat-valor">
+                    <strong th:text="${resumen.totalComponentes > 0 ? resumen.evaluados + ' de ' + resumen.totalComponentes : resumen.evaluados}">0</strong>
+                </div>
+            </div>
+            <div class="notas-mat-kpi">
+                <span>Peso aplicado</span>
+                <div class="notas-mat-valor">
+                    <strong th:text="${resumen.pesoEvaluado + '%'}">0%</strong>
+                </div>
+            </div>
+            <div class="notas-mat-kpi">
+                <span>Condición</span>
+                <div class="notas-mat-valor">
+                    <strong th:if="${resumen.promedio == null}">—</strong>
+                    <strong th:if="${resumen.promedio != null}"
+                            th:classappend="${resumen.aprobada} ? 'excelente' : 'aplazado'"
+                            th:text="${resumen.aprobada ? 'Aprobada' : 'En riesgo'}">Aprobada</strong>
+                </div>
+            </div>
+        </div>
+
+        <div class="notas-mat-tabla-wrap">
+            <table class="notas-mat-tabla">
+                <thead>
+                    <tr>
+                        <th>Componente</th>
+                        <th class="is-center">Peso</th>
+                        <th class="is-right">Nota</th>
+                        <th class="is-right">Aporte</th>
+                        <th class="is-center">Entra</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr th:each="c : ${resumen.componentes}">
+                        <td><span class="notas-mat-titulo" th:text="${c.nombre}">Componente</span></td>
+                        <td class="is-center notas-mat-peso">
+                            <span th:text="${c.pesoConfigurado + '%'}">0%</span>
+                            <span class="notas-mat-peso-sub"
+                                  th:if="${!#strings.isEmpty(c.pesoEfectivoTexto)}"
+                                  th:text="${'equiv. ' + c.pesoEfectivoTexto}">equiv. 50%</span>
+                        </td>
+                        <td class="is-right">
+                            <span th:if="${c.nota == null}" class="notas-mat-vacio">—</span>
+                            <span th:if="${c.nota != null}" class="notas-mat-nota"
+                                  th:classappend="${resumen.escala.tono(c.nota)}"
+                                  th:text="${c.notaTexto}">0.00</span>
+                        </td>
+                        <td class="is-right">
+                            <span th:if="${!c.entra}" class="notas-mat-vacio">—</span>
+                            <span th:if="${c.entra}" class="notas-mat-nota" th:text="${c.aporteTexto}">0.00</span>
+                        </td>
+                        <td class="is-center">
+                            <span class="notas-mat-pill"
+                                  th:classappend="${c.entra ? 'si' : 'no'}"
+                                  th:text="${c.estadoTexto}">Sí</span>
+                        </td>
+                    </tr>
+                    <tr class="rend-fila-final" th:if="${resumen.promedio != null}">
+                        <td>Promedio final</td>
+                        <td class="is-center" th:text="${resumen.pesoEvaluado + '%'}">100%</td>
+                        <td></td>
+                        <td class="is-right">
+                            <span th:text="${resumen.promedioTexto}">0.00</span>
+                        </td>
+                        <td class="is-center">
+                            <span class="notas-pill"
+                                  th:classappend="${resumen.tramoTono}"
+                                  th:text="${resumen.tramoNombre}">Excelente</span>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <p class="notas-mat-leyenda" th:text="${resumen.leyenda}"></p>
+    </div>
+</div>
+
+<div th:fragment="general">
+    <p th:if="${error != null}" class="notas-mat-estado" th:text="${error}">No se pudo cargar el resumen.</p>
+    <p th:if="${error == null and resumen == null}" class="notas-mat-estado">No se pudo cargar el resumen.</p>
+
+    <div th:if="${error == null and resumen != null}">
+        <div class="notas-mat-kpis">
+            <div class="notas-mat-kpi">
+                <span>Promedio general</span>
+                <div class="notas-mat-valor">
+                    <strong th:if="${resumen.conNota == 0}">—</strong>
+                    <strong th:if="${resumen.conNota > 0}"
+                            th:classappend="${resumen.promedioTono}"
+                            th:text="${resumen.promedioTexto}">0.00</strong>
+                    <span th:if="${resumen.conNota > 0}" class="notas-pill"
+                          th:classappend="${resumen.promedioTono}"
+                          th:text="${resumen.tramoNombre}">Excelente</span>
+                </div>
+            </div>
+            <div class="notas-mat-kpi">
+                <span>Incluidas</span>
+                <div class="notas-mat-valor">
+                    <strong th:text="${resumen.conNota + ' de ' + resumen.totalMaterias}">0 de 0</strong>
+                </div>
+            </div>
+            <div class="notas-mat-kpi">
+                <span>Aprobadas</span>
+                <div class="notas-mat-valor">
+                    <strong th:classappend="${resumen.aprobadas > 0} ? 'excelente' : ''"
+                            th:text="${resumen.aprobadas}">0</strong>
+                </div>
+            </div>
+            <div class="notas-mat-kpi">
+                <span>En riesgo</span>
+                <div class="notas-mat-valor">
+                    <strong th:classappend="${resumen.enRiesgo > 0} ? 'aplazado' : ''"
+                            th:text="${resumen.enRiesgo}">0</strong>
+                </div>
+            </div>
+        </div>
+
+        <div th:if="${resumen.materias.isEmpty()}" class="notas-mat-vacio-box" th:text="${resumen.leyenda}">
+            Sin materias registradas.
+        </div>
+
+        <div th:if="${!resumen.materias.isEmpty()}" class="notas-mat-tabla-wrap">
+            <table class="notas-mat-tabla">
+                <thead>
+                    <tr>
+                        <th>Materia</th>
+                        <th class="is-right">Promedio final</th>
+                        <th class="is-center">Entra</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr th:each="m : ${resumen.materias}">
+                        <td>
+                            <span class="notas-mat-titulo" th:text="${m.nombre}">Materia</span>
+                            <span class="notas-mat-desc" th:if="${!#strings.isEmpty(m.docente)}" th:text="${m.docente}">Docente</span>
+                        </td>
+                        <td class="is-right">
+                            <span th:if="${!m.entra}" class="notas-mat-vacio">—</span>
+                            <span th:if="${m.entra}" class="notas-mat-nota"
+                                  th:classappend="${m.tramoTono}"
+                                  th:text="${m.promedioTexto}">0.00</span>
+                            <span th:if="${m.entra}" class="notas-pill" style="margin-left: 0.35rem;"
+                                  th:classappend="${m.tramoTono}"
+                                  th:text="${m.tramoNombre}">Bueno</span>
+                        </td>
+                        <td class="is-center">
+                            <span class="notas-mat-pill"
+                                  th:classappend="${m.entra ? 'si' : 'no'}"
+                                  th:text="${m.entra ? 'Sí' : 'Sin nota'}">Sí</span>
+                        </td>
+                    </tr>
+                    <tr class="rend-fila-final" th:if="${resumen.conNota > 0}">
+                        <td>
+                            Promedio del período
+                            <span class="notas-mat-peso-sub"
+                                  th:text="${resumen.sumaTexto + ' ÷ ' + resumen.conNota + (resumen.conNota == 1 ? ' materia' : ' materias')}"></span>
+                        </td>
+                        <td class="is-right">
+                            <span th:text="${resumen.promedioTexto}">0.00</span>
+                            <span class="notas-pill" style="margin-left: 0.35rem;"
+                                  th:classappend="${resumen.promedioTono}"
+                                  th:text="${resumen.tramoNombre}">Bueno</span>
+                        </td>
+                        <td></td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <p class="notas-mat-leyenda" th:text="${resumen.leyenda}"></p>
+    </div>
+</div>
+
+</body>
+</html>

@@ -7,10 +7,12 @@
 
             <th:block th:if="${vista.aviso == null}">
                 <div class="rend-kpis">
-                    <div class="rend-kpi">
+                    <button type="button" class="rend-kpi rend-kpi--accion"
+                            th:attr="data-periodo-id=${vista.periodoId},title='Ver resumen del promedio general'"
+                            @click="abrirPromedioGeneral($el)">
                         <span>Promedio</span>
                         <strong th:classappend="${vista.promedioTono}" th:text="${vista.promedioTexto}">—</strong>
-                    </div>
+                    </button>
                     <div class="rend-kpi">
                         <span>Materias</span>
                         <strong th:text="${vista.totalMaterias}">0</strong>
@@ -90,13 +92,17 @@
                                     </button>
                                 </td>
                                 <td class="is-center final">
-                                    <span th:if="${f.promedio == null}" class="rend-vacio">—</span>
-                                    <span th:if="${f.promedio != null}" class="rend-final-num"
-                                          th:classappend="${vista.escala.tono(f.promedio)}"
-                                          th:text="${f.promedioTexto}">0.00</span>
-                                    <span th:if="${f.promedio != null}" class="rend-pill rend-pill--final"
-                                          th:classappend="${vista.escala.tono(f.promedio)}"
-                                          th:text="${vista.escala.tramo(f.promedio).nombre}">Excelente</span>
+                                    <button type="button" class="rend-nota-btn rend-nota-btn--final"
+                                            th:attr="data-materia-id=${f.materiaId},data-materia=${f.nombre},data-docente=${f.docente},data-periodo-id=${vista.periodoId},title=${'Ver resumen del promedio de ' + f.nombre}"
+                                            @click="abrirPromedioMateria($el)">
+                                        <span th:if="${f.promedio == null}" class="rend-vacio">—</span>
+                                        <span th:if="${f.promedio != null}" class="rend-final-num"
+                                              th:classappend="${vista.escala.tono(f.promedio)}"
+                                              th:text="${f.promedioTexto}">0.00</span>
+                                        <span th:if="${f.promedio != null}" class="rend-pill rend-pill--final"
+                                              th:classappend="${vista.escala.tono(f.promedio)}"
+                                              th:text="${vista.escala.tramo(f.promedio).nombre}">Excelente</span>
+                                    </button>
                                 </td>
                             </tr>
                         </tbody>

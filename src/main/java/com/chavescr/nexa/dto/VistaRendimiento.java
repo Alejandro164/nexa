@@ -51,6 +51,60 @@ public final class VistaRendimiento {
             String aviso) {
     }
 
+    public record ComponentePromedio(
+            String nombre,
+            int pesoConfigurado,
+            String pesoEfectivoTexto,
+            Integer nota,
+            String notaTexto,
+            String aporteTexto,
+            boolean entra,
+            String estadoTexto) {
+    }
+
+    public record ResumenPromedioMateria(
+            String materia,
+            String periodoCodigo,
+            VistaEscala escala,
+            Double promedio,
+            String promedioTexto,
+            String tramoNombre,
+            String tramoTono,
+            boolean aprobada,
+            int evaluados,
+            int totalComponentes,
+            int pesoEvaluado,
+            boolean pesoReescalado,
+            List<ComponentePromedio> componentes,
+            String leyenda) {
+    }
+
+    public record MateriaPromedio(
+            String nombre,
+            String docente,
+            Double promedio,
+            String promedioTexto,
+            String tramoNombre,
+            String tramoTono,
+            boolean aprobada,
+            boolean entra) {
+    }
+
+    public record ResumenPromedioGeneral(
+            String periodoCodigo,
+            VistaEscala escala,
+            String promedioTexto,
+            String promedioTono,
+            String tramoNombre,
+            int totalMaterias,
+            int conNota,
+            int aprobadas,
+            int enRiesgo,
+            String sumaTexto,
+            List<MateriaPromedio> materias,
+            String leyenda) {
+    }
+
     public record FilaAsistencia(
             String fecha,
             String materia,

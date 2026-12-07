@@ -222,6 +222,21 @@
                 padding: 0.8rem 1rem;
                 border-right: 1px solid var(--border, #e2e8f0);
             }
+            .rend-kpi--accion {
+                width: 100%;
+                border: none;
+                border-right: 1px solid var(--border, #e2e8f0);
+                background: transparent;
+                text-align: left;
+                font: inherit;
+                cursor: pointer;
+                transition: background-color 0.15s;
+            }
+            .rend-kpi--accion:hover { background: #f8fafc; }
+            .rend-kpi--accion:focus-visible {
+                outline: 2px solid var(--primary, #2d5a87);
+                outline-offset: -2px;
+            }
             .rend-kpi:last-child { border-right: none; }
             .rend-kpi span {
                 display: block;
@@ -350,6 +365,11 @@
                 outline: 2px solid var(--primary, #2d5a87);
                 outline-offset: 1px;
             }
+            .rend-nota-btn--final {
+                gap: 0.35rem;
+                padding: 0.25rem 0.6rem;
+            }
+            .rend-nota-btn--final .rend-pill--final { margin-left: 0; }
             .rend-final-num {
                 font-size: 1rem;
                 font-weight: 800;
@@ -526,6 +546,24 @@
                 border-bottom: 1px solid #f1f5f9;
                 vertical-align: top;
             }
+            #rend-rubros-cuerpo .notas-mat-tabla th.is-center,
+            #rend-rubros-cuerpo .notas-mat-tabla td.is-center { text-align: center; }
+            #rend-rubros-cuerpo .notas-mat-tabla th.is-right,
+            #rend-rubros-cuerpo .notas-mat-tabla td.is-right { text-align: right; }
+            #rend-rubros-cuerpo .notas-mat-tabla tr.rend-fila-final td {
+                background: rgba(45, 90, 135, 0.05);
+                font-weight: 800;
+                color: #0f172a;
+                border-top: 1px solid #e2e8f0;
+                vertical-align: middle;
+            }
+            #rend-rubros-cuerpo .notas-mat-peso-sub {
+                display: block;
+                margin-top: 1px;
+                font-size: 0.7rem;
+                font-weight: 500;
+                color: #94a3b8;
+            }
             #rend-rubros-cuerpo .notas-mat-tabla tr:last-child td { border-bottom: none; }
             #rend-rubros-cuerpo .notas-mat-titulo { font-weight: 700; color: #0f172a; }
             #rend-rubros-cuerpo .notas-mat-desc,
@@ -668,6 +706,36 @@
                      const url = '/rendimiento-academico/notas/detalle?materiaId=' + encodeURIComponent(d.materiaId)
                          + '&clave=' + encodeURIComponent(d.clave)
                          + (pid ? '&periodoId=' + encodeURIComponent(pid) : '');
+                     window.htmx.ajax('GET', url, { target: '#rend-rubros-cuerpo', swap: 'innerHTML' });
+                 },
+                 abrirPromedioMateria(btn) {
+                     if (!btn) return;
+                     const d = btn.dataset;
+                     this.rubrosTitulo = 'Promedio final · ' + (d.materia || '');
+                     this.rubrosSubtitulo = d.docente ? d.docente : '';
+                     this.rubrosAbierto = true;
+                     const cuerpo = document.getElementById('rend-rubros-cuerpo');
+                     if (cuerpo) {
+                         cuerpo.innerHTML = '<div class=\'rend-cargando\' style=\'border:none;padding:2rem;\'><span class=\'rend-spinner\'></span><span>Cargando…</span></div>';
+                     }
+                     const pid = d.periodoId || this.periodoId || '';
+                     const url = '/rendimiento-academico/notas/promedio-materia?materiaId=' + encodeURIComponent(d.materiaId)
+                         + (pid ? '&periodoId=' + encodeURIComponent(pid) : '');
+                     window.htmx.ajax('GET', url, { target: '#rend-rubros-cuerpo', swap: 'innerHTML' });
+                 },
+                 abrirPromedioGeneral(btn) {
+                     if (!btn) return;
+                     const d = btn.dataset;
+                     this.rubrosTitulo = 'Promedio general del período';
+                     this.rubrosSubtitulo = 'Desglose por materias evaluadas';
+                     this.rubrosAbierto = true;
+                     const cuerpo = document.getElementById('rend-rubros-cuerpo');
+                     if (cuerpo) {
+                         cuerpo.innerHTML = '<div class=\'rend-cargando\' style=\'border:none;padding:2rem;\'><span class=\'rend-spinner\'></span><span>Cargando…</span></div>';
+                     }
+                     const pid = d.periodoId || this.periodoId || '';
+                     const url = '/rendimiento-academico/notas/promedio-general'
+                         + (pid ? '?periodoId=' + encodeURIComponent(pid) : '');
                      window.htmx.ajax('GET', url, { target: '#rend-rubros-cuerpo', swap: 'innerHTML' });
                  },
                  cerrarRubros() {

@@ -22,15 +22,19 @@ import com.chavescr.nexa.dto.VistaRendimiento;
 import com.chavescr.nexa.dto.VistaRendimiento.Apelaciones;
 import com.chavescr.nexa.dto.VistaRendimiento.Asistencia;
 import com.chavescr.nexa.dto.VistaRendimiento.Boletas;
+import com.chavescr.nexa.dto.VistaRendimiento.ComponentePromedio;
 import com.chavescr.nexa.dto.VistaRendimiento.Conducta;
 import com.chavescr.nexa.dto.VistaRendimiento.EstudianteHeader;
 import com.chavescr.nexa.dto.VistaRendimiento.FilaApelacion;
 import com.chavescr.nexa.dto.VistaRendimiento.FilaAsistencia;
 import com.chavescr.nexa.dto.VistaRendimiento.Llamadas;
+import com.chavescr.nexa.dto.VistaRendimiento.MateriaPromedio;
 import com.chavescr.nexa.dto.VistaRendimiento.MenuEstudiante;
 import com.chavescr.nexa.dto.VistaRendimiento.Notas;
 import com.chavescr.nexa.dto.VistaRendimiento.OpcionEstudiante;
 import com.chavescr.nexa.dto.VistaRendimiento.PeriodoItem;
+import com.chavescr.nexa.dto.VistaRendimiento.ResumenPromedioGeneral;
+import com.chavescr.nexa.dto.VistaRendimiento.ResumenPromedioMateria;
 import com.chavescr.nexa.entity.AsistenciaEstudiante.EstadoAsistencia;
 import com.chavescr.nexa.entity.CicloEducativo;
 import com.chavescr.nexa.entity.IncidenteConducta;
@@ -230,6 +234,147 @@ public class RendimientoAcademicoService {
         NotasMateriaDetalle detalle = notasConsultaService.detalleMateria(
                 direccionId, usuarioId, true, ctx.estudiante().getId(), ctx.periodo().getId(), materiaId, clave);
         return new DetalleRubrosResultado(escala, detalle);
+    }
+
+    public ResumenPromedioMateria detallePromedioMateria(Long direccionId, Long usuarioId, Collection<String> roles,
+            Long estudianteSeleccionadoId, Long periodoId, Long materiaId) {
+        Contexto ctx = resolverContexto(direccionId, usuarioId, roles, estudianteSeleccionadoId, periodoId);
+        if (ctx.aviso() != null) {
+            throw new IllegalArgumentException(ctx.aviso());
+        }
+        if (ctx.estudiante().getNivelAcademico() == null) {
+            throw new IllegalArgumentException("Este estudiante aún no tiene una sección asignada.");
+        }
+        CicloEducativo ciclo = ctx.estudiante().getNivelAcademico().getCicloEfectivo();
+        VistaEscala escala = escalaNotasService.vista(direccionId, ciclo);
+        int aprobacion = escalaNotasService.obtener(direccionId, ciclo).getNotaAprobacion();
+        NotasConsultaService.PromedioMateriaCalculo calculo = notasConsultaService.detallePromedioMateria(
+                direccionId, usuarioId, true, ctx.estudiante().getId(), ctx.periodo().getId(), materiaId);
+
+        Double promedio = calculo.promedio();
+        String promedioTexto = promedio == null ? "—" : String.format(Locale.US, "%.2f", promedio);
+        VistaEscala.Tramo tramo = promedio == null ? null : escala.tramo(promedio);
+        boolean aprobada = promedio != null && promedio >= aprobacion;
+
+        List<ComponentePromedio> componentes = calculo.componentes().stream()
+                .map(c -> new ComponentePromedio(
+                        c.nombre(),
+                        c.pesoConfigurado(),
+                        c.pesoEfectivoTexto(),
+                        c.nota(),
+                        c.nota() == null ? "—" : String.format(Locale.US, "%.2f", c.nota().doubleValue()),
+                        c.aporte() == null ? "—" : String.format(Locale.US, "%.2f", c.aporte()),
+                        c.entra(),
+                        c.estadoTexto()))
+                .toList();
+
+        return new ResumenPromedioMateria(
+                calculo.materia(),
+                calculo.periodoCodigo(),
+                escala,
+                promedio,
+                promedioTexto,
+                tramo == null ? "" : tramo.nombre(),
+                tramo == null ? "" : tramo.tono(),
+                aprobada,
+                calculo.evaluados(),
+                calculo.totalComponentes(),
+                calculo.pesoEvaluado(),
+                calculo.pesoEvaluado() > 0 && calculo.pesoEvaluado() != 100,
+                componentes,
+                calculo.leyenda());
+    }
+
+    public ResumenPromedioGeneral detallePromedioGeneral(Long direccionId, Long usuarioId, Collection<String> roles,
+            Long estudianteSeleccionadoId, Long periodoId) {
+        Contexto ctx = resolverContexto(direccionId, usuarioId, roles, estudianteSeleccionadoId, periodoId);
+        if (ctx.aviso() != null) {
+            throw new IllegalArgumentException(ctx.aviso());
+        }
+        if (ctx.estudiante().getNivelAcademico() == null) {
+            throw new IllegalArgumentException("Este estudiante aún no tiene una sección asignada.");
+        }
+        CicloEducativo ciclo = ctx.estudiante().getNivelAcademico().getCicloEfectivo();
+        VistaEscala escala = escalaNotasService.vista(direccionId, ciclo);
+        int aprobacion = escalaNotasService.obtener(direccionId, ciclo).getNotaAprobacion();
+        List<NotasDesgloseFila> filas = notasConsultaService.desglose(
+                direccionId, usuarioId, true, ctx.estudiante().getId(), ctx.periodo().getId());
+
+        double suma = 0;
+        int conNota = 0;
+        int aprobadas = 0;
+        int enRiesgo = 0;
+        List<MateriaPromedio> materias = new ArrayList<>(filas.size());
+        for (NotasDesgloseFila fila : filas) {
+            Double p = fila.getPromedio();
+            boolean entra = p != null;
+            boolean aprobada = false;
+            String tramoNombre = "";
+            String tramoTono = "";
+            if (entra) {
+                suma += p;
+                conNota++;
+                aprobada = p >= aprobacion;
+                if (aprobada) {
+                    aprobadas++;
+                } else {
+                    enRiesgo++;
+                }
+                VistaEscala.Tramo tramo = escala.tramo(p);
+                tramoNombre = tramo.nombre();
+                tramoTono = tramo.tono();
+            }
+            materias.add(new MateriaPromedio(
+                    fila.getNombre(),
+                    fila.getDocente(),
+                    p,
+                    p == null ? "—" : fila.getPromedioTexto(),
+                    tramoNombre,
+                    tramoTono,
+                    aprobada,
+                    entra));
+        }
+
+        String promedioTexto = "—";
+        String promedioTono = "";
+        String tramoNombre = "";
+        String sumaTexto = conNota > 0 ? String.format(Locale.US, "%.2f", suma) : "—";
+        String leyenda;
+        if (conNota > 0) {
+            double promedio = Math.round((suma / conNota) * 100.0) / 100.0;
+            promedioTexto = String.format(Locale.US, "%.2f", promedio);
+            VistaEscala.Tramo tramo = escala.tramo(promedio);
+            promedioTono = tramo.tono();
+            tramoNombre = tramo.nombre();
+            StringBuilder sb = new StringBuilder();
+            sb.append("Promedio simple de ")
+                    .append(conNota == 1 ? "1 materia con calificación" : conNota + " materias con calificación")
+                    .append(" en este período: ")
+                    .append(sumaTexto).append(" ÷ ").append(conNota).append(" = ").append(promedioTexto).append(".");
+            if (conNota < filas.size()) {
+                sb.append(" Las materias sin calificación aún no se incluyen en el promedio.");
+            }
+            leyenda = sb.toString();
+        } else {
+            leyenda = "Aún no hay materias con calificación en este período para calcular el promedio general.";
+        }
+
+        String codigoPeriodo = ctx.periodo().getCodigo() == null || ctx.periodo().getCodigo().isBlank()
+                ? "Período" : ctx.periodo().getCodigo().trim();
+
+        return new ResumenPromedioGeneral(
+                codigoPeriodo,
+                escala,
+                promedioTexto,
+                promedioTono,
+                tramoNombre,
+                filas.size(),
+                conNota,
+                aprobadas,
+                enRiesgo,
+                sumaTexto,
+                materias,
+                leyenda);
     }
 
     public Asistencia asistencia(Long direccionId, Long usuarioId, Collection<String> roles,
