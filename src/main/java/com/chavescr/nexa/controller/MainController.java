@@ -113,6 +113,24 @@ public class MainController {
         return "inicio/paneles/rendimiento :: rendimiento";
     }
 
+    /** Panel de familia actualizado al cambiar el estudiante seleccionado en el menú lateral. */
+    @GetMapping("/inicio/familia")
+    public String panelFamilia(Model model, HttpServletRequest request, HttpServletResponse response,
+            HttpSession session) throws IOException {
+        Long direccionId = direccionActual(session);
+        Object idSesion = session.getAttribute("SESSION_USUARIO_ID");
+        Long usuarioId = idSesion instanceof Long id ? id : null;
+        if (direccionId == null || usuarioId == null
+                || (!request.isUserInRole("ROLE_PADRE") && !request.isUserInRole("ROLE_ESTUDIANTE"))) {
+            response.sendError(HttpServletResponse.SC_FORBIDDEN);
+            return null;
+        }
+        boolean esEstudiante = !request.isUserInRole("ROLE_PADRE");
+        model.addAttribute("panel", dashboardService.familia(
+                direccionId, usuarioId, esEstudiante, estudianteSeleccionado(session)));
+        return "inicio/paneles/familia :: panel";
+    }
+
     @GetMapping("/inicio/direcciones-modal")
     public String direccionesModal(@RequestParam(required = false) String origen, Model model,
             HttpServletRequest request, HttpSession session) {
@@ -174,6 +192,11 @@ public class MainController {
     private static Long direccionActual(HttpSession session) {
         Object actual = session.getAttribute("SESSION_DIRECCION_ID");
         return actual instanceof Long id ? id : null;
+    }
+
+    private static Long estudianteSeleccionado(HttpSession session) {
+        Object raw = session.getAttribute(RendimientoAcademicoService.SESSION_ESTUDIANTE_ID);
+        return raw instanceof Long id ? id : null;
     }
 
     private static boolean veTodasLasInstituciones(HttpServletRequest request) {
@@ -251,7 +274,8 @@ public class MainController {
         } else if (request.isUserInRole("ROLE_PADRE") || request.isUserInRole("ROLE_ESTUDIANTE")) {
             boolean esEstudiante = !request.isUserInRole("ROLE_PADRE");
             model.addAttribute("vistaInicio", "familia");
-            model.addAttribute("panel", dashboardService.familia(direccionId, usuarioId, esEstudiante));
+            model.addAttribute("panel", dashboardService.familia(
+                    direccionId, usuarioId, esEstudiante, estudianteSeleccionado(session)));
         } else {
             model.addAttribute("vistaInicio", "vacio");
         }

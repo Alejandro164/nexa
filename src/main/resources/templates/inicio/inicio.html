@@ -2014,7 +2014,7 @@
         <div class="inicio-tablero">
         <!-- data-modo: el "Modo" del menú con que se armó este inicio. Si el menú está en otro, el script
              de abajo lo vuelve a pedir (solo admin y system config pueden cambiar de modo). -->
-        <div id="inicio-raiz" th:data-modo="${modoInicio}" th:data-previsualiza="${puedePrevisualizar}">
+        <div id="inicio-raiz" th:data-modo="${modoInicio}" th:data-previsualiza="${puedePrevisualizar}" th:data-vista="${vistaInicio}">
 
             <th:block th:switch="${vistaInicio}">
                 <th:block th:case="'global'" th:insert="~{inicio/paneles/global :: panel}"></th:block>
@@ -2069,6 +2069,23 @@
                     sincronizar(event.detail);
                 };
                 window.addEventListener('nexa-modo', window.__inicioModo);
+            })();
+
+            // Al cambiar el estudiante en el selector del menú lateral, se recarga solo el panel
+            // de familia en Inicio sin tocar el chat del Asistente Nexa.
+            (function () {
+                if (window.__inicioEstudiante) {
+                    document.removeEventListener('estudianteCambiado', window.__inicioEstudiante);
+                }
+                window.__inicioEstudiante = function () {
+                    const actual = document.getElementById('inicio-raiz');
+                    if (!actual || actual.dataset.vista !== 'familia') {
+                        return;
+                    }
+                    htmx.ajax('GET', '/inicio/familia',
+                        { source: actual, target: '#inicio-raiz', swap: 'innerHTML' });
+                };
+                document.addEventListener('estudianteCambiado', window.__inicioEstudiante);
             })();
         </script>
 

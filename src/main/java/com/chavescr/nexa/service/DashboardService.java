@@ -304,7 +304,39 @@ public class DashboardService {
                 usuarioRepository.findEstudianteActivoConNivel(hijo.getId(), direccionId).ifPresent(estudiantes::add);
             }
         }
+        return construirPanelFamilia(direccionId, usuarioId, esEstudiante, estudiantes);
+    }
 
+    /**
+     * Para el panel de Inicio: cuando es padre muestra únicamente el estudiante seleccionado en el
+     * selector del menú lateral (o el primero activo en la dirección si aún no ha elegido ninguno),
+     * manteniendo el mismo orden que {@link RendimientoAcademicoService}.
+     */
+    public PanelInicio.Familia familia(Long direccionId, Long usuarioId, boolean esEstudiante,
+            Long estudianteSeleccionadoId) {
+        List<Usuario> estudiantes = new ArrayList<>();
+        if (esEstudiante) {
+            usuarioRepository.findEstudianteActivoConNivel(usuarioId, direccionId).ifPresent(estudiantes::add);
+        } else {
+            List<Usuario> hijos = usuarioRepository.findEstudiantesActivosDePadreEnDireccion(usuarioId, direccionId);
+            if (!hijos.isEmpty()) {
+                Usuario elegido = hijos.get(0);
+                if (estudianteSeleccionadoId != null) {
+                    for (Usuario hijo : hijos) {
+                        if (estudianteSeleccionadoId.equals(hijo.getId())) {
+                            elegido = hijo;
+                            break;
+                        }
+                    }
+                }
+                estudiantes.add(elegido);
+            }
+        }
+        return construirPanelFamilia(direccionId, usuarioId, esEstudiante, estudiantes);
+    }
+
+    private PanelInicio.Familia construirPanelFamilia(Long direccionId, Long usuarioId, boolean esEstudiante,
+            List<Usuario> estudiantes) {
         List<PanelInicio.Estudiante> tarjetas = resumenEstudiantes(direccionId, estudiantes);
         List<Pendiente> pendientes = new ArrayList<>();
         agregar(pendientes, "Comunicados sin leer", "Avisos de la institución",

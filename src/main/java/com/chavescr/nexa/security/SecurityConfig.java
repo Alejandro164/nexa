@@ -190,6 +190,7 @@ public class SecurityConfig {
 
                         // Chat de Inicio: entra quien ya entra a Inicio. El alcance lo decide el servicio.
                         .requestMatchers("/inicio/chat", "/inicio/chat/**").authenticated()
+                        .requestMatchers("/inicio/familia").hasAnyAuthority(PADRE, ESTUDIANTE)
 
                         // Todo lo demás (inicio, perfil, login, logout, etc.)
                         // requiere solo estar autenticado, sin distinción de rol
