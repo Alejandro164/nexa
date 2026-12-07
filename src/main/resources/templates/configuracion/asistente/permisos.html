@@ -1,0 +1,736 @@
+<div th:fragment="content" id="asistente-permisos-panel" xmlns:th="http://www.thymeleaf.org">
+
+    <style>
+        .chat-perm-card {
+            position: relative;
+            background: #ffffff;
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            box-shadow: var(--shadow-sm);
+            overflow: hidden;
+        }
+
+        .chat-perm-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 1rem;
+            padding: 1.25rem 1.5rem;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .chat-perm-title {
+            margin: 0;
+            font-size: 1.05rem;
+            font-weight: 700;
+            color: var(--text-primary);
+        }
+
+        .chat-perm-sub {
+            margin: 0.2rem 0 0;
+            font-size: 0.83rem;
+            color: var(--text-secondary);
+        }
+
+        .chat-perm-meta {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            flex-wrap: wrap;
+        }
+
+        .chat-perm-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 0.3rem 0.7rem;
+            border-radius: 999px;
+            font-size: 0.76rem;
+            font-weight: 600;
+            border: 1px solid var(--border);
+            background: #f8fafc;
+            color: #475569;
+            white-space: nowrap;
+        }
+
+        .chat-perm-pill.is-dirty {
+            border-color: rgba(45, 90, 135, 0.25);
+            background: rgba(45, 90, 135, 0.06);
+            color: var(--primary);
+        }
+
+        .chat-perm-pill-dot {
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            background: var(--primary);
+        }
+
+        .chat-perm-toolbar {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            flex-wrap: wrap;
+            padding: 0.85rem 1.5rem;
+            background: #fcfdff;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .chat-perm-search {
+            position: relative;
+            flex: 1;
+            min-width: 220px;
+            max-width: 340px;
+        }
+
+        .chat-perm-search-icon {
+            position: absolute;
+            left: 0.75rem;
+            top: 50%;
+            transform: translateY(-50%);
+            width: 15px;
+            height: 15px;
+            color: #94a3b8;
+            pointer-events: none;
+        }
+
+        .chat-perm-search input {
+            width: 100%;
+            height: 36px;
+            padding: 0 2rem 0 2.25rem;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            background: #ffffff;
+            color: var(--text-primary);
+            font-family: inherit;
+            font-size: 0.84rem;
+            outline: none;
+            transition: border-color 0.15s, box-shadow 0.15s;
+        }
+
+        .chat-perm-search input:focus {
+            border-color: var(--primary);
+            box-shadow: 0 0 0 3px rgba(45, 90, 135, 0.08);
+        }
+
+        .chat-perm-search-clear {
+            position: absolute;
+            right: 0.45rem;
+            top: 50%;
+            transform: translateY(-50%);
+            width: 22px;
+            height: 22px;
+            border: none;
+            background: transparent;
+            color: #94a3b8;
+            border-radius: 50%;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.9rem;
+            line-height: 1;
+        }
+
+        .chat-perm-search-clear:hover {
+            color: #475569;
+            background: #f1f5f9;
+        }
+
+        .chat-perm-select {
+            height: 36px;
+            min-width: 200px;
+            padding: 0 2rem 0 0.75rem;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            background: #ffffff;
+            color: var(--text-primary);
+            font-family: inherit;
+            font-size: 0.84rem;
+            outline: none;
+            cursor: pointer;
+            transition: border-color 0.15s, box-shadow 0.15s;
+        }
+
+        .chat-perm-select:focus {
+            border-color: var(--primary);
+            box-shadow: 0 0 0 3px rgba(45, 90, 135, 0.08);
+        }
+
+        .chat-perm-table-wrap {
+            width: 100%;
+            max-height: 62vh;
+            overflow: auto;
+        }
+
+        .chat-perm-table {
+            width: 100%;
+            border-collapse: separate;
+            border-spacing: 0;
+            min-width: 720px;
+        }
+
+        .chat-perm-table thead th {
+            position: sticky;
+            top: 0;
+            z-index: 4;
+            padding: 0.75rem 0.65rem;
+            background: #ffffff;
+            border-bottom: 1px solid var(--border);
+            text-align: center;
+            vertical-align: middle;
+            white-space: nowrap;
+        }
+
+        .chat-perm-table thead th:first-child {
+            text-align: left;
+            padding-left: 1.5rem;
+            min-width: 240px;
+            font-size: 0.72rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: #64748b;
+        }
+
+        .chat-perm-table thead th:last-child {
+            padding-right: 1.25rem;
+        }
+
+        .chat-perm-col-btn {
+            display: inline-flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 2px;
+            padding: 0.25rem 0.5rem;
+            border: 1px solid transparent;
+            border-radius: 8px;
+            background: transparent;
+            cursor: pointer;
+            font-family: inherit;
+            transition: background-color 0.15s, border-color 0.15s;
+        }
+
+        .chat-perm-col-btn:hover {
+            background: #f8fafc;
+            border-color: var(--border);
+        }
+
+        .chat-perm-col-name {
+            font-size: 0.75rem;
+            font-weight: 700;
+            color: var(--text-primary);
+            letter-spacing: 0.01em;
+        }
+
+        .chat-perm-col-count {
+            font-size: 0.69rem;
+            font-weight: 500;
+            color: #94a3b8;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .chat-perm-group-row td {
+            padding: 0.55rem 1.5rem;
+            background: #f8fafc;
+            border-bottom: 1px solid #eef2f6;
+        }
+
+        .chat-perm-group-inner {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.75rem;
+        }
+
+        .chat-perm-group-name {
+            font-size: 0.72rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: #64748b;
+        }
+
+        .chat-perm-group-toggle {
+            border: none;
+            background: transparent;
+            padding: 2px 6px;
+            border-radius: 6px;
+            font-family: inherit;
+            font-size: 0.72rem;
+            font-weight: 600;
+            color: #64748b;
+            cursor: pointer;
+            opacity: 0;
+            transition: opacity 0.15s, color 0.15s, background-color 0.15s;
+        }
+
+        .chat-perm-group-row:hover .chat-perm-group-toggle,
+        .chat-perm-group-toggle:focus-visible {
+            opacity: 1;
+        }
+
+        .chat-perm-group-toggle:hover {
+            color: var(--primary);
+            background: #eef2f6;
+        }
+
+        .chat-perm-row td {
+            padding: 0.65rem 0.65rem;
+            border-bottom: 1px solid #f1f5f9;
+            text-align: center;
+            vertical-align: middle;
+            background: #ffffff;
+            transition: background-color 0.12s;
+        }
+
+        .chat-perm-row:hover td {
+            background: #fafcff;
+        }
+
+        .chat-perm-row td:first-child {
+            text-align: left;
+            padding-left: 1.5rem;
+            font-size: 0.85rem;
+            font-weight: 500;
+            color: var(--text-primary);
+        }
+
+        .chat-perm-row td:last-child {
+            padding-right: 1.25rem;
+        }
+
+        .chat-perm-switch {
+            position: relative;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+        }
+
+        .chat-perm-switch input {
+            position: absolute;
+            opacity: 0;
+            width: 1px;
+            height: 1px;
+        }
+
+        .chat-perm-track {
+            width: 34px;
+            height: 20px;
+            border-radius: 999px;
+            background: #cbd5e1;
+            position: relative;
+            transition: background-color 0.16s ease;
+        }
+
+        .chat-perm-track::after {
+            content: "";
+            position: absolute;
+            top: 2px;
+            left: 2px;
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            background: #ffffff;
+            box-shadow: 0 1px 2px rgba(15, 23, 42, 0.22);
+            transition: transform 0.16s ease;
+        }
+
+        .chat-perm-switch input:checked + .chat-perm-track {
+            background: var(--primary);
+        }
+
+        .chat-perm-switch input:checked + .chat-perm-track::after {
+            transform: translateX(14px);
+        }
+
+        .chat-perm-switch input:focus-visible + .chat-perm-track {
+            outline: 2px solid var(--primary);
+            outline-offset: 2px;
+        }
+
+        .chat-perm-na {
+            color: #cbd5e1;
+            font-size: 0.85rem;
+            user-select: none;
+        }
+
+        .chat-perm-empty td {
+            padding: 2.5rem 1.5rem;
+            text-align: center;
+            color: #94a3b8;
+            font-size: 0.85rem;
+        }
+
+        .chat-perm-footer {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 0.75rem;
+            padding: 1rem 1.5rem;
+            background: #ffffff;
+            border-top: 1px solid var(--border);
+        }
+
+        .chat-perm-modal-backdrop {
+            position: fixed;
+            inset: 0;
+            z-index: 120;
+            background: rgba(15, 23, 42, 0.35);
+            backdrop-filter: blur(2px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 1rem;
+        }
+
+        .chat-perm-modal {
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 12px;
+            box-shadow: 0 12px 32px rgba(15, 23, 42, 0.14);
+            width: 100%;
+            max-width: 400px;
+            overflow: hidden;
+        }
+
+        .chat-perm-modal-head {
+            padding: 1.15rem 1.35rem 0.9rem;
+            border-bottom: 1px solid #f1f5f9;
+        }
+
+        .chat-perm-modal-head h4 {
+            margin: 0;
+            font-size: 0.98rem;
+            font-weight: 600;
+            color: #0f172a;
+        }
+
+        .chat-perm-modal-body {
+            padding: 1rem 1.35rem;
+            font-size: 0.86rem;
+            color: #475569;
+            line-height: 1.5;
+        }
+
+        .chat-perm-modal-foot {
+            display: flex;
+            justify-content: flex-end;
+            gap: 0.5rem;
+            padding: 0.9rem 1.35rem;
+            border-top: 1px solid #f1f5f9;
+        }
+    </style>
+
+    <div class="chat-perm-card" x-data="permisosChatPanel()">
+        <form hx-post="/configuracion/asistente/permisos"
+              hx-target="#asistente-permisos-panel"
+              hx-swap="outerHTML"
+              hx-indicator="#asistente-permisos-loading"
+              @htmx:before-request="enviando = true"
+              @htmx:after-request="enviando = false">
+
+            <div class="chat-perm-header">
+                <div>
+                    <h3 class="chat-perm-title">Permisos del chat</h3>
+                    <p class="chat-perm-sub">Consultas habilitadas por rol.</p>
+                </div>
+                <div class="chat-perm-meta">
+                    <span class="chat-perm-pill is-dirty" x-show="hayCambios" x-cloak>
+                        <span class="chat-perm-pill-dot"></span>
+                        Cambios sin guardar
+                    </span>
+                    <span class="chat-perm-pill" x-text="totalActivos + ' / ' + totalElegibles + ' activos'"></span>
+                </div>
+            </div>
+
+            <div class="chat-perm-toolbar">
+                <div class="chat-perm-search">
+                    <svg class="chat-perm-search-icon" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"
+                         stroke="currentColor" stroke-width="2">
+                        <circle cx="11" cy="11" r="7" />
+                        <path stroke-linecap="round" d="m20 20-3.5-3.5" />
+                    </svg>
+                    <input type="text" x-model="busqueda" @input="recalcular()" placeholder="Buscar consulta..."
+                           aria-label="Buscar consulta">
+                    <button type="button" class="chat-perm-search-clear" x-show="busqueda.length > 0" x-cloak
+                            @click="busqueda = ''; recalcular()" aria-label="Limpiar búsqueda">&times;</button>
+                </div>
+
+                <select class="chat-perm-select" x-model="categoria" @change="recalcular()"
+                        aria-label="Filtrar por categoría">
+                    <option value="todas">Todas las categorías</option>
+                    <option th:each="g : ${permisosAsistente.grupos()}" th:value="${g}" th:text="${g}">Categoría</option>
+                </select>
+            </div>
+
+            <div id="asistente-permisos-loading" class="htmx-indicator panel-loading-overlay"
+                 style="align-items: center; justify-content: flex-start; padding-top: 4rem;">
+                <div class="spinner"></div>
+                <span>Guardando...</span>
+            </div>
+
+            <div class="chat-perm-table-wrap">
+                <table class="chat-perm-table">
+                    <thead>
+                        <tr>
+                            <th>Consulta</th>
+                            <th th:each="r : ${permisosAsistente.roles()}">
+                                <button type="button" class="chat-perm-col-btn"
+                                        th:data-rol="${r.rol()}"
+                                        @click="alternarColumna($el.dataset.rol)"
+                                        title="Activar o desactivar columna">
+                                    <span class="chat-perm-col-name" th:text="${r.etiqueta()}">Rol</span>
+                                    <span class="chat-perm-col-count"
+                                          th:data-rol="${r.rol()}"
+                                          x-text="textoRol($el.dataset.rol)">0/0</span>
+                                </button>
+                            </th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <th:block th:each="g : ${permisosAsistente.grupos()}">
+                            <tr class="chat-perm-group-row"
+                                th:data-grupo="${g}"
+                                x-show="grupoVisible($el.dataset.grupo)">
+                                <td th:colspan="${1 + permisosAsistente.roles().size()}">
+                                    <div class="chat-perm-group-inner">
+                                        <span class="chat-perm-group-name" th:text="${g}">Grupo</span>
+                                        <button type="button" class="chat-perm-group-toggle"
+                                                th:data-grupo="${g}"
+                                                @click="alternarGrupo($el.dataset.grupo)"
+                                                x-text="etiquetaGrupo($el.dataset.grupo)">Alternar</button>
+                                    </div>
+                                </td>
+                            </tr>
+                            <tr class="chat-perm-row"
+                                th:each="f : ${permisosAsistente.filas()}"
+                                th:if="${f.grupo() == g}"
+                                th:data-etiqueta="${f.etiqueta()}"
+                                th:data-grupo="${f.grupo()}"
+                                x-show="filaVisible($el.dataset.etiqueta, $el.dataset.grupo)">
+                                <td th:text="${f.etiqueta()}">Consulta</td>
+                                <td th:each="r : ${permisosAsistente.roles()}">
+                                    <label class="chat-perm-switch" th:if="${f.elegiblePorRol()[r.rol()]}">
+                                        <input type="checkbox"
+                                               th:name="${r.rol()}"
+                                               th:value="${f.herramienta()}"
+                                               th:checked="${f.porRol()[r.rol()]}"
+                                               th:data-rol="${r.rol()}"
+                                               th:data-grupo="${f.grupo()}"
+                                               th:aria-label="${f.etiqueta() + ' para ' + r.etiqueta()}"
+                                               @change="recalcular()">
+                                        <span class="chat-perm-track"></span>
+                                    </label>
+                                    <span class="chat-perm-na" th:unless="${f.elegiblePorRol()[r.rol()]}"
+                                          title="No aplica para este rol" aria-hidden="true">&mdash;</span>
+                                </td>
+                            </tr>
+                        </th:block>
+                        <tr class="chat-perm-empty" x-show="filasVisibles === 0" x-cloak>
+                            <td th:colspan="${1 + permisosAsistente.roles().size()}">
+                                Sin consultas que coincidan.
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="chat-perm-footer">
+                <button type="button" class="btn btn-secondary" @click="confirmarRestablecer = true"
+                        :disabled="enviando">Restablecer</button>
+                <button type="submit" class="btn btn-primary" :disabled="enviando">
+                    <span x-show="!enviando">Guardar permisos</span>
+                    <span x-show="enviando" x-cloak>Guardando...</span>
+                </button>
+            </div>
+        </form>
+
+        <div class="chat-perm-modal-backdrop" x-show="confirmarRestablecer" x-cloak
+             @click.self="confirmarRestablecer = false"
+             @keydown.escape.window="confirmarRestablecer = false"
+             role="dialog" aria-modal="true" aria-labelledby="chat-perm-reset-title">
+            <div class="chat-perm-modal">
+                <div class="chat-perm-modal-head">
+                    <h4 id="chat-perm-reset-title">Restablecer permisos</h4>
+                </div>
+                <div class="chat-perm-modal-body">
+                    Se restaurarán los permisos iniciales del chat para todos los roles.
+                </div>
+                <div class="chat-perm-modal-foot">
+                    <button type="button" class="btn btn-secondary"
+                            @click="confirmarRestablecer = false">Cancelar</button>
+                    <button type="button" class="btn btn-primary"
+                            hx-post="/configuracion/asistente/permisos/restablecer"
+                            hx-target="#asistente-permisos-panel"
+                            hx-swap="outerHTML"
+                            hx-indicator="#asistente-permisos-loading"
+                            @click="confirmarRestablecer = false">Restablecer</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        function permisosChatPanel() {
+            const normalizar = (txt) => (txt || '')
+                .toLowerCase()
+                .normalize('NFD')
+                .replace(/[\u0300-\u036f]/g, '');
+
+            return {
+                busqueda: '',
+                categoria: 'todas',
+                enviando: false,
+                confirmarRestablecer: false,
+                hayCambios: false,
+                firmaInicial: '',
+                totalActivos: 0,
+                totalElegibles: 0,
+                filasVisibles: 1,
+                conteosRol: {},
+                gruposVisibles: {},
+                gruposTodosActivos: {},
+
+                init() {
+                    this.$nextTick(() => {
+                        this.firmaInicial = this.firmaActual();
+                        this.recalcular();
+                    });
+                },
+
+                filaVisible(etiqueta, grupo) {
+                    if (this.categoria !== 'todas' && grupo !== this.categoria) {
+                        return false;
+                    }
+                    const q = normalizar(this.busqueda.trim());
+                    if (!q) {
+                        return true;
+                    }
+                    return normalizar(etiqueta).includes(q) || normalizar(grupo).includes(q);
+                },
+
+                grupoVisible(grupo) {
+                    return Boolean(this.gruposVisibles[grupo]);
+                },
+
+                textoRol(rol) {
+                    const c = this.conteosRol[rol];
+                    return c ? (c.activos + '/' + c.total) : '0/0';
+                },
+
+                etiquetaGrupo(grupo) {
+                    return this.gruposTodosActivos[grupo] ? 'Desactivar grupo' : 'Activar grupo';
+                },
+
+                firmaActual() {
+                    const inputs = this.$el.querySelectorAll('tbody input[type="checkbox"]');
+                    const partes = [];
+                    inputs.forEach((el) => {
+                        partes.push(el.name + ':' + el.value + '=' + (el.checked ? '1' : '0'));
+                    });
+                    return partes.join('|');
+                },
+
+                recalcular() {
+                    const filas = this.$el.querySelectorAll('tr.chat-perm-row');
+                    const porRol = {};
+                    const visGrupo = {};
+                    const grupoActivos = {};
+                    const grupoTotal = {};
+                    let activos = 0;
+                    let elegibles = 0;
+                    let visibles = 0;
+
+                    filas.forEach((tr) => {
+                        const etiqueta = tr.dataset.etiqueta || '';
+                        const grupo = tr.dataset.grupo || '';
+                        const visible = this.filaVisible(etiqueta, grupo);
+                        if (visible) {
+                            visibles++;
+                            visGrupo[grupo] = true;
+                        }
+                        tr.querySelectorAll('input[type="checkbox"]').forEach((cb) => {
+                            const rol = cb.dataset.rol;
+                            if (!porRol[rol]) {
+                                porRol[rol] = { activos: 0, total: 0 };
+                            }
+                            porRol[rol].total++;
+                            elegibles++;
+                            if (cb.checked) {
+                                porRol[rol].activos++;
+                                activos++;
+                            }
+                            if (visible) {
+                                grupoTotal[grupo] = (grupoTotal[grupo] || 0) + 1;
+                                if (cb.checked) {
+                                    grupoActivos[grupo] = (grupoActivos[grupo] || 0) + 1;
+                                }
+                            }
+                        });
+                    });
+
+                    const todosActivos = {};
+                    Object.keys(grupoTotal).forEach((g) => {
+                        todosActivos[g] = grupoTotal[g] > 0 && grupoActivos[g] === grupoTotal[g];
+                    });
+
+                    this.conteosRol = porRol;
+                    this.gruposVisibles = visGrupo;
+                    this.gruposTodosActivos = todosActivos;
+                    this.totalActivos = activos;
+                    this.totalElegibles = elegibles;
+                    this.filasVisibles = visibles;
+                    this.hayCambios = this.firmaInicial !== '' && this.firmaActual() !== this.firmaInicial;
+                },
+
+                alternarColumna(rol) {
+                    const filas = this.$el.querySelectorAll('tr.chat-perm-row');
+                    const objetivos = [];
+                    filas.forEach((tr) => {
+                        if (!this.filaVisible(tr.dataset.etiqueta || '', tr.dataset.grupo || '')) {
+                            return;
+                        }
+                        const cb = tr.querySelector('input[type="checkbox"][data-rol="' + rol + '"]');
+                        if (cb) {
+                            objetivos.push(cb);
+                        }
+                    });
+                    if (objetivos.length === 0) {
+                        return;
+                    }
+                    const todosMarcados = objetivos.every((cb) => cb.checked);
+                    objetivos.forEach((cb) => {
+                        cb.checked = !todosMarcados;
+                    });
+                    this.recalcular();
+                },
+
+                alternarGrupo(grupo) {
+                    const filas = this.$el.querySelectorAll('tr.chat-perm-row');
+                    const objetivos = [];
+                    filas.forEach((tr) => {
+                        if ((tr.dataset.grupo || '') !== grupo) {
+                            return;
+                        }
+                        if (!this.filaVisible(tr.dataset.etiqueta || '', grupo)) {
+                            return;
+                        }
+                        tr.querySelectorAll('input[type="checkbox"]').forEach((cb) => objetivos.push(cb));
+                    });
+                    if (objetivos.length === 0) {
+                        return;
+                    }
+                    const todosMarcados = objetivos.every((cb) => cb.checked);
+                    objetivos.forEach((cb) => {
+                        cb.checked = !todosMarcados;
+                    });
+                    this.recalcular();
+                }
+            };
+        }
+    </script>
+</div>

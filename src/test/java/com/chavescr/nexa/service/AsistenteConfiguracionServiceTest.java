@@ -31,8 +31,7 @@ class AsistenteConfiguracionServiceTest {
     @BeforeEach
     void preparar() {
         service = new AsistenteConfiguracionService(repository, cifradoService,
-                "deepseek-flash", "deepseek-flash", "DeepSeek Flash - recomendado",
-                "deepseek-v4-pro", "DeepSeek V4 Pro");
+                "deepseek-flash", "deepseek-flash", "DeepSeek 4.1 Flash");
     }
 
     @Test

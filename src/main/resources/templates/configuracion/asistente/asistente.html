@@ -1,165 +1,430 @@
 <div th:fragment="content" id="asistente-config-panel" xmlns:th="http://www.thymeleaf.org">
 
     <style>
-        .asistente-help {
-            font-size: 0.82rem;
-            color: var(--text-secondary);
-            margin: 4px 0 0;
+        .asistente-card {
+            position: relative;
+            background: #ffffff;
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            box-shadow: var(--shadow-sm);
+            overflow: hidden;
         }
 
-        .asistente-form-grid {
+        .asistente-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 1rem;
+            padding: 1.25rem 1.5rem;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .asistente-title {
+            margin: 0;
+            font-size: 1.05rem;
+            font-weight: 700;
+            color: var(--text-primary);
+        }
+
+        .asistente-sub {
+            margin: 0.2rem 0 0;
+            font-size: 0.83rem;
+            color: var(--text-secondary);
+        }
+
+        .asistente-status {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 0.3rem 0.7rem;
+            border-radius: 999px;
+            font-size: 0.76rem;
+            font-weight: 600;
+            border: 1px solid var(--border);
+            background: #f8fafc;
+            color: #475569;
+            white-space: nowrap;
+        }
+
+        .asistente-status-dot {
+            width: 7px;
+            height: 7px;
+            border-radius: 50%;
+            background: #94a3b8;
+        }
+
+        .asistente-status.is-active .asistente-status-dot {
+            background: #16a34a;
+        }
+
+        .asistente-body {
+            padding: 1.5rem;
+            display: flex;
+            flex-direction: column;
+            gap: 1.25rem;
+        }
+
+        .asistente-grid {
             display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 1.5rem;
-            margin-bottom: 1.5rem;
+            grid-template-columns: 1.35fr 1fr;
+            gap: 1.25rem;
+            align-items: start;
         }
 
         @media (max-width: 768px) {
-            .asistente-form-grid {
+            .asistente-grid {
                 grid-template-columns: 1fr;
             }
         }
 
-        .asistente-toggle-row {
+        .asistente-field {
+            display: flex;
+            flex-direction: column;
+            gap: 0.45rem;
+        }
+
+        .asistente-label-row {
             display: flex;
             align-items: center;
-            gap: 14px;
-            padding: 14px 0;
-            border-top: 1px solid var(--border);
-            margin-top: 0.5rem;
+            justify-content: space-between;
+            gap: 0.5rem;
         }
 
-        .asistente-toggle {
+        .asistente-label {
+            font-size: 0.84rem;
+            font-weight: 600;
+            color: var(--text-primary);
+        }
+
+        .asistente-link {
+            display: inline-flex;
+            align-items: center;
+            gap: 3px;
+            font-size: 0.78rem;
+            font-weight: 500;
+            color: var(--primary);
+            text-decoration: none;
+        }
+
+        .asistente-link:hover {
+            text-decoration: underline;
+        }
+
+        .asistente-key-wrap {
             position: relative;
-            display: inline-block;
-            width: 42px;
-            height: 24px;
-            flex-shrink: 0;
+            display: flex;
+            align-items: center;
         }
 
-        .asistente-toggle input {
+        .asistente-key-input {
+            width: 100%;
+            height: 40px;
+            padding: 0 2.6rem 0 0.85rem;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            background: #ffffff;
+            color: var(--text-primary);
+            font-family: inherit;
+            font-size: 0.875rem;
+            outline: none;
+            transition: border-color 0.15s, box-shadow 0.15s;
+        }
+
+        .asistente-key-input:focus {
+            border-color: var(--primary);
+            box-shadow: 0 0 0 3px rgba(45, 90, 135, 0.08);
+        }
+
+        .asistente-eye-btn {
             position: absolute;
-            inset: 0;
-            opacity: 0;
-            margin: 0;
+            right: 0.4rem;
+            width: 30px;
+            height: 30px;
+            border: none;
+            border-radius: 6px;
+            background: transparent;
+            color: #64748b;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            transition: color 0.15s, background-color 0.15s;
+        }
+
+        .asistente-eye-btn:hover {
+            color: var(--text-primary);
+            background: #f1f5f9;
+        }
+
+        .asistente-meta-line {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 0.78rem;
+            color: #64748b;
+        }
+
+        .asistente-meta-warn {
+            font-size: 0.78rem;
+            color: #b45309;
+        }
+
+        .asistente-model-box {
+            height: 40px;
+            padding: 0 0.85rem;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            background: #f8fafc;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.5rem;
+        }
+
+        .asistente-model-name {
+            font-size: 0.875rem;
+            font-weight: 600;
+            color: var(--text-primary);
+        }
+
+        .asistente-model-id {
+            font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+            font-size: 0.72rem;
+            color: #64748b;
+            background: #ffffff;
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            padding: 2px 7px;
+        }
+
+        .asistente-toggle-bar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 1rem;
+            padding: 0.9rem 1rem;
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            background: #fcfdff;
             cursor: pointer;
         }
 
-        .asistente-toggle-track {
+        .asistente-toggle-label {
+            font-size: 0.88rem;
+            font-weight: 600;
+            color: var(--text-primary);
+        }
+
+        .asistente-switch {
+            position: relative;
+            display: inline-flex;
+            align-items: center;
+            flex-shrink: 0;
+        }
+
+        .asistente-switch input {
             position: absolute;
-            inset: 0;
-            background: #e2e8f0;
-            border-radius: 9999px;
-            pointer-events: none;
-            transition: background .15s;
+            opacity: 0;
+            width: 1px;
+            height: 1px;
         }
 
-        .asistente-toggle input:checked + .asistente-toggle-track {
-            background: var(--primary);
+        .asistente-switch-track {
+            width: 40px;
+            height: 22px;
+            border-radius: 999px;
+            background: #cbd5e1;
+            position: relative;
+            transition: background-color 0.16s ease;
         }
 
-        .asistente-toggle-thumb {
+        .asistente-switch-track::after {
+            content: "";
             position: absolute;
             top: 2px;
             left: 2px;
-            width: 20px;
-            height: 20px;
-            background: #fff;
+            width: 18px;
+            height: 18px;
             border-radius: 50%;
-            box-shadow: 0 1px 3px rgba(0, 0, 0, .25);
-            pointer-events: none;
-            transition: transform .15s;
+            background: #ffffff;
+            box-shadow: 0 1px 3px rgba(15, 23, 42, 0.22);
+            transition: transform 0.16s ease;
         }
 
-        .asistente-toggle input:checked ~ .asistente-toggle-thumb {
+        .asistente-switch input:checked + .asistente-switch-track {
+            background: var(--primary);
+        }
+
+        .asistente-switch input:checked + .asistente-switch-track::after {
             transform: translateX(18px);
         }
 
-        .asistente-permisos {
-            margin: 0;
-            padding-left: 1.1rem;
-            font-size: 0.84rem;
+        .asistente-switch input:focus-visible + .asistente-switch-track {
+            outline: 2px solid var(--primary);
+            outline-offset: 2px;
+        }
+
+        .asistente-footer {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 0.75rem;
+            padding: 1rem 1.5rem;
+            background: #ffffff;
+            border-top: 1px solid var(--border);
+        }
+
+        .asistente-footer-actions {
+            display: flex;
+            align-items: center;
+            gap: 0.65rem;
+            margin-left: auto;
+        }
+
+        .asistente-nav-link {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            border: none;
+            background: transparent;
+            padding: 0.35rem 0.2rem;
+            font-family: inherit;
+            font-size: 0.83rem;
+            font-weight: 600;
             color: var(--text-secondary);
-            line-height: 1.6;
+            cursor: pointer;
+            transition: color 0.15s;
+        }
+
+        .asistente-nav-link:hover {
+            color: var(--primary);
         }
     </style>
 
-    <div class="card">
-        <form hx-post="/configuracion/asistente" hx-target="#asistente-config-panel" hx-swap="outerHTML"
-              hx-indicator="#asistente-loading">
-            <div class="card-header">
+    <div class="asistente-card" x-data="{ mostrarKey: false, enviando: false }">
+        <form hx-post="/configuracion/asistente"
+              hx-target="#asistente-config-panel"
+              hx-swap="outerHTML"
+              hx-indicator="#asistente-config-loading"
+              @htmx:before-request="enviando = true"
+              @htmx:after-request="enviando = false">
+
+            <div class="asistente-header">
                 <div>
-                    <h3 class="card-title">Asistente (DeepSeek)</h3>
-                    <p class="asistente-help">Un chat en Inicio que responde preguntas sobre lo que cada persona ya
-                        puede ver en Nexa. Solo lee datos. No consulta sitios externos ni modifica nada.</p>
+                    <h3 class="asistente-title">Asistente IA</h3>
+                    <p class="asistente-sub">Conexión con DeepSeek.</p>
                 </div>
-                <span class="badge"
+                <span class="asistente-status"
                       th:with="operativo=${asistenteConfig.isDisponible() and modelosAsistente.containsKey(asistenteConfig.modelo)}"
-                      th:classappend="${operativo} ? 'badge-success' : 'badge-secondary'"
-                      th:text="${operativo} ? 'Activo' : 'Desactivado'">Desactivado</span>
+                      th:classappend="${operativo} ? 'is-active' : ''">
+                    <span class="asistente-status-dot"></span>
+                    <span th:text="${operativo} ? 'Activo' : 'Desactivado'">Desactivado</span>
+                </span>
             </div>
 
-            <div id="asistente-loading" class="htmx-indicator panel-loading-overlay"
+            <div id="asistente-config-loading" class="htmx-indicator panel-loading-overlay"
                  style="align-items: center; justify-content: flex-start; padding-top: 4rem;">
                 <div class="spinner"></div>
-                <span>Guardando...</span>
+                <span>Procesando...</span>
             </div>
 
-            <div style="padding: 2rem;">
-                <div class="asistente-form-grid">
-                    <div class="form-group">
-                        <label class="form-label" for="asistente-api-key">API key de DeepSeek</label>
-                        <input class="form-input" id="asistente-api-key" type="password" name="apiKey" autocomplete="off"
-                               th:placeholder="${asistenteConfig.tieneApiKey()} ? 'Pega una llave nueva o deja en blanco para mantener la actual' : 'Pega la API key'">
-                        <p class="asistente-help">Se crea en
-                            <a href="https://platform.deepseek.com/api_keys" target="_blank" rel="noopener">platform.deepseek.com/api_keys</a>.
-                            Se guarda cifrada y es una sola para todo el sistema. Una llave que empiece por xai- es del proveedor anterior.</p>
-                        <p class="asistente-help"
-                           th:if="${!#strings.isEmpty(asistenteConfig.modelo) and !modelosAsistente.containsKey(asistenteConfig.modelo)}">El modelo guardado no está en la lista de este ambiente. Elige uno y pega una llave nueva antes de activar.</p>
+            <div class="asistente-body">
+                <div class="asistente-grid">
+                    <div class="asistente-field">
+                        <div class="asistente-label-row">
+                            <label class="asistente-label" for="asistente-api-key">API key</label>
+                            <a class="asistente-link" href="https://platform.deepseek.com/api_keys"
+                               target="_blank" rel="noopener">
+                                Obtener llave
+                                <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" fill="none"
+                                     viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                    <path stroke-linecap="round" stroke-linejoin="round"
+                                          d="M7 17 17 7M9 7h8v8" />
+                                </svg>
+                            </a>
+                        </div>
+                        <div class="asistente-key-wrap">
+                            <input class="asistente-key-input" id="asistente-api-key"
+                                   :type="mostrarKey ? 'text' : 'password'"
+                                   name="apiKey" autocomplete="off"
+                                   th:placeholder="${asistenteConfig.tieneApiKey()} ? '••••••••••••••••••••••••' : 'sk-...'">
+                            <button type="button" class="asistente-eye-btn"
+                                    @click="mostrarKey = !mostrarKey"
+                                    :aria-label="mostrarKey ? 'Ocultar API key' : 'Mostrar API key'">
+                                <svg x-show="!mostrarKey" xmlns="http://www.w3.org/2000/svg" width="16" height="16"
+                                     fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                    <path stroke-linecap="round" stroke-linejoin="round"
+                                          d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7Z" />
+                                    <circle cx="12" cy="12" r="3" />
+                                </svg>
+                                <svg x-show="mostrarKey" x-cloak xmlns="http://www.w3.org/2000/svg" width="16" height="16"
+                                     fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                    <path stroke-linecap="round" stroke-linejoin="round"
+                                          d="M3 3l18 18M10.58 10.58a2 2 0 0 0 2.83 2.83M9.88 5.09A10.45 10.45 0 0 1 12 5c4.48 0 8.27 2.94 9.54 7a10.46 10.46 0 0 1-4.13 5.18M6.61 6.61A10.45 10.45 0 0 0 2.46 12c1.27 4.06 5.06 7 9.54 7 1.38 0 2.7-.28 3.9-.79" />
+                                </svg>
+                            </button>
+                        </div>
+                        <div class="asistente-meta-line" th:if="${asistenteConfig.tieneApiKey()}">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" fill="none"
+                                 viewBox="0 0 24 24" stroke="#16a34a" stroke-width="2.5">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="m5 13 4 4L19 7" />
+                            </svg>
+                            <span>Llave guardada</span>
+                            <span th:if="${asistenteConfig.ultimaPruebaExitosa != null}"
+                                  th:text="${'· Verificada ' + #temporals.format(asistenteConfig.ultimaPruebaExitosa, 'dd/MM/yyyy HH:mm')}"></span>
+                        </div>
+                        <span class="asistente-meta-warn"
+                              th:if="${!#strings.isEmpty(asistenteConfig.modelo) and !modelosAsistente.containsKey(asistenteConfig.modelo)}">
+                            Guarda para actualizar al modelo vigente.
+                        </span>
                     </div>
-                    <div class="form-group">
-                        <label class="form-label" for="asistente-modelo">Modelo</label>
-                        <select class="form-input" id="asistente-modelo" name="modelo">
-                            <option th:each="m : ${modelosAsistente}" th:value="${m.key}" th:text="${m.value}"
-                                    th:selected="${m.key == asistenteConfig.modelo}">DeepSeek Flash</option>
-                        </select>
-                        <p class="asistente-help">DeepSeek Flash (V4.1) es el modelo vigente recomendado (más rápido y económico; DeepSeek está enrutando V4 Pro a Flash). El modo de pensamiento se mantiene apagado para respuestas rápidas y precisas con herramientas.</p>
+
+                    <div class="asistente-field">
+                        <label class="asistente-label">Modelo</label>
+                        <th:block th:each="m : ${modelosAsistente}">
+                            <input type="hidden" name="modelo" th:value="${m.key}">
+                            <div class="asistente-model-box">
+                                <span class="asistente-model-name" th:text="${m.value}">DeepSeek 4.1 Flash</span>
+                                <span class="asistente-model-id" th:text="${m.key}">deepseek-flash</span>
+                            </div>
+                        </th:block>
                     </div>
                 </div>
 
-                <div class="form-group">
-                    <span class="form-label">Qué puede consultar cada rol</span>
-                    <ul class="asistente-permisos">
-                        <li>Dirección y administración: toda la dirección (asistencia, pendientes, rendimiento, notas, horario y agenda).</li>
-                        <li>Docente: sus lecciones, sus pendientes y los estudiantes de su sección guía.</li>
-                        <li>Padres de familia: sus hijos. Estudiantes: sus propios datos.</li>
-                    </ul>
-                </div>
+                <label class="asistente-toggle-bar">
+                    <span class="asistente-toggle-label">Habilitar asistente en Inicio</span>
+                    <span class="asistente-switch">
+                        <input type="checkbox" name="activo" value="true" th:checked="${asistenteConfig.activo}">
+                        <span class="asistente-switch-track"></span>
+                    </span>
+                </label>
+            </div>
 
-                <p class="asistente-help" th:if="${asistenteConfig.ultimaPruebaExitosa != null}"
-                   th:text="${'Última prueba correcta: ' + #temporals.format(asistenteConfig.ultimaPruebaExitosa, 'dd/MM/yyyy HH:mm')}">
-                    Última prueba correcta</p>
-
-                <div class="asistente-toggle-row">
-                    <label class="asistente-toggle">
-                        <input type="checkbox" name="activo" value="true" th:checked="${asistenteConfig.activo}"
-                               aria-label="Mostrar el asistente a los usuarios">
-                        <span class="asistente-toggle-track"></span><span class="asistente-toggle-thumb"></span>
-                    </label>
-                    <div>
-                        <div style="font-size: 0.9rem; font-weight: 600; color: var(--text-primary);">Mostrar el
-                            asistente a los usuarios</div>
-                        <div class="asistente-help">Con esto desactivado, la llave queda guardada pero el chat de Inicio no se muestra.</div>
-                    </div>
-                </div>
-
-                <div style="display: flex; justify-content: flex-end; gap: 0.75rem; border-top: 1px solid var(--border); padding-top: 1.5rem; margin-top: 1.5rem;">
+            <div class="asistente-footer">
+                <button type="button" class="asistente-nav-link"
+                        @click="$dispatch('config-cambiar-tab', 'permisos-chat')">
+                    Permisos del chat
+                    <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" fill="none" viewBox="0 0 24 24"
+                         stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" />
+                    </svg>
+                </button>
+                <div class="asistente-footer-actions">
                     <button type="button" class="btn btn-secondary" th:if="${asistenteConfig.tieneApiKey()}"
-                            hx-post="/configuracion/asistente/probar" hx-target="#asistente-config-panel"
-                            hx-swap="outerHTML" hx-indicator="#asistente-loading">Probar conexión</button>
-                    <button type="submit" class="btn btn-primary">Guardar configuración</button>
+                            :disabled="enviando"
+                            hx-post="/configuracion/asistente/probar"
+                            hx-target="#asistente-config-panel"
+                            hx-swap="outerHTML"
+                            hx-indicator="#asistente-config-loading">Probar conexión</button>
+                    <button type="submit" class="btn btn-primary" :disabled="enviando">
+                        <span x-show="!enviando">Guardar</span>
+                        <span x-show="enviando" x-cloak>Guardando...</span>
+                    </button>
                 </div>
             </div>
         </form>
     </div>
+
 </div>

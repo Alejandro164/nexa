@@ -61,6 +61,13 @@ services:
       MAIL_SMTP_STARTTLS: ${MAIL_SMTP_STARTTLS:-false}
       MAIL_FROM_ADDRESS: ${MAIL_FROM_ADDRESS:-noreply@nexa.local}
       MAIL_FROM_NAME: ${MAIL_FROM_NAME:-Nexa}
+
+      # Almacenamiento Cloudflare R2 (Nube Nexa)
+      R2_ENDPOINT: ${R2_ENDPOINT:-}
+      R2_BUCKET: ${R2_BUCKET:-}
+      R2_ACCESS_KEY_ID: ${R2_ACCESS_KEY_ID:-}
+      R2_SECRET_ACCESS_KEY: ${R2_SECRET_ACCESS_KEY:-}
+      NUBE_MAX_TAMANO_MB: ${NUBE_MAX_TAMANO_MB:-100}
     ports:
       - "${APP_PORT:-8082}:8080"
     volumes:

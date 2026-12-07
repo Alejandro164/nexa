@@ -9,17 +9,19 @@
 <body>
 
     <h2 layout:fragment="page-title">Rendimiento Académico</h2>
-    <p layout:fragment="page-subtitle">Notas, asistencia, llamadas de atención, boletas, conducta y apelaciones</p>
+    <p layout:fragment="page-subtitle">Seguimiento escolar por período</p>
 
     <th:block th:fragment="htmx-content">
     <h2 id="topbar-page-title" hx-swap-oob="true">Rendimiento Académico</h2>
-    <p id="topbar-page-subtitle" hx-swap-oob="true">Notas, asistencia, llamadas de atención, boletas, conducta y apelaciones</p>
-    <main layout:fragment="content">
+    <p id="topbar-page-subtitle" hx-swap-oob="true">Seguimiento escolar por período</p>
+    <main layout:fragment="content" hx-history="false">
         <style>
+            .rendimiento [x-cloak] { display: none !important; }
+
             .rendimiento-menu {
                 margin-bottom: 1.25rem;
                 background: #fff;
-                border: 1px solid var(--border);
+                border: 1px solid var(--border, #e2e8f0);
                 border-radius: 14px;
                 padding: 6px;
                 display: flex;
@@ -47,8 +49,9 @@
                 font-weight: 650;
                 line-height: 1;
                 white-space: nowrap;
+                text-decoration: none;
                 cursor: pointer;
-                transition: color 0.2s ease, background-color 0.2s ease, box-shadow 0.2s ease;
+                transition: color 0.18s ease, background-color 0.18s ease, box-shadow 0.18s ease;
             }
             .rendimiento-tab svg {
                 width: 16px;
@@ -68,77 +71,710 @@
                 outline: 2px solid var(--primary);
                 outline-offset: 2px;
             }
-            .rendimiento-tab.is-active:focus-visible {
-                outline-color: #fff;
+            .rendimiento-tab.is-active:focus-visible { outline-color: #fff; }
+
+            .rend-panel-host {
+                position: relative;
+                min-height: 220px;
             }
-            .rendimiento-ayuda {
-                margin: 0 0 1rem;
+            .rend-cargando {
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                gap: 10px;
+                padding: 3rem 1.5rem;
+                background: #fff;
+                border: 1px solid var(--border, #e2e8f0);
+                border-radius: 12px;
                 color: var(--text-secondary);
-                font-size: 0.84rem;
+                font-size: 0.86rem;
+                font-weight: 500;
             }
-            .rendimiento-panel {
-                animation: rendimiento-fade 0.35s ease-out;
+            .rend-spinner {
+                width: 18px;
+                height: 18px;
+                border: 2.5px solid rgba(45, 90, 135, 0.2);
+                border-top-color: var(--primary);
+                border-radius: 50%;
+                animation: rend-spin 0.75s linear infinite;
             }
-            @keyframes rendimiento-fade {
-                from { opacity: 0; transform: translateY(6px); }
+            @keyframes rend-spin { to { transform: rotate(360deg); } }
+
+            /* Tarjeta y encabezado comunes */
+            .rend-card {
+                background: #fff;
+                border: 1px solid var(--border, #e2e8f0);
+                border-radius: 12px;
+                box-shadow: var(--shadow-sm);
+                overflow: hidden;
+                animation: rend-fade 0.22s ease-out;
+            }
+            @keyframes rend-fade {
+                from { opacity: 0; transform: translateY(4px); }
                 to { opacity: 1; transform: translateY(0); }
             }
-            .rendimiento-panel .card-title {
-                font-size: 1.05rem;
+            .rend-toolbar {
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                gap: 1rem;
+                flex-wrap: wrap;
+                padding: 1rem 1.25rem;
+                border-bottom: 1px solid var(--border, #e2e8f0);
+                background: #f8fafc;
             }
-            .rendimiento-panel .card-header p {
+            .rend-student {
+                display: flex;
+                align-items: center;
+                gap: 0.75rem;
+                min-width: 0;
+            }
+            .rend-avatar {
+                width: 40px;
+                height: 40px;
+                border-radius: 50%;
+                display: grid;
+                place-items: center;
+                background: var(--primary, #2d5a87);
+                color: #fff;
+                font-size: 0.78rem;
+                font-weight: 700;
+                flex-shrink: 0;
+            }
+            .rend-name {
+                font-size: 0.95rem;
+                font-weight: 700;
+                color: #0f172a;
+            }
+            .rend-meta {
+                font-size: 0.76rem;
+                color: #64748b;
+                margin-top: 1px;
+            }
+            .rend-periodos-wrap {
+                display: flex;
+                align-items: center;
+                gap: 0.55rem;
+            }
+            .rend-filtro-label {
+                font-size: 0.68rem;
+                font-weight: 700;
+                letter-spacing: 0.04em;
+                text-transform: uppercase;
+                color: #64748b;
+            }
+            .rend-periodos {
+                display: inline-flex;
+                padding: 3px;
+                border: 1px solid var(--border, #e2e8f0);
+                border-radius: 10px;
+                background: #fff;
+                gap: 2px;
+            }
+            .rend-periodo-btn {
+                min-height: 28px;
+                padding: 0 0.75rem;
+                border: none;
+                border-radius: 7px;
+                background: transparent;
+                color: #64748b;
+                font-size: 0.75rem;
+                font-weight: 700;
+                font-family: inherit;
+                cursor: pointer;
+                white-space: nowrap;
+                transition: background-color 0.15s, color 0.15s;
+            }
+            .rend-periodo-btn:hover:not(.is-on) {
+                background: #f1f5f9;
+                color: #0f172a;
+            }
+            .rend-periodo-btn.is-on {
+                background: var(--primary, #2d5a87);
+                color: #fff;
+                cursor: default;
+            }
+
+            /* Cuerpo, KPIs y tablas */
+            .rend-cuerpo {
+                padding: 1rem 1.25rem 1.2rem;
+                background: #f8fafc;
+            }
+            .rend-aviso {
+                padding: 2.25rem 1.25rem;
+                text-align: center;
+                background: #fff;
+                border: 1px solid var(--border, #e2e8f0);
+                border-radius: 12px;
+                color: #64748b;
+                font-size: 0.88rem;
+            }
+            .rend-kpis {
+                display: grid;
+                grid-template-columns: repeat(4, 1fr);
+                background: #fff;
+                border: 1px solid var(--border, #e2e8f0);
+                border-radius: 12px;
+                overflow: hidden;
+                margin-bottom: 0.9rem;
+            }
+            .rend-kpi {
+                padding: 0.8rem 1rem;
+                border-right: 1px solid var(--border, #e2e8f0);
+            }
+            .rend-kpi--accion {
+                width: 100%;
+                border: none;
+                border-right: 1px solid var(--border, #e2e8f0);
+                background: transparent;
+                text-align: left;
+                font: inherit;
+                cursor: pointer;
+                transition: background-color 0.15s;
+            }
+            .rend-kpi--accion:hover { background: #f8fafc; }
+            .rend-kpi--accion:focus-visible {
+                outline: 2px solid var(--primary, #2d5a87);
+                outline-offset: -2px;
+            }
+            .rend-kpi:last-child { border-right: none; }
+            .rend-kpi span {
+                display: block;
+                font-size: 0.68rem;
+                font-weight: 700;
+                letter-spacing: 0.04em;
+                text-transform: uppercase;
+                color: #64748b;
+            }
+            .rend-kpi strong {
+                display: block;
+                margin-top: 0.15rem;
+                font-size: 1.15rem;
+                font-weight: 750;
+                color: #0f172a;
+                font-variant-numeric: tabular-nums;
+            }
+            .rend-kpi strong.is-ok, .rend-ok { color: #15803d; }
+            .rend-kpi strong.is-risk, .rend-risk { color: #dc2626; }
+            .rend-kpi strong.is-wait { color: #1e40af; }
+
+            .rend-seccion-titulo {
+                margin: 1rem 0 0.5rem;
+                font-size: 0.72rem;
+                font-weight: 700;
+                letter-spacing: 0.05em;
+                text-transform: uppercase;
+                color: #64748b;
+            }
+            .rend-tabla-wrap {
+                background: #fff;
+                border: 1px solid var(--border, #e2e8f0);
+                border-radius: 12px;
+                overflow: auto;
+            }
+            .rend-tabla {
+                width: 100%;
+                border-collapse: collapse;
+                min-width: 620px;
+            }
+            .rend-tabla--notas { min-width: 760px; }
+            .rend-tabla th {
+                padding: 0.8rem 0.75rem;
+                background: #f8fafc;
+                border-bottom: 1px solid var(--border, #e2e8f0);
+                font-size: 0.71rem;
+                font-weight: 700;
+                letter-spacing: 0.05em;
+                text-transform: uppercase;
+                color: #64748b;
+                text-align: left;
+                white-space: nowrap;
+            }
+            .rend-tabla th.is-center, .rend-tabla td.is-center { text-align: center; }
+            .rend-tabla th.is-right, .rend-tabla td.is-right { text-align: right; }
+            .rend-tabla th:first-child, .rend-tabla td:first-child { padding-left: 1rem; }
+            .rend-tabla th:last-child, .rend-tabla td:last-child { padding-right: 1rem; }
+            .rend-tabla th.final { background: #f1f5f9; }
+            .rend-tabla td {
+                padding: 0.78rem 0.75rem;
+                font-size: 0.84rem;
+                color: #334155;
+                border-bottom: 1px solid #f1f5f9;
+                vertical-align: middle;
+            }
+            .rend-tabla td.final {
+                background: rgba(45, 90, 135, 0.04);
+                font-variant-numeric: tabular-nums;
+            }
+            .rend-tabla tr:last-child td { border-bottom: none; }
+            .rend-tabla tbody tr:hover td { background: #f8fafc; }
+            .rend-tabla tbody tr:hover td.final { background: rgba(45, 90, 135, 0.08); }
+            .rend-tabla tr.rend-fila-final td {
+                background: rgba(45, 90, 135, 0.05);
+                font-weight: 800;
+                color: #0f172a;
+            }
+
+            .rend-principal { font-weight: 700; color: #0f172a; }
+            .rend-sub {
+                display: block;
+                margin-top: 1px;
+                font-size: 0.73rem;
+                font-weight: 500;
+                color: #94a3b8;
+            }
+            .rend-desc {
+                max-width: 300px;
+                color: #64748b;
+                line-height: 1.4;
+                white-space: pre-wrap;
+            }
+            .rend-num {
+                font-variant-numeric: tabular-nums;
+                font-weight: 700;
+                white-space: nowrap;
+            }
+            .rend-resta { color: #991b1b; }
+            .rend-vacio { color: #94a3b8; font-weight: 600; }
+            .rend-vacio-celda {
+                padding: 2rem 1rem !important;
+                text-align: center !important;
+                color: #64748b;
+                font-size: 0.86rem;
+            }
+
+            /* Botón de nota clicable (igual que en /notas de docente) */
+            .rend-nota-btn {
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                min-width: 2.8rem;
+                min-height: 1.9rem;
+                padding: 0.2rem 0.55rem;
+                border: none;
+                border-radius: 8px;
+                background: transparent;
+                font: inherit;
+                font-variant-numeric: tabular-nums;
+                font-weight: 700;
+                cursor: pointer;
+                transition: background-color 0.15s;
+            }
+            .rend-nota-btn:hover { background: rgba(45, 90, 135, 0.1); }
+            .rend-nota-btn:focus-visible {
+                outline: 2px solid var(--primary, #2d5a87);
+                outline-offset: 1px;
+            }
+            .rend-nota-btn--final {
+                gap: 0.35rem;
+                padding: 0.25rem 0.6rem;
+            }
+            .rend-nota-btn--final .rend-pill--final { margin-left: 0; }
+            .rend-final-num {
+                font-size: 1rem;
+                font-weight: 800;
+            }
+
+            /* Tonos de escala y pills */
+            .rendimiento .excelente { color: #166534; }
+            .rendimiento .bueno { color: #1e40af; }
+            .rendimiento .regular { color: #92400e; }
+            .rendimiento .deficiente,
+            .rendimiento .aplazado { color: #991b1b; }
+
+            .rend-pill, .notas-pill {
+                display: inline-flex;
+                align-items: center;
+                padding: 3px 8px;
+                border-radius: 999px;
+                font-size: 0.7rem;
+                font-weight: 700;
+                white-space: nowrap;
+                vertical-align: middle;
+            }
+            .rend-pill--final { margin-left: 0.35rem; }
+            .rend-pill.excelente, .notas-pill.excelente,
+            .rend-pill.presente, .rend-pill.resuelto { background: #dcfce7; color: #166534; }
+            .rend-pill.bueno, .notas-pill.bueno,
+            .rend-pill.justificada, .rend-pill.enproceso, .rend-pill.revision { background: #dbeafe; color: #1e40af; }
+            .rend-pill.regular, .notas-pill.regular,
+            .rend-pill.pendiente, .rend-pill.tardia-justificada { background: #fef3c7; color: #92400e; }
+            .rend-pill.tardia { background: #ffedd5; color: #9a3412; }
+            .rend-pill.deficiente, .rend-pill.aplazado, .notas-pill.deficiente, .notas-pill.aplazado,
+            .rend-pill.injustificada, .rend-pill.apelado, .rend-pill.boleta { background: #fee2e2; color: #991b1b; }
+            .rend-pill.llamada { background: #f1f5f9; color: #475569; }
+
+            /* Modal minimalista de detalle de rubros */
+            .rend-modal-backdrop {
+                position: fixed;
+                inset: 0;
+                background: rgba(15, 23, 42, 0.42);
+                z-index: 2000;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                padding: 1rem;
+            }
+            .rend-modal-dialog {
+                background: #ffffff;
+                border: 1px solid #e2e8f0;
+                border-radius: 12px;
+                box-shadow: 0 12px 32px rgba(15, 23, 42, 0.14);
+                width: 100%;
+                max-width: 820px;
+                max-height: calc(100vh - 2rem);
+                display: flex;
+                flex-direction: column;
+                overflow: hidden;
+            }
+            .rend-modal-header {
+                display: flex;
+                align-items: flex-start;
+                justify-content: space-between;
+                gap: 1rem;
+                padding: 1.1rem 1.4rem 0.9rem;
+                border-bottom: 1px solid #f1f5f9;
+            }
+            .rend-modal-title {
+                margin: 0;
+                font-size: 1rem;
+                font-weight: 600;
+                color: #0f172a;
+            }
+            .rend-modal-sub {
                 margin: 0.2rem 0 0;
-                color: var(--text-secondary);
                 font-size: 0.8rem;
+                color: #64748b;
             }
+            .rend-modal-close {
+                background: none;
+                border: none;
+                color: #94a3b8;
+                font-size: 1.4rem;
+                line-height: 1;
+                cursor: pointer;
+                padding: 2px 4px;
+            }
+            .rend-modal-close:hover { color: #0f172a; }
+            .rend-modal-body {
+                padding: 1rem 1.4rem 1.25rem;
+                overflow-y: auto;
+                background: #ffffff;
+            }
+            .rend-modal-footer {
+                display: flex;
+                justify-content: flex-end;
+                padding: 0.85rem 1.4rem;
+                border-top: 1px solid #f1f5f9;
+                background: #ffffff;
+            }
+            .rend-btn-cerrar {
+                padding: 0.48rem 1rem;
+                border: 1px solid #cbd5e1;
+                border-radius: 8px;
+                background: #ffffff;
+                color: #334155;
+                font-family: inherit;
+                font-size: 0.84rem;
+                font-weight: 600;
+                cursor: pointer;
+            }
+            .rend-btn-cerrar:hover { background: #f8fafc; color: #0f172a; }
+
+            /* Estilos del fragmento notas/detalle-por-materia :: registros dentro del modal */
+            #rend-rubros-cuerpo .notas-mat-kpis {
+                display: grid;
+                grid-template-columns: repeat(4, 1fr);
+                background: #fff;
+                border: 1px solid #e2e8f0;
+                border-radius: 10px;
+                overflow: hidden;
+                margin-bottom: 0.9rem;
+            }
+            #rend-rubros-cuerpo .notas-mat-kpi {
+                padding: 0.7rem 0.9rem;
+                border-right: 1px solid #e2e8f0;
+            }
+            #rend-rubros-cuerpo .notas-mat-kpi:last-child { border-right: none; }
+            #rend-rubros-cuerpo .notas-mat-kpi > span {
+                display: block;
+                font-size: 0.68rem;
+                font-weight: 700;
+                letter-spacing: 0.04em;
+                text-transform: uppercase;
+                color: #64748b;
+            }
+            #rend-rubros-cuerpo .notas-mat-valor {
+                display: flex;
+                align-items: center;
+                gap: 0.4rem;
+                flex-wrap: wrap;
+                margin-top: 0.15rem;
+            }
+            #rend-rubros-cuerpo .notas-mat-kpi strong {
+                font-size: 1.08rem;
+                font-weight: 750;
+                color: #0f172a;
+                font-variant-numeric: tabular-nums;
+            }
+            #rend-rubros-cuerpo .notas-mat-kpi strong.excelente { color: #166534; }
+            #rend-rubros-cuerpo .notas-mat-kpi strong.bueno { color: #1e40af; }
+            #rend-rubros-cuerpo .notas-mat-kpi strong.regular { color: #92400e; }
+            #rend-rubros-cuerpo .notas-mat-kpi strong.deficiente,
+            #rend-rubros-cuerpo .notas-mat-kpi strong.aplazado { color: #991b1b; }
+            #rend-rubros-cuerpo .notas-mat-tabla-wrap {
+                border: 1px solid #e2e8f0;
+                border-radius: 10px;
+                overflow: auto;
+            }
+            #rend-rubros-cuerpo .notas-mat-tabla {
+                width: 100%;
+                border-collapse: collapse;
+                min-width: 560px;
+            }
+            #rend-rubros-cuerpo .notas-mat-tabla th {
+                padding: 0.7rem 0.8rem;
+                background: #f8fafc;
+                border-bottom: 1px solid #e2e8f0;
+                font-size: 0.68rem;
+                font-weight: 700;
+                letter-spacing: 0.04em;
+                text-transform: uppercase;
+                color: #64748b;
+                text-align: left;
+                white-space: nowrap;
+            }
+            #rend-rubros-cuerpo .notas-mat-tabla td {
+                padding: 0.7rem 0.8rem;
+                font-size: 0.83rem;
+                color: #334155;
+                border-bottom: 1px solid #f1f5f9;
+                vertical-align: top;
+            }
+            #rend-rubros-cuerpo .notas-mat-tabla th.is-center,
+            #rend-rubros-cuerpo .notas-mat-tabla td.is-center { text-align: center; }
+            #rend-rubros-cuerpo .notas-mat-tabla th.is-right,
+            #rend-rubros-cuerpo .notas-mat-tabla td.is-right { text-align: right; }
+            #rend-rubros-cuerpo .notas-mat-tabla tr.rend-fila-final td {
+                background: rgba(45, 90, 135, 0.05);
+                font-weight: 800;
+                color: #0f172a;
+                border-top: 1px solid #e2e8f0;
+                vertical-align: middle;
+            }
+            #rend-rubros-cuerpo .notas-mat-peso-sub {
+                display: block;
+                margin-top: 1px;
+                font-size: 0.7rem;
+                font-weight: 500;
+                color: #94a3b8;
+            }
+            #rend-rubros-cuerpo .notas-mat-tabla tr:last-child td { border-bottom: none; }
+            #rend-rubros-cuerpo .notas-mat-titulo { font-weight: 700; color: #0f172a; }
+            #rend-rubros-cuerpo .notas-mat-desc,
+            #rend-rubros-cuerpo span.notas-mat-obs {
+                display: block;
+                margin-top: 0.2rem;
+                color: #64748b;
+                font-size: 0.76rem;
+                line-height: 1.4;
+                white-space: pre-wrap;
+            }
+            #rend-rubros-cuerpo .notas-mat-fecha,
+            #rend-rubros-cuerpo .notas-mat-peso,
+            #rend-rubros-cuerpo .notas-mat-puntos,
+            #rend-rubros-cuerpo .notas-mat-nota {
+                font-variant-numeric: tabular-nums;
+                white-space: nowrap;
+                font-weight: 700;
+            }
+            #rend-rubros-cuerpo .notas-mat-vacio { color: #94a3b8; font-weight: 600; }
+            #rend-rubros-cuerpo .notas-mat-estado,
+            #rend-rubros-cuerpo .notas-mat-vacio-box {
+                color: #64748b;
+                font-size: 0.85rem;
+                margin: 0;
+                padding: 1rem;
+                border: 1px solid #e2e8f0;
+                border-radius: 10px;
+                text-align: center;
+            }
+            #rend-rubros-cuerpo .notas-mat-leyenda {
+                margin: 0.7rem 0 0;
+                font-size: 0.76rem;
+                color: #64748b;
+                line-height: 1.45;
+            }
+            #rend-rubros-cuerpo .notas-mat-pill {
+                display: inline-flex;
+                align-items: center;
+                padding: 2px 8px;
+                border-radius: 999px;
+                font-size: 0.7rem;
+                font-weight: 700;
+                white-space: nowrap;
+            }
+            #rend-rubros-cuerpo .notas-mat-pill.si,
+            #rend-rubros-cuerpo .notas-mat-pill.presente { background: #dcfce7; color: #166534; }
+            #rend-rubros-cuerpo .notas-mat-pill.no,
+            #rend-rubros-cuerpo .notas-mat-pill.vacio { background: #f1f5f9; color: #64748b; }
+            #rend-rubros-cuerpo .notas-mat-pill.justificada { background: #dbeafe; color: #1e40af; }
+            #rend-rubros-cuerpo .notas-mat-pill.injustificada { background: #fee2e2; color: #991b1b; }
+            #rend-rubros-cuerpo .notas-mat-pill.tardia-justificada { background: #fef3c7; color: #92400e; }
+            #rend-rubros-cuerpo .notas-mat-pill.tardia { background: #ffedd5; color: #9a3412; }
+
             @media (max-width: 720px) {
                 .rendimiento-tab { flex: 0 0 auto; }
+                .rend-kpis,
+                #rend-rubros-cuerpo .notas-mat-kpis { grid-template-columns: repeat(2, 1fr); }
+                .rend-kpi:nth-child(2),
+                #rend-rubros-cuerpo .notas-mat-kpi:nth-child(2) { border-right: none; }
+                .rend-kpi:nth-child(1), .rend-kpi:nth-child(2),
+                #rend-rubros-cuerpo .notas-mat-kpi:nth-child(1),
+                #rend-rubros-cuerpo .notas-mat-kpi:nth-child(2) {
+                    border-bottom: 1px solid #e2e8f0;
+                }
             }
         </style>
 
-        <div class="rendimiento" x-data="{
-            tab: 'conducta',
-            tabs: ['conducta', 'notas', 'asistencia', 'llamadas', 'boletas', 'apelaciones'],
-            textos: {
-                notas: 'Calificaciones de cada materia, por componente.',
-                asistencia: 'Ausencias, tardías y lecciones registradas.',
-                llamadas: 'Llamadas de atención y su estado.',
-                boletas: 'Boletas, faltas y sanciones del periodo.',
-                conducta: 'Nota de conducta del periodo y lo que la rebaja.',
-                apelaciones: 'Solicitudes para revisar una nota, una boleta o la conducta.'
-            },
-            ir(id) { this.tab = id },
-            mover(event) {
-                const delta = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0;
-                if (!delta) return;
-                event.preventDefault();
-                const indice = this.tabs.indexOf(this.tab);
-                this.tab = this.tabs[(indice + delta + this.tabs.length) % this.tabs.length];
-                this.$nextTick(() => {
-                    const activo = this.$root.querySelector('.rendimiento-tab.is-active');
-                    if (activo) activo.focus();
-                });
-            }
-        }">
+        <div class="rendimiento"
+             th:data-tab-inicial="${tabInicial != null ? tabInicial : 'conducta'}"
+             th:data-periodo-inicial="${periodoInicial != null ? periodoInicial : ''}"
+             @keydown.escape.window="cerrarRubros()"
+             x-data="{
+                 tab: $el.dataset.tabInicial || 'conducta',
+                 periodoId: $el.dataset.periodoInicial || '',
+                 tabs: ['conducta', 'notas', 'asistencia', 'llamadas', 'boletas', 'apelaciones'],
+                 rubrosAbierto: false,
+                 rubrosTitulo: '',
+                 rubrosSubtitulo: '',
+                 _onPopState: null,
+                 _onEstudiante: null,
+                 init() {
+                     const params = new URLSearchParams(window.location.search);
+                     if (window.location.pathname === '/rendimiento-academico' && !params.has('tab')) {
+                         window.history.replaceState(window.history.state, '', '/rendimiento-academico?tab=' + encodeURIComponent(this.tab));
+                     }
+                     this._onPopState = () => {
+                         if (window.location.pathname !== '/rendimiento-academico') return;
+                         const solicitada = (new URLSearchParams(window.location.search).get('tab') || 'conducta').trim().toLowerCase();
+                         const siguiente = this.tabs.includes(solicitada) ? solicitada : 'conducta';
+                         if (siguiente !== this.tab) {
+                             this.tab = siguiente;
+                             this.cargarTab();
+                         }
+                     };
+                     this._onEstudiante = () => {
+                         this.cerrarRubros();
+                         this.cargarTab();
+                     };
+                     window.addEventListener('popstate', this._onPopState);
+                     document.addEventListener('estudianteCambiado', this._onEstudiante);
+                     this.cargarTab();
+                 },
+                 destroy() {
+                     if (this._onPopState) window.removeEventListener('popstate', this._onPopState);
+                     if (this._onEstudiante) document.removeEventListener('estudianteCambiado', this._onEstudiante);
+                 },
+                 cargarTab() {
+                     const url = '/rendimiento-academico/' + encodeURIComponent(this.tab)
+                         + (this.periodoId ? '?periodoId=' + encodeURIComponent(this.periodoId) : '');
+                     window.htmx.ajax('GET', url, { target: '#rendimiento-panel-host', swap: 'innerHTML' });
+                 },
+                 ir(id) {
+                     if (!this.tabs.includes(id)) return;
+                     if (this.tab === id) return;
+                     this.tab = id;
+                     const url = '/rendimiento-academico?tab=' + encodeURIComponent(id);
+                     if (window.location.pathname + window.location.search !== url) {
+                         window.history.pushState({ rendimientoAcademicoTab: id }, '', url);
+                     }
+                     this.cargarTab();
+                 },
+                 cambiarPeriodo(id) {
+                     const nuevo = String(id || '');
+                     if (nuevo === String(this.periodoId)) return;
+                     this.periodoId = nuevo;
+                     this.cargarTab();
+                 },
+                 abrirRubros(btn) {
+                     if (!btn) return;
+                     const d = btn.dataset;
+                     this.rubrosTitulo = (d.rubro || 'Detalle') + ' · ' + (d.materia || '');
+                     this.rubrosSubtitulo = d.docente ? d.docente : '';
+                     this.rubrosAbierto = true;
+                     const cuerpo = document.getElementById('rend-rubros-cuerpo');
+                     if (cuerpo) {
+                         cuerpo.innerHTML = '<div class=\'rend-cargando\' style=\'border:none;padding:2rem;\'><span class=\'rend-spinner\'></span><span>Cargando…</span></div>';
+                     }
+                     const pid = d.periodoId || this.periodoId || '';
+                     const url = '/rendimiento-academico/notas/detalle?materiaId=' + encodeURIComponent(d.materiaId)
+                         + '&clave=' + encodeURIComponent(d.clave)
+                         + (pid ? '&periodoId=' + encodeURIComponent(pid) : '');
+                     window.htmx.ajax('GET', url, { target: '#rend-rubros-cuerpo', swap: 'innerHTML' });
+                 },
+                 abrirPromedioMateria(btn) {
+                     if (!btn) return;
+                     const d = btn.dataset;
+                     this.rubrosTitulo = 'Promedio final · ' + (d.materia || '');
+                     this.rubrosSubtitulo = d.docente ? d.docente : '';
+                     this.rubrosAbierto = true;
+                     const cuerpo = document.getElementById('rend-rubros-cuerpo');
+                     if (cuerpo) {
+                         cuerpo.innerHTML = '<div class=\'rend-cargando\' style=\'border:none;padding:2rem;\'><span class=\'rend-spinner\'></span><span>Cargando…</span></div>';
+                     }
+                     const pid = d.periodoId || this.periodoId || '';
+                     const url = '/rendimiento-academico/notas/promedio-materia?materiaId=' + encodeURIComponent(d.materiaId)
+                         + (pid ? '&periodoId=' + encodeURIComponent(pid) : '');
+                     window.htmx.ajax('GET', url, { target: '#rend-rubros-cuerpo', swap: 'innerHTML' });
+                 },
+                 abrirPromedioGeneral(btn) {
+                     if (!btn) return;
+                     const d = btn.dataset;
+                     this.rubrosTitulo = 'Promedio general del período';
+                     this.rubrosSubtitulo = 'Desglose por materias evaluadas';
+                     this.rubrosAbierto = true;
+                     const cuerpo = document.getElementById('rend-rubros-cuerpo');
+                     if (cuerpo) {
+                         cuerpo.innerHTML = '<div class=\'rend-cargando\' style=\'border:none;padding:2rem;\'><span class=\'rend-spinner\'></span><span>Cargando…</span></div>';
+                     }
+                     const pid = d.periodoId || this.periodoId || '';
+                     const url = '/rendimiento-academico/notas/promedio-general'
+                         + (pid ? '?periodoId=' + encodeURIComponent(pid) : '');
+                     window.htmx.ajax('GET', url, { target: '#rend-rubros-cuerpo', swap: 'innerHTML' });
+                 },
+                 cerrarRubros() {
+                     this.rubrosAbierto = false;
+                 },
+                 mover(event) {
+                     const delta = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0;
+                     if (!delta) return;
+                     event.preventDefault();
+                     const indice = this.tabs.indexOf(this.tab);
+                     this.ir(this.tabs[(indice + delta + this.tabs.length) % this.tabs.length]);
+                     this.$nextTick(() => {
+                         const activo = this.$root.querySelector('.rendimiento-tab.is-active');
+                         if (activo) activo.focus();
+                     });
+                 }
+             }">
             <div class="rendimiento-menu" role="tablist" aria-label="Rendimiento académico" @keydown="mover($event)">
-                <button type="button" class="rendimiento-tab" role="tab" id="tab-conducta"
-                        :class="{ 'is-active': tab === 'conducta' }"
-                        :aria-selected="tab === 'conducta'"
-                        :tabindex="tab === 'conducta' ? 0 : -1"
-                        aria-controls="panel-conducta"
-                        @click="ir('conducta')">
+                <a href="/rendimiento-academico?tab=conducta" class="rendimiento-tab" role="tab" id="tab-conducta"
+                   :class="{ 'is-active': tab === 'conducta' }"
+                   :aria-selected="tab === 'conducta'"
+                   :tabindex="tab === 'conducta' ? 0 : -1"
+                   @click.prevent="ir('conducta')">
                     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                         <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
                         <path d="M9 12l2 2 4-4" />
                     </svg>
                     Conducta
-                </button>
-                <button type="button" class="rendimiento-tab" role="tab" id="tab-notas"
-                        :class="{ 'is-active': tab === 'notas' }"
-                        :aria-selected="tab === 'notas'"
-                        :tabindex="tab === 'notas' ? 0 : -1"
-                        aria-controls="panel-notas"
-                        @click="ir('notas')">
+                </a>
+                <a href="/rendimiento-academico?tab=notas" class="rendimiento-tab" role="tab" id="tab-notas"
+                   :class="{ 'is-active': tab === 'notas' }"
+                   :aria-selected="tab === 'notas'"
+                   :tabindex="tab === 'notas' ? 0 : -1"
+                   @click.prevent="ir('notas')">
                     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                         <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2" />
                         <rect x="8" y="2" width="8" height="4" rx="1" ry="1" />
@@ -146,13 +782,12 @@
                         <line x1="8" y1="16" x2="13" y2="16" />
                     </svg>
                     Notas
-                </button>
-                <button type="button" class="rendimiento-tab" role="tab" id="tab-asistencia"
-                        :class="{ 'is-active': tab === 'asistencia' }"
-                        :aria-selected="tab === 'asistencia'"
-                        :tabindex="tab === 'asistencia' ? 0 : -1"
-                        aria-controls="panel-asistencia"
-                        @click="ir('asistencia')">
+                </a>
+                <a href="/rendimiento-academico?tab=asistencia" class="rendimiento-tab" role="tab" id="tab-asistencia"
+                   :class="{ 'is-active': tab === 'asistencia' }"
+                   :aria-selected="tab === 'asistencia'"
+                   :tabindex="tab === 'asistencia' ? 0 : -1"
+                   @click.prevent="ir('asistencia')">
                     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                         <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
                         <line x1="16" y1="2" x2="16" y2="6" />
@@ -161,24 +796,22 @@
                         <path d="M8 15l2 2 4-4" />
                     </svg>
                     Asistencia
-                </button>
-                <button type="button" class="rendimiento-tab" role="tab" id="tab-llamadas"
-                        :class="{ 'is-active': tab === 'llamadas' }"
-                        :aria-selected="tab === 'llamadas'"
-                        :tabindex="tab === 'llamadas' ? 0 : -1"
-                        aria-controls="panel-llamadas"
-                        @click="ir('llamadas')">
+                </a>
+                <a href="/rendimiento-academico?tab=llamadas" class="rendimiento-tab" role="tab" id="tab-llamadas"
+                   :class="{ 'is-active': tab === 'llamadas' }"
+                   :aria-selected="tab === 'llamadas'"
+                   :tabindex="tab === 'llamadas' ? 0 : -1"
+                   @click.prevent="ir('llamadas')">
                     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                         <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.362 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.338 1.85.573 2.81.7A2 2 0 0 1 22 16.92z" />
                     </svg>
                     Llamadas de atención
-                </button>
-                <button type="button" class="rendimiento-tab" role="tab" id="tab-boletas"
-                        :class="{ 'is-active': tab === 'boletas' }"
-                        :aria-selected="tab === 'boletas'"
-                        :tabindex="tab === 'boletas' ? 0 : -1"
-                        aria-controls="panel-boletas"
-                        @click="ir('boletas')">
+                </a>
+                <a href="/rendimiento-academico?tab=boletas" class="rendimiento-tab" role="tab" id="tab-boletas"
+                   :class="{ 'is-active': tab === 'boletas' }"
+                   :aria-selected="tab === 'boletas'"
+                   :tabindex="tab === 'boletas' ? 0 : -1"
+                   @click.prevent="ir('boletas')">
                     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                         <path d="M4 4h16v16H4z" />
                         <path d="M8 8h8" />
@@ -186,13 +819,12 @@
                         <path d="M8 16h5" />
                     </svg>
                     Boletas
-                </button>
-                <button type="button" class="rendimiento-tab" role="tab" id="tab-apelaciones"
-                        :class="{ 'is-active': tab === 'apelaciones' }"
-                        :aria-selected="tab === 'apelaciones'"
-                        :tabindex="tab === 'apelaciones' ? 0 : -1"
-                        aria-controls="panel-apelaciones"
-                        @click="ir('apelaciones')">
+                </a>
+                <a href="/rendimiento-academico?tab=apelaciones" class="rendimiento-tab" role="tab" id="tab-apelaciones"
+                   :class="{ 'is-active': tab === 'apelaciones' }"
+                   :aria-selected="tab === 'apelaciones'"
+                   :tabindex="tab === 'apelaciones' ? 0 : -1"
+                   @click.prevent="ir('apelaciones')">
                     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                         <path d="M12 3v18" />
                         <path d="M8 21h8" />
@@ -202,43 +834,67 @@
                         <path d="M17 8l-2 6a3 3 0 0 0 6 0l-2-6" />
                     </svg>
                     Apelaciones
-                </button>
+                </a>
             </div>
 
-            <p class="rendimiento-ayuda" x-text="textos[tab]">Nota de conducta del periodo y lo que la rebaja.</p>
-
-            <div class="rendimiento-panel" role="tabpanel" id="panel-conducta" aria-labelledby="tab-conducta"
-                 x-show="tab === 'conducta'">
-                <div th:replace="~{rendimiento-academico/conducta/conducta :: content}"></div>
+            <div id="rendimiento-panel-host" class="rend-panel-host" role="tabpanel">
+                <div class="rend-cargando">
+                    <span class="rend-spinner"></span>
+                    <span>Cargando…</span>
+                </div>
             </div>
 
-            <div class="rendimiento-panel" role="tabpanel" id="panel-notas" aria-labelledby="tab-notas"
-                 x-show="tab === 'notas'" x-cloak>
-                <div th:replace="~{rendimiento-academico/notas/notas :: content}"></div>
-            </div>
-
-            <div class="rendimiento-panel" role="tabpanel" id="panel-asistencia" aria-labelledby="tab-asistencia"
-                 x-show="tab === 'asistencia'" x-cloak>
-                <div th:replace="~{rendimiento-academico/asistencia/asistencia :: content}"></div>
-            </div>
-
-            <div class="rendimiento-panel" role="tabpanel" id="panel-llamadas" aria-labelledby="tab-llamadas"
-                 x-show="tab === 'llamadas'" x-cloak>
-                <div th:replace="~{rendimiento-academico/llamadas/llamadas :: content}"></div>
-            </div>
-
-            <div class="rendimiento-panel" role="tabpanel" id="panel-boletas" aria-labelledby="tab-boletas"
-                 x-show="tab === 'boletas'" x-cloak>
-                <div th:replace="~{rendimiento-academico/boletas/boletas :: content}"></div>
-            </div>
-
-            <div class="rendimiento-panel" role="tabpanel" id="panel-apelaciones" aria-labelledby="tab-apelaciones"
-                 x-show="tab === 'apelaciones'" x-cloak>
-                <div th:replace="~{rendimiento-academico/apelaciones/apelaciones :: content}"></div>
+            <!-- Modal minimalista de desglose de rubros por materia/componente -->
+            <div class="rend-modal-backdrop" x-show="rubrosAbierto" x-cloak
+                 @click.self="cerrarRubros()" role="presentation">
+                <div class="rend-modal-dialog" role="dialog" aria-modal="true" aria-labelledby="rend-rubros-titulo">
+                    <div class="rend-modal-header">
+                        <div style="min-width: 0;">
+                            <h3 class="rend-modal-title" id="rend-rubros-titulo" x-text="rubrosTitulo">Detalle</h3>
+                            <p class="rend-modal-sub" x-show="rubrosSubtitulo" x-text="rubrosSubtitulo"></p>
+                        </div>
+                        <button type="button" class="rend-modal-close" aria-label="Cerrar" @click="cerrarRubros()">&times;</button>
+                    </div>
+                    <div class="rend-modal-body">
+                        <div id="rend-rubros-cuerpo"></div>
+                    </div>
+                    <div class="rend-modal-footer">
+                        <button type="button" class="rend-btn-cerrar" @click="cerrarRubros()">Cerrar</button>
+                    </div>
+                </div>
             </div>
         </div>
     </main>
     </th:block>
+
+    <!-- Encabezado compartido por las 6 pestañas -->
+    <div th:fragment="encabezado(estudiante, periodos)" class="rend-toolbar">
+        <div class="rend-student" th:if="${estudiante != null}">
+            <span class="rend-avatar" th:text="${estudiante.iniciales}">ES</span>
+            <div style="min-width: 0;">
+                <div class="rend-name" th:text="${estudiante.nombre}">Estudiante</div>
+                <div class="rend-meta"
+                     th:text="${(!#strings.isEmpty(estudiante.cedula) ? estudiante.cedula : '') + (!#strings.isEmpty(estudiante.cedula) and !#strings.isEmpty(estudiante.seccion) ? ' · ' : '') + (!#strings.isEmpty(estudiante.seccion) ? 'Sección ' + estudiante.seccion : '')}">
+                    Sección
+                </div>
+            </div>
+        </div>
+        <div class="rend-student" th:if="${estudiante == null}">
+            <div class="rend-name">Sin estudiante</div>
+        </div>
+
+        <div class="rend-periodos-wrap" th:if="${periodos != null and !periodos.isEmpty()}">
+            <span class="rend-filtro-label">Período</span>
+            <div class="rend-periodos" role="group" aria-label="Período académico">
+                <button type="button" class="rend-periodo-btn"
+                        th:each="p : ${periodos}"
+                        th:classappend="${p.actual} ? 'is-on' : ''"
+                        th:data-periodo-id="${p.id}"
+                        th:text="${p.codigo}"
+                        @click="if (!$el.classList.contains('is-on')) cambiarPeriodo($el.dataset.periodoId)">2026-I</button>
+            </div>
+        </div>
+    </div>
 
 </body>
 

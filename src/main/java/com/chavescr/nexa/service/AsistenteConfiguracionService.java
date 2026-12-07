@@ -25,25 +25,24 @@ public class AsistenteConfiguracionService {
     public AsistenteConfiguracionService(AsistenteConfiguracionRepository repository, CifradoService cifradoService,
             @Value("${nexa.asistente.modelo-clasificador}") String modeloClasificador,
             @Value("${nexa.asistente.modelo-respuesta}") String modeloRespuesta,
-            @Value("${nexa.asistente.modelo-respuesta-etiqueta}") String etiquetaRespuesta,
-            @Value("${nexa.asistente.modelo-alternativa:}") String modeloAlternativa,
-            @Value("${nexa.asistente.modelo-alternativa-etiqueta:}") String etiquetaAlternativa) {
+            @Value("${nexa.asistente.modelo-respuesta-etiqueta}") String etiquetaRespuesta) {
         this.repository = repository;
         this.cifradoService = cifradoService;
         this.modeloClasificador = exigir(modeloClasificador, "nexa.asistente.modelo-clasificador");
         this.modeloRespuesta = exigir(modeloRespuesta, "nexa.asistente.modelo-respuesta");
         Map<String, String> permitidos = new LinkedHashMap<>();
         permitidos.put(this.modeloRespuesta, etiqueta(etiquetaRespuesta, this.modeloRespuesta));
-        if (modeloAlternativa != null && !modeloAlternativa.isBlank()
-                && !modeloAlternativa.equals(this.modeloRespuesta)) {
-            permitidos.put(modeloAlternativa.trim(), etiqueta(etiquetaAlternativa, modeloAlternativa.trim()));
-        }
         this.modelos = Map.copyOf(permitidos);
     }
 
     /** Nombre que usa el clasificador, leído del perfil activo. */
     public String modeloClasificador() {
         return modeloClasificador;
+    }
+
+    /** Único modelo vigente del asistente (DeepSeek 4.1 Flash). */
+    public String modeloRespuesta() {
+        return modeloRespuesta;
     }
 
     /** Modelos que se pueden elegir, en el orden del perfil, con el texto de la pantalla. */

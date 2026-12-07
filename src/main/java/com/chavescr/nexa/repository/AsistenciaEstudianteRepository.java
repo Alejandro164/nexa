@@ -63,6 +63,22 @@ public interface AsistenciaEstudianteRepository extends JpaRepository<Asistencia
             @Param("estudianteId") Long estudianteId,
             @Param("desde") LocalDate desde, @Param("hasta") LocalDate hasta);
 
+    /** Todas las lecciones con asistencia registrada del estudiante en un período, de la más reciente a la más antigua. */
+    @Query("""
+            SELECT a.fecha, a.numeroLeccion, a.estado, m.nombre, a.observaciones, p.nombre
+            FROM AsistenciaEstudiante a
+            JOIN a.materia m
+            LEFT JOIN a.registradoPor p
+            WHERE a.direccion.id = :direccionId
+              AND a.estudiante.id = :estudianteId
+              AND a.fecha >= :desde AND a.fecha <= :hasta
+              AND a.estado IS NOT NULL
+            ORDER BY a.fecha DESC, a.numeroLeccion ASC, m.nombre ASC
+            """)
+    List<Object[]> findRegistroDeEstudiante(@Param("direccionId") Long direccionId,
+            @Param("estudianteId") Long estudianteId,
+            @Param("desde") LocalDate desde, @Param("hasta") LocalDate hasta);
+
     /** Lecciones que no cuentan como presente: ausencia o tardía, con la materia. */
     @Query("""
             SELECT a.fecha, a.numeroLeccion, a.estado, m.nombre, a.observaciones, p.nombre

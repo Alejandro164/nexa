@@ -47,6 +47,11 @@ services:
       context: .
       dockerfile: Dockerfile.dev
     container_name: nexa_dev
+    env_file:
+      - path: .env
+        required: false
+      - path: .env.local
+        required: false
     depends_on:
       db:
         condition: service_healthy

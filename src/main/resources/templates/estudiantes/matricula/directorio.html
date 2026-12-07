@@ -12,6 +12,7 @@
          _onActualizado: null,
          _onCerrarFicha: null,
          _onAbrirFaltantes: null,
+         _onAbrirCompletada: null,
          placeholders: {
              todas: 'Buscar por nombre, correo, cédula, sección, tipo...',
              nombre: 'Buscar por nombre o apellidos...',
@@ -47,12 +48,27 @@
                  }).then(() => abrirModalEstudiantes('matricula-faltantes-container'));
              };
              document.body.addEventListener('abrirModalFaltantesBorrador', this._onAbrirFaltantes);
+             this._onAbrirCompletada = (evt) => {
+                 const detail = evt.detail || {};
+                 const estudianteId = detail.estudianteId;
+                 if (!estudianteId || !window.htmx) return;
+                 const params = new URLSearchParams();
+                 if (detail.renovacion) params.set('renovacion', 'true');
+                 if (detail.periodo) params.set('periodo', String(detail.periodo));
+                 const qs = params.toString() ? '?' + params.toString() : '';
+                 window.htmx.ajax('GET', '/estudiantes/matricula/confirmacion-completada/' + encodeURIComponent(estudianteId) + qs, {
+                     target: '#matricula-completada-container',
+                     swap: 'innerHTML'
+                 }).then(() => abrirModalEstudiantes('matricula-completada-container'));
+             };
+             document.body.addEventListener('abrirModalMatriculaCompletada', this._onAbrirCompletada);
          },
          destroy() {
              if (this._onGuardado) document.body.removeEventListener('matriculaGuardada', this._onGuardado);
              if (this._onActualizado) document.body.removeEventListener('matriculaActualizada', this._onActualizado);
              if (this._onCerrarFicha) document.body.removeEventListener('cerrarFichaMatricula', this._onCerrarFicha);
              if (this._onAbrirFaltantes) document.body.removeEventListener('abrirModalFaltantesBorrador', this._onAbrirFaltantes);
+             if (this._onAbrirCompletada) document.body.removeEventListener('abrirModalMatriculaCompletada', this._onAbrirCompletada);
          },
          placeholderActual() {
              return this.placeholders[this.campo] || this.placeholders.todas;
@@ -89,7 +105,8 @@
      @open-matricula-ficha.window="abrirModalEstudiantes('matricula-ficha-container')"
      @close-matricula-ficha.window="cerrarModalEstudiantes('matricula-ficha-container')"
      @close-matricula-faltantes.window="cerrarModalEstudiantes('matricula-faltantes-container')"
-     @keydown.escape.window="cerrarModalesPorEscape('matricula-modal-container', 'matricula-ficha-container')">
+     @close-matricula-completada.window="cerrarModalEstudiantes('matricula-completada-container')"
+     @keydown.escape.window="cerrarModalesPorEscape('matricula-modal-container', 'matricula-ficha-container', 'matricula-completada-container')">
 
     <div class="module-card">
         <form id="matricula-filtros-form"
@@ -220,4 +237,5 @@
     <div id="matricula-modal-container" style="display:none;"></div>
     <div id="matricula-ficha-container" style="display:none;"></div>
     <div id="matricula-faltantes-container" style="display:none;"></div>
+    <div id="matricula-completada-container" style="display:none;"></div>
 </div>

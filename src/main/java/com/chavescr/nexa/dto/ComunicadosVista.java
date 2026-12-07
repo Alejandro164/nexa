@@ -64,6 +64,6 @@ public final class ComunicadosVista {
     }
 
     /** Documento del oficio listo para servirse. */
-    public record Documento(Path ruta, String nombre, String tipoContenido, boolean enLinea) {
+    public record Documento(byte[] contenido, String nombre, String tipoContenido, boolean enLinea) {
     }
 }

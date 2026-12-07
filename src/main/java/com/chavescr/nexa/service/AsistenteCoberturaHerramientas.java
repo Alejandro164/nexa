@@ -523,6 +523,9 @@ public class AsistenteCoberturaHerramientas implements ProveedorHerramientasAsis
                 Map.of(), List.of(),
                 ctx -> ctx.roles().contains("ROLE_SYSTEM_CONFIG"),
                 (entrada, ctx) -> {
+                    if (!ctx.roles().contains("ROLE_SYSTEM_CONFIG")) {
+                        throw new ErrorHerramienta("La herramienta instituciones_y_direcciones no está disponible.");
+                    }
                     List<Map<String, Object>> instituciones = institucionService.listar().stream()
                             .limit(MAX_FILAS)
                             .map(this::mapearInstitucion)
@@ -557,6 +560,9 @@ public class AsistenteCoberturaHerramientas implements ProveedorHerramientasAsis
                 Map.of(), List.of(),
                 ctx -> ctx.roles().contains("ROLE_SYSTEM_CONFIG"),
                 (entrada, ctx) -> {
+                    if (!ctx.roles().contains("ROLE_SYSTEM_CONFIG")) {
+                        throw new ErrorHerramienta("La herramienta accesos_recientes no está disponible.");
+                    }
                     List<Map<String, Object>> filas = registroAccesoService.listarRecientes().stream()
                             .limit(30)
                             .map(this::mapearAcceso)

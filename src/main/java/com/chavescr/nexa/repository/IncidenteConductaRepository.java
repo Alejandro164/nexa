@@ -30,6 +30,19 @@ public interface IncidenteConductaRepository extends JpaRepository<IncidenteCond
             @Param("periodoId") Long periodoId, @Param("estudianteId") Long estudianteId,
             @Param("tipo") TipoIncidente tipo);
 
+    @Query("""
+            SELECT i FROM IncidenteConducta i
+            LEFT JOIN FETCH i.registradoPor
+            WHERE i.direccion.id = :direccionId
+              AND i.periodo.id = :periodoId
+              AND i.estudiante.id = :estudianteId
+              AND i.estado = :estado
+            ORDER BY i.fecha DESC, i.id DESC
+            """)
+    List<IncidenteConducta> findDeEstudianteEnPeriodoPorEstado(@Param("direccionId") Long direccionId,
+            @Param("periodoId") Long periodoId, @Param("estudianteId") Long estudianteId,
+            @Param("estado") EstadoIncidente estado);
+
     @Query("SELECT i.estudiante.id, i FROM IncidenteConducta i "
             + "WHERE i.direccion.id = :direccionId AND i.periodo.id = :periodoId "
             + "AND i.estudiante.id IN :estudianteIds")

@@ -143,6 +143,8 @@
                     streamHtml: '',
                     errorRed: '',
                     mostrarIrAbajo: false,
+                    cargandoAnteriores: false,
+                    fechaHoy: '',
                     controlador: null,
                     rutasPermitidas: new Set(),
                     rafPendiente: false,
@@ -154,6 +156,9 @@
                             } catch (e) {
                                 this.rutasPermitidas = new Set();
                             }
+                        }
+                        if (raiz && raiz.dataset.fechaHoy) {
+                            this.fechaHoy = raiz.dataset.fechaHoy;
                         }
                         this.bajar(false);
                         this.$nextTick(() => this.actualizarScroll());
@@ -327,6 +332,25 @@
                         }
                         return false;
                     },
+                    asegurarSeparadorHoy(contenedor) {
+                        let hoy = this.fechaHoy;
+                        try {
+                            hoy = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Costa_Rica' });
+                        } catch (e) {
+                            hoy = hoy || new Date().toISOString().slice(0, 10);
+                        }
+                        const separadores = contenedor.querySelectorAll('.chat-fecha-sep');
+                        const ultimo = separadores.length ? separadores[separadores.length - 1] : null;
+                        if (!ultimo || ultimo.dataset.fecha !== hoy) {
+                            const sep = document.createElement('div');
+                            sep.className = 'chat-fecha-sep';
+                            sep.dataset.fecha = hoy;
+                            const etiqueta = document.createElement('span');
+                            etiqueta.textContent = 'Hoy';
+                            sep.appendChild(etiqueta);
+                            contenedor.appendChild(sep);
+                        }
+                    },
                     agregarUsuarioAlDom(pregunta) {
                         const contenedor = document.getElementById('chat-mensajes');
                         if (!contenedor) {
@@ -336,7 +360,79 @@
                         if (bienvenida) {
                             bienvenida.remove();
                         }
+                        this.asegurarSeparadorHoy(contenedor);
                         contenedor.appendChild(chatCrearElementoMensaje(true, pregunta, '', chatHoraLocal(), false, true));
+                    },
+                    async cargarAnteriores() {
+                        const wrap = document.getElementById('chat-cargar-wrap');
+                        const contenedor = document.getElementById('chat-mensajes');
+                        const historial = document.getElementById('chat-historial');
+                        if (!wrap || !contenedor || !historial || this.cargandoAnteriores) {
+                            return;
+                        }
+                        const antesDeId = wrap.dataset.antesDe;
+                        if (!antesDeId) {
+                            wrap.remove();
+                            return;
+                        }
+                        this.cargandoAnteriores = true;
+                        try {
+                            const resp = await fetch('/inicio/chat/anteriores?antesDeId=' + encodeURIComponent(antesDeId), {
+                                headers: { 'HX-Request': 'true' },
+                                credentials: 'same-origin'
+                            });
+                            const hxRedirect = resp.headers.get('HX-Redirect');
+                            if (hxRedirect) {
+                                window.location.href = hxRedirect;
+                                return;
+                            }
+                            if (!resp.ok) {
+                                return;
+                            }
+                            const html = await resp.text();
+                            const tmp = document.createElement('div');
+                            tmp.innerHTML = html.trim();
+                            const lote = tmp.firstElementChild;
+                            if (!lote) {
+                                wrap.remove();
+                                return;
+                            }
+
+                            const alturaAntes = historial.scrollHeight;
+                            const scrollAntes = historial.scrollTop;
+                            const ultimaFecha = lote.dataset.ultimaFecha || '';
+                            const primerSepActual = contenedor.querySelector('.chat-fecha-sep');
+                            if (ultimaFecha && primerSepActual && primerSepActual.dataset.fecha === ultimaFecha) {
+                                primerSepActual.remove();
+                            }
+
+                            const ancla = wrap.nextSibling;
+                            const nodos = Array.from(lote.children);
+                            for (const nodo of nodos) {
+                                contenedor.insertBefore(nodo, ancla);
+                                if (window.htmx) {
+                                    window.htmx.process(nodo);
+                                }
+                            }
+
+                            const hayMas = lote.dataset.hayMas === 'true';
+                            const masAntiguo = lote.dataset.masAntiguo || '';
+                            if (hayMas && masAntiguo) {
+                                wrap.dataset.antesDe = masAntiguo;
+                            } else {
+                                wrap.remove();
+                            }
+
+                            const prevBehavior = historial.style.scrollBehavior;
+                            historial.style.scrollBehavior = 'auto';
+                            historial.scrollTop = scrollAntes + (historial.scrollHeight - alturaAntes);
+                            historial.style.scrollBehavior = prevBehavior;
+                            this.actualizarScroll();
+                        } catch (e) {
+                            // Mantener el botón disponible si falló la red.
+                        } finally {
+                            this.cargandoAnteriores = false;
+                        }
                     },
                     agregarRespuestaAlDom(datos, animar) {
                         const contenedor = document.getElementById('chat-mensajes');
@@ -493,6 +589,7 @@
     <!-- Al cambiar de dirección el selector del menú se actualiza en el mismo paso.
          Si la institución nueva tiene una sola dirección, el hueco llega vacío: el botón no se pinta. -->
     <th:block th:if="${sincronizarSwitcher}" th:insert="~{layout/aside :: switcher}"></th:block>
+    <th:block th:if="${sincronizarSwitcher}" th:insert="~{layout/aside :: estudiante-switcher}"></th:block>
     <!-- OOB: al navegar por htmx solo se reemplaza .content-area, así que el título del topbar
          (fuera de ese contenedor) se sincroniza aparte para que no se quede con el de la página anterior. -->
     <h2 id="topbar-page-title" hx-swap-oob="true">Inicio</h2>
@@ -1314,6 +1411,58 @@
                 gap: 0.7rem;
             }
 
+            .chat-cargar-wrap {
+                display: flex;
+                justify-content: center;
+                padding: 0.1rem 0 0.35rem;
+            }
+
+            .chat-cargar-mas {
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                border: 1px solid #e2e8f0;
+                background: #ffffff;
+                color: #475569;
+                font: inherit;
+                font-size: 0.74rem;
+                font-weight: 500;
+                padding: 0.32rem 0.85rem;
+                border-radius: 999px;
+                cursor: pointer;
+                transition: border-color 160ms ease, color 160ms ease, background-color 160ms ease;
+            }
+
+            .chat-cargar-mas:hover:not(:disabled) {
+                border-color: var(--primary);
+                color: var(--primary);
+                background: #f8fafc;
+            }
+
+            .chat-cargar-mas:disabled {
+                opacity: 0.6;
+                cursor: default;
+            }
+
+            .chat-fecha-sep {
+                display: flex;
+                align-items: center;
+                gap: 0.65rem;
+                margin: 0.35rem 0 0.15rem;
+                color: #94a3b8;
+                font-size: 0.7rem;
+                font-weight: 600;
+                letter-spacing: 0.02em;
+            }
+
+            .chat-fecha-sep::before,
+            .chat-fecha-sep::after {
+                content: "";
+                flex: 1;
+                height: 1px;
+                background: #eef2f6;
+            }
+
             .chat-bienvenida {
                 margin: auto 0;
                 padding: 0.5rem 0.15rem;
@@ -1865,7 +2014,7 @@
         <div class="inicio-tablero">
         <!-- data-modo: el "Modo" del menú con que se armó este inicio. Si el menú está en otro, el script
              de abajo lo vuelve a pedir (solo admin y system config pueden cambiar de modo). -->
-        <div id="inicio-raiz" th:data-modo="${modoInicio}" th:data-previsualiza="${puedePrevisualizar}">
+        <div id="inicio-raiz" th:data-modo="${modoInicio}" th:data-previsualiza="${puedePrevisualizar}" th:data-vista="${vistaInicio}">
 
             <th:block th:switch="${vistaInicio}">
                 <th:block th:case="'global'" th:insert="~{inicio/paneles/global :: panel}"></th:block>
@@ -1920,6 +2069,23 @@
                     sincronizar(event.detail);
                 };
                 window.addEventListener('nexa-modo', window.__inicioModo);
+            })();
+
+            // Al cambiar el estudiante en el selector del menú lateral, se recarga solo el panel
+            // de familia en Inicio sin tocar el chat del Asistente Nexa.
+            (function () {
+                if (window.__inicioEstudiante) {
+                    document.removeEventListener('estudianteCambiado', window.__inicioEstudiante);
+                }
+                window.__inicioEstudiante = function () {
+                    const actual = document.getElementById('inicio-raiz');
+                    if (!actual || actual.dataset.vista !== 'familia') {
+                        return;
+                    }
+                    htmx.ajax('GET', '/inicio/familia',
+                        { source: actual, target: '#inicio-raiz', swap: 'innerHTML' });
+                };
+                document.addEventListener('estudianteCambiado', window.__inicioEstudiante);
             })();
         </script>
 

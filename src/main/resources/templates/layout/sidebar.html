@@ -222,15 +222,18 @@
         </a>
     </div>
 
-    <div class="nav-section" th:unless="${sinDireccionAdmin}" x-show="ve('director docente estudiante padre')">
+    <div class="nav-section" th:unless="${sinDireccionAdmin}"
+        th:if="${puedeVerNube or #authorization.expression('hasAnyAuthority(''ROLE_ADMIN'', ''ROLE_DIRECTOR'', ''ROLE_DOCENTE'')')}"
+        x-show="ve('admin director docente estudiante padre')">
         <div class="nav-section-title">Gestión Documental</div>
-        <a href="/nube-nexa" class="nav-item" x-show="ve('director docente estudiante padre')" hx-get="/nube-nexa" hx-target=".content-area" hx-swap="innerHTML"
+        <a href="/nube-nexa" class="nav-item" th:if="${puedeVerNube}"
+            x-show="ve('admin director docente estudiante padre')" hx-get="/nube-nexa" hx-target=".content-area" hx-swap="innerHTML"
             hx-push-url="true" sec:authorize="hasAnyAuthority('ROLE_ADMIN', 'ROLE_DIRECTOR', 'ROLE_DOCENTE', 'ROLE_ESTUDIANTE', 'ROLE_PADRE')">
             <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
                 stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z" />
             </svg>
-            <span class="nav-item-text"> Nube Nexa</span>
+            <span class="nav-item-text">Nube Nexa</span>
         </a>
         <a href="/archivo-graduados" class="nav-item" x-show="ve('director')" hx-get="/archivo-graduados" hx-target=".content-area"
             hx-swap="innerHTML" hx-push-url="true" sec:authorize="hasAnyAuthority('ROLE_ADMIN', 'ROLE_DIRECTOR')">

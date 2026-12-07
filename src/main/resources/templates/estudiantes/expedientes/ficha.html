@@ -60,7 +60,20 @@
                     <p th:if="${estudiante != null}" class="est-min-subtitle"
                        th:text="${estudiante.activo == true ? 'Expediente activo' : 'Expediente inactivo'}">Expediente activo</p>
                 </div>
-                <button type="button" class="est-min-close" @click="cerrar()" aria-label="Cerrar">&times;</button>
+                <div class="est-min-actions">
+                    <a class="est-min-download"
+                       th:if="${estudiante != null}"
+                       th:href="@{/estudiantes/expedientes/{id}/pdf(id=${estudiante.id})}"
+                       title="Descargar expediente en PDF"
+                       aria-label="Descargar expediente en PDF"
+                       download>
+                        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v11m0 0l-4-4m4 4l4-4"/>
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M4 17v1a3 3 0 0 0 3 3h10a3 3 0 0 0 3-3v-1"/>
+                        </svg>
+                    </a>
+                    <button type="button" class="est-min-close" @click="cerrar()" aria-label="Cerrar">&times;</button>
+                </div>
             </div>
 
             <div class="est-min-body">

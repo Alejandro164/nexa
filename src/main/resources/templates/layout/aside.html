@@ -105,6 +105,66 @@
         </div>
     </div>
 
+    <div id="estudiante-switcher-slot" th:fragment="estudiante-switcher"
+         th:attr="hx-swap-oob=${sincronizarSwitcher} ? 'outerHTML' : null"
+         x-show="(!esAdmin && !esSystem) || modo === 'padre' || modo === 'estudiante' || enRendimiento">
+        <div class="dir-switcher est-switcher"
+             sec:authorize="hasAnyAuthority('ROLE_ADMIN', 'ROLE_PADRE')"
+             th:if="${menuEstudiante != null and menuEstudiante.visible}"
+             x-data="{ estOpen: false }"
+             @click.outside="estOpen = false">
+            <button type="button" class="dir-switcher-btn" @click="estOpen = !estOpen"
+                    :aria-expanded="estOpen ? 'true' : 'false'" aria-haspopup="true"
+                    th:title="${menuEstudiante.actual.nombre + (!#strings.isEmpty(menuEstudiante.actual.seccion) ? ' · ' + menuEstudiante.actual.seccion : '')}">
+                <span class="dir-switcher-mark dir-switcher-mark-est" th:text="${menuEstudiante.actual.iniciales}">ES</span>
+                <span class="dir-switcher-copy">
+                    <span class="dir-switcher-kicker">Estudiante</span>
+                    <span class="dir-switcher-name" th:text="${menuEstudiante.actual.nombre}">Estudiante</span>
+                </span>
+                <svg class="dir-switcher-chevron" :class="{ 'is-open': estOpen }" xmlns="http://www.w3.org/2000/svg"
+                     viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                     stroke-linecap="round" stroke-linejoin="round">
+                    <polyline points="6 9 12 15 18 9" />
+                </svg>
+            </button>
+            <div class="dir-switcher-menu" x-show="estOpen" x-cloak>
+                <div class="dir-switcher-opciones">
+                    <th:block th:each="op : ${menuEstudiante.opciones}">
+                        <div th:if="${op.actual}" class="dir-switcher-option is-active"
+                             th:title="${op.nombre + (!#strings.isEmpty(op.seccion) ? ' · ' + op.seccion : '')}">
+                            <span class="dir-switcher-mark dir-switcher-mark-est" th:text="${op.iniciales}">ES</span>
+                            <span class="dir-switcher-option-copy">
+                                <span class="dir-switcher-option-name" th:text="${op.nombre}">Estudiante</span>
+                                <span class="dir-switcher-option-sub" th:if="${!#strings.isEmpty(op.seccion)}"
+                                      th:text="${op.seccion}">7-A</span>
+                            </span>
+                            <span class="dir-switcher-badge">Actual</span>
+                        </div>
+                        <form th:unless="${op.actual}" class="dir-switcher-option-form" method="post"
+                              th:action="@{/rendimiento-academico/cambiar-estudiante}"
+                              hx-post="/rendimiento-academico/cambiar-estudiante"
+                              hx-target="#estudiante-switcher-slot"
+                              hx-swap="outerHTML"
+                              hx-disabled-elt="this"
+                              @submit="estOpen = false">
+                            <input type="hidden" name="estudianteId" th:value="${op.id}" />
+                            <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}" />
+                            <button type="submit" class="dir-switcher-option"
+                                    th:title="${op.nombre + (!#strings.isEmpty(op.seccion) ? ' · ' + op.seccion : '')}">
+                                <span class="dir-switcher-mark dir-switcher-mark-alt" th:text="${op.iniciales}">ES</span>
+                                <span class="dir-switcher-option-copy">
+                                    <span class="dir-switcher-option-name" th:text="${op.nombre}">Estudiante</span>
+                                    <span class="dir-switcher-option-sub" th:if="${!#strings.isEmpty(op.seccion)}"
+                                          th:text="${op.seccion}">7-A</span>
+                                </span>
+                            </button>
+                        </form>
+                    </th:block>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <th:block th:replace="~{layout/sidebar :: sidebar}" />
 
     <div class="sidebar-footer">
@@ -158,7 +218,8 @@
     </div>
 
     <style>
-        #dir-switcher-slot:empty {
+        #dir-switcher-slot:empty,
+        #estudiante-switcher-slot:empty {
             display: none;
         }
         .dir-switcher {
@@ -200,6 +261,29 @@
         }
         .dir-switcher-mark-alt {
             background: linear-gradient(135deg, #0f766e, #2dd4bf);
+        }
+        .dir-switcher-mark-est {
+            background: linear-gradient(135deg, #3b5998, #6366f1);
+            font-size: 0.72rem;
+        }
+        .dir-switcher-option-copy {
+            min-width: 0;
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            gap: 1px;
+        }
+        .dir-switcher-option-sub {
+            font-size: 0.7rem;
+            font-weight: 500;
+            color: #94a3b8;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .est-switcher {
+            padding-top: 8px;
+            z-index: 25;
         }
         .dir-switcher-copy {
             min-width: 0;
@@ -338,6 +422,7 @@
                 modo: 'admin',
                 esAdmin: false,
                 esSystem: false,
+                enRendimiento: false,
                 modos: [
                     { id: 'admin', nombre: 'Administrador', letra: 'A' },
                     { id: 'director', nombre: 'Director', letra: 'D' },
@@ -360,6 +445,13 @@
                 init: function () {
                     this.esAdmin = this.$el.dataset.admin === 'true';
                     this.esSystem = this.$el.dataset.system === 'true';
+                    const actualizarRuta = () => {
+                        const p = window.location.pathname;
+                        this.enRendimiento = p === '/rendimiento-academico' || p.indexOf('/rendimiento-academico/') === 0;
+                    };
+                    actualizarRuta();
+                    document.addEventListener('htmx:afterSwap', actualizarRuta);
+                    window.addEventListener('popstate', actualizarRuta);
                     if (this.esSystem) {
                         this.modos.splice(1, 0, { id: 'system', nombre: 'System Config', letra: 'S' });
                     }

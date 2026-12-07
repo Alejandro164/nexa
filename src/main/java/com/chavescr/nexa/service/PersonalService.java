@@ -842,6 +842,83 @@ public class PersonalService {
         if (padre.getRoles().stream().noneMatch(r -> "ROLE_PADRE".equals(r.getNombre()))) {
             throw new IllegalArgumentException("La persona indicada no es un padre o encargado.");
         }
+        aplicarTelefonosPadre(padre, numeros, etiquetas);
+        Usuario guardado = usuarioRepository.save(padre);
+        log.info("Teléfonos actualizados para padre id={}, total={}", padreId, guardado.getTelefonos().size());
+        return guardado;
+    }
+
+    @Transactional(rollbackFor = Exception.class)
+    public Usuario actualizarPadre(Long direccionId, Long padreId,
+            String nombre, String email, String usuario, String cedula, String rawPassword,
+            List<String> numeros, List<String> etiquetas) {
+        Usuario padre = obtenerPorId(direccionId, padreId);
+        if (padre.getRoles().stream().noneMatch(r -> "ROLE_PADRE".equals(r.getNombre()))) {
+            throw new IllegalArgumentException("La persona indicada no es un padre o encargado.");
+        }
+        String nombreLimpio = nombre == null ? "" : nombre.trim();
+        if (nombreLimpio.isEmpty()) {
+            throw new IllegalArgumentException("El nombre completo es obligatorio.");
+        }
+        if (nombreLimpio.length() > 100) {
+            throw new IllegalArgumentException("El nombre completo no puede superar los 100 caracteres.");
+        }
+        String emailNorm = email == null ? "" : email.trim().toLowerCase();
+        if (emailNorm.isEmpty() || !emailNorm.contains("@")) {
+            throw new IllegalArgumentException("Ingresa un correo electrónico válido.");
+        }
+        if (emailNorm.length() > 150) {
+            throw new IllegalArgumentException("El correo electrónico no puede superar los 150 caracteres.");
+        }
+        String usuarioNorm = usuario == null ? "" : usuario.trim().toLowerCase();
+        if (usuarioNorm.isEmpty()) {
+            throw new IllegalArgumentException("El usuario es obligatorio.");
+        }
+        if (usuarioNorm.length() > 60) {
+            throw new IllegalArgumentException("El usuario no puede superar los 60 caracteres.");
+        }
+        String cedulaNorm = cedula != null && !cedula.isBlank() ? cedula.trim() : null;
+        if (cedulaNorm != null && cedulaNorm.length() > 30) {
+            throw new IllegalArgumentException("La cédula no puede superar los 30 caracteres.");
+        }
+
+        usuarioRepository.findByEmailIgnoreCase(emailNorm)
+                .filter(otro -> !otro.getId().equals(padreId))
+                .ifPresent(otro -> {
+                    throw new IllegalArgumentException("Ya existe otra persona con ese correo electrónico.");
+                });
+        usuarioRepository.findByUsuarioIgnoreCase(usuarioNorm)
+                .filter(otro -> !otro.getId().equals(padreId))
+                .ifPresent(otro -> {
+                    throw new IllegalArgumentException("Ya existe otra persona con ese nombre de usuario.");
+                });
+        if (cedulaNorm != null) {
+            String compacta = cedulaNorm.replaceAll("[^0-9a-zA-Z]", "").toLowerCase();
+            if (!compacta.isEmpty()) {
+                usuarioRepository.findIdByCedulaCompacta(compacta)
+                        .filter(otroId -> !otroId.equals(padreId))
+                        .ifPresent(otroId -> {
+                            throw new IllegalArgumentException("Ya existe otra persona con esa cédula.");
+                        });
+            }
+        }
+
+        padre.setNombre(nombreLimpio);
+        padre.setEmail(emailNorm);
+        padre.setUsuario(usuarioNorm);
+        padre.setCedula(cedulaNorm);
+        if (rawPassword != null && !rawPassword.isBlank()) {
+            padre.setPassword(passwordEncoder.encode(rawPassword));
+        }
+
+        aplicarTelefonosPadre(padre, numeros, etiquetas);
+        Usuario guardado = usuarioRepository.save(padre);
+        log.info("Encargado actualizado: id={}, nombre={}, telefonos={}",
+                padreId, guardado.getNombre(), guardado.getTelefonos().size());
+        return guardado;
+    }
+
+    private void aplicarTelefonosPadre(Usuario padre, List<String> numeros, List<String> etiquetas) {
         padre.getTelefonos().clear();
         Set<String> vistos = new HashSet<>();
         int orden = 0;
@@ -872,9 +949,6 @@ public class PersonalService {
             }
         }
         padre.setTelefono(primero);
-        Usuario guardado = usuarioRepository.save(padre);
-        log.info("Teléfonos actualizados para padre id={}, total={}", padreId, guardado.getTelefonos().size());
-        return guardado;
     }
 
     @Transactional(readOnly = true, rollbackFor = Exception.class)

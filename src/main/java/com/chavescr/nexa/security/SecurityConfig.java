@@ -119,10 +119,9 @@ public class SecurityConfig {
                         .requestMatchers("/agenda/actividad/**").hasAnyAuthority(ADMIN, DIRECTOR)
                         .requestMatchers("/agenda/**").hasAnyAuthority(ADMIN, DIRECTOR, DOCENTE)
 
-                        // ── Estudiante: consulta de nube.
-                        //    Classroom, horario y el calendario de agenda se declaran en sus bloques.
-                        //    Contacto, Conducta, Notas, Ampliación y Apelaciones quedan solo para administrador, director y docente. ──
-                        .requestMatchers(HttpMethod.GET, "/nube-nexa/**")
+                        // ── Nube Nexa: acceso y operaciones gobernados dinámicamente por NubePermisoService
+                        //    según la matriz por rol de cada dirección (inicialmente solo ADMIN y DIRECTOR). ──
+                        .requestMatchers("/nube-nexa", "/nube-nexa/**", "/archivos/**")
                         .hasAnyAuthority(ADMIN, DIRECTOR, DOCENTE, ESTUDIANTE, PADRE)
                         .requestMatchers("/rendimiento-academico/**")
                         .hasAnyAuthority(ADMIN, ESTUDIANTE, PADRE)
@@ -159,7 +158,7 @@ public class SecurityConfig {
                         .requestMatchers("/docentes/**", "/gestion-academica/**",
                                 "/gestion-especial/**", "/evaluacion-academica/**", "/conducta/**", "/notas/**",
                                 "/entregas-academicas/**",
-                                "/reportes/**", "/contacto/**", "/mis-cursos/**", "/nube-nexa/**", "/archivos/**")
+                                "/reportes/**", "/contacto/**", "/mis-cursos/**")
                         .hasAnyAuthority(ADMIN, DIRECTOR, DOCENTE)
 
                         // ── Solo gestión (ADMIN/DIRECTOR), no docente ──
@@ -191,6 +190,7 @@ public class SecurityConfig {
 
                         // Chat de Inicio: entra quien ya entra a Inicio. El alcance lo decide el servicio.
                         .requestMatchers("/inicio/chat", "/inicio/chat/**").authenticated()
+                        .requestMatchers("/inicio/familia").hasAnyAuthority(PADRE, ESTUDIANTE)
 
                         // Todo lo demás (inicio, perfil, login, logout, etc.)
                         // requiere solo estar autenticado, sin distinción de rol

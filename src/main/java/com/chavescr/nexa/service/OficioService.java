@@ -239,8 +239,7 @@ public class OficioService {
             NubeNodo documento = oficio.getNubeNodo();
             byte[] pdf;
             try {
-                Path rutaArchivo = Paths.get(nubeNodoService.getRutaRecursos()).resolve(documento.getUrlArchivo());
-                pdf = Files.readAllBytes(rutaArchivo);
+                pdf = nubeNodoService.leerBytes(documento.getId(), direccionId);
             } catch (IOException e) {
                 throw new IllegalStateException("No se pudo leer el documento del oficio: " + e.getMessage());
             }
@@ -304,6 +303,14 @@ public class OficioService {
         }
         oficioRepository.delete(oficio);
         log.info("Oficio eliminado: id={}", id);
+    }
+
+    public byte[] leerDocumentoBytes(Long direccionId, Long id) throws IOException {
+        Oficio oficio = obtenerPorId(direccionId, id);
+        if (oficio.getNubeNodo() == null) {
+            throw new IllegalArgumentException("El oficio no tiene documento adjunto");
+        }
+        return nubeNodoService.leerBytes(oficio.getNubeNodo().getId(), direccionId);
     }
 
     public String getRutaRecursos() {

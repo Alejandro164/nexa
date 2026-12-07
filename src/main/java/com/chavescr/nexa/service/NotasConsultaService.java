@@ -315,6 +315,188 @@ public class NotasConsultaService {
                 pesoDe(dist, clave), nombres.de(clave));
     }
 
+    public record ComponenteCalculo(
+            String nombre,
+            int pesoConfigurado,
+            String pesoEfectivoTexto,
+            Integer nota,
+            Double aporte,
+            boolean entra,
+            String estadoTexto) {
+    }
+
+    public record PromedioMateriaCalculo(
+            String materia,
+            String periodoCodigo,
+            Double promedio,
+            Double promedioExacto,
+            int evaluados,
+            int totalComponentes,
+            int pesoEvaluado,
+            boolean conAsistencia,
+            List<ComponenteCalculo> componentes,
+            String leyenda) {
+    }
+
+    /**
+     * Resumen del cálculo del promedio final de una materia en el período: pesos configurados,
+     * calificación de cada componente, aporte al promedio y explicación del resultado.
+     */
+    public PromedioMateriaCalculo detallePromedioMateria(Long direccionId, Long usuarioId, boolean supervision,
+            Long estudianteId, Long periodoId, Long materiaId) {
+        PeriodoAcademico periodo = periodoDeEstudianteVisible(direccionId, usuarioId, supervision, estudianteId,
+                periodoId);
+        Usuario estudiante = usuarioRepository.findEstudianteActivoConNivel(estudianteId, direccionId)
+                .orElseThrow(() -> new IllegalArgumentException("Estudiante no encontrado"));
+        NivelAcademico nivel = estudiante.getNivelAcademico();
+        if (nivel == null) {
+            throw new IllegalArgumentException("El estudiante no tiene sección asignada");
+        }
+        Materia materia = materiaRepository.findByIdAndDireccionId(materiaId, direccionId)
+                .orElseThrow(() -> new IllegalArgumentException("Materia no encontrada"));
+        exigirMateriaDeLaSeccion(direccionId, nivel.getId(), materiaId, periodo);
+
+        Long nivelId = nivel.getId();
+        List<ResultadoComponente> resultadosMateria = new ArrayList<>();
+        for (ResultadoComponente resultado : resultadoRepository.findDeEstudianteEnPeriodo(
+                direccionId, nivelId, estudianteId, periodo.getId())) {
+            Componente componente = resultado.getComponente();
+            if (componente.getMateria() != null && materiaId.equals(componente.getMateria().getId())) {
+                resultadosMateria.add(resultado);
+            }
+        }
+
+        Map<PesoKey, Map<Long, Double>> pesos = pesosDe(
+                componenteRepository.findParaNotas(direccionId, List.of(nivelId)), List.of(periodo.getId()));
+        Map<ClaveComponente, Map<Long, Double>> pesosPorClave = pesosDeMateria(pesos, nivelId, materiaId,
+                periodo.getId());
+
+        boolean conAsistencia = rebajaConductaService.asistenciaRebajaComponente(direccionId);
+        CalculoRebaja calculo = conAsistencia ? rebajaConductaService.calculo(direccionId) : null;
+        int[] dist = componenteEvaluacionService.pesosDeMateria(direccionId, materiaId);
+        NombresRubros nombres = componenteEvaluacionService.nombresDeMateria(direccionId, materiaId);
+        if (nombres == null) {
+            nombres = NombresRubros.PREDETERMINADOS;
+        }
+        Set<ClaveComponente> claves = clavesActivas(direccionId);
+        int[] asist = conAsistencia ? asistenciaDeEstudiante(direccionId, estudianteId, periodo).get(materiaId) : null;
+
+        record ItemTemp(String nombre, int peso, Integer nota, boolean entra, String estado, boolean relevante) {
+        }
+        List<ItemTemp> items = new ArrayList<>();
+        double sumaPonderada = 0;
+        int sumaPesos = 0;
+        int evaluados = 0;
+        int totalRelevantes = 0;
+
+        for (ClaveComponente clave : List.of(ClaveComponente.COTIDIANO, ClaveComponente.TAREA,
+                ClaveComponente.PROYECTO, ClaveComponente.EXAMEN)) {
+            boolean activo = claves.contains(clave);
+            int peso = pesoDe(dist, clave);
+            Integer nota = activo ? promedioDe(resultadosMateria, clave, pesosPorClave.getOrDefault(clave, Map.of()))
+                    : null;
+            boolean entra = activo && nota != null && peso > 0;
+            String estado = !activo ? "Inactivo"
+                    : (peso <= 0 ? "Sin peso" : (nota == null ? "Sin calificación" : "Sí"));
+            boolean relevante = activo && peso > 0;
+            if (relevante) {
+                totalRelevantes++;
+            }
+            if (entra) {
+                sumaPonderada += nota * peso;
+                sumaPesos += peso;
+                evaluados++;
+            }
+            items.add(new ItemTemp(nombres.de(clave), peso, nota, entra, estado, relevante));
+        }
+
+        if (conAsistencia) {
+            int peso = dist[4];
+            Integer nota = tieneLecciones(asist) ? calculo.notaAsistencia(asist, asist[4]) : null;
+            boolean entra = nota != null && peso > 0;
+            String estado = peso <= 0 ? "Sin peso" : (nota == null ? "Sin lecciones" : "Sí");
+            boolean relevante = peso > 0;
+            if (relevante) {
+                totalRelevantes++;
+            }
+            if (entra) {
+                sumaPonderada += nota * peso;
+                sumaPesos += peso;
+                evaluados++;
+            }
+            items.add(new ItemTemp(nombres.getAsistencia(), peso, nota, entra, estado, relevante));
+        }
+
+        Double promedioExacto = sumaPesos <= 0 ? null : sumaPonderada / sumaPesos;
+        Double promedio = promedioExacto == null ? null : Math.round(promedioExacto * 10) / 10.0;
+        boolean reescalado = sumaPesos > 0 && sumaPesos != 100;
+
+        List<ComponenteCalculo> componentes = new ArrayList<>(items.size());
+        for (ItemTemp item : items) {
+            String pesoEfectivo = (item.entra && reescalado)
+                    ? textoPorcentaje((item.peso * 100.0) / sumaPesos)
+                    : "";
+            Double aporte = (item.entra && sumaPesos > 0)
+                    ? (item.nota * item.peso) / (double) sumaPesos
+                    : null;
+            componentes.add(new ComponenteCalculo(
+                    item.nombre,
+                    item.peso,
+                    pesoEfectivo,
+                    item.nota,
+                    aporte,
+                    item.entra,
+                    item.estado));
+        }
+
+        String nombreMateria = materia.getNombre() == null || materia.getNombre().isBlank()
+                ? "Materia" : materia.getNombre().trim();
+        String codigoPeriodo = periodo.getCodigo() == null || periodo.getCodigo().isBlank()
+                ? "Período" : periodo.getCodigo().trim();
+        String leyenda = leyendaPromedioMateria(nombreMateria, promedio, promedioExacto, evaluados, sumaPesos,
+                conAsistencia);
+
+        return new PromedioMateriaCalculo(
+                nombreMateria,
+                codigoPeriodo,
+                promedio,
+                promedioExacto,
+                evaluados,
+                totalRelevantes,
+                sumaPesos,
+                conAsistencia,
+                componentes,
+                leyenda);
+    }
+
+    private String leyendaPromedioMateria(String materia, Double promedio, Double promedioExacto, int evaluados,
+            int sumaPesos, boolean conAsistencia) {
+        if (promedio == null) {
+            return "Aún no hay componentes con calificación y peso evaluados en " + materia + " para este período.";
+        }
+        String exactoTxt = String.format(Locale.US, "%.2f", promedioExacto);
+        String finalTxt = String.format(Locale.US, "%.2f", promedio);
+        boolean redondeado = Math.abs(promedioExacto - promedio) >= 0.005;
+        StringBuilder sb = new StringBuilder();
+        if (sumaPesos == 100) {
+            sb.append("Promedio ponderado de ").append(evaluados)
+                    .append(evaluados == 1 ? " componente evaluado" : " componentes evaluados")
+                    .append(" según los pesos configurados de ").append(materia).append(".");
+        } else {
+            sb.append("Solo entran los componentes con calificación y peso (").append(sumaPesos)
+                    .append("% evaluado). Los aportes se calculan proporcionalmente sobre ese ")
+                    .append(sumaPesos).append("%.");
+        }
+        if (redondeado) {
+            sb.append(" La suma exacta es ").append(exactoTxt).append(", redondeada a un decimal (")
+                    .append(finalTxt).append(").");
+        }
+        if (!conAsistencia) {
+            sb.append(" La asistencia no entra en esta nota porque rebaja conducta.");
+        }
+        return sb.toString();
+    }
+
     private NotasMateriaDetalle detalleComponente(Long direccionId, Long nivelId, Long estudianteId, Long materiaId,
             PeriodoAcademico periodo, String materia, ClaveComponente clave, int pesoNota, String etiqueta) {
         boolean acotadoAlPeriodo = clave == ClaveComponente.PROYECTO || clave == ClaveComponente.EXAMEN;

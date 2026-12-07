@@ -1,9 +1,12 @@
 package com.chavescr.nexa.controller;
 
+import java.util.Set;
+
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 
 import com.chavescr.nexa.entity.CorreoConfiguracion;
 import com.chavescr.nexa.entity.WhatsAppConfiguracion;
@@ -18,6 +21,12 @@ import jakarta.servlet.http.HttpSession;
 @RequestMapping("/configuracion")
 public class ConfiguracionController {
 
+    /** Pestañas que la shell de /configuracion sabe abrir; cualquier otro valor cae en Asistente. */
+    private static final Set<String> TABS = Set.of(
+            "direccion", "ano-lectivo", "periodos", "niveles-educativos", "materias-nivel", "grupos-secciones",
+            "subgrupos-especialidades", "asignacion-docente", "aulas-espacios", "bloques-horarios",
+            "horarios-grupo", "feriados", "whatsapp", "correo", "asistente", "permisos-chat");
+
     private final WhatsAppConfiguracionService whatsAppConfiguracionService;
     private final CorreoConfiguracionService correoConfiguracionService;
     private final AsistenteConfiguracionService asistenteConfiguracionService;
@@ -31,8 +40,10 @@ public class ConfiguracionController {
     }
 
     @GetMapping
-    public String configuracion(Model model, HttpServletRequest request, HttpSession session) {
-        model.addAttribute("activeTab", "institucion-educativo");
+    public String configuracion(@RequestParam(required = false) String tab,
+            Model model, HttpServletRequest request, HttpSession session) {
+        String solicitada = tab == null ? "" : tab.trim().toLowerCase();
+        model.addAttribute("tabInicial", TABS.contains(solicitada) ? solicitada : "asistente");
         Long direccionId = (Long) session.getAttribute("SESSION_DIRECCION_ID");
         model.addAttribute("whatsappConfig", direccionId != null
                 ? whatsAppConfiguracionService.obtener(direccionId)
