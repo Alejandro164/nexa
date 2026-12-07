@@ -53,7 +53,7 @@ class MainControllerTest {
         session.setAttribute("SESSION_DIRECCION_NOMBRE", "Dirección Propia");
         session.setAttribute("SESSION_USUARIO_ID", 7L);
 
-        controller.cambiarDireccion(99L, new MockHttpServletRequest(), new MockHttpServletResponse(),
+        controller.cambiarDireccion(99L, null, new MockHttpServletRequest(), new MockHttpServletResponse(),
                 session, new ExtendedModelMap());
 
         assertEquals(1L, session.getAttribute("SESSION_DIRECCION_ID"));
@@ -73,7 +73,7 @@ class MainControllerTest {
 
         MockHttpSession session = new MockHttpSession();
 
-        controller.cambiarDireccion(2L, new MockHttpServletRequest(), new MockHttpServletResponse(),
+        controller.cambiarDireccion(2L, null, new MockHttpServletRequest(), new MockHttpServletResponse(),
                 session, new ExtendedModelMap());
 
         assertEquals(2L, session.getAttribute("SESSION_DIRECCION_ID"));
@@ -93,7 +93,7 @@ class MainControllerTest {
         MockHttpSession session = new MockHttpSession();
         session.setAttribute("SESSION_USUARIO_ID", 7L);
 
-        controller.cambiarDireccion(5L, request, new MockHttpServletResponse(), session, new ExtendedModelMap());
+        controller.cambiarDireccion(5L, null, request, new MockHttpServletResponse(), session, new ExtendedModelMap());
 
         verify(usuarioService).actualizarUltimaDireccion(7L, otra);
 
@@ -117,7 +117,7 @@ class MainControllerTest {
         session.setAttribute("SESSION_DIRECCION_ID", 1L);
         session.setAttribute("SESSION_DIRECCION_NOMBRE", "Primaria");
 
-        controller.cambiarDireccion(2L, request, new MockHttpServletResponse(), session, new ExtendedModelMap());
+        controller.cambiarDireccion(2L, null, request, new MockHttpServletResponse(), session, new ExtendedModelMap());
 
         assertEquals(2L, session.getAttribute("SESSION_DIRECCION_ID"));
         assertEquals("Secundaria", session.getAttribute("SESSION_DIRECCION_NOMBRE"));
@@ -137,7 +137,7 @@ class MainControllerTest {
         session.setAttribute("SESSION_DIRECCION_ID", 1L);
         session.setAttribute("SESSION_DIRECCION_NOMBRE", "Primaria");
 
-        controller.cambiarDireccion(2L, request, response, session, new ExtendedModelMap());
+        controller.cambiarDireccion(2L, null, request, response, session, new ExtendedModelMap());
 
         assertEquals(403, response.getStatus());
         assertEquals(1L, session.getAttribute("SESSION_DIRECCION_ID"));
