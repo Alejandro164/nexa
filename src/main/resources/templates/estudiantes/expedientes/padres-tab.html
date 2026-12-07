@@ -3,7 +3,7 @@
      x-data="{
          baseUrl: $el.dataset.baseUrl || '',
          modalPadreAbierto: false,
-         modalTelAbierto: false,
+         modalEditarPadreAbierto: false,
          estado: 'inicial',
          padreEncontradoId: null,
          padreEncontradoNombre: '',
@@ -18,11 +18,17 @@
          mostrarPassword: false,
          passwordCopiada: false,
          telefonosNuevo: [{ etiqueta: 'Celular', numero: '' }],
-         editTelPadreId: null,
-         editTelPadreNombre: '',
+         editPadreId: null,
+         editPadreTitulo: '',
+         editNombre: '',
+         editCedula: '',
+         editEmail: '',
+         editUsuario: '',
+         editPassword: '',
+         mostrarPasswordEdit: false,
+         passwordEditCopiada: false,
          editTelefonos: [{ etiqueta: 'Celular', numero: '' }],
          creando: false,
-         guardandoTel: false,
          generarPassword() {
              this.password = generarContrasenaSeguraEst(12);
              this.mostrarPassword = true;
@@ -67,20 +73,40 @@
              }
              this.telefonosNuevo.splice(idx, 1);
          },
-         abrirEditarTelefonos(btn) {
-             this.editTelPadreId = btn.dataset.padreId;
-             this.editTelPadreNombre = btn.dataset.padreNombre || '';
+         abrirEditarPadre(btn) {
+             this.editPadreId = btn.dataset.padreId;
+             this.editPadreTitulo = btn.dataset.padreNombre || '';
+             this.editNombre = btn.dataset.padreNombre || '';
+             this.editCedula = btn.dataset.padreCedula || '';
+             this.editEmail = btn.dataset.padreEmail || '';
+             this.editUsuario = btn.dataset.padreUsuario || '';
+             this.editPassword = '';
+             this.mostrarPasswordEdit = false;
+             this.passwordEditCopiada = false;
              const row = btn.closest('tr');
              const items = row ? Array.from(row.querySelectorAll('.est-padre-tel-data')) : [];
              this.editTelefonos = items.length > 0
                  ? items.map(el => ({ etiqueta: el.dataset.etiqueta || 'Celular', numero: el.dataset.numero || '' }))
                  : [{ etiqueta: 'Celular', numero: '' }];
-             this.modalTelAbierto = true;
+             this.modalEditarPadreAbierto = true;
          },
-         cerrarEditarTelefonos() {
-             this.modalTelAbierto = false;
-             this.editTelPadreId = null;
-             this.guardandoTel = false;
+         cerrarEditarPadre() {
+             this.modalEditarPadreAbierto = false;
+             this.editPadreId = null;
+             this.editPassword = '';
+             this.mostrarPasswordEdit = false;
+             this.passwordEditCopiada = false;
+         },
+         generarPasswordEdit() {
+             this.editPassword = generarContrasenaSeguraEst(12);
+             this.mostrarPasswordEdit = true;
+             this.passwordEditCopiada = false;
+         },
+         copiarPasswordEdit() {
+             copiarTextoEst(this.editPassword, () => {
+                 this.passwordEditCopiada = true;
+                 setTimeout(() => { this.passwordEditCopiada = false; }, 1800);
+             });
          },
          agregarTelEdit() {
              this.editTelefonos.push({ etiqueta: 'Celular', numero: '' });
@@ -171,13 +197,14 @@
                     <td th:text="${p.email}" style="color:#64748b;">email</td>
                     <td style="text-align:right;white-space:nowrap;">
                         <div class="table-actions" style="justify-content:flex-end;">
-                            <span class="est-tooltip-wrap" data-tooltip="Gestionar teléfonos">
+                            <span class="est-tooltip-wrap" data-tooltip="Editar encargado">
                                 <button type="button" class="btn-xs btn-ghost est-action-btn"
-                                        aria-label="Gestionar teléfonos"
-                                        th:attr="data-padre-id=${p.id},data-padre-nombre=${p.nombre}"
-                                        @click="abrirEditarTelefonos($el)">
+                                        aria-label="Editar encargado"
+                                        th:attr="data-padre-id=${p.id},data-padre-nombre=${p.nombre},data-padre-cedula=${p.cedula != null ? p.cedula : ''},data-padre-email=${p.email != null ? p.email : ''},data-padre-usuario=${p.usuario != null ? p.usuario : ''}"
+                                        @click="abrirEditarPadre($el)">
                                     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                                        <path stroke-linecap="round" stroke-linejoin="round" d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/>
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 20h9"/>
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4 12.5-12.5z"/>
                                     </svg>
                                 </button>
                             </span>
@@ -352,58 +379,129 @@
         </div>
     </template>
 
-    <!-- Modal secundario minimalista para gestionar N teléfonos de un padre existente -->
+    <!-- Modal secundario minimalista para editar toda la información de un padre existente -->
     <template x-teleport="body">
         <div class="modal-backdrop"
              style="z-index: 10050;"
-             :class="{ 'est-submodal-open': modalTelAbierto }"
-             x-show="modalTelAbierto"
+             :class="{ 'est-submodal-open': modalEditarPadreAbierto }"
+             x-show="modalEditarPadreAbierto"
              x-cloak
-             @keydown.escape.window="if (modalTelAbierto && !document.getElementById('est-deactivate-modal')?.classList.contains('est-submodal-open')) cerrarEditarTelefonos()">
-            <template x-if="modalTelAbierto && editTelPadreId">
-                <div class="modal-dialog est-min-dialog" style="max-width:480px;"
+             @keydown.escape.window="if (modalEditarPadreAbierto && !document.getElementById('est-deactivate-modal')?.classList.contains('est-submodal-open')) cerrarEditarPadre()">
+            <template x-if="modalEditarPadreAbierto && editPadreId">
+                <div class="modal-dialog est-min-dialog" style="max-width:520px;"
                      x-init="$nextTick(() => { if (window.htmx) window.htmx.process($el); })">
                     <div class="est-min-header">
                         <div>
-                            <h3 class="est-min-title">Teléfonos del encargado</h3>
-                            <p class="est-min-subtitle" x-text="editTelPadreNombre">Encargado</p>
+                            <h3 class="est-min-title">Editar padre o encargado</h3>
+                            <p class="est-min-subtitle" x-text="editPadreTitulo">Encargado</p>
                         </div>
-                        <button type="button" class="est-min-close" @click="cerrarEditarTelefonos()" aria-label="Cerrar">&times;</button>
+                        <button type="button" class="est-min-close" @click="cerrarEditarPadre()" aria-label="Cerrar">&times;</button>
                     </div>
                     <div class="est-min-body">
-                        <form :hx-post="baseUrl + '/' + editTelPadreId + '/telefonos'"
+                        <form :hx-post="baseUrl + '/' + editPadreId + '/editar'"
                               th:attr="hx-target=${padresPanelId}"
                               hx-swap="innerHTML"
                               hx-disabled-elt="button[type=submit]"
                               hx-on:htmx:confirm="const btn = event.detail && event.detail.triggeringEvent && event.detail.triggeringEvent.submitter; if (btn && btn.dataset.etiqueta) btn.textContent = 'Guardando...';"
                               hx-on:htmx:after-request="this.querySelectorAll('button[data-etiqueta]').forEach(btn => { btn.textContent = btn.dataset.etiqueta; });">
-                            <div id="est-padre-tel-error"></div>
-                            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:0.6rem;">
-                                <span class="est-min-label" style="margin:0;">Números registrados</span>
-                                <button type="button" class="est-btn-outline est-btn-sm" style="padding:3px 9px;font-size:0.75rem;"
-                                        @click="agregarTelEdit()">+ Agregar número</button>
-                            </div>
-                            <div style="display:flex;flex-direction:column;gap:0.45rem;">
-                                <template x-for="(tel, idx) in editTelefonos" :key="'pte-' + idx">
-                                    <div style="display:flex;gap:0.45rem;align-items:center;">
-                                        <select class="est-min-input" name="etiquetasTelefono" x-model="tel.etiqueta" style="width:128px;flex-shrink:0;">
-                                            <option value="Celular">Celular</option>
-                                            <option value="Trabajo">Trabajo</option>
-                                            <option value="Casa">Casa</option>
-                                            <option value="Emergencia">Emergencia</option>
-                                        </select>
-                                        <input class="est-min-input" type="text" name="telefonos" maxlength="30"
-                                               placeholder="Ej. 8841-2390" x-model="tel.numero">
-                                        <button type="button" class="btn-xs btn-ghost"
-                                                style="padding:6px 8px;color:#64748b;"
-                                                title="Quitar número"
-                                                @click="quitarTelEdit(idx)">&times;</button>
+                            <div id="est-padre-editar-error"></div>
+                            <div class="est-min-form-grid">
+                                <div class="est-min-field est-detail-span-2">
+                                    <label class="est-min-label">Cédula</label>
+                                    <input class="est-min-input" type="text" name="cedula" maxlength="30"
+                                           placeholder="Ej. 1-2345-6789" x-model="editCedula">
+                                </div>
+                                <div class="est-min-field est-detail-span-2">
+                                    <label class="est-min-label">Nombre completo *</label>
+                                    <input class="est-min-input" type="text" name="nombre" required maxlength="100"
+                                           placeholder="Ej. Laura Soto Monge" x-model="editNombre">
+                                </div>
+                                <div class="est-min-field est-detail-span-2">
+                                    <div style="display:flex;align-items:center;justify-content:space-between;gap:0.5rem;">
+                                        <label class="est-min-label" style="margin:0;">Teléfonos</label>
+                                        <button type="button" class="est-btn-outline est-btn-sm" style="padding:3px 9px;font-size:0.75rem;"
+                                                @click="agregarTelEdit()">+ Agregar número</button>
                                     </div>
-                                </template>
+                                    <div style="display:flex;flex-direction:column;gap:0.45rem;margin-top:4px;">
+                                        <template x-for="(tel, idx) in editTelefonos" :key="'pte-' + idx">
+                                            <div style="display:flex;gap:0.45rem;align-items:center;">
+                                                <select class="est-min-input" name="etiquetasTelefono" x-model="tel.etiqueta" style="width:128px;flex-shrink:0;">
+                                                    <option value="Celular">Celular</option>
+                                                    <option value="Trabajo">Trabajo</option>
+                                                    <option value="Casa">Casa</option>
+                                                    <option value="Emergencia">Emergencia</option>
+                                                </select>
+                                                <input class="est-min-input" type="text" name="telefonos" maxlength="30"
+                                                       placeholder="Ej. 8841-2390" x-model="tel.numero">
+                                                <button type="button" class="btn-xs btn-ghost"
+                                                        style="padding:6px 8px;color:#64748b;"
+                                                        title="Quitar número"
+                                                        @click="quitarTelEdit(idx)">&times;</button>
+                                            </div>
+                                        </template>
+                                    </div>
+                                </div>
+                                <div class="est-min-field est-detail-span-2">
+                                    <label class="est-min-label">Correo electrónico *</label>
+                                    <input class="est-min-input" type="email" name="email" required maxlength="150"
+                                           placeholder="correo@ejemplo.com" x-model="editEmail">
+                                </div>
+                                <div class="est-min-field">
+                                    <label class="est-min-label">Usuario *</label>
+                                    <input class="est-min-input" type="text" name="usuario" required maxlength="60"
+                                           placeholder="ej. laura.soto" x-model="editUsuario">
+                                </div>
+                                <div class="est-min-field">
+                                    <div class="est-pass-label-row">
+                                        <label class="est-min-label">Contraseña</label>
+                                        <button type="button" class="est-pass-gen-btn"
+                                                title="Generar contraseña segura"
+                                                @click="generarPasswordEdit()">
+                                            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+                                                <path stroke-linecap="round" stroke-linejoin="round" d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"/>
+                                            </svg>
+                                            <span>Generar segura</span>
+                                        </button>
+                                    </div>
+                                    <div class="est-pass-input-wrap">
+                                        <input class="est-min-input" :type="mostrarPasswordEdit ? 'text' : 'password'"
+                                               name="password" autocomplete="new-password"
+                                               placeholder="Dejar en blanco para mantener" x-model="editPassword">
+                                        <div class="est-pass-actions">
+                                            <button type="button" class="est-pass-icon-btn"
+                                                    x-show="editPassword" x-cloak
+                                                    :class="{ 'is-copied': passwordEditCopiada }"
+                                                    :title="passwordEditCopiada ? 'Copiada' : 'Copiar contraseña'"
+                                                    :aria-label="passwordEditCopiada ? 'Contraseña copiada' : 'Copiar contraseña'"
+                                                    @click="copiarPasswordEdit()">
+                                                <svg x-show="!passwordEditCopiada" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                                                    <rect x="9" y="9" width="13" height="13" rx="2" ry="2"/>
+                                                    <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
+                                                </svg>
+                                                <svg x-show="passwordEditCopiada" x-cloak width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true">
+                                                    <polyline stroke-linecap="round" stroke-linejoin="round" points="20 6 9 17 4 12"/>
+                                                </svg>
+                                            </button>
+                                            <button type="button" class="est-pass-icon-btn"
+                                                    :title="mostrarPasswordEdit ? 'Ocultar contraseña' : 'Mostrar contraseña'"
+                                                    :aria-label="mostrarPasswordEdit ? 'Ocultar contraseña' : 'Mostrar contraseña'"
+                                                    @click="mostrarPasswordEdit = !mostrarPasswordEdit">
+                                                <svg x-show="!mostrarPasswordEdit" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                                                    <path stroke-linecap="round" stroke-linejoin="round" d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
+                                                    <circle cx="12" cy="12" r="3"/>
+                                                </svg>
+                                                <svg x-show="mostrarPasswordEdit" x-cloak width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                                                    <path stroke-linecap="round" stroke-linejoin="round" d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/>
+                                                    <line stroke-linecap="round" stroke-linejoin="round" x1="1" y1="1" x2="23" y2="23"/>
+                                                </svg>
+                                            </button>
+                                        </div>
+                                    </div>
+                                </div>
                             </div>
                             <div class="est-min-footer est-min-footer-inline">
-                                <button type="button" class="est-btn-outline" @click="cerrarEditarTelefonos()">Cancelar</button>
-                                <button type="submit" class="est-btn-solid" data-etiqueta="Guardar teléfonos">Guardar teléfonos</button>
+                                <button type="button" class="est-btn-outline" @click="cerrarEditarPadre()">Cancelar</button>
+                                <button type="submit" class="est-btn-solid" data-etiqueta="Guardar cambios">Guardar cambios</button>
                             </div>
                         </form>
                     </div>

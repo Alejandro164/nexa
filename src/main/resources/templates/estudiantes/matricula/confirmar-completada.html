@@ -1,0 +1,72 @@
+<div th:fragment="modal" xmlns:th="http://www.thymeleaf.org">
+    <div class="modal-backdrop" style="z-index: 10070;">
+        <div class="modal-dialog est-min-dialog" style="max-width: 460px;">
+            <div class="est-min-header">
+                <div>
+                    <h3 class="est-min-title"
+                        th:text="${renovacion ? 'Renovación de matrícula completada' : 'Matrícula completada'}">
+                        Matrícula completada
+                    </h3>
+                    <p th:if="${subtitulo != null and !#strings.isEmpty(subtitulo)}"
+                       class="est-min-subtitle"
+                       th:text="${subtitulo}">
+                        Cédula · Período 2026
+                    </p>
+                </div>
+                <button type="button" class="est-min-close"
+                        onclick="window.dispatchEvent(new CustomEvent('close-matricula-completada'))"
+                        aria-label="Cerrar">&times;</button>
+            </div>
+
+            <div class="est-min-body">
+                <p class="est-min-text" style="margin-bottom: 1rem;"
+                   th:text="${renovacion
+                       ? 'La renovación de matrícula se completó correctamente y el expediente del estudiante fue actualizado.'
+                       : 'La matrícula se completó correctamente y el estudiante ya se encuentra registrado en Expedientes.'}">
+                    La matrícula se completó correctamente y el estudiante ya se encuentra registrado en Expedientes.
+                </p>
+
+                <div style="border: 1px solid #e2e8f0; border-radius: 8px; padding: 0.75rem 0.9rem; display: grid; grid-template-columns: 1fr 1fr; gap: 0.65rem 1rem;">
+                    <div style="grid-column: span 2;">
+                        <span class="est-detail-label">Estudiante</span>
+                        <div class="est-detail-value" th:text="${estudiante.nombre}">Nombre del estudiante</div>
+                    </div>
+                    <div th:if="${estudiante.cedula != null and !#strings.isEmpty(estudiante.cedula)}">
+                        <span class="est-detail-label">Cédula</span>
+                        <div class="est-detail-value" th:text="${estudiante.cedula}">1-2345-6789</div>
+                    </div>
+                    <div th:if="${seccionTexto != null and !#strings.isEmpty(seccionTexto)}">
+                        <span class="est-detail-label"
+                              th:text="${estudiante.nivelAcademico != null ? 'Sección' : 'Nivel'}">Sección</span>
+                        <div class="est-detail-value" th:text="${seccionTexto}">7 - A</div>
+                    </div>
+                    <div th:if="${periodo != null}">
+                        <span class="est-detail-label">Período</span>
+                        <div class="est-detail-value" th:text="${periodo}">2026</div>
+                    </div>
+                </div>
+
+                <p class="est-min-hint" style="margin: 0.85rem 0 0;">
+                    Puedes descargar el expediente en PDF ahora o más adelante desde Expedientes.
+                </p>
+            </div>
+
+            <div class="est-min-footer">
+                <button type="button" class="est-btn-outline"
+                        onclick="window.dispatchEvent(new CustomEvent('close-matricula-completada'))">
+                    Cerrar
+                </button>
+                <a class="est-btn-solid"
+                   style="display: inline-flex; align-items: center; gap: 6px; text-decoration: none; color: #ffffff;"
+                   th:href="@{/estudiantes/expedientes/{id}/pdf(id=${estudiante.id})}"
+                   download>
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v11m0 0l-4-4m4 4l4-4"/>
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M4 17v1a3 3 0 0 0 3 3h10a3 3 0 0 0 3-3v-1"/>
+                    </svg>
+                    <span>Descargar expediente</span>
+                </a>
+            </div>
+        </div>
+    </div>
+</div>

@@ -595,18 +595,24 @@ public class EstudiantesController {
         }
     }
 
-    @PostMapping("/expedientes/{id}/padres/{padreId}/telefonos")
-    public String expedientesActualizarTelefonosPadre(@PathVariable Long id, @PathVariable Long padreId,
+    @PostMapping("/expedientes/{id}/padres/{padreId}/editar")
+    public String expedientesActualizarPadre(@PathVariable Long id, @PathVariable Long padreId,
+            @RequestParam String nombre,
+            @RequestParam String email,
+            @RequestParam String usuario,
+            @RequestParam(required = false) String cedula,
+            @RequestParam(required = false) String password,
             @RequestParam(required = false) List<String> telefonos,
             @RequestParam(required = false) List<String> etiquetasTelefono,
             Model model, HttpSession session, HttpServletResponse response) {
         Long direccionId = requerirDireccion(session);
         try {
-            personalService.guardarTelefonosPadre(direccionId, padreId, telefonos, etiquetasTelefono);
-            response.setHeader("HX-Trigger",
-                    "{\"notify\":{\"type\":\"success\",\"message\":\"Teléfonos actualizados correctamente\"}}");
+            personalService.obtenerPorId(direccionId, id);
+            personalService.actualizarPadre(direccionId, padreId, nombre, email, usuario, cedula, password,
+                    telefonos, etiquetasTelefono);
+            notificar(response, "success", "Encargado actualizado correctamente");
         } catch (Exception e) {
-            responderErrorEnModal(response, "#est-padre-tel-error", e.getMessage());
+            responderErrorEnModal(response, "#est-padre-editar-error", e.getMessage());
             model.addAttribute("errorPadre", e.getMessage());
             return "estudiantes/expedientes/padres-tab :: error-linea";
         }
@@ -839,14 +845,20 @@ public class EstudiantesController {
                         materiasEspeciales);
                 documentoEstudianteService.vincularAEstudiante(direccionId, estudiante.getId(), documentoIds);
                 cargarListaMatricula(model, direccionId, tipo, q, campo, periodo, pagina, tamano);
-                String msg = esRenovacion
-                        ? "Renovación completada. El expediente del estudiante fue actualizado"
-                        : "Matrícula completada. El estudiante pasó a Expedientes";
+                Integer periodoCompletado = anioMatricula != null
+                        ? anioMatricula
+                        : estudiantePeriodoService.anioVisible(direccionId, estudiante.getId());
                 StringBuilder trigger = new StringBuilder("{\"estudianteActualizado\":true");
-                if (anioMatricula != null) {
-                    trigger.append(",\"estudianteGuardado\":{\"periodo\":").append(anioMatricula).append("}");
+                if (periodoCompletado != null) {
+                    trigger.append(",\"estudianteGuardado\":{\"periodo\":").append(periodoCompletado).append("}");
                 }
-                trigger.append(",\"notify\":{\"type\":\"success\",\"message\":\"").append(msg).append("\"}}");
+                trigger.append(",\"abrirModalMatriculaCompletada\":{\"estudianteId\":")
+                        .append(estudiante.getId())
+                        .append(",\"renovacion\":").append(esRenovacion);
+                if (periodoCompletado != null) {
+                    trigger.append(",\"periodo\":").append(periodoCompletado);
+                }
+                trigger.append("}}");
                 response.setHeader("HX-Trigger", trigger.toString());
             } else {
                 boolean esBorradorPrematricula = "PREMATRICULA".equalsIgnoreCase(tipoRegistro);
@@ -975,16 +987,23 @@ public class EstudiantesController {
                 return "estudiantes/matricula/ficha :: vacio";
             }
             boolean eraRenovacion = antes.esRenovacion();
-            matriculaEstudianteService.completarRegistro(direccionId, id);
-            String msg = eraRenovacion
-                    ? "Renovación completada. El expediente del estudiante fue actualizado"
-                    : "Matrícula completada. El estudiante pasó a Expedientes";
+            Integer periodoCompletado = antes.getAnioMatricula();
+            Usuario estudiante = matriculaEstudianteService.completarRegistro(direccionId, id);
+            if (periodoCompletado == null) {
+                periodoCompletado = estudiantePeriodoService.anioVisible(direccionId, estudiante.getId());
+            }
             StringBuilder trigger = new StringBuilder(
                     "{\"matriculaActualizada\":true,\"estudianteActualizado\":true,\"cerrarFichaMatricula\":true");
-            if (antes.getAnioMatricula() != null) {
-                trigger.append(",\"estudianteGuardado\":{\"periodo\":").append(antes.getAnioMatricula()).append("}");
+            if (periodoCompletado != null) {
+                trigger.append(",\"estudianteGuardado\":{\"periodo\":").append(periodoCompletado).append("}");
             }
-            trigger.append(",\"notify\":{\"type\":\"success\",\"message\":\"").append(msg).append("\"}}");
+            trigger.append(",\"abrirModalMatriculaCompletada\":{\"estudianteId\":")
+                    .append(estudiante.getId())
+                    .append(",\"renovacion\":").append(eraRenovacion);
+            if (periodoCompletado != null) {
+                trigger.append(",\"periodo\":").append(periodoCompletado);
+            }
+            trigger.append("}}");
             response.setHeader("HX-Trigger", trigger.toString());
             return "estudiantes/matricula/ficha :: vacio";
         } catch (Exception e) {
@@ -992,6 +1011,38 @@ public class EstudiantesController {
             model.addAttribute("errorFicha", e.getMessage());
             return "estudiantes/matricula/ficha :: modal";
         }
+    }
+
+    @GetMapping("/matricula/confirmacion-completada/{estudianteId}")
+    public String matriculaConfirmacionCompletada(
+            @PathVariable Long estudianteId,
+            @RequestParam(defaultValue = "false") boolean renovacion,
+            @RequestParam(required = false) Integer periodo,
+            Model model, HttpSession session) {
+        Long direccionId = requerirDireccion(session);
+        Usuario estudiante = personalService.obtenerPorId(direccionId, estudianteId);
+        Integer periodoVisible = periodo != null
+                ? periodo
+                : estudiantePeriodoService.anioVisible(direccionId, estudianteId);
+        String seccionTexto = null;
+        if (estudiante.getNivelAcademico() != null) {
+            seccionTexto = estudiante.getNivelAcademico().getNombreCompleto();
+        } else if (estudiante.getGradoIngreso() != null) {
+            seccionTexto = estudiante.getGradoIngreso() + "°";
+        }
+        List<String> partesSubtitulo = new ArrayList<>();
+        if (estudiante.getCedula() != null && !estudiante.getCedula().isBlank()) {
+            partesSubtitulo.add(estudiante.getCedula());
+        }
+        if (periodoVisible != null) {
+            partesSubtitulo.add("Período " + periodoVisible);
+        }
+        model.addAttribute("estudiante", estudiante);
+        model.addAttribute("renovacion", renovacion);
+        model.addAttribute("periodo", periodoVisible);
+        model.addAttribute("seccionTexto", seccionTexto);
+        model.addAttribute("subtitulo", String.join(" · ", partesSubtitulo));
+        return "estudiantes/matricula/confirmar-completada :: modal";
     }
 
     @GetMapping("/matricula/{id}/modal-faltantes")
@@ -1120,18 +1171,24 @@ public class EstudiantesController {
         }
     }
 
-    @PostMapping("/matricula/{id}/padres/{padreId}/telefonos")
-    public String matriculaActualizarTelefonosPadre(@PathVariable Long id, @PathVariable Long padreId,
+    @PostMapping("/matricula/{id}/padres/{padreId}/editar")
+    public String matriculaActualizarPadre(@PathVariable Long id, @PathVariable Long padreId,
+            @RequestParam String nombre,
+            @RequestParam String email,
+            @RequestParam String usuario,
+            @RequestParam(required = false) String cedula,
+            @RequestParam(required = false) String password,
             @RequestParam(required = false) List<String> telefonos,
             @RequestParam(required = false) List<String> etiquetasTelefono,
             Model model, HttpSession session, HttpServletResponse response) {
         Long direccionId = requerirDireccion(session);
         try {
-            personalService.guardarTelefonosPadre(direccionId, padreId, telefonos, etiquetasTelefono);
-            response.setHeader("HX-Trigger",
-                    "{\"notify\":{\"type\":\"success\",\"message\":\"Teléfonos actualizados correctamente\"}}");
+            matriculaEstudianteService.obtenerAbierto(direccionId, id);
+            personalService.actualizarPadre(direccionId, padreId, nombre, email, usuario, cedula, password,
+                    telefonos, etiquetasTelefono);
+            notificar(response, "success", "Encargado actualizado correctamente");
         } catch (Exception e) {
-            responderErrorEnModal(response, "#est-padre-tel-error", e.getMessage());
+            responderErrorEnModal(response, "#est-padre-editar-error", e.getMessage());
             model.addAttribute("errorPadre", e.getMessage());
             return "estudiantes/expedientes/padres-tab :: error-linea";
         }
