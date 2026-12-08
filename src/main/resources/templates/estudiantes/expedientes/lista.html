@@ -23,7 +23,7 @@
                 </tr>
                 <tr th:each="u : ${estudiantes}">
                     <td><strong th:text="${u.nombre}" style="color:#0f172a;">Nombre</strong></td>
-                    <td th:text="${u.email}" style="color:#64748b;">email</td>
+                    <td th:text="${u.email != null ? u.email : '—'}" style="color:#64748b;">—</td>
                     <td th:text="${u.cedula != null ? u.cedula : '—'}" style="color:#94a3b8;">—</td>
                     <td th:text="${u.nivelAcademico != null ? u.nivelAcademico.nombreCompleto : '—'}" style="color:#64748b;">—</td>
                     <td>

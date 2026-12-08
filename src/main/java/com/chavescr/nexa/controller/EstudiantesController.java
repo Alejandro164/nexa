@@ -486,7 +486,7 @@ public class EstudiantesController {
     @ResponseBody
     public Map<String, Object> crearPadreRapido(
             @RequestParam String nombre,
-            @RequestParam String email,
+            @RequestParam(required = false) String email,
             @RequestParam String usuario,
             @RequestParam(required = false) String cedula,
             @RequestParam String password,
@@ -570,7 +570,7 @@ public class EstudiantesController {
     @PostMapping("/expedientes/{id}/padres/crear")
     public String crearYVincularPadre(@PathVariable Long id,
             @RequestParam String nombre,
-            @RequestParam String email,
+            @RequestParam(required = false) String email,
             @RequestParam String usuario,
             @RequestParam(required = false) String cedula,
             @RequestParam String password,
@@ -598,7 +598,7 @@ public class EstudiantesController {
     @PostMapping("/expedientes/{id}/padres/{padreId}/editar")
     public String expedientesActualizarPadre(@PathVariable Long id, @PathVariable Long padreId,
             @RequestParam String nombre,
-            @RequestParam String email,
+            @RequestParam(required = false) String email,
             @RequestParam String usuario,
             @RequestParam(required = false) String cedula,
             @RequestParam(required = false) String password,
@@ -1148,7 +1148,7 @@ public class EstudiantesController {
 
     @PostMapping("/matricula/{id}/padres/crear")
     public String matriculaCrearYVincularPadre(@PathVariable Long id,
-            @RequestParam String nombre, @RequestParam String email, @RequestParam String usuario,
+            @RequestParam String nombre, @RequestParam(required = false) String email, @RequestParam String usuario,
             @RequestParam(required = false) String cedula, @RequestParam String password,
             @RequestParam(required = false) List<String> telefonos,
             @RequestParam(required = false) List<String> etiquetasTelefono,
@@ -1174,7 +1174,7 @@ public class EstudiantesController {
     @PostMapping("/matricula/{id}/padres/{padreId}/editar")
     public String matriculaActualizarPadre(@PathVariable Long id, @PathVariable Long padreId,
             @RequestParam String nombre,
-            @RequestParam String email,
+            @RequestParam(required = false) String email,
             @RequestParam String usuario,
             @RequestParam(required = false) String cedula,
             @RequestParam(required = false) String password,

@@ -667,7 +667,7 @@
                 display: grid;
                 grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
                 gap: 1.25rem;
-                align-items: stretch;
+                align-items: start;
             }
 
             .inicio-superior:has(.inicio-grid) > .inicio-tablero,
@@ -676,15 +676,15 @@
                 display: contents;
             }
 
-            /* height: 460px fija la contribución mínima al grid sin que los mensajes empujen la fila;
-               min-height: 100% estira el chat exactamente hasta el borde inferior de la columna derecha. */
+            /* Alto prudencial y acotado al viewport para que el chat no se estire con la columna derecha
+               y mantenga su scroll interno sin deformar el tablero. */
             .inicio-superior:has(.inicio-grid) .inicio-chat {
                 grid-column: 1;
                 grid-row: 1;
                 margin-bottom: 0;
-                height: 460px;
-                min-height: 100%;
-                max-height: none;
+                height: clamp(460px, 62vh, 560px);
+                min-height: 0;
+                max-height: clamp(460px, 62vh, 560px);
             }
 
             .inicio-superior:has(.inicio-grid) .inicio-grid > .inicio-col:first-child {

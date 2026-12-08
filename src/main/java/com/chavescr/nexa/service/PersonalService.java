@@ -329,7 +329,10 @@ public class PersonalService {
                 .orElseThrow(() -> new IllegalArgumentException("Dirección no encontrada"));
 
         String cedulaNormalizada = cedula != null && !cedula.isBlank() ? cedula.trim() : null;
-        String emailNormalizado = email.trim().toLowerCase();
+        String emailNormalizado = email != null && !email.isBlank() ? email.trim().toLowerCase() : null;
+        if (emailNormalizado != null && !emailNormalizado.contains("@")) {
+            throw new IllegalArgumentException("Ingresa un correo electrónico válido.");
+        }
         String usuarioNormalizado = usuario.trim().toLowerCase();
 
         Usuario u = resolverPersona(direccionId, id, cedulaNormalizada, emailNormalizado, usuarioNormalizado);
@@ -562,17 +565,19 @@ public class PersonalService {
                 u.setCedula(cedula);
             }
             case "email" -> {
-                String email = valor == null ? "" : valor.trim().toLowerCase();
-                if (email.isEmpty() || !email.contains("@")) {
-                    throw new IllegalArgumentException("Ingresa un correo electrónico válido.");
-                }
-                if (email.length() > 150) {
-                    throw new IllegalArgumentException("El correo electrónico no puede superar los 150 caracteres.");
-                }
-                if (usuarioRepository.findByEmail(email)
-                        .filter(otro -> !otro.getId().equals(id))
-                        .isPresent()) {
-                    throw new IllegalArgumentException("Ya existe otra persona registrada con ese correo electrónico.");
+                String email = valor == null || valor.isBlank() ? null : valor.trim().toLowerCase();
+                if (email != null) {
+                    if (!email.contains("@")) {
+                        throw new IllegalArgumentException("Ingresa un correo electrónico válido.");
+                    }
+                    if (email.length() > 150) {
+                        throw new IllegalArgumentException("El correo electrónico no puede superar los 150 caracteres.");
+                    }
+                    if (usuarioRepository.findByEmail(email)
+                            .filter(otro -> !otro.getId().equals(id))
+                            .isPresent()) {
+                        throw new IllegalArgumentException("Ya existe otra persona registrada con ese correo electrónico.");
+                    }
                 }
                 u.setEmail(email);
             }
@@ -863,12 +868,14 @@ public class PersonalService {
         if (nombreLimpio.length() > 100) {
             throw new IllegalArgumentException("El nombre completo no puede superar los 100 caracteres.");
         }
-        String emailNorm = email == null ? "" : email.trim().toLowerCase();
-        if (emailNorm.isEmpty() || !emailNorm.contains("@")) {
-            throw new IllegalArgumentException("Ingresa un correo electrónico válido.");
-        }
-        if (emailNorm.length() > 150) {
-            throw new IllegalArgumentException("El correo electrónico no puede superar los 150 caracteres.");
+        String emailNorm = email == null || email.isBlank() ? null : email.trim().toLowerCase();
+        if (emailNorm != null) {
+            if (!emailNorm.contains("@")) {
+                throw new IllegalArgumentException("Ingresa un correo electrónico válido.");
+            }
+            if (emailNorm.length() > 150) {
+                throw new IllegalArgumentException("El correo electrónico no puede superar los 150 caracteres.");
+            }
         }
         String usuarioNorm = usuario == null ? "" : usuario.trim().toLowerCase();
         if (usuarioNorm.isEmpty()) {
@@ -882,11 +889,13 @@ public class PersonalService {
             throw new IllegalArgumentException("La cédula no puede superar los 30 caracteres.");
         }
 
-        usuarioRepository.findByEmailIgnoreCase(emailNorm)
-                .filter(otro -> !otro.getId().equals(padreId))
-                .ifPresent(otro -> {
-                    throw new IllegalArgumentException("Ya existe otra persona con ese correo electrónico.");
-                });
+        if (emailNorm != null) {
+            usuarioRepository.findByEmailIgnoreCase(emailNorm)
+                    .filter(otro -> !otro.getId().equals(padreId))
+                    .ifPresent(otro -> {
+                        throw new IllegalArgumentException("Ya existe otra persona con ese correo electrónico.");
+                    });
+        }
         usuarioRepository.findByUsuarioIgnoreCase(usuarioNorm)
                 .filter(otro -> !otro.getId().equals(padreId))
                 .ifPresent(otro -> {
@@ -1054,7 +1063,7 @@ public class PersonalService {
             return obtenerPorId(direccionId, id);
         }
         Usuario porCedula = cedula == null ? null : usuarioRepository.findByCedula(cedula).orElse(null);
-        Usuario porEmail = usuarioRepository.findByEmail(email).orElse(null);
+        Usuario porEmail = email == null ? null : usuarioRepository.findByEmail(email).orElse(null);
         Usuario porUsuario = usuarioRepository.findByUsuario(usuario).orElse(null);
         Usuario existente = primero(porCedula, porEmail, porUsuario);
         if (existente == null) {

@@ -209,7 +209,8 @@ public class SecurityConfig {
                         // así todavía hay Authentication disponible para saber quién cerró sesión.
                         .addLogoutHandler((request, response, authentication) -> {
                             if (authentication != null && authentication.getPrincipal() instanceof CustomUserDetails usuario) {
-                                registroAccesoService.registrar(usuario.getEmail(),
+                                String identificador = usuario.getEmail() != null ? usuario.getEmail() : usuario.getUsername();
+                                registroAccesoService.registrar(identificador,
                                         RegistroAccesoService.resolverIp(request), AccionAcceso.LOGOUT,
                                         ResultadoAcceso.EXITOSO);
                             }
