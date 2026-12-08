@@ -194,7 +194,7 @@
                             <span th:text="${t.numero}">8800-0000</span>
                         </div>
                     </td>
-                    <td th:text="${p.email}" style="color:#64748b;">email</td>
+                    <td th:text="${p.email != null ? p.email : '—'}" style="color:#64748b;">—</td>
                     <td style="text-align:right;white-space:nowrap;">
                         <div class="table-actions" style="justify-content:flex-end;">
                             <span class="est-tooltip-wrap" data-tooltip="Editar encargado">
@@ -312,8 +312,8 @@
                                 </div>
                             </div>
                             <div class="est-min-field est-detail-span-2">
-                                <label class="est-min-label">Correo electrónico *</label>
-                                <input class="est-min-input" type="email" name="email" required maxlength="150"
+                                <label class="est-min-label">Correo electrónico</label>
+                                <input class="est-min-input" type="email" name="email" maxlength="150"
                                        placeholder="correo@ejemplo.com" x-model="email">
                             </div>
                             <div class="est-min-field">
@@ -442,8 +442,8 @@
                                     </div>
                                 </div>
                                 <div class="est-min-field est-detail-span-2">
-                                    <label class="est-min-label">Correo electrónico *</label>
-                                    <input class="est-min-input" type="email" name="email" required maxlength="150"
+                                    <label class="est-min-label">Correo electrónico</label>
+                                    <input class="est-min-input" type="email" name="email" maxlength="150"
                                            placeholder="correo@ejemplo.com" x-model="editEmail">
                                 </div>
                                 <div class="est-min-field">

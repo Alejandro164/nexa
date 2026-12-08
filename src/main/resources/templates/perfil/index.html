@@ -104,7 +104,7 @@
                             </div>
                             <div>
                                 <div class="perfil-field-label">Correo electrónico</div>
-                                <div class="perfil-field-value" th:text="${usuario.email}">correo@nexa.cr</div>
+                                <div class="perfil-field-value" th:text="${usuario.email != null ? usuario.email : '—'}">correo@nexa.cr</div>
                             </div>
                             <div>
                                 <div class="perfil-field-label">Teléfono</div>

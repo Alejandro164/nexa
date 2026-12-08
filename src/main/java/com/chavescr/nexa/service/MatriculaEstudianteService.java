@@ -20,7 +20,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.chavescr.nexa.dto.DatosComplementariosEstudianteDTO;
-
 import com.chavescr.nexa.entity.Direccion;
 import com.chavescr.nexa.entity.EstadoMatricula;
 import com.chavescr.nexa.entity.Materia;
@@ -501,9 +500,10 @@ public class MatriculaEstudianteService {
         if (esVacio(m.getTelefono())) {
             faltantes.add("Número celular del estudiante");
         }
-        if (esVacio(m.getEmail())) {
-            faltantes.add("Correo electrónico del estudiante");
-        }
+        // Correo electrónico opcional: no bloquea la matrícula ni la formalización
+        // if (esVacio(m.getEmail())) {
+        //     faltantes.add("Correo electrónico del estudiante");
+        // }
         if (esVacio(m.getUsuario())) {
             faltantes.add("Nombre de usuario");
         }
@@ -549,14 +549,17 @@ public class MatriculaEstudianteService {
         if (m.getPadres() == null || m.getPadres().isEmpty()) {
             faltantes.add("Al menos un padre o encargado vinculado");
         }
-        boolean tieneDocumentos = (documentoIdsFormulario != null
-                && documentoIdsFormulario.stream().anyMatch(Objects::nonNull))
-                || (m.getId() != null && !documentoEstudianteService.listarDeMatricula(direccionId, m.getId()).isEmpty())
-                || (m.getEstudiante() != null && !documentoEstudianteService
-                        .listarDeEstudianteEnDireccionOpcional(direccionId, m.getEstudiante().getId()).isEmpty());
-        if (!tieneDocumentos) {
-            faltantes.add("Documentos adjuntos del estudiante");
-        }
+        // boolean tieneDocumentos = (documentoIdsFormulario != null
+        // && documentoIdsFormulario.stream().anyMatch(Objects::nonNull))
+        // || (m.getId() != null &&
+        // !documentoEstudianteService.listarDeMatricula(direccionId,
+        // m.getId()).isEmpty())
+        // || (m.getEstudiante() != null && !documentoEstudianteService
+        // .listarDeEstudianteEnDireccionOpcional(direccionId,
+        // m.getEstudiante().getId()).isEmpty());
+        // if (!tieneDocumentos) {
+        // faltantes.add("Documentos adjuntos del estudiante");
+        // }
         return faltantes;
     }
 
@@ -632,7 +635,8 @@ public class MatriculaEstudianteService {
                     case "primerNombre" -> m.setPrimerNombre(validarParteNombre(valor, true, "Primer nombre"));
                     case "segundoNombre" -> m.setSegundoNombre(validarParteNombre(valor, false, "Segundo nombre"));
                     case "primerApellido" -> m.setPrimerApellido(validarParteNombre(valor, true, "Primer apellido"));
-                    case "segundoApellido" -> m.setSegundoApellido(validarParteNombre(valor, false, "Segundo apellido"));
+                    case "segundoApellido" ->
+                        m.setSegundoApellido(validarParteNombre(valor, false, "Segundo apellido"));
                 }
                 m.setNombre(PersonalService.construirNombreCompleto(
                         m.getPrimerNombre(), m.getSegundoNombre(), m.getPrimerApellido(), m.getSegundoApellido()));
@@ -683,9 +687,12 @@ public class MatriculaEstudianteService {
                 }
             }
             case "fechaNacimiento" -> m.setFechaNacimiento(parsearFechaOpcional(valor, "La fecha de nacimiento"));
-            case "genero" -> m.setGenero(normalizarOpcional(valor, 30, "El género no puede superar los 30 caracteres."));
-            case "nacionalidad" -> m.setNacionalidad(normalizarOpcional(valor, 80, "La nacionalidad no puede superar los 80 caracteres."));
-            case "telefono" -> m.setTelefono(normalizarOpcional(valor, 30, "El número celular no puede superar los 30 caracteres."));
+            case "genero" ->
+                m.setGenero(normalizarOpcional(valor, 30, "El género no puede superar los 30 caracteres."));
+            case "nacionalidad" ->
+                m.setNacionalidad(normalizarOpcional(valor, 80, "La nacionalidad no puede superar los 80 caracteres."));
+            case "telefono" ->
+                m.setTelefono(normalizarOpcional(valor, 30, "El número celular no puede superar los 30 caracteres."));
             case "provincia" -> {
                 String nueva = normalizarOpcional(valor, 60, "La provincia no puede superar los 60 caracteres.");
                 if (!Objects.equals(nueva, m.getProvincia())) {
@@ -711,18 +718,26 @@ public class MatriculaEstudianteService {
                 }
                 m.setDistrito(nuevo);
             }
-            case "direccionExacta" -> m.setDireccionExacta(normalizarOpcional(valor, 300, "La dirección exacta no puede superar los 300 caracteres."));
+            case "direccionExacta" -> m.setDireccionExacta(
+                    normalizarOpcional(valor, 300, "La dirección exacta no puede superar los 300 caracteres."));
             case "aproboPruebaEstandarizada" -> m.setAproboPruebaEstandarizada(
-                    normalizarOpcional(valor, 20, "El valor de prueba estandarizada no puede superar los 20 caracteres."));
+                    normalizarOpcional(valor, 20,
+                            "El valor de prueba estandarizada no puede superar los 20 caracteres."));
             case "esPlanNacional" -> m.setEsPlanNacional(parsearBooleanoOpcional(valor, "¿Es plan nacional?"));
             case "centroProcedencia" -> m.setCentroProcedencia(
-                    normalizarOpcional(valor, 150, "El centro educativo de procedencia no puede superar los 150 caracteres."));
-            case "autorizaUsoImagen" -> m.setAutorizaUsoImagen(parsearBooleanoOpcional(valor, "Autorizo el uso de imagen"));
-            case "poseeApoyoCurricular" -> m.setPoseeApoyoCurricular(parsearBooleanoOpcional(valor, "Posee apoyo curricular"));
+                    normalizarOpcional(valor, 150,
+                            "El centro educativo de procedencia no puede superar los 150 caracteres."));
+            case "autorizaUsoImagen" ->
+                m.setAutorizaUsoImagen(parsearBooleanoOpcional(valor, "Autorizo el uso de imagen"));
+            case "poseeApoyoCurricular" ->
+                m.setPoseeApoyoCurricular(parsearBooleanoOpcional(valor, "Posee apoyo curricular"));
             case "becado" -> m.setBecado(parsearBooleanoOpcional(valor, "Becado"));
-            case "enfermedad" -> m.setEnfermedad(normalizarOpcional(valor, 300, "La descripción de enfermedad no puede superar los 300 caracteres."));
-            case "medicamentos" -> m.setMedicamentos(normalizarOpcional(valor, 300, "Los medicamentos no pueden superar los 300 caracteres."));
-            case "numeroPoliza" -> m.setNumeroPoliza(normalizarOpcional(valor, 60, "El número de póliza no puede superar los 60 caracteres."));
+            case "enfermedad" -> m.setEnfermedad(normalizarOpcional(valor, 300,
+                    "La descripción de enfermedad no puede superar los 300 caracteres."));
+            case "medicamentos" -> m.setMedicamentos(
+                    normalizarOpcional(valor, 300, "Los medicamentos no pueden superar los 300 caracteres."));
+            case "numeroPoliza" -> m.setNumeroPoliza(
+                    normalizarOpcional(valor, 60, "El número de póliza no puede superar los 60 caracteres."));
             case "polizaRige" -> {
                 LocalDate rige = parsearFechaOpcional(valor, "La fecha de inicio de póliza");
                 validarRangoPoliza(rige, m.getPolizaVence());
@@ -751,7 +766,8 @@ public class MatriculaEstudianteService {
                 m.setAnioMatricula(anioValidado);
             }
             case "activo" -> {
-                if (valor == null || (!"true".equalsIgnoreCase(valor.trim()) && !"false".equalsIgnoreCase(valor.trim()))) {
+                if (valor == null
+                        || (!"true".equalsIgnoreCase(valor.trim()) && !"false".equalsIgnoreCase(valor.trim()))) {
                     throw new IllegalArgumentException("El estado seleccionado no es válido.");
                 }
                 m.setActivo(Boolean.parseBoolean(valor.trim()));
@@ -825,9 +841,12 @@ public class MatriculaEstudianteService {
 
         validarPeriodoRenovacionDisponible(direccion.getId(), excluirUsuarioId, m.getAnioMatricula());
         if (m.getCedula() != null) {
-            validarCedulaDisponible(direccion.getId(), m.getCedula(), m.getId(), excluirUsuarioId, m.getAnioMatricula());
+            validarCedulaDisponible(direccion.getId(), m.getCedula(), m.getId(), excluirUsuarioId,
+                    m.getAnioMatricula());
         }
-        validarEmailDisponible(direccion.getId(), m.getEmail(), m.getId(), excluirUsuarioId, m.getAnioMatricula());
+        if (m.getEmail() != null) {
+            validarEmailDisponible(direccion.getId(), m.getEmail(), m.getId(), excluirUsuarioId, m.getAnioMatricula());
+        }
         validarUsuarioDisponible(direccion.getId(), m.getUsuario(), m.getId(), excluirUsuarioId, m.getAnioMatricula());
 
         Rol rolEstudiante = rolRepository.findByNombre(ROL_ESTUDIANTE)
@@ -970,8 +989,10 @@ public class MatriculaEstudianteService {
     private Materia obtenerMateriaEspecialValida(Long direccionId, Long materiaId, boolean permitirExistente) {
         Materia materia = materiaRepository.findByIdAndDireccionId(materiaId, direccionId)
                 .orElseThrow(() -> new IllegalArgumentException("Materia especial no encontrada."));
-        if (!permitirExistente && (!Boolean.TRUE.equals(materia.getEspecial()) || !Boolean.TRUE.equals(materia.getActivo()))) {
-            throw new IllegalArgumentException("La materia seleccionada no está disponible como materia especial activa.");
+        if (!permitirExistente
+                && (!Boolean.TRUE.equals(materia.getEspecial()) || !Boolean.TRUE.equals(materia.getActivo()))) {
+            throw new IllegalArgumentException(
+                    "La materia seleccionada no está disponible como materia especial activa.");
         }
         return materia;
     }
@@ -1065,12 +1086,14 @@ public class MatriculaEstudianteService {
 
         m.setFechaNacimiento(d.getFechaNacimiento());
         m.setGenero(normalizarOpcional(d.getGenero(), 30, "El género no puede superar los 30 caracteres."));
-        m.setNacionalidad(normalizarOpcional(d.getNacionalidad(), 80, "La nacionalidad no puede superar los 80 caracteres."));
+        m.setNacionalidad(
+                normalizarOpcional(d.getNacionalidad(), 80, "La nacionalidad no puede superar los 80 caracteres."));
         m.setTelefono(normalizarOpcional(d.getTelefono(), 30, "El número celular no puede superar los 30 caracteres."));
         m.setProvincia(normalizarOpcional(d.getProvincia(), 60, "La provincia no puede superar los 60 caracteres."));
         m.setCanton(normalizarOpcional(d.getCanton(), 80, "El cantón no puede superar los 80 caracteres."));
         m.setDistrito(normalizarOpcional(d.getDistrito(), 80, "El distrito no puede superar los 80 caracteres."));
-        m.setDireccionExacta(normalizarOpcional(d.getDireccionExacta(), 300, "La dirección exacta no puede superar los 300 caracteres."));
+        m.setDireccionExacta(normalizarOpcional(d.getDireccionExacta(), 300,
+                "La dirección exacta no puede superar los 300 caracteres."));
         m.setGradoIngreso(grado);
         m.setAproboPruebaEstandarizada(normalizarOpcional(d.getAproboPruebaEstandarizada(), 20,
                 "El valor de prueba estandarizada no puede superar los 20 caracteres."));
@@ -1080,9 +1103,12 @@ public class MatriculaEstudianteService {
         m.setAutorizaUsoImagen(d.getAutorizaUsoImagen());
         m.setPoseeApoyoCurricular(d.getPoseeApoyoCurricular());
         m.setBecado(d.getBecado());
-        m.setEnfermedad(normalizarOpcional(d.getEnfermedad(), 300, "La descripción de enfermedad no puede superar los 300 caracteres."));
-        m.setMedicamentos(normalizarOpcional(d.getMedicamentos(), 300, "Los medicamentos no pueden superar los 300 caracteres."));
-        m.setNumeroPoliza(normalizarOpcional(d.getNumeroPoliza(), 60, "El número de póliza no puede superar los 60 caracteres."));
+        m.setEnfermedad(normalizarOpcional(d.getEnfermedad(), 300,
+                "La descripción de enfermedad no puede superar los 300 caracteres."));
+        m.setMedicamentos(
+                normalizarOpcional(d.getMedicamentos(), 300, "Los medicamentos no pueden superar los 300 caracteres."));
+        m.setNumeroPoliza(
+                normalizarOpcional(d.getNumeroPoliza(), 60, "El número de póliza no puede superar los 60 caracteres."));
         m.setPolizaRige(d.getPolizaRige());
         m.setPolizaVence(d.getPolizaVence());
     }
@@ -1129,7 +1155,8 @@ public class MatriculaEstudianteService {
 
     private static void validarRangoPoliza(LocalDate rige, LocalDate vence) {
         if (rige != null && vence != null && vence.isBefore(rige)) {
-            throw new IllegalArgumentException("La fecha de vencimiento de la póliza no puede ser anterior a la fecha de inicio.");
+            throw new IllegalArgumentException(
+                    "La fecha de vencimiento de la póliza no puede ser anterior a la fecha de inicio.");
         }
     }
 
@@ -1265,7 +1292,8 @@ public class MatriculaEstudianteService {
                         && limpiarSeparadores(normalizar(otra.getCedula())).equals(compacta));
         if (duplicada) {
             throw new IllegalArgumentException(
-                    "Ya existe una prematrícula o borrador registrado con esa cédula para el período " + anioMatricula + ".");
+                    "Ya existe una prematrícula o borrador registrado con esa cédula para el período " + anioMatricula
+                            + ".");
         }
     }
 
@@ -1284,7 +1312,8 @@ public class MatriculaEstudianteService {
                 .anyMatch(otra -> email.equalsIgnoreCase(otra.getEmail()));
         if (duplicado) {
             throw new IllegalArgumentException(
-                    "Ya existe una prematrícula o borrador con ese correo electrónico para el período " + anioMatricula + ".");
+                    "Ya existe una prematrícula o borrador con ese correo electrónico para el período " + anioMatricula
+                            + ".");
         }
     }
 
@@ -1303,7 +1332,8 @@ public class MatriculaEstudianteService {
                 .anyMatch(otra -> handle.equalsIgnoreCase(otra.getUsuario()));
         if (duplicado) {
             throw new IllegalArgumentException(
-                    "Ese nombre de usuario ya está asignado a otra prematrícula o borrador para el período " + anioMatricula + ".");
+                    "Ese nombre de usuario ya está asignado a otra prematrícula o borrador para el período "
+                            + anioMatricula + ".");
         }
     }
 

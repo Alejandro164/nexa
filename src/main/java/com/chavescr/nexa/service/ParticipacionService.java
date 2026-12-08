@@ -39,7 +39,7 @@ public class ParticipacionService {
             String f = filtro.toLowerCase();
             usuarios = usuarios.stream()
                     .filter(u -> u.getNombre().toLowerCase().contains(f)
-                            || u.getEmail().toLowerCase().contains(f))
+                            || (u.getEmail() != null && u.getEmail().toLowerCase().contains(f)))
                     .toList();
         }
         if (rol != null && !rol.isBlank()) {

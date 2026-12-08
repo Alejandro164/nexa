@@ -52,7 +52,7 @@ public class Usuario implements UserDetails {
     @Column(name = "segundo_apellido", length = 50)
     private String segundoApellido;
 
-    @Column(nullable = false, unique = true, length = 150)
+    @Column(unique = true, length = 150)
     private String email;
 
     @Column(nullable = false, unique = true, length = 60)
@@ -183,7 +183,7 @@ public class Usuario implements UserDetails {
     /** Spring Security usa este campo como "username" */
     @Override
     public String getUsername() {
-        return email;
+        return email != null ? email : usuario;
     }
 
     @Override
