@@ -1,6 +1,7 @@
 package com.chavescr.nexa.service;
 
 import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
@@ -13,6 +14,7 @@ import java.util.regex.Pattern;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import com.chavescr.nexa.dto.ConsultaEnCursoAsistente;
@@ -20,6 +22,7 @@ import com.chavescr.nexa.dto.ContextoAsistente;
 import com.chavescr.nexa.dto.CupoAsistente;
 import com.chavescr.nexa.dto.MensajeAsistente;
 import com.chavescr.nexa.exception.AsistenteApiException;
+import com.chavescr.nexa.service.AsistenteConsumoService.LlamadaMedida;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
@@ -257,13 +260,21 @@ public class AsistenteService {
     private final AsistenteConfiguracionService configuracionService;
     private final AsistenteRegistro registro;
     private final AsistenteDeepSeekCliente cliente;
+    private final AsistenteConsumoService consumoService;
     private final ObjectMapper json = new ObjectMapper();
 
     public AsistenteService(AsistenteConfiguracionService configuracionService, AsistenteRegistro registro,
             AsistenteDeepSeekCliente cliente) {
+        this(configuracionService, registro, cliente, null);
+    }
+
+    @Autowired
+    public AsistenteService(AsistenteConfiguracionService configuracionService, AsistenteRegistro registro,
+            AsistenteDeepSeekCliente cliente, AsistenteConsumoService consumoService) {
         this.configuracionService = configuracionService;
         this.registro = registro;
         this.cliente = cliente;
+        this.consumoService = consumoService;
     }
 
     /** Canal opcional para emitir estado gris por consulta y fragmentos de la respuesta final. */
@@ -358,16 +369,23 @@ public class AsistenteService {
         } catch (IllegalArgumentException e) {
             return null;
         }
+        String modeloResumen = configuracionService.modeloClasificador();
         Map<String, Object> cuerpo = new LinkedHashMap<>();
-        cuerpo.put("model", configuracionService.modeloClasificador());
+        cuerpo.put("model", modeloResumen);
         cuerpo.put("messages", List.of(
                 mensaje("system", PROMPT_RESUMEN_DIA_ANTERIOR),
                 mensaje("user", transcripcion)));
         cuerpo.put("thinking", Map.of("type", "disabled"));
         cuerpo.put("temperature", 0);
         cuerpo.put("max_tokens", MAX_TOKENS_RESUMEN);
+        long inicioMs = System.currentTimeMillis();
+        Instant instanteUtc = Instant.now();
         try {
             AsistenteDeepSeekCliente.Respuesta respuesta = cliente.completar(llave, cuerpo);
+            long duracionMs = Math.max(0L, System.currentTimeMillis() - inicioMs);
+            registrarConsumoSeguro(ctx, AsistenteConsumoService.TIPO_RESUMEN_DIA,
+                    AsistenteConsumoService.ESTADO_COMPLETADA, "Resumen automático de la conversación del día anterior",
+                    List.of(), List.of(medirLlamada("Resumen día anterior", modeloResumen, instanteUtc, respuesta, duracionMs)));
             String texto = respuesta.cuerpo().path("choices").path(0).path("message").path("content").asText("").trim();
             if (texto.isBlank()) {
                 return null;
@@ -413,129 +431,157 @@ public class AsistenteService {
             return MensajeAsistente.deError(e.getMessage());
         }
         String modelo = configuracionService.obtener().getModelo();
+        List<LlamadaMedida> llamadasMedidas = new ArrayList<>();
+        List<String> herramientasUsadas = new ArrayList<>();
+        String tipoOperacion = AsistenteConsumoService.TIPO_OTRO;
+        String estadoConsumo = AsistenteConsumoService.ESTADO_COMPLETADA;
         notificarEstado(escucha, "Consultando…");
-        Clasificacion clasificacion;
         try {
-            clasificacion = clasificar(ctx, llave, historial, resumenDiaAnterior, pregunta, cupo);
-        } catch (AsistenteApiException e) {
-            registrarFiltro(ctx, "error-api", null);
-            return MensajeAsistente.deError(e.mensajeParaUsuario());
-        }
-        if (clasificacion == null) {
-            registrarFiltro(ctx, "invalido", null);
-            return MensajeAsistente.deError(TEXTO_REFORMULAR);
-        }
-        if (!"nexa".equals(clasificacion.ambito())) {
-            registrarFiltro(ctx, "fuera", null);
-            return MensajeAsistente.delAsistente(TEXTO_FUERA);
-        }
-        if ("accion".equals(clasificacion.intencion())) {
-            registrarFiltro(ctx, "accion", null);
-            return MensajeAsistente.delAsistente(TEXTO_ACCION);
-        }
-        if ("saludo".equals(clasificacion.intencion())) {
-            registrarFiltro(ctx, "saludo", null);
-            return responderSaludo(ctx, llave, modelo, historial, resumenDiaAnterior, pregunta, cupo, escucha);
-        }
-        boolean esConsultaDatos = "consulta".equals(clasificacion.intencion());
-        boolean esGuia = "guia".equals(clasificacion.intencion());
-        if (!esConsultaDatos && !esGuia) {
-            registrarFiltro(ctx, "fuera", null);
-            return MensajeAsistente.delAsistente(TEXTO_FUERA);
-        }
-        registrarFiltro(ctx, esGuia ? "guia" : "consulta", null);
-        List<Map<String, Object>> tools = esGuia ? List.of() : registro.definiciones(ctx);
-        if (esConsultaDatos && (tools == null || tools.isEmpty())) {
-            registrarFiltro(ctx, "sin-permisos", null);
-            if (escucha != null) {
-                emitirEnFragmentos(escucha, TEXTO_SIN_PERMISOS);
+            Clasificacion clasificacion;
+            try {
+                clasificacion = clasificar(ctx, llave, historial, resumenDiaAnterior, pregunta, cupo, llamadasMedidas);
+            } catch (AsistenteApiException e) {
+                estadoConsumo = AsistenteConsumoService.ESTADO_ERROR_API;
+                registrarFiltro(ctx, "error-api", null);
+                return MensajeAsistente.deError(e.mensajeParaUsuario());
             }
-            return MensajeAsistente.delAsistente(TEXTO_SIN_PERMISOS);
-        }
-        List<Object> mensajes = new ArrayList<>();
-        mensajes.add(mensaje("system", esGuia ? INSTRUCCIONES_GUIA : INSTRUCCIONES));
-        mensajes.add(mensaje("system", contexto(ctx, resumenDiaAnterior)));
-        mensajes.addAll(mensajesDe(historial));
-        mensajes.add(mensaje("user", pregunta + "\n[Hora actual en Costa Rica: "
-                + LocalDateTime.now(DashboardService.ZONA).format(HORA_ACTUAL) + "]"));
-        try {
-            boolean reintentoDsml = false;
-            for (int vuelta = 0; vuelta < MAX_VUELTAS; vuelta++) {
-                String eleccionHerramienta;
-                if (vuelta == MAX_VUELTAS - 1 || tools == null || tools.isEmpty()) {
-                    eleccionHerramienta = "none";
-                } else if (esConsultaDatos && vuelta == 0) {
-                    eleccionHerramienta = "required";
-                } else {
-                    eleccionHerramienta = "auto";
+            if (clasificacion == null) {
+                registrarFiltro(ctx, "invalido", null);
+                return MensajeAsistente.deError(TEXTO_REFORMULAR);
+            }
+            if (!"nexa".equals(clasificacion.ambito())) {
+                tipoOperacion = AsistenteConsumoService.TIPO_FUERA_AMBITO;
+                registrarFiltro(ctx, "fuera", null);
+                return MensajeAsistente.delAsistente(TEXTO_FUERA);
+            }
+            if ("accion".equals(clasificacion.intencion())) {
+                tipoOperacion = AsistenteConsumoService.TIPO_ACCION;
+                registrarFiltro(ctx, "accion", null);
+                return MensajeAsistente.delAsistente(TEXTO_ACCION);
+            }
+            if ("saludo".equals(clasificacion.intencion())) {
+                tipoOperacion = AsistenteConsumoService.TIPO_SALUDO;
+                registrarFiltro(ctx, "saludo", null);
+                MensajeAsistente respSaludo = responderSaludo(
+                        ctx, llave, modelo, historial, resumenDiaAnterior, pregunta, cupo, escucha, llamadasMedidas);
+                if (respSaludo.error()) {
+                    estadoConsumo = AsistenteConsumoService.ESTADO_ERROR_API;
                 }
-                // Solo abrir stream directo en guías (sin herramientas en prompt ni payload),
-                // para evitar que se filtren trazas o etiquetas DSML crudas antes de limpiar la respuesta final.
-                boolean streamDirecto = escucha != null && esGuia;
-                AsistenteDeepSeekCliente.Respuesta respuesta = llamar(ctx, llave,
-                        cuerpoRespuesta(modelo, mensajes, tools, eleccionHerramienta), cupo, null,
-                        streamDirecto ? escucha : null);
-                JsonNode eleccion = respuesta.cuerpo().path("choices").path(0);
-                JsonNode mensaje = eleccion.path("message");
-                String motivo = eleccion.path("finish_reason").asText("");
-                JsonNode llamadas = mensaje.path("tool_calls");
-                JsonNode mensajeParaTurno = mensaje;
-                if ((!llamadas.isArray() || llamadas.isEmpty())
-                        && vuelta < MAX_VUELTAS - 1 && tools != null && !tools.isEmpty()) {
-                    String contenidoBruto = mensaje.path("content").asText("");
-                    ArrayNode recuperadas = extraerLlamadasDsml(contenidoBruto, tools, vuelta);
-                    if (!recuperadas.isEmpty()) {
-                        log.warn("Asistente: DeepSeek filtró invocación DSML en texto; recuperando {} herramienta(s)",
-                                recuperadas.size());
-                        ObjectNode sintetico = json.createObjectNode();
-                        sintetico.put("role", "assistant");
-                        sintetico.put("content", "");
-                        if (mensaje.hasNonNull("reasoning_content")) {
-                            sintetico.set("reasoning_content", mensaje.get("reasoning_content"));
+                return respSaludo;
+            }
+            boolean esConsultaDatos = "consulta".equals(clasificacion.intencion());
+            boolean esGuia = "guia".equals(clasificacion.intencion());
+            if (!esConsultaDatos && !esGuia) {
+                tipoOperacion = AsistenteConsumoService.TIPO_FUERA_AMBITO;
+                registrarFiltro(ctx, "fuera", null);
+                return MensajeAsistente.delAsistente(TEXTO_FUERA);
+            }
+            tipoOperacion = esGuia ? AsistenteConsumoService.TIPO_GUIA : AsistenteConsumoService.TIPO_CONSULTA;
+            registrarFiltro(ctx, esGuia ? "guia" : "consulta", null);
+            List<Map<String, Object>> tools = esGuia ? List.of() : registro.definiciones(ctx);
+            if (esConsultaDatos && (tools == null || tools.isEmpty())) {
+                registrarFiltro(ctx, "sin-permisos", null);
+                if (escucha != null) {
+                    emitirEnFragmentos(escucha, TEXTO_SIN_PERMISOS);
+                }
+                return MensajeAsistente.delAsistente(TEXTO_SIN_PERMISOS);
+            }
+            List<Object> mensajes = new ArrayList<>();
+            mensajes.add(mensaje("system", esGuia ? INSTRUCCIONES_GUIA : INSTRUCCIONES));
+            mensajes.add(mensaje("system", contexto(ctx, resumenDiaAnterior)));
+            mensajes.addAll(mensajesDe(historial));
+            mensajes.add(mensaje("user", pregunta + "\n[Hora actual en Costa Rica: "
+                    + LocalDateTime.now(DashboardService.ZONA).format(HORA_ACTUAL) + "]"));
+            try {
+                boolean reintentoDsml = false;
+                for (int vuelta = 0; vuelta < MAX_VUELTAS; vuelta++) {
+                    String eleccionHerramienta;
+                    if (vuelta == MAX_VUELTAS - 1 || tools == null || tools.isEmpty()) {
+                        eleccionHerramienta = "none";
+                    } else if (esConsultaDatos && vuelta == 0) {
+                        eleccionHerramienta = "required";
+                    } else {
+                        eleccionHerramienta = "auto";
+                    }
+                    // Solo abrir stream directo en guías (sin herramientas en prompt ni payload),
+                    // para evitar que se filtren trazas o etiquetas DSML crudas antes de limpiar la respuesta final.
+                    boolean streamDirecto = escucha != null && esGuia;
+                    String etiquetaPaso = esGuia
+                            ? "Respuesta guía"
+                            : (vuelta == 0 ? "Consulta y herramientas (vuelta 1)" : "Respuesta (vuelta " + (vuelta + 1) + ")");
+                    AsistenteDeepSeekCliente.Respuesta respuesta = llamar(ctx, llave,
+                            cuerpoRespuesta(modelo, mensajes, tools, eleccionHerramienta), cupo, null,
+                            streamDirecto ? escucha : null, etiquetaPaso, llamadasMedidas);
+                    JsonNode eleccion = respuesta.cuerpo().path("choices").path(0);
+                    JsonNode mensaje = eleccion.path("message");
+                    String motivo = eleccion.path("finish_reason").asText("");
+                    JsonNode llamadas = mensaje.path("tool_calls");
+                    JsonNode mensajeParaTurno = mensaje;
+                    if ((!llamadas.isArray() || llamadas.isEmpty())
+                            && vuelta < MAX_VUELTAS - 1 && tools != null && !tools.isEmpty()) {
+                        String contenidoBruto = mensaje.path("content").asText("");
+                        ArrayNode recuperadas = extraerLlamadasDsml(contenidoBruto, tools, vuelta);
+                        if (!recuperadas.isEmpty()) {
+                            log.warn("Asistente: DeepSeek filtró invocación DSML en texto; recuperando {} herramienta(s)",
+                                    recuperadas.size());
+                            ObjectNode sintetico = json.createObjectNode();
+                            sintetico.put("role", "assistant");
+                            sintetico.put("content", "");
+                            if (mensaje.hasNonNull("reasoning_content")) {
+                                sintetico.set("reasoning_content", mensaje.get("reasoning_content"));
+                            }
+                            sintetico.set("tool_calls", recuperadas);
+                            llamadas = recuperadas;
+                            mensajeParaTurno = sintetico;
                         }
-                        sintetico.set("tool_calls", recuperadas);
-                        llamadas = recuperadas;
-                        mensajeParaTurno = sintetico;
                     }
-                }
-                if (llamadas.isArray() && !llamadas.isEmpty()) {
-                    mensajes.add(AsistenteDeepSeekCliente.turnoConLlamadas(mensajeParaTurno));
-                    for (JsonNode llamada : llamadas) {
-                        String nombreHerramienta = llamada.path("function").path("name").asText();
-                        notificarEstado(escucha, etiquetaEstado(nombreHerramienta));
-                        mensajes.add(resultado(llamada, ctx));
+                    if (llamadas.isArray() && !llamadas.isEmpty()) {
+                        mensajes.add(AsistenteDeepSeekCliente.turnoConLlamadas(mensajeParaTurno));
+                        for (JsonNode llamada : llamadas) {
+                            String nombreHerramienta = llamada.path("function").path("name").asText();
+                            if (nombreHerramienta != null && !nombreHerramienta.isBlank()) {
+                                herramientasUsadas.add(nombreHerramienta);
+                            }
+                            notificarEstado(escucha, etiquetaEstado(nombreHerramienta));
+                            mensajes.add(resultado(llamada, ctx));
+                        }
+                        continue;
                     }
-                    continue;
+                    if (mensaje.hasNonNull("refusal") && !mensaje.path("refusal").asText().isBlank()) {
+                        return MensajeAsistente.deConsulta(TEXTO_REFUSAL);
+                    }
+                    String contenidoBruto = mensaje.path("content").asText("");
+                    String texto = recortar(limpiarMarkdown(contenidoBruto.trim()));
+                    if (texto.isBlank() && contieneMarcadoresDsml(contenidoBruto)
+                            && !reintentoDsml && vuelta < MAX_VUELTAS - 1) {
+                        log.warn("Asistente: DeepSeek devolvió solo marcadores DSML sin invocación válida; reintentando");
+                        reintentoDsml = true;
+                        continue;
+                    }
+                    if ("length".equals(motivo)) {
+                        texto += TEXTO_CORTA;
+                    }
+                    String finalTexto = texto.isBlank() ? TEXTO_VACIO_MODELO : texto;
+                    if (escucha != null && !streamDirecto) {
+                        emitirEnFragmentos(escucha, finalTexto);
+                    }
+                    return MensajeAsistente.deConsulta(finalTexto);
                 }
-                if (mensaje.hasNonNull("refusal") && !mensaje.path("refusal").asText().isBlank()) {
-                    return MensajeAsistente.deConsulta(TEXTO_REFUSAL);
-                }
-                String contenidoBruto = mensaje.path("content").asText("");
-                String texto = recortar(limpiarMarkdown(contenidoBruto.trim()));
-                if (texto.isBlank() && contieneMarcadoresDsml(contenidoBruto)
-                        && !reintentoDsml && vuelta < MAX_VUELTAS - 1) {
-                    log.warn("Asistente: DeepSeek devolvió solo marcadores DSML sin invocación válida; reintentando");
-                    reintentoDsml = true;
-                    continue;
-                }
-                if ("length".equals(motivo)) {
-                    texto += TEXTO_CORTA;
-                }
-                String finalTexto = texto.isBlank() ? TEXTO_VACIO_MODELO : texto;
-                if (escucha != null && !streamDirecto) {
-                    emitirEnFragmentos(escucha, finalTexto);
-                }
-                return MensajeAsistente.deConsulta(finalTexto);
+                return MensajeAsistente.deConsulta(TEXTO_PASOS);
+            } catch (AsistenteApiException e) {
+                estadoConsumo = AsistenteConsumoService.ESTADO_ERROR_API;
+                return MensajeAsistente.deError(e.mensajeParaUsuario());
             }
-            return MensajeAsistente.deConsulta(TEXTO_PASOS);
-        } catch (AsistenteApiException e) {
-            return MensajeAsistente.deError(e.mensajeParaUsuario());
+        } finally {
+            if (!llamadasMedidas.isEmpty()) {
+                registrarConsumoSeguro(ctx, tipoOperacion, estadoConsumo, pregunta, herramientasUsadas, llamadasMedidas);
+            }
         }
     }
 
     private MensajeAsistente responderSaludo(ContextoAsistente ctx, String llave, String modelo,
             List<MensajeAsistente> historial, String resumenDiaAnterior, String pregunta,
-            CupoAsistente cupo, EscuchaStream escucha) {
+            CupoAsistente cupo, EscuchaStream escucha, List<LlamadaMedida> llamadasMedidas) {
         List<Object> mensajes = new ArrayList<>();
         mensajes.add(mensaje("system", INSTRUCCIONES_SALUDO));
         mensajes.add(mensaje("system", contexto(ctx, resumenDiaAnterior)));
@@ -553,7 +599,8 @@ public class AsistenteService {
         cuerpo.put("temperature", 0.4);
         cuerpo.put("max_tokens", MAX_TOKENS_SALUDO);
         try {
-            AsistenteDeepSeekCliente.Respuesta respuesta = llamar(ctx, llave, cuerpo, cupo, null, escucha);
+            AsistenteDeepSeekCliente.Respuesta respuesta = llamar(
+                    ctx, llave, cuerpo, cupo, null, escucha, "Respuesta saludo", llamadasMedidas);
             JsonNode mensaje = respuesta.cuerpo().path("choices").path(0).path("message");
             String texto = recortar(limpiarMarkdown(mensaje.path("content").asText("").trim()));
             return MensajeAsistente.delAsistente(
@@ -564,7 +611,7 @@ public class AsistenteService {
     }
 
     private Clasificacion clasificar(ContextoAsistente ctx, String llave, List<MensajeAsistente> historial,
-            String resumenDiaAnterior, String pregunta, CupoAsistente cupo) {
+            String resumenDiaAnterior, String pregunta, CupoAsistente cupo, List<LlamadaMedida> llamadasMedidas) {
         String contextoReciente = contextoClasificador(historial);
         if (contextoReciente == null && resumenDiaAnterior != null && !resumenDiaAnterior.isBlank()) {
             contextoReciente = resumenDiaAnterior.trim();
@@ -579,7 +626,8 @@ public class AsistenteService {
         cuerpo.put("thinking", Map.of("type", "disabled"));
         cuerpo.put("temperature", 0);
         cuerpo.put("max_tokens", MAX_TOKENS_CLASIFICADOR);
-        AsistenteDeepSeekCliente.Respuesta respuesta = llamar(ctx, llave, cuerpo, cupo, null);
+        AsistenteDeepSeekCliente.Respuesta respuesta = llamar(
+                ctx, llave, cuerpo, cupo, null, null, "Clasificador de intención", llamadasMedidas);
         String content = respuesta.cuerpo().path("choices").path(0).path("message").path("content").asText("");
         try {
             JsonNode nodo = json.readTree(content);
@@ -623,12 +671,8 @@ public class AsistenteService {
     }
 
     private AsistenteDeepSeekCliente.Respuesta llamar(ContextoAsistente ctx, String llave, Map<String, Object> cuerpo,
-            CupoAsistente cupo, String herramienta) {
-        return llamar(ctx, llave, cuerpo, cupo, herramienta, null);
-    }
-
-    private AsistenteDeepSeekCliente.Respuesta llamar(ContextoAsistente ctx, String llave, Map<String, Object> cuerpo,
-            CupoAsistente cupo, String herramienta, EscuchaStream escucha) {
+            CupoAsistente cupo, String herramienta, EscuchaStream escucha, String etiquetaPaso,
+            List<LlamadaMedida> llamadasMedidas) {
         if (cupo != null) {
             long ahora = System.currentTimeMillis();
             if (!cupo.admite(ahora, VENTANA_CUPO.toMillis(), MAX_LLAMADAS)) {
@@ -636,13 +680,48 @@ public class AsistenteService {
             }
             cupo.anotar(ahora);
         }
+        long inicioMs = System.currentTimeMillis();
+        Instant instanteUtc = Instant.now();
         AsistenteDeepSeekCliente.Respuesta respuesta = escucha != null
                 ? cliente.completarStream(llave, cuerpo, escucha::fragmento)
                 : cliente.completar(llave, cuerpo);
-        log.info("Asistente: usuario {} herramienta {} filtro {} cache_hit {} cache_miss {}",
+        long duracionMs = Math.max(0L, System.currentTimeMillis() - inicioMs);
+        String modelo = cuerpo != null && cuerpo.get("model") != null
+                ? String.valueOf(cuerpo.get("model")) : configuracionService.modeloRespuesta();
+        if (llamadasMedidas != null) {
+            llamadasMedidas.add(medirLlamada(etiquetaPaso, modelo, instanteUtc, respuesta, duracionMs));
+        }
+        log.info("Asistente: usuario {} herramienta {} filtro {} cache_hit {} cache_miss {} output {}",
                 ctx == null ? null : ctx.usuarioId(), herramienta == null ? "-" : herramienta, "llamada",
-                respuesta.cacheHit(), respuesta.cacheMiss());
+                respuesta.cacheHit(), respuesta.cacheMiss(), respuesta.completionTokens());
         return respuesta;
+    }
+
+    private static LlamadaMedida medirLlamada(String paso, String modelo, Instant instanteUtc,
+            AsistenteDeepSeekCliente.Respuesta respuesta, long duracionMs) {
+        return new LlamadaMedida(
+                paso,
+                modelo,
+                instanteUtc,
+                respuesta.cacheHit(),
+                respuesta.cacheMiss(),
+                respuesta.completionTokens(),
+                respuesta.reasoningTokens(),
+                respuesta.totalTokens(),
+                duracionMs);
+    }
+
+    private void registrarConsumoSeguro(ContextoAsistente ctx, String tipoOperacion, String estado,
+            String extractoConsulta, List<String> herramientas, List<LlamadaMedida> llamadas) {
+        if (consumoService == null) {
+            return;
+        }
+        try {
+            consumoService.registrar(ctx, tipoOperacion, estado, extractoConsulta, herramientas, llamadas);
+        } catch (Exception e) {
+            log.warn("Asistente: no se pudo registrar el consumo estimado para dirección {}: {}",
+                    ctx == null ? null : ctx.direccionId(), e.getMessage());
+        }
     }
 
     private static void notificarEstado(EscuchaStream escucha, String mensaje) {

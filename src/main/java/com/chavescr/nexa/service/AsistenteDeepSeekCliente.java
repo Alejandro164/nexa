@@ -46,9 +46,7 @@ public class AsistenteDeepSeekCliente {
                 throw new AsistenteApiException(respuesta.statusCode(), respuesta.body());
             }
             JsonNode arbol = JSON.readTree(respuesta.body());
-            JsonNode uso = arbol.path("usage");
-            return new Respuesta(arbol, uso.path("prompt_cache_hit_tokens").asLong(0),
-                    uso.path("prompt_cache_miss_tokens").asLong(0));
+            return construirRespuesta(arbol, arbol.path("usage"));
         } catch (AsistenteApiException e) {
             throw e;
         } catch (IOException e) {
@@ -90,8 +88,7 @@ public class AsistenteDeepSeekCliente {
             StringBuilder refusal = new StringBuilder();
             Map<Integer, AcumuladorHerramienta> llamadas = new TreeMap<>();
             String[] finishReason = { "" };
-            long[] cacheHit = { 0L };
-            long[] cacheMiss = { 0L };
+            JsonNode[] ultimoUso = { null };
 
             try (Stream<String> lineas = respuesta.body()) {
                 var iter = lineas.iterator();
@@ -113,8 +110,7 @@ public class AsistenteDeepSeekCliente {
                     JsonNode evento = JSON.readTree(datos);
                     JsonNode uso = evento.path("usage");
                     if (!uso.isMissingNode() && !uso.isNull()) {
-                        cacheHit[0] = uso.path("prompt_cache_hit_tokens").asLong(cacheHit[0]);
-                        cacheMiss[0] = uso.path("prompt_cache_miss_tokens").asLong(cacheMiss[0]);
+                        ultimoUso[0] = uso;
                     }
                     JsonNode eleccion = evento.path("choices").path(0);
                     if (eleccion.isMissingNode() || eleccion.isNull()) {
@@ -197,7 +193,7 @@ public class AsistenteDeepSeekCliente {
             choices.add(eleccionNode);
             ObjectNode arbol = JSON.createObjectNode();
             arbol.set("choices", choices);
-            return new Respuesta(arbol, cacheHit[0], cacheMiss[0]);
+            return construirRespuesta(arbol, ultimoUso[0]);
         } catch (AsistenteApiException e) {
             throw e;
         } catch (IOException e) {
@@ -235,6 +231,29 @@ public class AsistenteDeepSeekCliente {
         return turno;
     }
 
-    public record Respuesta(JsonNode cuerpo, long cacheHit, long cacheMiss) {
+    private static Respuesta construirRespuesta(JsonNode cuerpo, JsonNode uso) {
+        if (uso == null || uso.isMissingNode() || uso.isNull()) {
+            return new Respuesta(cuerpo, 0L, 0L, 0L, 0L, 0L);
+        }
+        long promptTokens = uso.path("prompt_tokens").asLong(0L);
+        long hit = uso.path("prompt_cache_hit_tokens").asLong(0L);
+        long miss = uso.hasNonNull("prompt_cache_miss_tokens")
+                ? uso.path("prompt_cache_miss_tokens").asLong(0L)
+                : Math.max(0L, promptTokens - hit);
+        long completion = uso.path("completion_tokens").asLong(0L);
+        long reasoning = uso.path("completion_tokens_details").path("reasoning_tokens").asLong(0L);
+        long total = uso.hasNonNull("total_tokens")
+                ? uso.path("total_tokens").asLong(hit + miss + completion)
+                : (hit + miss + completion);
+        return new Respuesta(cuerpo, Math.max(0L, hit), Math.max(0L, miss),
+                Math.max(0L, completion), Math.max(0L, reasoning), Math.max(0L, total));
+    }
+
+    public record Respuesta(JsonNode cuerpo, long cacheHit, long cacheMiss,
+            long completionTokens, long reasoningTokens, long totalTokens) {
+
+        public Respuesta(JsonNode cuerpo, long cacheHit, long cacheMiss) {
+            this(cuerpo, cacheHit, cacheMiss, 0L, 0L, Math.max(0L, cacheHit) + Math.max(0L, cacheMiss));
+        }
     }
 }

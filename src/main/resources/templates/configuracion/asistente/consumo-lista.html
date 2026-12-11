@@ -1,0 +1,179 @@
+<div th:fragment="content" xmlns:th="http://www.thymeleaf.org">
+    <input type="hidden" id="cia-pagina-actual" name="pagina" th:value="${consumo.pagina}">
+
+    <div class="cia-kpi-grid">
+        <div class="cia-kpi-card">
+            <span class="cia-kpi-label" th:text="'Gasto global · ' + ${consumo.resumen.mesActualEtiqueta}">Gasto del mes</span>
+            <span class="cia-kpi-value" th:text="${consumo.resumen.gastoMesActualUsd}">$0.0000</span>
+            <span class="cia-kpi-sub">USD estimados en el mes actual</span>
+        </div>
+        <div class="cia-kpi-card">
+            <span class="cia-kpi-label" th:text="${consumo.hayFiltros ? 'Gasto según filtros' : 'Gasto acumulado global'}">Gasto total</span>
+            <span class="cia-kpi-value" th:text="${consumo.resumen.gastoFiltradoUsd}">$0.0000</span>
+            <span class="cia-kpi-sub">
+                Ahorro por caché: <strong th:text="${consumo.resumen.ahorroCacheFiltradoUsd}">$0.0000</strong>
+            </span>
+        </div>
+        <div class="cia-kpi-card">
+            <span class="cia-kpi-label">Actividad del asistente</span>
+            <span class="cia-kpi-value" th:text="${consumo.resumen.totalConsultas}">0</span>
+            <span class="cia-kpi-sub">
+                <span th:text="${consumo.resumen.totalLlamadasApi}">0</span>
+                <span th:text="${consumo.resumen.totalLlamadasApi == 1 ? 'llamada' : 'llamadas'}">llamadas</span>
+                · <strong th:text="${consumo.resumen.institucionesConConsumo + ' / ' + consumo.resumen.totalInstituciones}">0 / 0</strong>
+                instituciones activas
+            </span>
+        </div>
+        <div class="cia-kpi-card">
+            <span class="cia-kpi-label">Tokens procesados</span>
+            <span class="cia-kpi-value" th:text="${consumo.resumen.totalTokensTexto}">0</span>
+            <span class="cia-kpi-sub">
+                Caché de entrada: <strong th:text="${consumo.resumen.porcentajeCacheTexto}">0%</strong>
+            </span>
+        </div>
+    </div>
+
+    <div class="table-container">
+        <table class="table cia-table">
+            <thead>
+                <tr>
+                    <th>Institución</th>
+                    <th class="cia-col-num">Consultas</th>
+                    <th class="cia-col-num">Usuarios</th>
+                    <th class="cia-col-num">Tokens</th>
+                    <th class="cia-col-num">Ahorro caché</th>
+                    <th class="cia-col-num">Costo est. (USD)</th>
+                    <th>Último uso</th>
+                    <th style="text-align:right;">Acciones</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr th:if="${consumo.filas.isEmpty()}">
+                    <td colspan="8" class="table-empty" style="padding:2.4rem 1.5rem;">
+                        <div style="font-size:0.9rem;font-weight:600;color:#334155;"
+                             th:text="${consumo.hayFiltros ? 'No se encontraron instituciones con los filtros aplicados.' : 'No hay instituciones registradas.'}">
+                            No se encontraron instituciones.
+                        </div>
+                    </td>
+                </tr>
+                <tr th:each="fila : ${consumo.filas}">
+                    <td>
+                        <div style="font-weight:600;color:#0f172a;" th:text="${fila.nombreInstitucion}">Institución</div>
+                        <div style="font-size:0.76rem;color:#64748b;" th:text="${fila.subtituloInstitucion}">—</div>
+                    </td>
+                    <td class="cia-col-num">
+                        <div class="cia-num" th:classappend="${!fila.tieneConsumo} ? ' is-muted'" th:text="${fila.totalConsultas}">0</div>
+                        <div style="font-size:0.73rem;color:#64748b;"
+                             th:if="${fila.tieneConsumo}"
+                             th:text="${fila.totalLlamadasApi + (fila.totalLlamadasApi == 1 ? ' llamada' : ' llamadas')}">0 llamadas</div>
+                    </td>
+                    <td class="cia-col-num">
+                        <span class="cia-num" th:classappend="${!fila.tieneConsumo} ? ' is-muted'" th:text="${fila.usuariosActivos}">0</span>
+                    </td>
+                    <td class="cia-col-num">
+                        <div class="cia-num" th:classappend="${!fila.tieneConsumo} ? ' is-muted'" th:text="${fila.totalTokensTexto}">0</div>
+                        <div style="font-size:0.73rem;color:#64748b;"
+                             th:if="${fila.tieneConsumo}"
+                             th:text="${fila.porcentajeCacheTexto + ' caché'}">0% caché</div>
+                    </td>
+                    <td class="cia-col-num">
+                        <span class="cia-num"
+                              th:classappend="${!fila.tieneConsumo} ? ' is-muted'"
+                              style="font-weight:500;"
+                              th:text="${fila.ahorroCacheUsd}">$0.000000</span>
+                    </td>
+                    <td class="cia-col-num">
+                        <span class="cia-cost-cell"
+                              th:classappend="${!fila.tieneConsumo} ? ' is-muted'"
+                              th:text="${fila.costoEstimadoUsd}">$0.000000</span>
+                    </td>
+                    <td style="white-space:nowrap;color:#64748b;font-size:0.84rem;font-variant-numeric:tabular-nums;"
+                        th:text="${fila.ultimoUso}">—</td>
+                    <td style="text-align:right;">
+                        <div class="table-actions" style="justify-content:flex-end;">
+                            <span class="cia-tooltip-wrap" data-tooltip="Ver detalle">
+                                <button type="button"
+                                        class="btn-xs btn-ghost cia-action-btn"
+                                        th:attr="hx-get=@{/configuracion/asistente/consumo/institucion/{id}(id=${fila.institucionId}, mes=${!#strings.isEmpty(consumo.mes) ? consumo.mes : null})}"
+                                        hx-target="#consumo-ia-modal-container"
+                                        hx-swap="innerHTML"
+                                        hx-on:htmx:after-request="if (event.detail.successful) abrirModalConsumoIa()"
+                                        aria-label="Ver detalle del consumo de la institución">
+                                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/>
+                                        <circle cx="12" cy="12" r="3"/>
+                                    </svg>
+                                </button>
+                            </span>
+                        </div>
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+
+    <div class="cia-pagination-bar" th:if="${consumo.total > 0}">
+        <div class="cia-pagination-info">
+            Mostrando <strong th:text="${consumo.desde}">1</strong>–<strong th:text="${consumo.hasta}">10</strong>
+            de <strong th:text="${consumo.total}">0</strong>
+            <span th:text="${consumo.total == 1 ? 'institución' : 'instituciones'}">instituciones</span>
+        </div>
+
+        <div class="cia-pagination-controls">
+            <label class="cia-page-size">
+                <span>Filas</span>
+                <select class="cia-page-size-select"
+                        name="tamano"
+                        aria-label="Instituciones por página"
+                        onchange="const h = document.getElementById('cia-tamano-input'); if (h) h.value = this.value;"
+                        hx-get="/configuracion/asistente/consumo/lista"
+                        hx-include="#consumo-ia-filtros-form [name='campo'], #consumo-ia-filtros-form [name='q'], #consumo-ia-filtros-form [name='mes'], #consumo-ia-filtros-form [name='actividad']"
+                        hx-target="#consumo-ia-lista"
+                        hx-swap="innerHTML"
+                        hx-indicator="#consumo-ia-lista">
+                    <option value="10" th:selected="${consumo.tamano == 10}">10</option>
+                    <option value="25" th:selected="${consumo.tamano == 25}">25</option>
+                    <option value="50" th:selected="${consumo.tamano == 50}">50</option>
+                </select>
+            </label>
+
+            <nav class="pagination cia-pagination-nav" aria-label="Paginación de consumo por institución" th:if="${consumo.totalPaginas > 1}">
+                <button type="button"
+                        class="pagination-item"
+                        th:classappend="${consumo.pagina <= 1} ? 'disabled'"
+                        th:disabled="${consumo.pagina <= 1}"
+                        th:attr="hx-get=${consumo.pagina > 1} ? @{/configuracion/asistente/consumo/lista(pagina=${consumo.pagina - 1})} : null"
+                        hx-include="#consumo-ia-filtros-form"
+                        hx-target="#consumo-ia-lista"
+                        hx-swap="innerHTML"
+                        hx-indicator="#consumo-ia-lista"
+                        aria-label="Página anterior">&lsaquo;</button>
+
+                <th:block th:each="num : ${consumo.paginasVisibles}">
+                    <span th:if="${num == -1}" class="cia-pagination-ellipsis" aria-hidden="true">&hellip;</span>
+                    <button th:if="${num != -1}"
+                            type="button"
+                            class="pagination-item"
+                            th:classappend="${num == consumo.pagina} ? 'active'"
+                            th:attr="hx-get=${num != consumo.pagina} ? @{/configuracion/asistente/consumo/lista(pagina=${num})} : null,aria-current=${num == consumo.pagina ? 'page' : null}"
+                            hx-include="#consumo-ia-filtros-form"
+                            hx-target="#consumo-ia-lista"
+                            hx-swap="innerHTML"
+                            hx-indicator="#consumo-ia-lista"
+                            th:text="${num}">1</button>
+                </th:block>
+
+                <button type="button"
+                        class="pagination-item"
+                        th:classappend="${consumo.pagina >= consumo.totalPaginas} ? 'disabled'"
+                        th:disabled="${consumo.pagina >= consumo.totalPaginas}"
+                        th:attr="hx-get=${consumo.pagina < consumo.totalPaginas} ? @{/configuracion/asistente/consumo/lista(pagina=${consumo.pagina + 1})} : null"
+                        hx-include="#consumo-ia-filtros-form"
+                        hx-target="#consumo-ia-lista"
+                        hx-swap="innerHTML"
+                        hx-indicator="#consumo-ia-lista"
+                        aria-label="Página siguiente">&rsaquo;</button>
+            </nav>
+        </div>
+    </div>
+</div>
