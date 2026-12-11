@@ -776,7 +776,7 @@
                                                     <span th:text="${t.numero}">8800-0000</span>
                                                 </div>
                                             </td>
-                                            <td th:text="${p.email}" style="color:#64748b;">correo</td>
+                                            <td th:text="${p.email != null ? p.email : '—'}" style="color:#64748b;">—</td>
                                         </tr>
                                     </tbody>
                                 </table>

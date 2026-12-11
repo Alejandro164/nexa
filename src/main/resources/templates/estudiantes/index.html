@@ -2191,7 +2191,8 @@
                         const n = this.nuevoPadre;
                         const faltantes = [];
                         if (!(n.nombre || '').trim()) faltantes.push('Nombre completo');
-                        if (!(n.email || '').trim()) faltantes.push('Correo electrónico');
+                        // Correo electrónico opcional para padre o encargado
+                        // if (!(n.email || '').trim()) faltantes.push('Correo electrónico');
                         if (!(n.usuario || '').trim()) faltantes.push('Usuario');
                         if (!(n.password || '').trim()) faltantes.push('Contraseña');
                         if (faltantes.length > 0) {
@@ -2200,7 +2201,8 @@
                                 : 'Faltan por completar: ' + faltantes.join(', ') + '.';
                             return;
                         }
-                        if (!n.email.trim().includes('@')) {
+                        const emailLimpio = (n.email || '').trim();
+                        if (emailLimpio && !emailLimpio.includes('@')) {
                             this.padreError = 'Ingresa un correo electrónico válido.';
                             return;
                         }
@@ -2212,7 +2214,7 @@
                         const body = new URLSearchParams({
                             nombre: n.nombre.trim(),
                             cedula: (n.cedula || '').trim(),
-                            email: n.email.trim(),
+                            email: emailLimpio,
                             usuario: n.usuario.trim(),
                             password: n.password
                         });

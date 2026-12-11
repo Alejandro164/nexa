@@ -296,10 +296,11 @@
                                  @click="editarCampo('email')">
                                 <span class="est-detail-label">Correo electrónico</span>
                                 <div x-show="campoEditando !== 'email'" class="est-detail-value"
-                                     th:text="${estudiante.email}">correo</div>
+                                     th:classappend="${estudiante.email == null} ? 'is-muted'"
+                                     th:text="${estudiante.email != null ? estudiante.email : '—'}">—</div>
                                 <template x-if="campoEditando === 'email'">
                                     <input id="ficha-input-email" type="email" name="valorEditar"
-                                           class="est-min-input" required maxlength="150"
+                                           class="est-min-input" maxlength="150"
                                            x-model="valorEditado" @click.stop @keydown.escape.stop.prevent="cancelarEdicion()">
                                 </template>
                             </div>
@@ -799,7 +800,7 @@
                                                     <span th:text="${t.numero}">8800-0000</span>
                                                 </div>
                                             </td>
-                                            <td th:text="${p.email}" style="color:#64748b;">correo</td>
+                                            <td th:text="${p.email != null ? p.email : '—'}" style="color:#64748b;">—</td>
                                         </tr>
                                     </tbody>
                                 </table>

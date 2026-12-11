@@ -178,7 +178,7 @@ public class UsuarioService {
         String f = normalizar(filtro.trim());
         return todos.stream()
                 .filter(u -> normalizar(u.getNombre()).contains(f)
-                        || normalizar(u.getEmail()).contains(f)
+                        || (u.getEmail() != null && normalizar(u.getEmail()).contains(f))
                         || (u.getUsuario() != null && normalizar(u.getUsuario()).contains(f))
                         || (u.getCedula() != null && normalizar(u.getCedula()).contains(f)))
                 .toList();

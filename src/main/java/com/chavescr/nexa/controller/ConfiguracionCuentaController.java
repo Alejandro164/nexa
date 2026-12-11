@@ -75,7 +75,7 @@ public class ConfiguracionCuentaController {
                 .append(LocalDateTime.now().format(DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm")))
                 .append("\n\n");
         texto.append("Nombre completo: ").append(usuario.getNombre()).append("\n");
-        texto.append("Correo electrónico: ").append(usuario.getEmail()).append("\n");
+        texto.append("Correo electrónico: ").append(usuario.getEmail() != null ? usuario.getEmail() : "No especificado").append("\n");
         texto.append("Nombre de usuario: ").append(usuario.getUsuario()).append("\n");
         texto.append("Cédula: ").append(usuario.getCedula() != null ? usuario.getCedula() : "No especificada")
                 .append("\n");

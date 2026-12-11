@@ -42,7 +42,8 @@ public class LoginSuccessHandler implements AuthenticationSuccessHandler {
         session.setAttribute("SESSION_USUARIO_ID", usuario.getId());
 
         String ip = RegistroAccesoService.resolverIp(request);
-        registroAccesoService.registrar(usuario.getEmail(), ip, AccionAcceso.LOGIN, ResultadoAcceso.EXITOSO);
+        String identificador = usuario.getEmail() != null ? usuario.getEmail() : usuario.getUsername();
+        registroAccesoService.registrar(identificador, ip, AccionAcceso.LOGIN, ResultadoAcceso.EXITOSO);
         session.setAttribute("SESSION_LOGIN_IP", ip);
         session.setAttribute("SESSION_LOGIN_USER_AGENT", request.getHeader("User-Agent"));
         session.setAttribute("SESSION_LOGIN_FECHA", LocalDateTime.now());
