@@ -1,5 +1,5 @@
 <div th:fragment="form-content" xmlns:th="http://www.thymeleaf.org">
-    <div class="modal-backdrop"
+    <div class="modal-backdrop est-wide-backdrop"
          th:data-provincia="${usuario.provincia != null ? usuario.provincia : ''}"
          th:data-canton="${usuario.canton != null ? usuario.canton : ''}"
          th:data-distrito="${usuario.distrito != null ? usuario.distrito : ''}"
@@ -30,7 +30,7 @@
             <option value="España"></option>
         </datalist>
 
-        <div class="modal-dialog est-min-dialog" style="max-width:660px;">
+        <div class="modal-dialog est-min-dialog est-min-dialog-wide">
             <div class="est-min-header">
                 <h3 class="est-min-title" th:text="${usuario.id == null ? 'Agregar estudiante' : 'Editar estudiante'}">Estudiante</h3>
                 <button type="button" class="est-min-close" @click="$dispatch('close-modal')" aria-label="Cerrar">&times;</button>
@@ -91,9 +91,10 @@
                     <p th:if="${error}" class="est-min-error" th:text="${error}"></p>
 
                     <!-- Tab 1: Personal y ubicación -->
-                    <div x-show="tab === 'general'" data-form-tab="general">
-                        <div class="est-min-form-grid">
-                            <div class="est-section-divider is-first">Datos personales y cuenta</div>
+                    <div x-show="tab === 'general'" data-form-tab="general" class="est-wide-sections">
+                        <div class="est-wide-section is-first">
+                            <div class="est-wide-section-title">Datos personales y cuenta</div>
+                            <div class="est-auto-grid">
 
                             <div class="est-min-field">
                                 <label class="est-min-label">Primer nombre *</label>
@@ -156,7 +157,7 @@
                                 <input class="est-min-input" type="text" name="telefono" maxlength="30"
                                        th:value="${usuario.telefono}" placeholder="Ej. 8726-5493">
                             </div>
-                            <div class="est-min-field est-detail-span-2">
+                            <div class="est-min-field">
                                 <label class="est-min-label">Correo electrónico *</label>
                                 <input class="est-min-input" type="email" name="email" required maxlength="150"
                                        th:value="${usuario.email}" placeholder="correo@est.mep.go.cr">
@@ -217,7 +218,12 @@
                                 </div>
                             </div>
 
-                            <div class="est-section-divider">Ubicación</div>
+                            </div>
+                        </div>
+
+                        <div class="est-wide-section">
+                            <div class="est-wide-section-title">Ubicación</div>
+                            <div class="est-auto-grid-fit">
 
                             <div class="est-min-field">
                                 <label class="est-min-label">Provincia</label>
@@ -245,7 +251,7 @@
                                     El cantón se habilita cuando eliges la provincia.
                                 </p>
                             </div>
-                            <div class="est-min-field est-detail-span-2">
+                            <div class="est-min-field">
                                 <label class="est-min-label">Distrito</label>
                                 <select class="est-min-input" name="distrito"
                                         x-model="distrito" :disabled="!canton">
@@ -258,7 +264,7 @@
                                     El distrito se habilita cuando eliges el cantón.
                                 </p>
                             </div>
-                            <div class="est-min-field est-detail-span-2">
+                            <div class="est-min-field est-auto-full">
                                 <label class="est-min-label">Dirección exacta</label>
                                 <textarea class="est-min-input est-min-textarea" name="direccionExacta"
                                           maxlength="300" rows="2"
@@ -266,20 +272,22 @@
                                           placeholder="Ej. 400 metros sur de la escuela, casa a mano izquierda"></textarea>
                             </div>
 
-                            <div class="est-min-field est-detail-span-2">
+                            <div class="est-min-field est-auto-full">
                                 <label class="est-min-check">
                                     <input type="checkbox" name="activo" value="true"
                                            th:checked="${usuario.activo == null or usuario.activo == true}">
                                     <span>Estudiante activo</span>
                                 </label>
                             </div>
+                            </div>
                         </div>
                     </div>
 
                     <!-- Tab 2: Académica y salud -->
-                    <div x-show="tab === 'academica'" x-cloak data-form-tab="academica">
-                        <div class="est-min-form-grid">
-                            <div class="est-section-divider is-first">Información académica</div>
+                    <div x-show="tab === 'academica'" x-cloak data-form-tab="academica" class="est-wide-sections">
+                        <div class="est-wide-section is-first">
+                            <div class="est-wide-section-title">Información académica</div>
+                            <div class="est-auto-grid-fit">
 
                             <div class="est-min-field">
                                 <label class="est-min-label">Nivel al que ingresará</label>
@@ -324,16 +332,20 @@
                                     <option value="false" th:selected="${usuario.esPlanNacional == false}">No</option>
                                 </select>
                             </div>
-                            <div class="est-min-field est-detail-span-2">
+                            <div class="est-min-field">
                                 <label class="est-min-label">Centro educativo de procedencia</label>
                                 <input class="est-min-input" type="text" name="centroProcedencia" maxlength="150"
                                        th:value="${usuario.centroProcedencia}" placeholder="Ej. Escuela Puente Piedra">
                             </div>
-                            <div class="est-min-field est-detail-span-2">
+                            <div class="est-min-field est-auto-full">
                                 <div th:replace="~{estudiantes/components/materias-especiales-selector :: selector}"></div>
                             </div>
+                            </div>
+                        </div>
 
-                            <div class="est-section-divider">Información adicional y salud</div>
+                        <div class="est-wide-section">
+                            <div class="est-wide-section-title">Información adicional y salud</div>
+                            <div class="est-auto-grid-fit">
 
                             <div class="est-min-field">
                                 <label class="est-min-label">Autorizo el uso de imagen</label>
@@ -351,7 +363,7 @@
                                     <option value="true" th:selected="${usuario.poseeApoyoCurricular == true}">Sí</option>
                                 </select>
                             </div>
-                            <div class="est-min-field est-detail-span-2">
+                            <div class="est-min-field">
                                 <label class="est-min-label">Becado</label>
                                 <select class="est-min-input" name="becado">
                                     <option value="" th:selected="${usuario.becado == null}">Seleccione</option>
@@ -359,6 +371,8 @@
                                     <option value="true" th:selected="${usuario.becado == true}">Sí</option>
                                 </select>
                             </div>
+                            </div>
+                            <div class="est-auto-grid-fit is-wide-pair">
                             <div class="est-min-field">
                                 <label class="est-min-label">¿Padece alguna enfermedad? Indique cuál</label>
                                 <textarea class="est-min-input est-min-textarea" name="enfermedad"
@@ -371,10 +385,14 @@
                                           maxlength="300" rows="2"
                                           th:text="${usuario.medicamentos}" placeholder="Opcional"></textarea>
                             </div>
+                            </div>
+                        </div>
 
-                            <div class="est-section-divider">Datos opcionales de póliza</div>
+                        <div class="est-wide-section">
+                            <div class="est-wide-section-title">Datos opcionales de póliza</div>
+                            <div class="est-auto-grid-fit">
 
-                            <div class="est-min-field est-detail-span-2">
+                            <div class="est-min-field">
                                 <label class="est-min-label">N° de póliza</label>
                                 <input class="est-min-input" type="text" name="numeroPoliza" maxlength="60"
                                        th:value="${usuario.numeroPoliza}" placeholder="Opcional">
@@ -388,6 +406,7 @@
                                 <label class="est-min-label">Vence</label>
                                 <input class="est-min-input" type="date" name="polizaVence"
                                        th:value="${usuario.polizaVence}">
+                            </div>
                             </div>
                         </div>
                     </div>

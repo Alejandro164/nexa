@@ -6,8 +6,10 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 
 import java.nio.charset.StandardCharsets;
 import java.time.Year;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -63,6 +65,7 @@ public class EstudiantesController {
     private static final String ROL_PADRE = "ROLE_PADRE";
     private static final int TAMANO_PAGINA_DEFECTO = 10;
     private static final ObjectMapper JSON = new ObjectMapper();
+    private static final DateTimeFormatter FORMATO_FECHA_FICHA = DateTimeFormatter.ofPattern("dd/MM/yyyy");
 
     @Autowired
     private PersonalService personalService;
@@ -155,28 +158,24 @@ public class EstudiantesController {
                 nivelAntes = antes.getNivelAcademico() != null ? antes.getNivelAcademico().getId() : null;
             }
             Usuario actualizado = personalService.actualizarCampoEstudiante(direccionId, id, campoEditar, valorEditar);
-            cargarModeloFicha(model, direccionId, id, request);
-            model.addAttribute("tabActiva", resolverTabFicha(campoEditar));
             String mensaje = nivelAntes != null && actualizado.getNivelAcademico() == null
                     ? "Nivel al que ingresará actualizado. La sección anterior no correspondía y se quitó."
                     : mensajeCampoActualizado(campoEditar);
+            Integer anioVisible = estudiantePeriodoService.anioVisible(direccionId, id);
             StringBuilder trigger = new StringBuilder(
                     "{\"estudianteActualizado\":true,\"notify\":{\"type\":\"success\",\"message\":\""
                             + jsonTexto(mensaje) + "\"}");
-            Integer anioVisible = estudiantePeriodoService.anioVisible(direccionId, id);
+            trigger.append(",\"estFichaCampoGuardado\":")
+                    .append(estFichaCampoGuardadoJson(direccionId, actualizado, campoEditar, anioVisible));
             if (anioVisible != null) {
                 trigger.append(",\"estudianteGuardado\":{\"periodo\":").append(anioVisible).append("}");
             }
             trigger.append("}");
             response.setHeader("HX-Trigger", trigger.toString());
-            return "estudiantes/expedientes/ficha :: modal";
+            return "estudiantes/expedientes/ficha :: vacio";
         } catch (Exception e) {
-            cargarModeloFicha(model, direccionId, id, request);
-            model.addAttribute("tabActiva", resolverTabFicha(campoEditar));
-            model.addAttribute("errorFicha", e.getMessage());
-            model.addAttribute("campoError", campoEditar);
-            model.addAttribute("valorError", valorEditar != null ? valorEditar : "");
-            return "estudiantes/expedientes/ficha :: modal";
+            notificar(response, "error", e.getMessage());
+            return "estudiantes/expedientes/ficha :: vacio";
         }
     }
 
@@ -1557,6 +1556,142 @@ public class EstudiantesController {
             "gradoIngreso", "nivelId", "aproboPruebaEstandarizada", "esPlanNacional", "centroProcedencia",
             "autorizaUsoImagen", "poseeApoyoCurricular", "becado", "enfermedad", "medicamentos",
             "numeroPoliza", "polizaRige", "polizaVence");
+
+    private String estFichaCampoGuardadoJson(Long direccionId, Usuario actualizado, String campoEditar,
+            Integer anioVisible) {
+        String campo = campoEditar == null ? "" : campoEditar.trim();
+        Map<String, String> valores = new LinkedHashMap<>();
+        Map<String, String> visibles = new LinkedHashMap<>();
+        valores.put(campo, valorCanonicoCampoEstudiante(actualizado, campo, anioVisible));
+        visibles.put(campo, textoVisibleCampoEstudiante(direccionId, actualizado, campo, anioVisible));
+        switch (campo) {
+            case "provincia" -> {
+                valores.put("canton", "");
+                visibles.put("canton", "—");
+                valores.put("distrito", "");
+                visibles.put("distrito", "—");
+            }
+            case "canton" -> {
+                valores.put("distrito", "");
+                visibles.put("distrito", "—");
+            }
+            case "gradoIngreso" -> {
+                if (actualizado.getNivelAcademico() == null) {
+                    valores.put("nivelId", "");
+                    visibles.put("nivelId", "—");
+                }
+            }
+            case "nivelId" -> {
+                valores.put("gradoIngreso", valorCanonicoCampoEstudiante(actualizado, "gradoIngreso", anioVisible));
+                visibles.put("gradoIngreso",
+                        textoVisibleCampoEstudiante(direccionId, actualizado, "gradoIngreso", anioVisible));
+            }
+            default -> {
+            }
+        }
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("campo", campo);
+        payload.put("valores", valores);
+        payload.put("visibles", visibles);
+        if ("primerNombre".equals(campo) || "segundoNombre".equals(campo)
+                || "primerApellido".equals(campo) || "segundoApellido".equals(campo) || "nombre".equals(campo)) {
+            payload.put("titulo", nuloVacio(actualizado.getNombre()));
+        }
+        if ("activo".equals(campo)) {
+            payload.put("subtitulo",
+                    Boolean.TRUE.equals(actualizado.getActivo()) ? "Expediente activo" : "Expediente inactivo");
+        }
+        try {
+            return JSON.writeValueAsString(payload);
+        } catch (JsonProcessingException e) {
+            return "{}";
+        }
+    }
+
+    private static String valorCanonicoCampoEstudiante(Usuario u, String campo, Integer anioVisible) {
+        return switch (campo) {
+            case "primerNombre" -> nuloVacio(u.getPrimerNombre());
+            case "segundoNombre" -> nuloVacio(u.getSegundoNombre());
+            case "primerApellido" -> nuloVacio(u.getPrimerApellido());
+            case "segundoApellido" -> nuloVacio(u.getSegundoApellido());
+            case "nombre" -> nuloVacio(u.getNombre());
+            case "cedula" -> nuloVacio(u.getCedula());
+            case "email" -> nuloVacio(u.getEmail());
+            case "usuario" -> nuloVacio(u.getUsuario());
+            case "nivelId" -> u.getNivelAcademico() != null ? String.valueOf(u.getNivelAcademico().getId()) : "";
+            case "gradoIngreso" -> {
+                Integer grado = gradoEfectivoEstudiante(u);
+                yield grado != null ? String.valueOf(grado) : "";
+            }
+            case "fechaNacimiento" -> u.getFechaNacimiento() != null ? u.getFechaNacimiento().toString() : "";
+            case "genero" -> nuloVacio(u.getGenero());
+            case "nacionalidad" -> nuloVacio(u.getNacionalidad());
+            case "telefono" -> nuloVacio(u.getTelefono());
+            case "provincia" -> nuloVacio(u.getProvincia());
+            case "canton" -> nuloVacio(u.getCanton());
+            case "distrito" -> nuloVacio(u.getDistrito());
+            case "direccionExacta" -> nuloVacio(u.getDireccionExacta());
+            case "aproboPruebaEstandarizada" -> nuloVacio(u.getAproboPruebaEstandarizada());
+            case "esPlanNacional" -> u.getEsPlanNacional() != null ? String.valueOf(u.getEsPlanNacional()) : "";
+            case "centroProcedencia" -> nuloVacio(u.getCentroProcedencia());
+            case "autorizaUsoImagen" -> u.getAutorizaUsoImagen() != null ? String.valueOf(u.getAutorizaUsoImagen()) : "";
+            case "poseeApoyoCurricular" -> u.getPoseeApoyoCurricular() != null
+                    ? String.valueOf(u.getPoseeApoyoCurricular()) : "";
+            case "becado" -> u.getBecado() != null ? String.valueOf(u.getBecado()) : "";
+            case "enfermedad" -> nuloVacio(u.getEnfermedad());
+            case "medicamentos" -> nuloVacio(u.getMedicamentos());
+            case "numeroPoliza" -> nuloVacio(u.getNumeroPoliza());
+            case "polizaRige" -> u.getPolizaRige() != null ? u.getPolizaRige().toString() : "";
+            case "polizaVence" -> u.getPolizaVence() != null ? u.getPolizaVence().toString() : "";
+            case "anioMatricula" -> anioVisible != null ? String.valueOf(anioVisible) : "";
+            case "activo" -> Boolean.TRUE.equals(u.getActivo()) ? "true" : "false";
+            case "password" -> "";
+            default -> "";
+        };
+    }
+
+    private String textoVisibleCampoEstudiante(Long direccionId, Usuario u, String campo, Integer anioVisible) {
+        return switch (campo) {
+            case "fechaNacimiento" -> u.getFechaNacimiento() != null
+                    ? u.getFechaNacimiento().format(FORMATO_FECHA_FICHA) : "—";
+            case "polizaRige" -> u.getPolizaRige() != null ? u.getPolizaRige().format(FORMATO_FECHA_FICHA) : "—";
+            case "polizaVence" -> u.getPolizaVence() != null ? u.getPolizaVence().format(FORMATO_FECHA_FICHA) : "—";
+            case "anioMatricula" -> {
+                String texto = estudiantePeriodoService.texto(direccionId, u.getId());
+                yield texto != null ? texto : "—";
+            }
+            case "activo" -> Boolean.TRUE.equals(u.getActivo()) ? "Activo" : "Inactivo";
+            case "gradoIngreso" -> {
+                Integer grado = gradoEfectivoEstudiante(u);
+                yield grado != null ? grado + "°" : "—";
+            }
+            case "nivelId" -> u.getNivelAcademico() != null ? u.getNivelAcademico().getNombreCompleto() : "—";
+            case "esPlanNacional" -> textoVisibleBooleano(u.getEsPlanNacional());
+            case "autorizaUsoImagen" -> textoVisibleBooleano(u.getAutorizaUsoImagen());
+            case "poseeApoyoCurricular" -> textoVisibleBooleano(u.getPoseeApoyoCurricular());
+            case "becado" -> textoVisibleBooleano(u.getBecado());
+            case "password" -> "••••••••";
+            default -> {
+                String valor = valorCanonicoCampoEstudiante(u, campo, anioVisible);
+                yield valor.isBlank() ? "—" : valor;
+            }
+        };
+    }
+
+    private static String textoVisibleBooleano(Boolean valor) {
+        return valor == null ? "—" : (valor ? "Sí" : "No");
+    }
+
+    private static Integer gradoEfectivoEstudiante(Usuario u) {
+        if (u.getGradoIngreso() != null) {
+            return u.getGradoIngreso();
+        }
+        return u.getNivelAcademico() != null ? u.getNivelAcademico().getGrado() : null;
+    }
+
+    private static String nuloVacio(String valor) {
+        return valor == null ? "" : valor;
+    }
 
     private static String resolverTabFicha(String campoEditar) {
         return campoEditar != null && CAMPOS_TAB_ACADEMICA.contains(campoEditar.trim()) ? "academica" : "general";

@@ -1,5 +1,5 @@
 <div th:fragment="form-content" xmlns:th="http://www.thymeleaf.org">
-    <div class="modal-backdrop"
+    <div class="modal-backdrop est-wide-backdrop"
          th:data-tipo-registro="${tipoRegistro != null ? tipoRegistro : 'MATRICULA'}"
          th:data-prematricula-id="${prematriculaId != null ? prematriculaId : ''}"
          th:data-estudiante-id="${estudianteId != null ? estudianteId : ''}"
@@ -39,6 +39,7 @@
          th:data-materias-especiales-json="${materiasEspecialesInicialesJson != null ? materiasEspecialesInicialesJson : '[]'}"
          th:data-origen-consulta="${origenConsulta != null ? origenConsulta : ''}"
          th:data-tiene-password="${tienePassword != null and tienePassword}"
+         th:data-tiene-error="${error != null}"
          @est-envio-libre="guardando = false"
          x-data="crearEstadoFormularioMatricula($el)">
 
@@ -61,7 +62,7 @@
             <option value="España"></option>
         </datalist>
 
-        <div class="modal-dialog est-min-dialog" style="max-width:660px;">
+        <div class="modal-dialog est-min-dialog est-min-dialog-wide">
             <div class="est-min-header">
                 <div>
                     <h3 class="est-min-title" x-text="tipoRegistro === 'PREMATRICULA' ? 'Nueva prematrícula' : 'Nueva matrícula'">Nuevo registro</h3>
@@ -116,9 +117,11 @@
                       hx-target="#matricula-dir-content"
                       hx-swap="innerHTML"
                       hx-disabled-elt="button[type=submit]"
+                      @input="guardarBorradorLocal()"
+                      @change="guardarBorradorLocal()"
                       @submit="validarPolizaAntesDeEnviar($event)"
                       @invalid.capture="enfocarTabInvalido($event)"
-                      hx-on:htmx:after-request="liberarEnvioEstudiantes(event); if(event.detail.successful && !event.detail.xhr.getResponseHeader('HX-Retarget')) window.dispatchEvent(new CustomEvent('close-matricula-modal'))">
+                      hx-on:htmx:after-request="liberarEnvioEstudiantes(event); if(event.detail.successful && !event.detail.xhr.getResponseHeader('HX-Retarget')) { eliminarBorradorLocalActivoMatricula(); window.dispatchEvent(new CustomEvent('close-matricula-modal')); }">
 
                     <input type="hidden" name="tipoRegistro" :value="tipoRegistro">
                     <template x-if="prematriculaId">
@@ -164,8 +167,10 @@
                                x-text="mensajeConsulta"></p>
                         </div>
 
-                        <div class="est-min-form-grid">
-                            <div class="est-section-divider is-first">Datos personales y cuenta</div>
+                        <div class="est-wide-sections">
+                            <div class="est-wide-section is-first">
+                                <div class="est-wide-section-title">Datos personales y cuenta</div>
+                                <div class="est-auto-grid">
 
                             <div class="est-min-field">
                                 <label class="est-min-label">Primer nombre *</label>
@@ -231,7 +236,7 @@
                                 <input class="est-min-input" type="text" name="telefono" maxlength="30"
                                        x-model="telefono" placeholder="Ej. 8726-5493">
                             </div>
-                            <div class="est-min-field est-detail-span-2">
+                            <div class="est-min-field">
                                 <label class="est-min-label">Correo electrónico</label>
                                 <input class="est-min-input" type="email" name="email" maxlength="150"
                                        x-model="email" placeholder="correo@est.mep.go.cr">
@@ -290,7 +295,12 @@
                                 </div>
                             </div>
 
-                            <div class="est-section-divider">Ubicación</div>
+                                </div>
+                            </div>
+
+                            <div class="est-wide-section">
+                                <div class="est-wide-section-title">Ubicación</div>
+                                <div class="est-auto-grid-fit">
 
                             <div class="est-min-field">
                                 <label class="est-min-label">Provincia</label>
@@ -318,7 +328,7 @@
                                     El cantón se habilita cuando eliges la provincia.
                                 </p>
                             </div>
-                            <div class="est-min-field est-detail-span-2">
+                            <div class="est-min-field">
                                 <label class="est-min-label">Distrito</label>
                                 <select class="est-min-input" name="distrito"
                                         x-model="distrito" :disabled="!canton">
@@ -331,20 +341,23 @@
                                     El distrito se habilita cuando eliges el cantón.
                                 </p>
                             </div>
-                            <div class="est-min-field est-detail-span-2">
+                            <div class="est-min-field est-auto-full">
                                 <label class="est-min-label">Dirección exacta</label>
                                 <textarea class="est-min-input est-min-textarea" name="direccionExacta"
                                           maxlength="300" rows="2"
                                           x-model="direccionExacta"
                                           placeholder="Ej. 400 metros sur de la escuela, casa a mano izquierda"></textarea>
                             </div>
+                                </div>
+                            </div>
                         </div>
                     </div>
 
                     <!-- Tab 2: Académica y salud -->
-                    <div x-show="tab === 'academica'" x-cloak data-form-tab="academica">
-                        <div class="est-min-form-grid">
-                            <div class="est-section-divider is-first">Información académica</div>
+                    <div x-show="tab === 'academica'" x-cloak data-form-tab="academica" class="est-wide-sections">
+                        <div class="est-wide-section is-first">
+                            <div class="est-wide-section-title">Información académica</div>
+                            <div class="est-auto-grid-fit">
 
                             <div class="est-min-field">
                                 <label class="est-min-label">Nivel al que ingresará</label>
@@ -387,16 +400,20 @@
                                     <option value="false">No</option>
                                 </select>
                             </div>
-                            <div class="est-min-field est-detail-span-2">
+                            <div class="est-min-field">
                                 <label class="est-min-label">Centro educativo de procedencia</label>
                                 <input class="est-min-input" type="text" name="centroProcedencia" maxlength="150"
                                        x-model="centroProcedencia" placeholder="Ej. Escuela Puente Piedra">
                             </div>
-                            <div class="est-min-field est-detail-span-2">
+                            <div class="est-min-field est-auto-full">
                                 <div th:replace="~{estudiantes/components/materias-especiales-selector :: selector}"></div>
                             </div>
+                            </div>
+                        </div>
 
-                            <div class="est-section-divider">Información adicional y salud</div>
+                        <div class="est-wide-section">
+                            <div class="est-wide-section-title">Información adicional y salud</div>
+                            <div class="est-auto-grid-fit">
 
                             <div class="est-min-field">
                                 <label class="est-min-label">Autorizo el uso de imagen</label>
@@ -414,7 +431,7 @@
                                     <option value="true">Sí</option>
                                 </select>
                             </div>
-                            <div class="est-min-field est-detail-span-2">
+                            <div class="est-min-field">
                                 <label class="est-min-label">Becado</label>
                                 <select class="est-min-input" name="becado" x-model="becado">
                                     <option value="">Seleccione</option>
@@ -422,6 +439,8 @@
                                     <option value="true">Sí</option>
                                 </select>
                             </div>
+                            </div>
+                            <div class="est-auto-grid-fit is-wide-pair">
                             <div class="est-min-field">
                                 <label class="est-min-label">¿Padece alguna enfermedad? Indique cuál</label>
                                 <textarea class="est-min-input est-min-textarea" name="enfermedad"
@@ -434,10 +453,14 @@
                                           maxlength="300" rows="2"
                                           x-model="medicamentos" placeholder="Opcional"></textarea>
                             </div>
+                            </div>
+                        </div>
 
-                            <div class="est-section-divider">Datos opcionales de póliza</div>
+                        <div class="est-wide-section">
+                            <div class="est-wide-section-title">Datos opcionales de póliza</div>
+                            <div class="est-auto-grid-fit">
 
-                            <div class="est-min-field est-detail-span-2">
+                            <div class="est-min-field">
                                 <label class="est-min-label">N° de póliza</label>
                                 <input class="est-min-input" type="text" name="numeroPoliza" maxlength="60"
                                        x-model="numeroPoliza" placeholder="Opcional">
@@ -449,6 +472,7 @@
                             <div class="est-min-field">
                                 <label class="est-min-label">Vence</label>
                                 <input class="est-min-input" type="date" name="polizaVence" x-model="polizaVence">
+                            </div>
                             </div>
                         </div>
                     </div>

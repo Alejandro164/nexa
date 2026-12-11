@@ -1,5 +1,5 @@
 <div th:fragment="modal" xmlns:th="http://www.thymeleaf.org">
-    <div class="modal-backdrop"
+    <div class="modal-backdrop est-wide-backdrop"
          th:data-tab-activa="${tabActiva != null ? tabActiva : 'general'}"
          th:data-puede-editar="${puedeEditar != null and puedeEditar}"
          th:data-campo-error="${campoError != null ? campoError : ''}"
@@ -53,7 +53,7 @@
             <option value="España"></option>
         </datalist>
 
-        <div class="modal-dialog est-min-dialog" style="max-width:660px;">
+        <div class="modal-dialog est-min-dialog est-min-dialog-wide">
             <div class="est-min-header">
                 <div>
                     <h3 class="est-min-title" th:text="${registro != null ? registro.nombre : 'Registro no encontrado'}">Detalle</h3>
@@ -143,8 +143,10 @@
                         <p x-show="avisoDependencia" x-cloak class="est-min-hint" x-text="avisoDependencia"></p>
 
                         <!-- Tab 1: Personal y ubicación -->
-                        <div x-show="tab === 'general'" class="est-detail-grid">
-                            <div class="est-section-divider is-first">Datos personales y cuenta</div>
+                        <div x-show="tab === 'general'" class="est-wide-sections">
+                            <div class="est-wide-section is-first">
+                                <div class="est-wide-section-title">Datos personales y cuenta</div>
+                                <div class="est-auto-grid is-detail">
 
                             <div class="est-detail-field"
                                  :class="{ 'is-editable': puedeEditar && campoEditando !== 'primerNombre', 'is-editing': campoEditando === 'primerNombre' }"
@@ -290,7 +292,7 @@
                                 </template>
                             </div>
 
-                            <div class="est-detail-field est-detail-span-2"
+                            <div class="est-detail-field"
                                  :class="{ 'is-editable': puedeEditar && campoEditando !== 'email', 'is-editing': campoEditando === 'email' }"
                                  @click="editarCampo('email')">
                                 <span class="est-detail-label">Correo electrónico</span>
@@ -392,7 +394,12 @@
                                 </template>
                             </div>
 
-                            <div class="est-section-divider">Ubicación</div>
+                                </div>
+                            </div>
+
+                            <div class="est-wide-section">
+                                <div class="est-wide-section-title">Ubicación</div>
+                                <div class="est-auto-grid-fit is-detail">
 
                             <div class="est-detail-field"
                                  :class="{ 'is-editable': puedeEditar && campoEditando !== 'provincia', 'is-editing': campoEditando === 'provincia' }"
@@ -435,7 +442,7 @@
                                 </template>
                             </div>
 
-                            <div class="est-detail-field est-detail-span-2"
+                            <div class="est-detail-field"
                                  :class="{ 'is-editable': puedeEditar && campoEditando !== 'distrito', 'is-editing': campoEditando === 'distrito' }"
                                  @click="editarCampo('distrito')">
                                 <span class="est-detail-label">Distrito</span>
@@ -453,7 +460,7 @@
                                 </template>
                             </div>
 
-                            <div class="est-detail-field est-detail-span-2"
+                            <div class="est-detail-field est-auto-full"
                                  :class="{ 'is-editable': puedeEditar && campoEditando !== 'direccionExacta', 'is-editing': campoEditando === 'direccionExacta' }"
                                  @click="editarCampo('direccionExacta')">
                                 <span class="est-detail-label">Dirección exacta</span>
@@ -466,11 +473,15 @@
                                               x-model="valorEditado" @click.stop @keydown.escape.stop.prevent="cancelarEdicion()"></textarea>
                                 </template>
                             </div>
+                                </div>
+                            </div>
                         </div>
 
                         <!-- Tab 2: Académica y salud -->
-                        <div x-show="tab === 'academica'" x-cloak class="est-detail-grid">
-                            <div class="est-section-divider is-first">Información académica</div>
+                        <div x-show="tab === 'academica'" x-cloak class="est-wide-sections">
+                            <div class="est-wide-section is-first">
+                                <div class="est-wide-section-title">Información académica</div>
+                                <div class="est-auto-grid-fit is-detail">
 
                             <div class="est-detail-field"
                                  :class="{ 'is-editable': puedeEditar && campoEditando !== 'gradoIngreso', 'is-editing': campoEditando === 'gradoIngreso' }"
@@ -547,7 +558,7 @@
                                 </template>
                             </div>
 
-                            <div class="est-detail-field est-detail-span-2"
+                            <div class="est-detail-field"
                                  :class="{ 'is-editable': puedeEditar && campoEditando !== 'centroProcedencia', 'is-editing': campoEditando === 'centroProcedencia' }"
                                  @click="editarCampo('centroProcedencia')">
                                 <span class="est-detail-label">Centro educativo de procedencia</span>
@@ -561,7 +572,7 @@
                                 </template>
                             </div>
 
-                            <div class="est-detail-field est-detail-span-2" style="cursor:default;">
+                            <div class="est-detail-field est-auto-full" style="cursor:default;">
                                 <span class="est-detail-label">Materias especiales</span>
                                 <div class="est-mat-esp-chips"
                                      th:if="${materiasEspecialesAsignadas != null and !materiasEspecialesAsignadas.empty}">
@@ -597,7 +608,12 @@
                                 </p>
                             </div>
 
-                            <div class="est-section-divider">Información adicional y salud</div>
+                                </div>
+                            </div>
+
+                            <div class="est-wide-section">
+                                <div class="est-wide-section-title">Información adicional y salud</div>
+                                <div class="est-auto-grid-fit is-detail">
 
                             <div class="est-detail-field"
                                  :class="{ 'is-editable': puedeEditar && campoEditando !== 'autorizaUsoImagen', 'is-editing': campoEditando === 'autorizaUsoImagen' }"
@@ -633,7 +649,7 @@
                                 </template>
                             </div>
 
-                            <div class="est-detail-field est-detail-span-2"
+                            <div class="est-detail-field"
                                  :class="{ 'is-editable': puedeEditar && campoEditando !== 'becado', 'is-editing': campoEditando === 'becado' }"
                                  @click="editarCampo('becado')">
                                 <span class="est-detail-label">Becado</span>
@@ -649,8 +665,9 @@
                                     </select>
                                 </template>
                             </div>
-
-                            <div class="est-detail-field est-detail-span-2"
+                                </div>
+                                <div class="est-auto-grid-fit is-detail is-wide-pair">
+                            <div class="est-detail-field"
                                  :class="{ 'is-editable': puedeEditar && campoEditando !== 'enfermedad', 'is-editing': campoEditando === 'enfermedad' }"
                                  @click="editarCampo('enfermedad')">
                                 <span class="est-detail-label">¿Padece alguna enfermedad? Indique cuál</span>
@@ -664,7 +681,7 @@
                                 </template>
                             </div>
 
-                            <div class="est-detail-field est-detail-span-2"
+                            <div class="est-detail-field"
                                  :class="{ 'is-editable': puedeEditar && campoEditando !== 'medicamentos', 'is-editing': campoEditando === 'medicamentos' }"
                                  @click="editarCampo('medicamentos')">
                                 <span class="est-detail-label">Medicamentos</span>
@@ -677,10 +694,14 @@
                                               x-model="valorEditado" @click.stop @keydown.escape.stop.prevent="cancelarEdicion()"></textarea>
                                 </template>
                             </div>
+                                </div>
+                            </div>
 
-                            <div class="est-section-divider">Datos opcionales de póliza</div>
+                            <div class="est-wide-section">
+                                <div class="est-wide-section-title">Datos opcionales de póliza</div>
+                                <div class="est-auto-grid-fit is-detail">
 
-                            <div class="est-detail-field est-detail-span-2"
+                            <div class="est-detail-field"
                                  :class="{ 'is-editable': puedeEditar && campoEditando !== 'numeroPoliza', 'is-editing': campoEditando === 'numeroPoliza' }"
                                  @click="editarCampo('numeroPoliza')">
                                 <span class="est-detail-label">N° de póliza</span>
@@ -720,6 +741,8 @@
                                            class="est-min-input"
                                            x-model="valorEditado" @click.stop @keydown.escape.stop.prevent="cancelarEdicion()">
                                 </template>
+                            </div>
+                                </div>
                             </div>
                         </div>
                     </form>

@@ -13,6 +13,7 @@
          _onCerrarFicha: null,
          _onAbrirFaltantes: null,
          _onAbrirCompletada: null,
+         _onBorradoresLocales: null,
          placeholders: {
              todas: 'Buscar por nombre, correo, cédula, sección, tipo...',
              nombre: 'Buscar por nombre o apellidos...',
@@ -62,6 +63,11 @@
                  }).then(() => abrirModalEstudiantes('matricula-completada-container'));
              };
              document.body.addEventListener('abrirModalMatriculaCompletada', this._onAbrirCompletada);
+             this._onBorradoresLocales = () => {
+                 renderizarBorradoresLocalesMatricula();
+             };
+             document.body.addEventListener('borradoresLocalesMatriculaActualizados', this._onBorradoresLocales);
+             this.$nextTick(() => renderizarBorradoresLocalesMatricula());
          },
          destroy() {
              if (this._onGuardado) document.body.removeEventListener('matriculaGuardada', this._onGuardado);
@@ -69,6 +75,7 @@
              if (this._onCerrarFicha) document.body.removeEventListener('cerrarFichaMatricula', this._onCerrarFicha);
              if (this._onAbrirFaltantes) document.body.removeEventListener('abrirModalFaltantesBorrador', this._onAbrirFaltantes);
              if (this._onAbrirCompletada) document.body.removeEventListener('abrirModalMatriculaCompletada', this._onAbrirCompletada);
+             if (this._onBorradoresLocales) document.body.removeEventListener('borradoresLocalesMatriculaActualizados', this._onBorradoresLocales);
          },
          placeholderActual() {
              return this.placeholders[this.campo] || this.placeholders.todas;
@@ -101,7 +108,7 @@
          }
      }"
      @open-matricula-modal.window="abrirModalEstudiantes('matricula-modal-container')"
-     @close-matricula-modal.window="cerrarModalEstudiantes('matricula-modal-container')"
+     @close-matricula-modal.window="cerrarModalEstudiantes('matricula-modal-container'); renderizarBorradoresLocalesMatricula()"
      @open-matricula-ficha.window="abrirModalEstudiantes('matricula-ficha-container')"
      @close-matricula-ficha.window="cerrarModalEstudiantes('matricula-ficha-container')"
      @close-matricula-faltantes.window="cerrarModalEstudiantes('matricula-faltantes-container')"
@@ -226,12 +233,15 @@
             </button>
 
             <button type="button" class="btn-primary est-add-btn"
+                    onclick="prepararNuevoRegistroMatricula()"
                     hx-get="/estudiantes/matricula/form"
                     hx-target="#matricula-modal-container" hx-swap="innerHTML"
                     hx-on:htmx:after-request="if(event.detail.successful) window.dispatchEvent(new CustomEvent('open-matricula-modal'))">+ Nuevo registro</button>
         </form>
 
-        <div id="matricula-dir-content" class="est-table-wrap" th:insert="~{estudiantes/matricula/lista :: content}"></div>
+        <div id="matricula-dir-content" class="est-table-wrap"
+             hx-on:htmx:after-swap="renderizarBorradoresLocalesMatricula()"
+             th:insert="~{estudiantes/matricula/lista :: content}"></div>
     </div>
 
     <div id="matricula-modal-container" style="display:none;"></div>
