@@ -25,7 +25,7 @@ public class ConfiguracionController {
     private static final Set<String> TABS = Set.of(
             "direccion", "ano-lectivo", "periodos", "niveles-educativos", "materias-nivel", "grupos-secciones",
             "subgrupos-especialidades", "asignacion-docente", "aulas-espacios", "bloques-horarios",
-            "horarios-grupo", "feriados", "whatsapp", "correo", "asistente", "permisos-chat");
+            "horarios-grupo", "feriados", "whatsapp", "correo", "asistente", "permisos-chat", "consumo-ia");
 
     private final WhatsAppConfiguracionService whatsAppConfiguracionService;
     private final CorreoConfiguracionService correoConfiguracionService;

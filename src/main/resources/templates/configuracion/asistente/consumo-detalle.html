@@ -1,0 +1,261 @@
+<div th:fragment="modal" xmlns:th="http://www.thymeleaf.org">
+    <div class="modal-backdrop cia-wide-backdrop"
+         x-data="{ expandidoId: null }"
+         @keydown.escape.window="cerrarModalConsumoIa()">
+        <div class="modal-dialog cia-min-dialog">
+            <div class="cia-min-header">
+                <div>
+                    <div style="display:flex;align-items:center;gap:0.6rem;flex-wrap:wrap;">
+                        <h3 class="cia-min-title" th:text="${detalle.nombreInstitucion}">Institución</h3>
+                        <span class="cia-pill" th:text="${detalle.periodoEtiqueta}">Todo el historial</span>
+                    </div>
+                    <p class="cia-min-subtitle" th:text="${detalle.subtituloInstitucion}">—</p>
+                </div>
+                <button type="button" class="cia-min-close" onclick="cerrarModalConsumoIa()" aria-label="Cerrar">&times;</button>
+            </div>
+
+            <div class="cia-min-body">
+                <!-- Métricas clave -->
+                <div class="cia-detail-stats">
+                    <div class="cia-stat">
+                        <span class="cia-stat-label">Costo estimado (USD)</span>
+                        <span class="cia-stat-value" th:text="${detalle.costoEstimadoUsd}">$0.000000</span>
+                        <span class="cia-stat-sub">
+                            Ahorro caché: <strong th:text="${detalle.ahorroCacheUsd}">$0.000000</strong>
+                        </span>
+                    </div>
+                    <div class="cia-stat">
+                        <span class="cia-stat-label">Tokens procesados</span>
+                        <span class="cia-stat-value" th:text="${detalle.totalTokensTexto}">0</span>
+                        <span class="cia-stat-sub" th:text="${detalle.porcentajeCacheTexto + ' de entrada en caché'}">0% en caché</span>
+                    </div>
+                    <div class="cia-stat">
+                        <span class="cia-stat-label">Consultas y llamadas</span>
+                        <span class="cia-stat-value" th:text="${detalle.totalConsultas}">0</span>
+                        <span class="cia-stat-sub"
+                              th:text="${detalle.totalLlamadasApi + (detalle.totalLlamadasApi == 1 ? ' llamada' : ' llamadas') + ' · Prom. ' + detalle.duracionPromedioTexto}">
+                            0 llamadas
+                        </span>
+                    </div>
+                    <div class="cia-stat">
+                        <span class="cia-stat-label">Usuarios activos</span>
+                        <span class="cia-stat-value" th:text="${detalle.usuariosActivos}">0</span>
+                        <span class="cia-stat-sub"
+                              th:text="${#lists.size(detalle.porSede) + (#lists.size(detalle.porSede) == 1 ? ' sede con uso' : ' sedes con uso')}">
+                            0 sedes
+                        </span>
+                    </div>
+                </div>
+
+                <!-- Desglose por concepto de token -->
+                <div class="cia-detail-section">
+                    <div class="cia-detail-section-title">Desglose de tokens y costo estimado</div>
+                    <div class="cia-mini-table-wrap">
+                        <table class="cia-mini-table">
+                            <thead>
+                                <tr>
+                                    <th>Concepto</th>
+                                    <th class="cia-col-num">Tokens</th>
+                                    <th class="cia-col-num">Subtotal (USD)</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr>
+                                    <td>Entrada · Cache Hit (prefijo en caché)</td>
+                                    <td class="cia-col-num" th:text="${detalle.entradaHitTexto}">0</td>
+                                    <td class="cia-col-num" th:text="${detalle.costoEntradaHitUsd}">$0.000000</td>
+                                </tr>
+                                <tr>
+                                    <td>Entrada · Cache Miss (entrada nueva)</td>
+                                    <td class="cia-col-num" th:text="${detalle.entradaMissTexto}">0</td>
+                                    <td class="cia-col-num" th:text="${detalle.costoEntradaMissUsd}">$0.000000</td>
+                                </tr>
+                                <tr>
+                                    <td>
+                                        <span>Salida (Output)</span>
+                                        <span th:if="${detalle.tieneRazonamiento}"
+                                              style="color:#64748b;font-size:0.76rem;"
+                                              th:text="' (incl. ' + ${detalle.razonamientoTexto} + ' razonamiento)'"></span>
+                                    </td>
+                                    <td class="cia-col-num" th:text="${detalle.salidaTexto}">0</td>
+                                    <td class="cia-col-num" th:text="${detalle.costoSalidaUsd}">$0.000000</td>
+                                </tr>
+                                <tr class="cia-total-row">
+                                    <td><strong>Total estimado</strong></td>
+                                    <td class="cia-col-num"><strong th:text="${detalle.totalTokensTexto}">0</strong></td>
+                                    <td class="cia-col-num"><strong th:text="${detalle.costoEstimadoUsd}">$0.000000</strong></td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- Desglose por sede y por tipo (en 2 columnas responsivas) -->
+                <div class="cia-split-grid" th:if="${!detalle.porSede.isEmpty() or !detalle.porTipo.isEmpty()}">
+                    <div class="cia-detail-section" th:if="${!detalle.porSede.isEmpty()}">
+                        <div class="cia-detail-section-title">Consumo por sede / oferta</div>
+                        <div class="cia-mini-table-wrap">
+                            <table class="cia-mini-table">
+                                <thead>
+                                    <tr>
+                                        <th>Sede</th>
+                                        <th class="cia-col-num">Consultas</th>
+                                        <th class="cia-col-num">Tokens</th>
+                                        <th class="cia-col-num">Costo (USD)</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr th:each="s : ${detalle.porSede}">
+                                        <td th:text="${s.nombre}">Sede</td>
+                                        <td class="cia-col-num" th:text="${s.consultas}">0</td>
+                                        <td class="cia-col-num" th:text="${s.tokensTexto}">0</td>
+                                        <td class="cia-col-num" th:text="${s.costoUsd}">$0.000000</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <div class="cia-detail-section" th:if="${!detalle.porTipo.isEmpty()}">
+                        <div class="cia-detail-section-title">Consumo por tipo de operación</div>
+                        <div class="cia-mini-table-wrap">
+                            <table class="cia-mini-table">
+                                <thead>
+                                    <tr>
+                                        <th>Tipo</th>
+                                        <th class="cia-col-num">Consultas</th>
+                                        <th class="cia-col-num">Caché</th>
+                                        <th class="cia-col-num">Costo (USD)</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr th:each="t : ${detalle.porTipo}">
+                                        <td th:text="${t.nombre}">Consulta de datos</td>
+                                        <td class="cia-col-num" th:text="${t.consultas}">0</td>
+                                        <td class="cia-col-num" th:text="${t.porcentajeCacheTexto}">0%</td>
+                                        <td class="cia-col-num" th:text="${t.costoUsd}">$0.000000</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Consultas recientes con desglose expandible por llamada -->
+                <div class="cia-detail-section">
+                    <div style="display:flex;align-items:center;justify-content:space-between;gap:0.75rem;">
+                        <div class="cia-detail-section-title">Consultas registradas</div>
+                        <span style="font-size:0.75rem;color:#64748b;"
+                              th:if="${detalle.totalConsultas > 0}"
+                              th:text="'Mostrando ' + ${detalle.totalConsultasMostradas} + ' de ' + ${detalle.totalConsultas} + ' (haz clic en una fila para ver las llamadas)'">
+                            Mostrando 0
+                        </span>
+                    </div>
+                    <div class="cia-mini-table-wrap">
+                        <table class="cia-mini-table">
+                            <thead>
+                                <tr>
+                                    <th>Fecha</th>
+                                    <th>Usuario</th>
+                                    <th>Tipo</th>
+                                    <th>Modelo / Tarifa</th>
+                                    <th class="cia-col-num">Llamadas</th>
+                                    <th class="cia-col-num">Tokens</th>
+                                    <th class="cia-col-num">Costo (USD)</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr th:if="${detalle.consultasRecientes.isEmpty()}">
+                                    <td colspan="7" class="cia-mini-table-empty">
+                                        Esta institución todavía no tiene consumo registrado en el período seleccionado.
+                                    </td>
+                                </tr>
+                                <th:block th:each="c : ${detalle.consultasRecientes}">
+                                    <tr class="cia-expandable-row"
+                                        th:attr="data-cid=${c.id}"
+                                        @click="expandidoId = (expandidoId === $el.dataset.cid ? null : $el.dataset.cid)">
+                                        <td style="white-space:nowrap;font-variant-numeric:tabular-nums;" th:text="${c.fechaHora}">10/12/2026 22:30</td>
+                                        <td>
+                                            <div style="font-weight:500;color:#0f172a;" th:text="${c.usuarioNombre}">Usuario</div>
+                                            <div style="font-size:0.73rem;color:#64748b;" th:text="${c.usuarioRol}">director</div>
+                                        </td>
+                                        <td>
+                                            <span class="cia-pill" th:text="${c.tipoEtiqueta}">Consulta</span>
+                                            <span th:if="${c.estadoCodigo == 'ERROR_API'}"
+                                                  class="badge badge-danger" style="font-size:0.68rem;margin-left:4px;">Error API</span>
+                                        </td>
+                                        <td>
+                                            <div style="color:#334155;" th:text="${c.modeloEtiqueta}">DeepSeek 4.1 Flash</div>
+                                            <div style="font-size:0.73rem;color:#64748b;" th:text="${c.franjaCorta + ' · ' + c.duracionTexto}">Off-Peak</div>
+                                        </td>
+                                        <td class="cia-col-num" th:text="${c.cantidadLlamadas}">1</td>
+                                        <td class="cia-col-num">
+                                            <div th:text="${c.totalTokensTexto}">0</div>
+                                            <div style="font-size:0.72rem;color:#64748b;" th:text="${c.porcentajeCacheTexto + ' caché'}">0%</div>
+                                        </td>
+                                        <td class="cia-col-num" style="font-weight:600;color:#0f172a;" th:text="${c.costoUsd}">$0.000000</td>
+                                    </tr>
+                                    <tr class="cia-expand-detail-row"
+                                        th:attr="data-cid=${c.id}"
+                                        x-show="expandidoId === $el.dataset.cid"
+                                        x-cloak>
+                                        <td colspan="7" style="background:#f8fafc;padding:0.85rem 1rem;">
+                                            <div style="display:flex;flex-direction:column;gap:0.65rem;">
+                                                <div style="display:flex;flex-wrap:wrap;gap:0.4rem 1.25rem;font-size:0.78rem;color:#475569;">
+                                                    <span><strong>Sede:</strong> <span th:text="${c.sedeNombre}">Sede</span></span>
+                                                    <span th:if="${c.extractoConsulta != null and !#strings.isEmpty(c.extractoConsulta)}">
+                                                        <strong>Consulta:</strong> <span th:text="${c.extractoConsulta}">—</span>
+                                                    </span>
+                                                </div>
+                                                <div th:if="${!c.herramientas.isEmpty()}" style="display:flex;align-items:center;gap:0.4rem;flex-wrap:wrap;">
+                                                    <span style="font-size:0.74rem;font-weight:600;color:#64748b;">Herramientas:</span>
+                                                    <span class="cia-chip" th:each="h : ${c.herramientas}" th:text="${h}">resumen_de_hoy</span>
+                                                </div>
+                                                <div class="cia-mini-table-wrap" th:if="${!c.pasos.isEmpty()}">
+                                                    <table class="cia-mini-table">
+                                                        <thead>
+                                                            <tr>
+                                                                <th>Paso</th>
+                                                                <th>Tarifa</th>
+                                                                <th class="cia-col-num">Cache Hit</th>
+                                                                <th class="cia-col-num">Cache Miss</th>
+                                                                <th class="cia-col-num">Salida</th>
+                                                                <th class="cia-col-num">Duración</th>
+                                                                <th class="cia-col-num">Costo (USD)</th>
+                                                            </tr>
+                                                        </thead>
+                                                        <tbody>
+                                                            <tr th:each="p : ${c.pasos}">
+                                                                <td th:text="${p.paso}">Clasificador</td>
+                                                                <td style="color:#64748b;" th:text="${p.franjaCorta}">Off-Peak</td>
+                                                                <td class="cia-col-num" th:text="${p.cacheHitTexto}">0</td>
+                                                                <td class="cia-col-num" th:text="${p.cacheMissTexto}">0</td>
+                                                                <td class="cia-col-num" th:text="${p.salidaTexto}">0</td>
+                                                                <td class="cia-col-num" style="color:#64748b;" th:text="${p.duracionTexto}">—</td>
+                                                                <td class="cia-col-num" th:text="${p.costoUsd}">$0.000000</td>
+                                                            </tr>
+                                                        </tbody>
+                                                    </table>
+                                                </div>
+                                            </div>
+                                        </td>
+                                    </tr>
+                                </th:block>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <p class="cia-footnote">
+                    Estimado calculado con los tokens exactos devueltos por DeepSeek y tarifas oficiales por millón de tokens
+                    (Peak: lunes a viernes 01:00–04:00 y 06:00–10:00 UTC; Off-Peak: 50% de descuento el resto del tiempo y fines de semana).
+                    DeepSeek no devuelve un monto facturado individual por solicitud.
+                </p>
+            </div>
+
+            <div class="cia-min-footer">
+                <button type="button" class="cia-btn-outline" onclick="cerrarModalConsumoIa()">Cerrar</button>
+            </div>
+        </div>
+    </div>
+</div>

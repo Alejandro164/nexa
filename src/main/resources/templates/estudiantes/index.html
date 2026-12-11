@@ -16,7 +16,9 @@
          (fuera de ese contenedor) se sincroniza aparte para que no se quede con el de la página anterior. -->
     <h2 id="topbar-page-title" hx-swap-oob="true">Módulo de Estudiantes</h2>
     <p id="topbar-page-subtitle" hx-swap-oob="true">Administra los expedientes estudiantiles, matrículas, encargados y adecuaciones especiales</p>
-    <main layout:fragment="content" hx-history="false">
+    <main layout:fragment="content" hx-history="false"
+          id="est-matricula-context"
+          th:data-mat-storage-scope="${(session.SESSION_DIRECCION_ID != null ? session.SESSION_DIRECCION_ID : '0') + ':' + (session.SESSION_USUARIO_ID != null ? session.SESSION_USUARIO_ID : '0')}">
         <style>
             .config-tabs-container {
                 margin-bottom: 2rem;
@@ -491,6 +493,7 @@
                 padding: 1.25rem 1.5rem;
                 max-height: 78vh;
                 overflow-y: auto;
+                overscroll-behavior: contain;
             }
             .est-min-text {
                 font-size: 0.9rem;
@@ -552,6 +555,7 @@
                 border: 1px solid transparent;
                 border-bottom-color: #f1f5f9;
                 border-radius: 8px;
+                min-width: 0;
                 transition: border-color 0.15s, background-color 0.15s;
             }
             .est-detail-field.is-editable {
@@ -590,7 +594,7 @@
                 gap: 0.85rem 1rem;
             }
             .est-section-divider {
-                grid-column: span 2;
+                grid-column: 1 / -1;
                 margin: 0.55rem 0 0.1rem;
                 padding-top: 0.8rem;
                 border-top: 1px solid #f1f5f9;
@@ -614,6 +618,7 @@
                 display: flex;
                 flex-direction: column;
                 gap: 4px;
+                min-width: 0;
             }
             .est-min-label {
                 font-size: 0.78rem;
@@ -765,6 +770,7 @@
                 display: flex;
                 justify-content: flex-end;
                 align-items: center;
+                flex-wrap: wrap;
                 gap: 0.5rem;
                 padding: 1rem 1.5rem;
                 border-top: 1px solid #f1f5f9;
@@ -1085,10 +1091,147 @@
                 color: var(--primary);
             }
 
+            /* ── Modales amplios (95% del ancho de pantalla) para Expedientes y Matrícula ── */
+            .modal-backdrop.est-wide-backdrop {
+                padding: 1rem 2.5vw;
+            }
+            .modal-dialog.est-min-dialog.est-min-dialog-wide {
+                width: 95vw;
+                max-width: 95vw;
+                max-height: 92vh;
+                display: flex;
+                flex-direction: column;
+            }
+            .est-min-dialog-wide > .est-min-body {
+                flex: 1 1 auto;
+                min-height: 0;
+                max-height: none;
+                overflow-y: auto;
+            }
+            .est-min-dialog-wide .est-mode-row {
+                justify-content: flex-start;
+                gap: 1rem;
+            }
+            .est-min-dialog-wide .est-lookup-row {
+                max-width: 560px;
+            }
+            .est-min-dialog-wide .est-mat-esp-add-row {
+                max-width: 520px;
+            }
+            .est-wide-sections {
+                display: flex;
+                flex-direction: column;
+                gap: 1.25rem;
+            }
+            .est-wide-section {
+                display: flex;
+                flex-direction: column;
+                gap: 0.8rem;
+                padding-top: 1.1rem;
+                border-top: 1px solid #f1f5f9;
+            }
+            .est-wide-section.is-first {
+                padding-top: 0;
+                border-top: none;
+            }
+            .est-wide-section-title {
+                margin: 0;
+                font-size: 0.72rem;
+                font-weight: 600;
+                letter-spacing: 0.04em;
+                text-transform: uppercase;
+                color: #64748b;
+            }
+            .est-auto-grid {
+                display: grid;
+                grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr));
+                gap: 0.85rem 1.25rem;
+                align-items: start;
+            }
+            .est-auto-grid.is-detail {
+                gap: 0.65rem 1.15rem;
+                align-items: stretch;
+            }
+            .est-auto-grid-fit {
+                display: grid;
+                grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+                gap: 0.85rem 1.25rem;
+                align-items: start;
+            }
+            .est-auto-grid-fit.is-detail {
+                gap: 0.65rem 1.15rem;
+                align-items: stretch;
+            }
+            .est-auto-grid-fit.is-wide-pair {
+                grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+            }
+            .est-auto-full {
+                grid-column: 1 / -1;
+            }
+
+            /* ── Bloqueo de scroll del fondo cuando hay un modal abierto en Expedientes / Matrícula ── */
+            html.est-modal-scroll-lock,
+            body.est-modal-scroll-lock {
+                overflow: hidden !important;
+                overscroll-behavior: none;
+            }
+            #estudiantes-modal-container .modal-backdrop,
+            #estudiantes-ficha-container .modal-backdrop,
+            #matricula-modal-container .modal-backdrop,
+            #matricula-ficha-container .modal-backdrop,
+            #matricula-faltantes-container .modal-backdrop,
+            #matricula-completada-container .modal-backdrop,
+            #est-deactivate-modal,
+            .est-submodal-open {
+                overscroll-behavior: contain;
+            }
+
+            /* ── Filas de borrador local en tabla de Matrícula ── */
+            .est-local-draft-row td {
+                background-color: #fbfdff;
+            }
+            .est-local-draft-badge {
+                display: inline-flex;
+                align-items: center;
+                padding: 2px 8px;
+                border-radius: 6px;
+                border: 1px dashed #94a3b8;
+                background: #f8fafc;
+                color: #334155;
+                font-size: 0.72rem;
+                font-weight: 600;
+                letter-spacing: 0.02em;
+                white-space: nowrap;
+            }
+            .est-local-status-pill {
+                display: inline-flex;
+                align-items: center;
+                padding: 2px 8px;
+                border-radius: 999px;
+                border: 1px solid #e2e8f0;
+                background: #ffffff;
+                color: #64748b;
+                font-size: 0.72rem;
+                font-weight: 600;
+                white-space: nowrap;
+            }
+
             @media (max-width: 640px) {
                 .est-toolbar,
                 .est-pagination-bar {
                     padding: 0.85rem 1rem;
+                }
+                .est-min-dialog-wide > .est-min-header {
+                    padding: 1rem 1.1rem 0.85rem;
+                }
+                .est-min-dialog-wide > .est-min-body {
+                    padding: 1rem 1.1rem;
+                }
+                .est-min-dialog-wide .est-min-footer {
+                    padding: 0.85rem 1.1rem;
+                }
+                .est-min-dialog-wide .est-min-footer-inline {
+                    padding: 0.85rem 0 0;
                 }
                 .est-search-group {
                     flex-basis: 100%;
@@ -1136,6 +1279,7 @@
                      if (this._onPopState) {
                          window.removeEventListener('popstate', this._onPopState);
                      }
+                     liberarBloqueoScrollEstudiantes();
                  },
                  cambiarTab(tab) {
                      if (!this.tabsValidas.includes(tab)) return;
@@ -1256,10 +1400,64 @@
         <div th:replace="~{configuracion-academica/components/confirmar-eliminacion :: modal}"></div>
 
         <script>
+            function hayModalAbiertoEstudiantes() {
+                const contenedores = [
+                    'estudiantes-modal-container',
+                    'estudiantes-ficha-container',
+                    'matricula-modal-container',
+                    'matricula-ficha-container',
+                    'matricula-faltantes-container',
+                    'matricula-completada-container'
+                ];
+                for (let i = 0; i < contenedores.length; i++) {
+                    const el = document.getElementById(contenedores[i]);
+                    if (el && el.style.display !== 'none' && !el.classList.contains('dir-modal-closing')) {
+                        return true;
+                    }
+                }
+                const deact = document.getElementById('est-deactivate-modal');
+                if (deact && deact.style.display !== 'none') {
+                    return true;
+                }
+                const submodales = document.querySelectorAll('.est-submodal-open');
+                for (let i = 0; i < submodales.length; i++) {
+                    if (submodales[i].style.display !== 'none') {
+                        return true;
+                    }
+                }
+                return false;
+            }
+
+            function liberarBloqueoScrollEstudiantes() {
+                document.documentElement.classList.remove('est-modal-scroll-lock');
+                document.body.classList.remove('est-modal-scroll-lock');
+                if (document.body.dataset.estScrollPadPrev !== undefined) {
+                    document.body.style.paddingRight = document.body.dataset.estScrollPadPrev;
+                    delete document.body.dataset.estScrollPadPrev;
+                }
+            }
+
+            function sincronizarBloqueoScrollEstudiantes() {
+                if (hayModalAbiertoEstudiantes()) {
+                    if (!document.body.classList.contains('est-modal-scroll-lock')) {
+                        const anchoScrollbar = window.innerWidth - document.documentElement.clientWidth;
+                        if (anchoScrollbar > 0) {
+                            document.body.dataset.estScrollPadPrev = document.body.style.paddingRight || '';
+                            document.body.style.paddingRight = anchoScrollbar + 'px';
+                        }
+                        document.documentElement.classList.add('est-modal-scroll-lock');
+                        document.body.classList.add('est-modal-scroll-lock');
+                    }
+                } else {
+                    liberarBloqueoScrollEstudiantes();
+                }
+            }
+
             function abrirModalEstudiantes(id) {
                 const el = document.getElementById(id);
                 if (!el) return;
                 el.style.display = 'block';
+                sincronizarBloqueoScrollEstudiantes();
                 setTimeout(() => {
                     void el.offsetWidth;
                     el.classList.remove('dir-modal-closing');
@@ -1269,12 +1467,17 @@
 
             function cerrarModalEstudiantes(id) {
                 const el = document.getElementById(id);
-                if (!el || el.style.display === 'none') return;
+                if (!el || el.style.display === 'none') {
+                    sincronizarBloqueoScrollEstudiantes();
+                    return;
+                }
                 el.classList.remove('dir-modal-visible');
                 el.classList.add('dir-modal-closing');
+                sincronizarBloqueoScrollEstudiantes();
                 setTimeout(() => {
                     el.style.display = 'none';
                     el.classList.remove('dir-modal-closing');
+                    sincronizarBloqueoScrollEstudiantes();
                 }, 180);
             }
 
@@ -1337,6 +1540,7 @@
                 if (modal) {
                     modal.classList.add('est-submodal-open');
                     modal.style.display = 'flex';
+                    sincronizarBloqueoScrollEstudiantes();
                 }
             }
 
@@ -1361,6 +1565,7 @@
                 window.estDeactivateOcupado = false;
                 const btn = document.getElementById('est-deactivate-confirm-btn');
                 if (btn) btn.disabled = false;
+                sincronizarBloqueoScrollEstudiantes();
             }
 
             document.addEventListener('keydown', (event) => {
@@ -2276,45 +2481,478 @@
                 };
             }
 
+            function claveBorradoresLocalesMatricula() {
+                const ctx = document.getElementById('est-matricula-context')
+                    || document.querySelector('[data-mat-storage-scope]');
+                const scope = (ctx && ctx.dataset && ctx.dataset.matStorageScope) || 'default';
+                return 'nexa:matricula:borradoresLocales:' + scope;
+            }
+
+            function leerBorradoresLocalesMatricula() {
+                try {
+                    const crudo = window.localStorage.getItem(claveBorradoresLocalesMatricula());
+                    if (!crudo) return [];
+                    const lista = JSON.parse(crudo);
+                    if (!Array.isArray(lista)) return [];
+                    return lista
+                        .filter(item => item && typeof item === 'object' && item.localId)
+                        .sort((a, b) => (Number(b.updatedAt) || 0) - (Number(a.updatedAt) || 0));
+                } catch (e) {
+                    return [];
+                }
+            }
+
+            function guardarListaBorradoresLocalesMatricula(lista) {
+                try {
+                    const clave = claveBorradoresLocalesMatricula();
+                    if (!Array.isArray(lista) || lista.length === 0) {
+                        window.localStorage.removeItem(clave);
+                    } else {
+                        window.localStorage.setItem(clave, JSON.stringify(lista));
+                    }
+                } catch (e) {
+                    // Sin acceso o cuota llena en localStorage
+                }
+                document.body.dispatchEvent(new CustomEvent('borradoresLocalesMatriculaActualizados'));
+            }
+
+            function obtenerBorradorLocalMatricula(localId) {
+                if (!localId) return null;
+                return leerBorradoresLocalesMatricula().find(b => String(b.localId) === String(localId)) || null;
+            }
+
+            function upsertBorradorLocalMatricula(borrador) {
+                if (!borrador || !borrador.localId) return;
+                const lista = leerBorradoresLocalesMatricula().filter(
+                    item => String(item.localId) !== String(borrador.localId)
+                );
+                lista.unshift(borrador);
+                guardarListaBorradoresLocalesMatricula(lista);
+            }
+
+            function eliminarBorradorLocalMatricula(localId) {
+                if (!localId) return;
+                const lista = leerBorradoresLocalesMatricula().filter(
+                    item => String(item.localId) !== String(localId)
+                );
+                if (window.__matLocalDraftActivoId && String(window.__matLocalDraftActivoId) === String(localId)) {
+                    window.__matLocalDraftActivoId = null;
+                }
+                guardarListaBorradoresLocalesMatricula(lista);
+            }
+
+            function eliminarBorradorLocalActivoMatricula() {
+                const activoId = window.__matLocalDraftActivoId;
+                window.__matLocalDraftActivoId = null;
+                window.__matLocalDraftCargarId = null;
+                if (activoId) {
+                    eliminarBorradorLocalMatricula(activoId);
+                } else {
+                    renderizarBorradoresLocalesMatricula();
+                }
+            }
+
+            function prepararNuevoRegistroMatricula() {
+                window.__matLocalDraftCargarId = null;
+                window.__matLocalDraftActivoId = null;
+            }
+
+            function nombreCompletoBorradorLocal(b) {
+                if (!b) return '';
+                return [b.primerNombre, b.segundoNombre, b.primerApellido, b.segundoApellido]
+                    .map(v => (v || '').trim())
+                    .filter(Boolean)
+                    .join(' ');
+            }
+
+            function etiquetaTipoBorradorLocal(b) {
+                const base = b && b.tipoRegistro === 'PREMATRICULA' ? 'PREMATRÍCULA' : 'MATRÍCULA';
+                const renov = b && (b.estudianteId || b.origenConsulta === 'EXPEDIENTE') ? ' · RENOVACIÓN' : '';
+                return base + ' · BORRADOR LOCAL' + renov;
+            }
+
+            function coincideFiltroBorradorLocal(b, filtros) {
+                if (!b) return false;
+                if (filtros.tipo) {
+                    const t = filtros.tipo.toUpperCase();
+                    if (t === 'PREMATRICULA' && b.tipoRegistro !== 'PREMATRICULA') return false;
+                    if (t === 'MATRICULA' && b.tipoRegistro === 'PREMATRICULA') return false;
+                    // t === 'BORRADOR' incluye todos los borradores locales
+                }
+                if (filtros.periodo && String(b.anioMatricula || '') !== String(filtros.periodo)) {
+                    return false;
+                }
+                const qNorm = normalizarZonaCR(filtros.q || '');
+                if (!qNorm) return true;
+                const nombre = normalizarZonaCR(nombreCompletoBorradorLocal(b));
+                const email = normalizarZonaCR(b.email || '');
+                const cedula = normalizarZonaCR(b.cedula || '');
+                const cedCompacta = compactarCedula(b.cedula || '');
+                const qCompacta = compactarCedula(filtros.q || '');
+                const seccion = normalizarZonaCR(b.seccionTexto || (b.gradoIngreso ? b.gradoIngreso + '°' : ''));
+                const periodo = normalizarZonaCR(String(b.anioMatricula || ''));
+                const tipoTxt = normalizarZonaCR(etiquetaTipoBorradorLocal(b));
+                const estadoTxt = normalizarZonaCR('sin guardar borrador local');
+                const campo = filtros.campo || 'todas';
+                if (campo === 'nombre') return nombre.includes(qNorm);
+                if (campo === 'email') return email.includes(qNorm);
+                if (campo === 'cedula') return cedula.includes(qNorm) || (qCompacta && cedCompacta.includes(qCompacta));
+                if (campo === 'seccion') return seccion.includes(qNorm);
+                if (campo === 'periodo') return periodo.includes(qNorm);
+                if (campo === 'tipo') return tipoTxt.includes(qNorm);
+                if (campo === 'estado') return estadoTxt.includes(qNorm);
+                return nombre.includes(qNorm)
+                    || email.includes(qNorm)
+                    || cedula.includes(qNorm)
+                    || (qCompacta && cedCompacta.includes(qCompacta))
+                    || seccion.includes(qNorm)
+                    || periodo.includes(qNorm)
+                    || tipoTxt.includes(qNorm)
+                    || estadoTxt.includes(qNorm);
+            }
+
+            function abrirBorradorLocalMatricula(localId) {
+                const existente = obtenerBorradorLocalMatricula(localId);
+                if (!existente || !window.htmx) {
+                    renderizarBorradoresLocalesMatricula();
+                    return;
+                }
+                window.__matLocalDraftCargarId = existente.localId;
+                window.htmx.ajax('GET', '/estudiantes/matricula/form', {
+                    target: '#matricula-modal-container',
+                    swap: 'innerHTML'
+                }).then(() => abrirModalEstudiantes('matricula-modal-container'));
+            }
+
+            function confirmarEliminarBorradorLocalMatricula(localId, nombre) {
+                abrirConfirmacionAccion({
+                    title: 'Eliminar borrador local',
+                    message: '¿Deseas eliminar el borrador local de ' + (nombre || 'este registro')
+                        + '? Los datos guardados en este navegador se descartarán.',
+                    confirmLabel: 'Eliminar',
+                    onConfirm: () => {
+                        eliminarBorradorLocalMatricula(localId);
+                        window.dispatchEvent(new CustomEvent('notify', {
+                            detail: { type: 'success', message: 'Borrador local eliminado' }
+                        }));
+                    }
+                });
+            }
+
+            function crearFilaBorradorLocalMatricula(b) {
+                const tr = document.createElement('tr');
+                tr.className = 'est-local-draft-row';
+                tr.dataset.localDraftId = b.localId;
+
+                const nombre = nombreCompletoBorradorLocal(b) || 'Sin nombre';
+
+                const tdNombre = document.createElement('td');
+                const strong = document.createElement('strong');
+                strong.style.color = '#0f172a';
+                strong.textContent = nombre;
+                tdNombre.appendChild(strong);
+                tr.appendChild(tdNombre);
+
+                const tdEmail = document.createElement('td');
+                tdEmail.style.color = '#64748b';
+                tdEmail.textContent = (b.email || '').trim() || '—';
+                tr.appendChild(tdEmail);
+
+                const tdCedula = document.createElement('td');
+                tdCedula.style.color = '#94a3b8';
+                tdCedula.textContent = (b.cedula || '').trim() || '—';
+                tr.appendChild(tdCedula);
+
+                const tdSeccion = document.createElement('td');
+                tdSeccion.style.color = '#64748b';
+                tdSeccion.textContent = (b.seccionTexto || (b.gradoIngreso ? b.gradoIngreso + '°' : '') || '').trim() || '—';
+                tr.appendChild(tdSeccion);
+
+                const tdPeriodo = document.createElement('td');
+                if ((b.anioMatricula || '').toString().trim()) {
+                    const badgePeriodo = document.createElement('span');
+                    badgePeriodo.className = 'est-periodo-badge';
+                    badgePeriodo.textContent = String(b.anioMatricula);
+                    tdPeriodo.appendChild(badgePeriodo);
+                } else {
+                    const guion = document.createElement('span');
+                    guion.style.color = '#94a3b8';
+                    guion.textContent = '—';
+                    tdPeriodo.appendChild(guion);
+                }
+                tr.appendChild(tdPeriodo);
+
+                const tdTipo = document.createElement('td');
+                const badgeTipo = document.createElement('span');
+                badgeTipo.className = 'est-local-draft-badge';
+                badgeTipo.textContent = etiquetaTipoBorradorLocal(b);
+                tdTipo.appendChild(badgeTipo);
+                tr.appendChild(tdTipo);
+
+                const tdEstado = document.createElement('td');
+                const pillEstado = document.createElement('span');
+                pillEstado.className = 'est-local-status-pill';
+                pillEstado.textContent = 'Sin guardar';
+                tdEstado.appendChild(pillEstado);
+                tr.appendChild(tdEstado);
+
+                const tdAcciones = document.createElement('td');
+                const actionsWrap = document.createElement('div');
+                actionsWrap.className = 'table-actions';
+
+                const tipAbrir = document.createElement('span');
+                tipAbrir.className = 'est-tooltip-wrap';
+                tipAbrir.setAttribute('data-tooltip', 'Continuar registro');
+                const btnAbrir = document.createElement('button');
+                btnAbrir.type = 'button';
+                btnAbrir.className = 'btn-xs btn-ghost est-action-btn';
+                btnAbrir.setAttribute('aria-label', 'Continuar registro');
+                btnAbrir.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">'
+                    + '<path stroke-linecap="round" stroke-linejoin="round" d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/>'
+                    + '<circle cx="12" cy="12" r="3"/>'
+                    + '</svg>';
+                btnAbrir.addEventListener('click', () => abrirBorradorLocalMatricula(b.localId));
+                tipAbrir.appendChild(btnAbrir);
+                actionsWrap.appendChild(tipAbrir);
+
+                const tipBorrar = document.createElement('span');
+                tipBorrar.className = 'est-tooltip-wrap';
+                tipBorrar.setAttribute('data-tooltip', 'Eliminar borrador local');
+                const btnBorrar = document.createElement('button');
+                btnBorrar.type = 'button';
+                btnBorrar.className = 'btn-xs btn-danger-ghost est-action-btn est-deactivate-btn';
+                btnBorrar.setAttribute('aria-label', 'Eliminar borrador local');
+                btnBorrar.textContent = '🗑️';
+                btnBorrar.addEventListener('click', () => confirmarEliminarBorradorLocalMatricula(b.localId, nombre));
+                tipBorrar.appendChild(btnBorrar);
+                actionsWrap.appendChild(tipBorrar);
+
+                tdAcciones.appendChild(actionsWrap);
+                tr.appendChild(tdAcciones);
+                return tr;
+            }
+
+            function renderizarBorradoresLocalesMatricula() {
+                const tbody = document.getElementById('matricula-lista-tbody');
+                if (!tbody) return;
+                tbody.querySelectorAll('tr.est-local-draft-row').forEach(el => el.remove());
+
+                const paginaInput = document.getElementById('mat-pagina-actual');
+                const paginaActual = paginaInput ? Number(paginaInput.value || 1) : 1;
+                const emptyRow = tbody.querySelector('tr.est-mat-empty-row');
+
+                if (paginaActual > 1) {
+                    if (emptyRow) emptyRow.style.display = '';
+                    return;
+                }
+
+                const form = document.getElementById('matricula-filtros-form');
+                const filtros = {
+                    q: form && form.querySelector('[name="q"]') ? form.querySelector('[name="q"]').value : '',
+                    campo: form && form.querySelector('[name="campo"]') ? form.querySelector('[name="campo"]').value : 'todas',
+                    tipo: form && form.querySelector('[name="tipo"]') ? form.querySelector('[name="tipo"]').value : '',
+                    periodo: form && form.querySelector('[name="periodo"]') ? form.querySelector('[name="periodo"]').value : ''
+                };
+
+                const borradores = leerBorradoresLocalesMatricula().filter(b => coincideFiltroBorradorLocal(b, filtros));
+
+                if (borradores.length === 0) {
+                    if (emptyRow) emptyRow.style.display = '';
+                    return;
+                }
+
+                if (emptyRow) emptyRow.style.display = 'none';
+                const frag = document.createDocumentFragment();
+                borradores.forEach(b => frag.appendChild(crearFilaBorradorLocalMatricula(b)));
+                tbody.insertBefore(frag, tbody.firstChild);
+            }
+
             function crearEstadoFormularioMatricula(el) {
                 const base = crearEstadoFormularioEstudiantes(el);
                 const ds = el ? el.dataset : {};
+                const tieneErrorServidor = ds.tieneError === 'true';
+                let borradorLocalInicial = null;
+                let localDraftIdInicial = '';
+
+                if (window.__matLocalDraftCargarId) {
+                    const idCargar = window.__matLocalDraftCargarId;
+                    window.__matLocalDraftCargarId = null;
+                    borradorLocalInicial = obtenerBorradorLocalMatricula(idCargar);
+                    if (borradorLocalInicial) {
+                        localDraftIdInicial = borradorLocalInicial.localId;
+                    }
+                } else if (tieneErrorServidor && window.__matLocalDraftActivoId) {
+                    localDraftIdInicial = window.__matLocalDraftActivoId;
+                }
+
+                window.__matLocalDraftActivoId = localDraftIdInicial || null;
+
+                const d = borradorLocalInicial || null;
+                const val = (campo, fallback) => (d && d[campo] !== undefined && d[campo] !== null) ? String(d[campo]) : fallback;
+
+                if (d) {
+                    base.provincia = val('provincia', base.provincia);
+                    base.canton = val('canton', base.canton);
+                    base.distrito = val('distrito', base.distrito);
+                    base.gradoIngreso = val('gradoIngreso', base.gradoIngreso);
+                    base.nivelId = val('nivelId', base.nivelId);
+                    base.materiasEspecialesSeleccionadas = Array.isArray(d.materiasEspecialesSeleccionadas)
+                        ? d.materiasEspecialesSeleccionadas.map(m => Object.assign({}, m)) : [];
+                    base.padresSeleccionados = Array.isArray(d.padresSeleccionados)
+                        ? d.padresSeleccionados.map(p => Object.assign({}, p)) : [];
+                    base.documentosSeleccionados = Array.isArray(d.documentosSeleccionados)
+                        ? d.documentosSeleccionados.map(doc => Object.assign({}, doc)) : [];
+                }
+
+                const baseInit = base.init;
+
                 return Object.assign(base, {
-                    tipoRegistro: ds.tipoRegistro || 'MATRICULA',
-                    cedulaConsulta: ds.cedula || '',
+                    localDraftId: localDraftIdInicial,
+                    _hidratandoBorradorLocal: false,
+                    tipoRegistro: val('tipoRegistro', ds.tipoRegistro || 'MATRICULA'),
+                    cedulaConsulta: val('cedula', ds.cedula || ''),
                     buscando: false,
                     mensajeConsulta: '',
-                    origenConsulta: ds.origenConsulta || (ds.estudianteId ? 'EXPEDIENTE' : (ds.prematriculaId ? 'PREMATRICULA' : '')),
-                    prematriculaId: ds.prematriculaId || '',
-                    estudianteId: ds.estudianteId || '',
-                    tienePassword: ds.tienePassword === 'true' || !!ds.estudianteId,
-                    cedulaVinculada: (ds.estudianteId || ds.prematriculaId) ? (ds.cedula || '') : '',
-                    primerNombre: ds.primerNombre || '',
-                    segundoNombre: ds.segundoNombre || '',
-                    primerApellido: ds.primerApellido || '',
-                    segundoApellido: ds.segundoApellido || '',
-                    cedula: ds.cedula || '',
-                    email: ds.email || '',
-                    usuario: ds.usuario || '',
-                    anioMatricula: ds.anioMatricula || ds.anioActual || '',
+                    origenConsulta: val('origenConsulta', ds.origenConsulta || (ds.estudianteId ? 'EXPEDIENTE' : (ds.prematriculaId ? 'PREMATRICULA' : ''))),
+                    prematriculaId: val('prematriculaId', ds.prematriculaId || ''),
+                    estudianteId: val('estudianteId', ds.estudianteId || ''),
+                    tienePassword: d ? !!d.tienePassword : (ds.tienePassword === 'true' || !!ds.estudianteId),
+                    cedulaVinculada: val('cedulaVinculada', (ds.estudianteId || ds.prematriculaId) ? (ds.cedula || '') : ''),
+                    primerNombre: val('primerNombre', ds.primerNombre || ''),
+                    segundoNombre: val('segundoNombre', ds.segundoNombre || ''),
+                    primerApellido: val('primerApellido', ds.primerApellido || ''),
+                    segundoApellido: val('segundoApellido', ds.segundoApellido || ''),
+                    cedula: val('cedula', ds.cedula || ''),
+                    email: val('email', ds.email || ''),
+                    usuario: val('usuario', ds.usuario || ''),
+                    anioMatricula: val('anioMatricula', ds.anioMatricula || ds.anioActual || ''),
                     anioActual: ds.anioActual || '',
                     aniosPeriodoLista: (ds.aniosPeriodo || '').split(',').map(v => v.trim()).filter(Boolean),
-                    fechaNacimiento: ds.fechaNacimiento || '',
-                    genero: ds.genero || '',
-                    nacionalidad: ds.nacionalidad || 'Costa Rica',
-                    telefono: ds.telefono || '',
-                    direccionExacta: ds.direccionExacta || '',
-                    aproboPruebaEstandarizada: ds.aproboPruebaEstandarizada || '',
-                    esPlanNacional: ds.esPlanNacional || '',
-                    centroProcedencia: ds.centroProcedencia || '',
-                    autorizaUsoImagen: ds.autorizaUsoImagen || '',
-                    poseeApoyoCurricular: ds.poseeApoyoCurricular || '',
-                    becado: ds.becado || '',
-                    enfermedad: ds.enfermedad || '',
-                    medicamentos: ds.medicamentos || '',
-                    numeroPoliza: ds.numeroPoliza || '',
-                    polizaRige: ds.polizaRige || '',
-                    polizaVence: ds.polizaVence || '',
+                    fechaNacimiento: val('fechaNacimiento', ds.fechaNacimiento || ''),
+                    genero: val('genero', ds.genero || ''),
+                    nacionalidad: val('nacionalidad', ds.nacionalidad || 'Costa Rica'),
+                    telefono: val('telefono', ds.telefono || ''),
+                    direccionExacta: val('direccionExacta', ds.direccionExacta || ''),
+                    aproboPruebaEstandarizada: val('aproboPruebaEstandarizada', ds.aproboPruebaEstandarizada || ''),
+                    esPlanNacional: val('esPlanNacional', ds.esPlanNacional || ''),
+                    centroProcedencia: val('centroProcedencia', ds.centroProcedencia || ''),
+                    autorizaUsoImagen: val('autorizaUsoImagen', ds.autorizaUsoImagen || ''),
+                    poseeApoyoCurricular: val('poseeApoyoCurricular', ds.poseeApoyoCurricular || ''),
+                    becado: val('becado', ds.becado || ''),
+                    enfermedad: val('enfermedad', ds.enfermedad || ''),
+                    medicamentos: val('medicamentos', ds.medicamentos || ''),
+                    numeroPoliza: val('numeroPoliza', ds.numeroPoliza || ''),
+                    polizaRige: val('polizaRige', ds.polizaRige || ''),
+                    polizaVence: val('polizaVence', ds.polizaVence || ''),
+                    init() {
+                        this._hidratandoBorradorLocal = true;
+                        baseInit.call(this);
+                        if (this.prematriculaId || this.estudianteId) {
+                            this.mensajeConsulta = this.describirVinculo();
+                        }
+                        this.$nextTick(() => {
+                            this._hidratandoBorradorLocal = false;
+                            this.$watch(
+                                () => JSON.stringify([
+                                    this.tipoRegistro,
+                                    this.provincia, this.canton, this.distrito,
+                                    this.gradoIngreso, this.nivelId,
+                                    this.estudianteId, this.prematriculaId,
+                                    this.materiasEspecialesSeleccionadas,
+                                    this.padresSeleccionados,
+                                    this.documentosSeleccionados
+                                ]),
+                                () => this.guardarBorradorLocal()
+                            );
+                            if (tieneErrorServidor && this.localDraftId) {
+                                this.guardarBorradorLocal();
+                            }
+                        });
+                    },
+                    cumpleMinimosBorradorLocal() {
+                        return !!(
+                            (this.cedula || '').trim() &&
+                            (this.primerNombre || '').trim() &&
+                            (this.primerApellido || '').trim() &&
+                            (this.segundoApellido || '').trim()
+                        );
+                    },
+                    obtenerSeccionTextoActual() {
+                        if (this.nivelId) {
+                            const match = (this.nivelesCatalogo || []).find(n => String(n.id) === String(this.nivelId));
+                            if (match && match.label) return match.label;
+                        }
+                        if (this.gradoIngreso) return String(this.gradoIngreso) + '°';
+                        return '';
+                    },
+                    guardarBorradorLocal() {
+                        if (this._hidratandoBorradorLocal) return;
+                        if (!this.cumpleMinimosBorradorLocal()) return;
+                        if (!this.localDraftId) {
+                            this.localDraftId = 'mloc_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8);
+                        }
+                        window.__matLocalDraftActivoId = this.localDraftId;
+                        const payload = {
+                            localId: this.localDraftId,
+                            updatedAt: Date.now(),
+                            tipoRegistro: this.tipoRegistro || 'MATRICULA',
+                            origenConsulta: this.origenConsulta || '',
+                            prematriculaId: this.prematriculaId || '',
+                            estudianteId: this.estudianteId || '',
+                            tienePassword: !!this.tienePassword,
+                            cedulaVinculada: this.cedulaVinculada || '',
+                            primerNombre: this.primerNombre || '',
+                            segundoNombre: this.segundoNombre || '',
+                            primerApellido: this.primerApellido || '',
+                            segundoApellido: this.segundoApellido || '',
+                            cedula: this.cedula || '',
+                            email: this.email || '',
+                            usuario: this.usuario || '',
+                            anioMatricula: this.anioMatricula || '',
+                            fechaNacimiento: this.fechaNacimiento || '',
+                            genero: this.genero || '',
+                            nacionalidad: this.nacionalidad || 'Costa Rica',
+                            telefono: this.telefono || '',
+                            provincia: this.provincia || '',
+                            canton: this.canton || '',
+                            distrito: this.distrito || '',
+                            direccionExacta: this.direccionExacta || '',
+                            gradoIngreso: this.gradoIngreso || '',
+                            nivelId: this.nivelId || '',
+                            seccionTexto: this.obtenerSeccionTextoActual(),
+                            aproboPruebaEstandarizada: this.aproboPruebaEstandarizada || '',
+                            esPlanNacional: this.esPlanNacional || '',
+                            centroProcedencia: this.centroProcedencia || '',
+                            autorizaUsoImagen: this.autorizaUsoImagen || '',
+                            poseeApoyoCurricular: this.poseeApoyoCurricular || '',
+                            becado: this.becado || '',
+                            enfermedad: this.enfermedad || '',
+                            medicamentos: this.medicamentos || '',
+                            numeroPoliza: this.numeroPoliza || '',
+                            polizaRige: this.polizaRige || '',
+                            polizaVence: this.polizaVence || '',
+                            materiasEspecialesSeleccionadas: (this.materiasEspecialesSeleccionadas || []).map(m => ({
+                                id: m.id, nombre: m.nombre || '', color: m.color || '#2d5a87'
+                            })),
+                            padresSeleccionados: (this.padresSeleccionados || []).map(p => ({
+                                id: p.id,
+                                nombre: p.nombre || '',
+                                email: p.email || '',
+                                cedula: p.cedula || '',
+                                telefonos: Array.isArray(p.telefonos)
+                                    ? p.telefonos.map(t => ({ etiqueta: t.etiqueta || 'Celular', numero: t.numero || '' }))
+                                    : []
+                            })),
+                            documentosSeleccionados: (this.documentosSeleccionados || []).map(doc => ({
+                                id: doc.id,
+                                nombre: doc.nombre || '',
+                                nombreArchivo: doc.nombreArchivo || '',
+                                extension: doc.extension || '',
+                                tamanoLegible: doc.tamanoLegible || ''
+                            }))
+                        };
+                        upsertBorradorLocalMatricula(payload);
+                    },
                     cambiarTipoRegistro(nuevoTipo) {
                         if (this.tipoRegistro === nuevoTipo) return;
                         this.tipoRegistro = nuevoTipo;
@@ -2448,6 +3086,7 @@
                                     } else {
                                         this.mensajeConsulta = this.describirVinculo();
                                     }
+                                    this.guardarBorradorLocal();
                                 } else {
                                     this.prematriculaId = '';
                                     this.estudianteId = '';
@@ -2622,6 +3261,64 @@
                             return;
                         }
                         this.guardandoCampo = true;
+                    },
+                    alTerminarGuardadoCampo(event) {
+                        const form = this.$refs.fichaForm;
+                        if (!form || !event || event.target !== form) return;
+                        const campo = this.campoEditando;
+                        this.guardandoCampo = false;
+                        let payload = null;
+                        try {
+                            const crudo = event.detail && event.detail.xhr
+                                ? event.detail.xhr.getResponseHeader('HX-Trigger') : null;
+                            if (crudo) payload = JSON.parse(crudo).estFichaCampoGuardado || null;
+                        } catch (e) {
+                            payload = null;
+                        }
+                        if (!campo || !payload) return;
+                        const valores = payload.valores || {};
+                        Object.keys(valores).forEach(clave => {
+                            this.originales[clave] = valores[clave];
+                        });
+                        const visibles = payload.visibles || {};
+                        Object.keys(visibles).forEach(clave => this.pintarValor(clave, visibles[clave]));
+                        if (payload.titulo) {
+                            const titulo = el.querySelector('.est-min-title');
+                            if (titulo) titulo.textContent = payload.titulo;
+                        }
+                        if (payload.subtitulo) {
+                            const subtitulo = el.querySelector('.est-min-subtitle');
+                            if (subtitulo) subtitulo.textContent = payload.subtitulo;
+                        }
+                        this.cancelarEdicion();
+                    },
+                    pintarValor(clave, texto) {
+                        const form = this.$refs.fichaForm;
+                        if (!form) return;
+                        let nodo = null;
+                        const input = form.querySelector('#' + inputPrefix + clave);
+                        const contenedor = input ? input.closest('.est-detail-field') : null;
+                        if (contenedor) nodo = contenedor.querySelector('.est-detail-value');
+                        if (!nodo) nodo = form.querySelector('[x-show*="campoEditando !== \'' + clave + '\'"]');
+                        if (!nodo) {
+                            const etiquetas = {
+                                canton: 'Cantón',
+                                distrito: 'Distrito',
+                                nivelId: 'Sección',
+                                gradoIngreso: 'Nivel al que ingresará'
+                            };
+                            const etiqueta = etiquetas[clave];
+                            if (etiqueta) {
+                                const campoEl = Array.from(form.querySelectorAll('.est-detail-field')).find(n => {
+                                    const rotulo = n.querySelector('.est-detail-label');
+                                    return rotulo && rotulo.textContent.trim() === etiqueta;
+                                });
+                                nodo = campoEl ? campoEl.querySelector('.est-detail-value') : null;
+                            }
+                        }
+                        if (!nodo) return;
+                        nodo.textContent = texto;
+                        nodo.classList.toggle('is-muted', texto === '' || texto === '—');
                     },
                     generarPasswordFicha() {
                         this.valorEditado = generarContrasenaSeguraEst(12);
