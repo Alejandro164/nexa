@@ -493,6 +493,7 @@
                 padding: 1.25rem 1.5rem;
                 max-height: 78vh;
                 overflow-y: auto;
+                overscroll-behavior: contain;
             }
             .est-min-text {
                 font-size: 0.9rem;
@@ -1168,6 +1169,23 @@
                 grid-column: 1 / -1;
             }
 
+            /* ── Bloqueo de scroll del fondo cuando hay un modal abierto en Expedientes / Matrícula ── */
+            html.est-modal-scroll-lock,
+            body.est-modal-scroll-lock {
+                overflow: hidden !important;
+                overscroll-behavior: none;
+            }
+            #estudiantes-modal-container .modal-backdrop,
+            #estudiantes-ficha-container .modal-backdrop,
+            #matricula-modal-container .modal-backdrop,
+            #matricula-ficha-container .modal-backdrop,
+            #matricula-faltantes-container .modal-backdrop,
+            #matricula-completada-container .modal-backdrop,
+            #est-deactivate-modal,
+            .est-submodal-open {
+                overscroll-behavior: contain;
+            }
+
             /* ── Filas de borrador local en tabla de Matrícula ── */
             .est-local-draft-row td {
                 background-color: #fbfdff;
@@ -1261,6 +1279,7 @@
                      if (this._onPopState) {
                          window.removeEventListener('popstate', this._onPopState);
                      }
+                     liberarBloqueoScrollEstudiantes();
                  },
                  cambiarTab(tab) {
                      if (!this.tabsValidas.includes(tab)) return;
@@ -1381,10 +1400,64 @@
         <div th:replace="~{configuracion-academica/components/confirmar-eliminacion :: modal}"></div>
 
         <script>
+            function hayModalAbiertoEstudiantes() {
+                const contenedores = [
+                    'estudiantes-modal-container',
+                    'estudiantes-ficha-container',
+                    'matricula-modal-container',
+                    'matricula-ficha-container',
+                    'matricula-faltantes-container',
+                    'matricula-completada-container'
+                ];
+                for (let i = 0; i < contenedores.length; i++) {
+                    const el = document.getElementById(contenedores[i]);
+                    if (el && el.style.display !== 'none' && !el.classList.contains('dir-modal-closing')) {
+                        return true;
+                    }
+                }
+                const deact = document.getElementById('est-deactivate-modal');
+                if (deact && deact.style.display !== 'none') {
+                    return true;
+                }
+                const submodales = document.querySelectorAll('.est-submodal-open');
+                for (let i = 0; i < submodales.length; i++) {
+                    if (submodales[i].style.display !== 'none') {
+                        return true;
+                    }
+                }
+                return false;
+            }
+
+            function liberarBloqueoScrollEstudiantes() {
+                document.documentElement.classList.remove('est-modal-scroll-lock');
+                document.body.classList.remove('est-modal-scroll-lock');
+                if (document.body.dataset.estScrollPadPrev !== undefined) {
+                    document.body.style.paddingRight = document.body.dataset.estScrollPadPrev;
+                    delete document.body.dataset.estScrollPadPrev;
+                }
+            }
+
+            function sincronizarBloqueoScrollEstudiantes() {
+                if (hayModalAbiertoEstudiantes()) {
+                    if (!document.body.classList.contains('est-modal-scroll-lock')) {
+                        const anchoScrollbar = window.innerWidth - document.documentElement.clientWidth;
+                        if (anchoScrollbar > 0) {
+                            document.body.dataset.estScrollPadPrev = document.body.style.paddingRight || '';
+                            document.body.style.paddingRight = anchoScrollbar + 'px';
+                        }
+                        document.documentElement.classList.add('est-modal-scroll-lock');
+                        document.body.classList.add('est-modal-scroll-lock');
+                    }
+                } else {
+                    liberarBloqueoScrollEstudiantes();
+                }
+            }
+
             function abrirModalEstudiantes(id) {
                 const el = document.getElementById(id);
                 if (!el) return;
                 el.style.display = 'block';
+                sincronizarBloqueoScrollEstudiantes();
                 setTimeout(() => {
                     void el.offsetWidth;
                     el.classList.remove('dir-modal-closing');
@@ -1394,12 +1467,17 @@
 
             function cerrarModalEstudiantes(id) {
                 const el = document.getElementById(id);
-                if (!el || el.style.display === 'none') return;
+                if (!el || el.style.display === 'none') {
+                    sincronizarBloqueoScrollEstudiantes();
+                    return;
+                }
                 el.classList.remove('dir-modal-visible');
                 el.classList.add('dir-modal-closing');
+                sincronizarBloqueoScrollEstudiantes();
                 setTimeout(() => {
                     el.style.display = 'none';
                     el.classList.remove('dir-modal-closing');
+                    sincronizarBloqueoScrollEstudiantes();
                 }, 180);
             }
 
@@ -1462,6 +1540,7 @@
                 if (modal) {
                     modal.classList.add('est-submodal-open');
                     modal.style.display = 'flex';
+                    sincronizarBloqueoScrollEstudiantes();
                 }
             }
 
@@ -1486,6 +1565,7 @@
                 window.estDeactivateOcupado = false;
                 const btn = document.getElementById('est-deactivate-confirm-btn');
                 if (btn) btn.disabled = false;
+                sincronizarBloqueoScrollEstudiantes();
             }
 
             document.addEventListener('keydown', (event) => {
