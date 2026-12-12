@@ -1,0 +1,100 @@
+<div th:fragment="content" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+    <div class="table-container">
+        <table class="table fam-tabla">
+            <thead>
+                <tr>
+                    <th>Padre, madre o encargado</th>
+                    <th>Contacto</th>
+                    <th>Estudiantes vinculados</th>
+                    <th>Estado</th>
+                    <th class="fam-accion" style="text-align:right;" sec:authorize="hasAnyAuthority('ROLE_ADMIN','ROLE_DIRECTOR')">Acciones</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr th:if="${encargados.empty}">
+                    <td colspan="5" class="table-empty"
+                        th:text="${hayFiltros ? 'No se encontraron coincidencias. Prueba con otro nombre o cédula.' : 'Aún no hay encargados vinculados a los expedientes de esta dirección.'}"></td>
+                </tr>
+                <tr th:each="p : ${encargados.content}">
+                    <td>
+                        <strong th:text="${p.nombre}"></strong>
+                        <span class="fam-secundario" th:text="${#strings.isEmpty(p.cedula) ? 'Sin cédula' : p.cedula}"></span>
+                    </td>
+                    <td>
+                        <span th:text="${p.telefono}"></span>
+                        <span class="fam-secundario" th:text="${p.email}"></span>
+                        <span class="fam-secundario" th:if="${#strings.isEmpty(p.telefono) and #strings.isEmpty(p.email)}">Sin contacto</span>
+                    </td>
+                    <td class="fam-estudiantes">
+                        <th:block th:each="e : ${p.estudiantes}" th:if="${eStat.index < 2}">
+                            <div th:replace="~{estudiantes/familiares/lista :: estudiante(${e})}"></div>
+                        </th:block>
+                        <details th:if="${p.estudiantes.size() > 2}">
+                            <summary>
+                                <span class="fam-mas" th:text="|Ver ${p.estudiantes.size() - 2} más|"></span>
+                                <span class="fam-menos">Ver menos</span>
+                            </summary>
+                            <th:block th:each="e : ${p.estudiantes}" th:if="${eStat.index >= 2}">
+                                <div th:replace="~{estudiantes/familiares/lista :: estudiante(${e})}"></div>
+                            </th:block>
+                        </details>
+                    </td>
+                    <td><span class="badge-xs" th:classappend="${p.activo ? 'badge-activo' : 'badge-inactivo'}"
+                              th:text="${p.activo ? 'Activo' : 'Inactivo'}"></span></td>
+                    <td class="fam-accion" sec:authorize="hasAnyAuthority('ROLE_ADMIN','ROLE_DIRECTOR')">
+                        <div class="table-actions">
+                            <button class="btn-xs btn-ghost est-action-btn" type="button"
+                                    onclick="this.closest('td').querySelector('dialog').showModal()"
+                                    th:attr="aria-label=|Cambiar estudiante de ${p.nombre}|" aria-haspopup="dialog">
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                     stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <path d="M3 7h17l-4-4m5 14H4l4 4"/>
+                                </svg>
+                                Cambiar
+                            </button>
+                        </div>
+                        <dialog th:replace="~{estudiantes/familiares/cambio :: form-content}"></dialog>
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+    <div class="est-pagination-bar" th:unless="${encargados.empty}">
+        <div class="est-pagination-info">
+            Mostrando <strong th:text="${(pagina - 1) * tamano + 1}"></strong>–<strong
+                th:text="${(pagina - 1) * tamano + encargados.numberOfElements}"></strong>
+            de <strong th:text="${encargados.totalElements}"></strong>
+            <span th:text="${encargados.totalElements == 1 ? 'encargado' : 'encargados'}"></span>
+        </div>
+        <div class="est-pagination-controls">
+            <label class="est-page-size">
+                <span>Filas</span>
+                <select class="est-page-size-select" aria-label="Encargados por página"
+                        onchange="const filtros = document.getElementById('familia-filtros'); filtros.elements.tamano.value = this.value; htmx.trigger(filtros, 'actualizar')">
+                    <option value="10" th:selected="${tamano == 10}">10</option>
+                    <option value="25" th:selected="${tamano == 25}">25</option>
+                    <option value="50" th:selected="${tamano == 50}">50</option>
+                </select>
+            </label>
+            <nav class="pagination est-pagination-nav" aria-label="Páginas de encargados" th:if="${encargados.totalPages > 1}"
+                 hx-include="#familia-filtros" hx-target="#familia-lista" hx-indicator="#familia-lista" hx-sync="#familia-lista:replace">
+                <button type="button" class="pagination-item" aria-label="Página anterior" th:disabled="${pagina == 1}"
+                        th:attr="hx-get=@{/estudiantes/familiares(pagina=${pagina - 1})}">&lsaquo;</button>
+                <th:block th:each="num : ${paginasVisibles}">
+                    <span th:if="${num == -1}" class="est-pagination-ellipsis">…</span>
+                    <button th:unless="${num == -1}" type="button" class="pagination-item"
+                            th:classappend="${num == pagina} ? 'active'" th:disabled="${num == pagina}"
+                            th:attr="hx-get=@{/estudiantes/familiares(pagina=${num})},aria-current=${num == pagina ? 'page' : null}"
+                            th:text="${num}"></button>
+                </th:block>
+                <button type="button" class="pagination-item" aria-label="Página siguiente" th:disabled="${pagina == encargados.totalPages}"
+                        th:attr="hx-get=@{/estudiantes/familiares(pagina=${pagina + 1})}">&rsaquo;</button>
+            </nav>
+        </div>
+    </div>
+</div>
+
+<div th:fragment="estudiante(e)" class="fam-estudiante" xmlns:th="http://www.thymeleaf.org">
+    <span th:text="${e.nombre}"></span>
+    <span class="fam-secundario" th:text="${e.detalle()}"></span>
+</div>

@@ -127,6 +127,9 @@ public class SecurityConfig {
                         .hasAnyAuthority(ADMIN, ESTUDIANTE, PADRE)
 
                         // ── Estudiantes: lectura para staff, edición solo ADMIN/DIRECTOR ──
+                        .requestMatchers(HttpMethod.GET, "/estudiantes/familiares")
+                        .hasAnyAuthority(ADMIN, DIRECTOR, DOCENTE)
+                        .requestMatchers("/estudiantes/familiares/**").hasAnyAuthority(ADMIN, DIRECTOR)
                         .requestMatchers(HttpMethod.GET, "/estudiantes/**")
                         .hasAnyAuthority(ADMIN, DIRECTOR, DOCENTE)
                         .requestMatchers("/estudiantes/**").hasAnyAuthority(ADMIN, DIRECTOR)

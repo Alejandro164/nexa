@@ -1,0 +1,59 @@
+<div th:fragment="content" xmlns:th="http://www.thymeleaf.org" class="module-card"
+     x-init="$watch('activeTab', tab => { if (tab === 'familiares') htmx.trigger($refs.filtrosFamilia, 'actualizar') })">
+    <style>
+        .fam-tabla td { overflow-wrap: anywhere; }
+        .fam-tabla td:first-child { min-width: 170px; }
+        .fam-tabla .fam-estudiantes { min-width: 220px; }
+        .fam-secundario { display: block; margin-top: 3px; font-size: .79rem; color: #64748b; }
+        .fam-estudiante + .fam-estudiante { border-top: 1px solid #e2e8f0; margin-top: 8px; padding-top: 8px; }
+        .fam-estudiantes summary { margin: 7px 0; color: var(--primary); cursor: pointer; font-size: .8rem; font-weight: 600; }
+        .fam-estudiantes details[open] .fam-mas, .fam-estudiantes details:not([open]) .fam-menos { display: none; }
+        .fam-tabla .est-action-btn { font-size: .81rem; color: var(--primary); white-space: nowrap; }
+        dialog.fam-dialog { margin: auto; padding: 0; max-width: min(540px, 94vw); max-height: 92dvh; text-align: left; }
+        .fam-dialog::backdrop { background: rgb(15 23 42 / 40%); }
+        .fam-dialog form { display: flex; flex-direction: column; max-height: 91dvh; }
+        .fam-dialog .est-min-body { display: flex; flex-direction: column; gap: 1rem; }
+        .fam-dialog .est-min-hint, .fam-dialog .est-min-error { margin: 0; }
+        .fam-dialog .est-btn-solid:disabled { opacity: .5; cursor: not-allowed; }
+        .fam-opciones { max-height: 225px; overflow-y: auto; flex-shrink: 0; }
+        .fam-opcion { display: flex; gap: .75rem; align-items: center; cursor: pointer; padding: .65rem .25rem;
+                      border-bottom: 1px solid #e2e8f0; font-size: .87rem; }
+        .fam-opcion input { accent-color: var(--primary); }
+        .fam-opcion:has(:checked) { color: var(--primary); font-weight: 600; }
+        .fam-opciones:empty, .fam-error:empty { display: none; }
+        @media(max-width: 760px) {
+            .fam-tabla, .fam-tabla tbody { display: block; }
+            .fam-tabla thead { position: absolute; clip-path: inset(50%); width: 1px; overflow: hidden; }
+            .fam-tabla tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .6rem;
+                            padding: 1rem; border-bottom: 1px solid #e2e8f0; }
+            .fam-tabla td, .fam-tabla td:first-child, .fam-tabla .fam-estudiantes {
+                min-width: 0; padding: 0; border: 0; grid-column: 1 / -1;
+            }
+            .fam-tabla td:first-child:not(.table-empty) { grid-column: 1; }
+            .fam-tabla td:nth-child(4) { grid-area: 1 / 2; }
+            .fam-tabla .fam-estudiantes::before { content: 'Estudiantes vinculados'; display: block; margin-bottom: .4rem;
+                                                  font-size: .75rem; color: #64748b; font-weight: 600; }
+            .fam-tabla .table-actions { justify-content: start; }
+        }
+    </style>
+
+    <form id="familia-filtros" x-ref="filtrosFamilia" class="est-toolbar"
+          hx-get="/estudiantes/familiares" hx-target="#familia-lista" hx-indicator="#familia-lista"
+          hx-sync="#familia-lista:replace"
+          th:attr="hx-trigger=${(tabInicial == 'familiares' ? 'load, ' : '') + 'actualizar, submit, input delay:300ms from:#familia-q'}">
+        <div class="est-search-group">
+            <div class="est-input-wrap">
+                <svg class="est-search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                    <circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/>
+                </svg>
+                <input type="search" name="q" id="familia-q" class="est-search-input"
+                       placeholder="Buscar encargado o estudiante por nombre o cédula"
+                       aria-label="Buscar por nombre, cédula, correo o teléfono" autocomplete="off">
+            </div>
+        </div>
+        <input type="hidden" name="tamano" value="10">
+    </form>
+    <div class="est-table-wrap" id="familia-lista" aria-live="polite">
+        <div class="table-empty">Cargando encargados…</div>
+    </div>
+</div>
