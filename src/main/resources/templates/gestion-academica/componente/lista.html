@@ -65,23 +65,22 @@
                             </td>
                             <td>
                                 <div class="table-actions">
-                                    <button class="btn-xs btn-ghost"
+                                    <button type="button" class="btn-xs btn-ghost" aria-haspopup="dialog"
                                             th:attr="hx-get=${vista.evalUrl} + '?nivelId=' + ${nivelId} + '&materiaId=' + ${materiaId} + '&' + ${vista.evalParam} + '=' + ${r.id}"
-                                            hx-target="#modal-container" hx-swap="innerHTML"
-                                            onclick="abrirModalAcademico()"
-                                            title="Evaluar">📝</button>
-                                    <button class="btn-xs btn-ghost"
+                                            hx-target="#ga-rubro-modal" hx-swap="innerHTML" hx-sync="#ga-rubro-modal:replace"
+                                            hx-on::after-request="abrirModalRubroAcademico(event)"
+                                            title="Evaluar" th:aria-label="|Evaluar ${r.titulo}|">📝</button>
+                                    <button type="button" class="btn-xs btn-ghost" aria-haspopup="dialog"
                                             th:attr="hx-get=${vista.formUrl} + '/form/' + ${r.id} + '?nivelId=' + ${nivelId} + '&materiaId=' + ${materiaId}"
-                                            hx-target="#modal-container" hx-swap="innerHTML"
-                                            onclick="abrirModalAcademico()"
-                                            title="Editar">✏️</button>
-                                    <button class="btn-xs btn-danger-ghost"
-                                            onclick="abrirConfirmacionAcademica(this)"
+                                            hx-target="#ga-rubro-modal" hx-swap="innerHTML" hx-sync="#ga-rubro-modal:replace"
+                                            hx-on::after-request="abrirModalRubroAcademico(event)"
+                                            title="Editar" th:aria-label="|Editar ${r.titulo}|">✏️</button>
+                                    <button type="button" class="btn-xs btn-danger-ghost" aria-haspopup="dialog"
+                                            onclick="abrirConfirmacionRubroAcademico(this)"
                                             th:attr="data-delete-url=${vista.formUrl} + '/' + ${r.id} + '?nivelId=' + ${nivelId} + '&materiaId=' + ${materiaId},
-                                                     data-delete-target=${'#' + vista.panelId},
-                                                     data-delete-title=${'Eliminar ' + vista.etiqueta},
-                                                     data-delete-message=${'¿Deseas eliminar ' + r.titulo + '? Esta acción no se puede deshacer.'}"
-                                            title="Eliminar">🗑️</button>
+                                                     data-delete-target=${vista.panelId},
+                                                     data-delete-nombre=${r.titulo}"
+                                            title="Eliminar" th:aria-label="|Eliminar ${r.titulo}|">🗑️</button>
                                 </div>
                             </td>
                         </tr>

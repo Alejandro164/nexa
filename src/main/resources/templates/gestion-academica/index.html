@@ -168,6 +168,132 @@
                 color: #fff;
                 background: var(--primary);
             }
+
+            .ga-rubro-dialog {
+                position: fixed;
+                inset: 0;
+                width: 95vw;
+                max-width: none;
+                max-height: 92dvh;
+                margin: auto;
+                padding: 0;
+                border: 0;
+                border-radius: 12px;
+                color: var(--text-primary, #0f172a);
+                background: #fff;
+                box-shadow: 0 12px 36px rgb(15 23 42 / 14%);
+                overflow: hidden;
+            }
+
+            .ga-rubro-dialog::backdrop {
+                background: rgb(15 23 42 / 38%);
+            }
+
+            .ga-rubro-dialog--confirmacion { max-width: 460px; }
+            .ga-rubro-dialog--confirmacion .ga-rubro-cuerpo { overflow-wrap: anywhere; }
+            .ga-rubro-dialog .form-input { padding-inline-start: .75rem; }
+
+            .ga-rubro-contenido {
+                display: grid;
+                grid-template-rows: auto minmax(0, 1fr) auto;
+                max-height: 92dvh;
+            }
+
+            .ga-rubro-encabezado, .ga-rubro-pie {
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                gap: .75rem;
+                padding: .875rem clamp(1rem, 2.5vw, 2rem);
+            }
+
+            .ga-rubro-encabezado { border-bottom: 1px solid #e2e8f0; }
+            .ga-rubro-pie { justify-content: flex-end; border-top: 1px solid #e2e8f0; }
+            .ga-rubro-encabezado h3 { margin: 0; font-size: 1.125rem; overflow-wrap: anywhere; }
+            .ga-rubro-encabezado .close-btn { flex-shrink: 0; min-width: 36px; min-height: 36px; }
+
+            .ga-rubro-cuerpo {
+                min-height: 0;
+                overflow: auto;
+                overscroll-behavior: contain;
+                padding: 1.25rem clamp(1rem, 2.5vw, 2rem);
+            }
+
+            .ga-rubro-meta { margin: .25rem 0 0; color: #64748b; font-size: .85rem; }
+            .ga-rubro-meta span + span::before { content: ' · '; }
+            .ga-rubro-menor { margin: .5rem 0 0; color: #64748b; font-size: .85rem; }
+            .ga-rubro-error { color: #b91c1c; font-size: .875rem; margin: 0 0 .8rem; }
+            .ga-rubro-error:empty { display: none; }
+
+            .ga-rubro-dialog :disabled { cursor: not-allowed; }
+            .ga-rubro-dialog .btn-destructive:disabled { opacity: .65; }
+            .ga-rubro-dialog .htmx-request .ga-rubro-pie { opacity: .7; }
+
+            .ga-rubro-editor {
+                display: grid;
+                grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+                align-items: start;
+                gap: clamp(1rem, 3vw, 2.5rem);
+                width: min(100%, 1120px);
+                margin-inline: auto;
+            }
+
+            .ga-rubro-editor fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+            .ga-rubro-editor legend { padding: 0; }
+            .ga-rubro-editor textarea { min-height: 8rem; }
+            .ga-rubro-editor .form-input, .ga-rubro-editor .input-suffix-wrap { width: 100%; }
+            .ga-rubro-datos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+            .ga-rubro-pesos { display: flex; flex-wrap: wrap; gap: .75rem 1.25rem; margin-bottom: .75rem; }
+            .ga-rubro-pesos .radio-label { display: inline-flex; align-items: center; gap: .4rem; }
+
+            .ga-evaluacion-cuerpo { padding-top: 0; }
+            .ga-evaluacion-cuerpo > .ga-rubro-error { margin-top: .8rem; }
+            .ga-evaluacion-tabla { width: 100%; border-spacing: 0; border-collapse: separate; }
+            .ga-evaluacion-tabla th,
+            .ga-evaluacion-tabla td {
+                padding: .65rem .65rem .65rem 0;
+                text-align: left;
+                border-bottom: 1px solid #e2e8f0;
+            }
+
+            .ga-evaluacion-tabla thead th {
+                position: sticky;
+                top: 0;
+                z-index: 1;
+                color: #475569;
+                background: #fff;
+                font-size: .8rem;
+                font-weight: 600;
+            }
+
+            .ga-evaluacion-tabla tbody th { width: 27%; font-size: .9rem; font-weight: 600; }
+            .ga-evaluacion-tabla .ga-evaluacion-num { width: clamp(6rem, 14vw, 11rem); }
+            .ga-evaluacion-tabla .form-input { width: 100%; }
+            .ga-evaluacion-tabla .ga-evaluacion-num .form-input { max-width: 7rem; }
+            .ga-evaluacion-tabla td:last-child, .ga-evaluacion-tabla th:last-child { padding-right: 0; }
+            .ga-evaluacion-tabla .calificacion-calculada { font-size: .9rem; font-variant-numeric: tabular-nums; }
+            .ga-evaluacion-etiqueta { display: none; }
+
+            @media (max-width: 680px) {
+                .ga-rubro-editor { grid-template-columns: minmax(0, 1fr); gap: .5rem; }
+                .ga-rubro-dialog .form-input, .ga-rubro-dialog .form-textarea { font-size: 1rem; }
+                .ga-evaluacion-tabla, .ga-evaluacion-tabla tbody { display: block; }
+                .ga-evaluacion-tabla thead { position: absolute; width: 1px; overflow: hidden; clip-path: inset(50%); }
+                .ga-evaluacion-tabla tbody tr {
+                    display: grid;
+                    grid-template-columns: repeat(2, minmax(0, 1fr));
+                    gap: .625rem;
+                    padding: .875rem 0;
+                    border-bottom: 1px solid #e2e8f0;
+                }
+                .ga-evaluacion-tabla tbody th, .ga-evaluacion-tabla td, .ga-evaluacion-tabla .ga-evaluacion-num {
+                    width: auto;
+                    padding: 0;
+                    border: 0;
+                }
+                .ga-evaluacion-tabla tbody th, .ga-evaluacion-tabla td:last-child { grid-column: 1 / -1; }
+                .ga-evaluacion-etiqueta { display: block; margin-bottom: .25rem; color: #475569; font-size: .8rem; }
+            }
         </style>
 
         <div class="ga-materia-bar">
@@ -201,8 +327,8 @@
                             th:data-tab="${p.id}"
                             th:text="|Agregar ${#strings.toLowerCase(p.nombre)}|"
                             th:hx-get="@{${p.url + '/form'}(nivelId=${nivelId},materiaId=${materiaId})}"
-                            hx-target="#modal-container" hx-swap="innerHTML"
-                            onclick="abrirModalAcademico()">Agregar</button>
+                            hx-target="#ga-rubro-modal" hx-swap="innerHTML" hx-sync="#ga-rubro-modal:replace" aria-haspopup="dialog"
+                            hx-on::after-request="abrirModalRubroAcademico(event)">Agregar</button>
                 </div>
             </div>
         </div>
@@ -276,7 +402,92 @@
 
         </div>
         <div th:replace="~{gestion-academica/asistencia/detalle-asistencia :: detalle}"></div>
+        <div id="ga-rubro-modal"></div>
+        <dialog id="ga-rubro-confirmacion" class="ga-rubro-dialog ga-rubro-dialog--confirmacion"
+                aria-labelledby="ga-rubro-confirmacion-titulo"
+                aria-describedby="ga-rubro-confirmacion-mensaje"
+                onclick="if (event.target === this) cerrarModalRubroAcademico(this)"
+                oncancel="if (this.querySelector('[aria-busy=true]')) event.preventDefault()">
+            <div class="ga-rubro-contenido">
+                <header class="ga-rubro-encabezado">
+                    <h3 id="ga-rubro-confirmacion-titulo">Eliminar actividad</h3>
+                    <button class="close-btn" type="button" aria-label="Cerrar"
+                            onclick="cerrarModalRubroAcademico(this.closest('dialog'))">&times;</button>
+                </header>
+                <div class="ga-rubro-cuerpo">
+                    <p id="ga-rubro-confirmacion-mensaje"></p>
+                    <p class="ga-rubro-menor">Esta acción no se puede deshacer.</p>
+                    <p class="ga-rubro-error" data-error-rubro role="alert"></p>
+                </div>
+                <footer class="ga-rubro-pie">
+                    <button class="btn btn-secondary" type="button" autofocus
+                            onclick="cerrarModalRubroAcademico(this.closest('dialog'))">Cancelar</button>
+                    <button class="btn btn-destructive" type="button"
+                            onclick="eliminarRubroAcademico(this)">Eliminar</button>
+                </footer>
+            </div>
+        </dialog>
         <script>
+            function abrirModalRubroAcademico(event) {
+                if (!event.detail.successful || event.detail.xhr.getResponseHeader('HX-Redirect')) return;
+                const destino = event.detail.target;
+                if (destino?.id === 'ga-rubro-modal') {
+                    const dialogo = destino.querySelector('dialog');
+                    if (dialogo?.isConnected && !dialogo.open) dialogo.showModal();
+                }
+            }
+
+            function cerrarModalRubroAcademico(dialogo) {
+                if (!dialogo.querySelector('.htmx-request, [aria-busy=true]')) dialogo.close();
+            }
+
+            function mostrarErrorGuardadoRubro(formulario) {
+                const error = formulario.querySelector('[data-error-rubro]');
+                if (!error.textContent) {
+                    error.textContent = 'No se pudieron guardar los cambios. Inténtalo de nuevo.';
+                }
+                error.scrollIntoView({ block: 'nearest' });
+            }
+
+            function alternarPesoRubroAcademico(opciones) {
+                const campos = opciones.closest('fieldset');
+                const porcentaje = campos.querySelector('[name=porcentaje]');
+                const fijo = opciones.querySelector(':checked').value === 'fijo';
+                campos.querySelector('[data-peso-fijo]').hidden = !fijo;
+                campos.querySelector('[data-peso-ponderado]').hidden = fijo;
+                porcentaje.disabled = !fijo;
+                porcentaje.required = fijo;
+                if (fijo) porcentaje.focus();
+            }
+
+            function abrirConfirmacionRubroAcademico(boton) {
+                const dialogo = document.getElementById('ga-rubro-confirmacion');
+                dialogo.dataset.url = boton.dataset.deleteUrl;
+                dialogo.dataset.destino = boton.dataset.deleteTarget;
+                dialogo.querySelector('#ga-rubro-confirmacion-mensaje').textContent =
+                    '¿Deseas eliminar «' + boton.dataset.deleteNombre + '»?';
+                dialogo.querySelector('[data-error-rubro]').textContent = '';
+                dialogo.showModal();
+            }
+
+            async function eliminarRubroAcademico(boton) {
+                const dialogo = boton.closest('dialog');
+                const destino = document.getElementById(dialogo.dataset.destino);
+                if (!destino || boton.disabled) return;
+                const error = dialogo.querySelector('[data-error-rubro]');
+                error.textContent = '';
+                boton.disabled = true;
+                boton.setAttribute('aria-busy', 'true');
+                try {
+                    await htmx.ajax('DELETE', dialogo.dataset.url, { source: boton, target: destino, swap: 'innerHTML' });
+                } catch {
+                    if (!error.textContent) error.textContent = 'No se pudo eliminar la actividad. Inténtalo de nuevo.';
+                } finally {
+                    boton.removeAttribute('aria-busy');
+                    boton.disabled = false;
+                }
+            }
+
             // Todos estos listeners se registran en document.body/document, que persiste entre
             // navegaciones htmx (a diferencia de esta página, que se recarga cada vez que se visita
             // Gestión Académica) — sin este guard se acumularían duplicados en cada visita y cada
@@ -336,15 +547,21 @@
                             { source: panel, target: '#examenes-panel', swap: 'innerHTML' });
                     }
                 });
-                // Guardado por lote en modales (ej. Evaluar indicador de Cotidiano): cierra el modal y
-                // muestra la notificación tanto si la operación fue exitosa como si falló.
                 document.addEventListener('academicoGuardado', function (event) {
-                    cerrarModalAcademico();
+                    const dialogo = event.target.closest?.('.ga-rubro-dialog');
+                    if (dialogo) dialogo.close();
+                    else cerrarModalAcademico();
                     if (typeof showNotification === 'function' && event.detail && event.detail.mensaje) {
                         showNotification(event.detail.mensaje);
                     }
                 });
                 document.addEventListener('academicoError', function (event) {
+                    const error = event.target.closest?.('.ga-rubro-dialog')?.querySelector('[data-error-rubro]');
+                    if (error && event.detail?.mensaje) {
+                        error.textContent = event.detail.mensaje;
+                        error.scrollIntoView({ block: 'nearest' });
+                        return;
+                    }
                     cerrarModalAcademico();
                     if (typeof showNotification === 'function' && event.detail && event.detail.mensaje) {
                         showNotification(event.detail.mensaje, 'error');
