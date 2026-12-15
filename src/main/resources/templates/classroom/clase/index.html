@@ -15,7 +15,7 @@
     <h2 id="topbar-page-title" hx-swap-oob="true">🎓 Classroom</h2>
     <p id="topbar-page-subtitle" hx-swap-oob="true"
        th:text="${ctx.clase.materia.nombre + ' · Sección ' + ctx.clase.seccion}">Clase</p>
-    <main layout:fragment="content">
+    <main layout:fragment="content" hx-history="false">
         <style>
             /* ════════ Estructura de la clase ════════ */
             .cr-clase { --clase-color: var(--primary); }
@@ -92,6 +92,7 @@
                 background: transparent;
                 white-space: nowrap;
                 font-family: inherit;
+                text-decoration: none;
             }
             .config-tab-btn:hover { color: var(--primary); background-color: var(--input-bg); }
             .config-tab-btn.active { color: #fff !important; background-color: var(--primary) !important; box-shadow: 0 4px 14px rgba(45, 90, 135, 0.25); }
@@ -531,7 +532,23 @@
             }
         </style>
 
-        <div class="cr-clase" x-data="{ tab: 'tablon' }"
+        <div class="cr-clase"
+             th:data-tab-inicial="${tabInicial}"
+             x-data="{
+                 tab: $el.dataset.tabInicial,
+                 prepararNavegacion(origen) {
+                     const { tabDestino, urlTab } = origen.dataset;
+                     if (!tabDestino) return;
+                     const url = urlTab || origen.getAttribute('href');
+                     origen.setAttribute('hx-push-url', url === window.location.pathname + window.location.search ? 'false' : url);
+                 },
+                 activarPestana(evento) {
+                     const destino = evento.detail.elt.dataset.tabDestino;
+                     if (evento.detail.successful && destino) this.tab = destino;
+                 }
+             }"
+             @htmx:before-request="prepararNavegacion($event.detail.elt)"
+             @htmx:after-request="activarPestana($event)"
              th:style="${ctx.clase.materia.color != null and ctx.clase.materia.color.matches('^#[0-9a-fA-F]{6}$')} ? '--clase-color: ' + ${ctx.clase.materia.color} : null">
 
             <a class="cr-back" href="/classroom" hx-get="/classroom" hx-target=".content-area" hx-swap="innerHTML"
@@ -546,40 +563,26 @@
 
             <div class="config-tabs-container">
                 <div class="config-tabs">
-                    <button type="button" class="config-tab-btn" :class="{ 'active': tab === 'tablon' }"
-                            @click="tab = 'tablon'"
-                            th:hx-get="@{/classroom/clase/{id}/tablon(id=${ctx.clase.id})}"
-                            hx-target="#tablon-panel" hx-swap="innerHTML">Tablón</button>
-                    <button type="button" class="config-tab-btn" :class="{ 'active': tab === 'tareas' }"
-                            @click="tab = 'tareas'"
-                            th:hx-get="@{/classroom/clase/{id}/tareas(id=${ctx.clase.id})}"
-                            hx-target="#tareas-panel" hx-swap="innerHTML">Tareas</button>
-                    <button type="button" class="config-tab-btn" :class="{ 'active': tab === 'materiales' }"
-                            @click="tab = 'materiales'"
-                            th:hx-get="@{/classroom/clase/{id}/materiales(id=${ctx.clase.id})}"
-                            hx-target="#materiales-panel" hx-swap="innerHTML">Materiales</button>
-                    <button type="button" class="config-tab-btn" :class="{ 'active': tab === 'personas' }"
-                            @click="tab = 'personas'"
-                            th:hx-get="@{/classroom/clase/{id}/personas(id=${ctx.clase.id})}"
-                            hx-target="#personas-panel" hx-swap="innerHTML">Personas</button>
+                    <a th:each="pestana : ${pestanas}" class="config-tab-btn"
+                       th:href="@{/classroom/{id}(id=${ctx.clase.id},tab=${pestana.key})}"
+                       th:data-tab-destino="${pestana.key}"
+                       :class="{ 'active': tab === $el.dataset.tabDestino }"
+                       :aria-current="tab === $el.dataset.tabDestino ? 'page' : null"
+                       th:hx-get="@{/classroom/clase/{id}/{tab}(id=${ctx.clase.id},tab=${pestana.key})}"
+                       th:hx-target="|#${pestana.key}-panel|" hx-swap="innerHTML" hx-sync="closest .cr-clase:replace"
+                       th:text="${pestana.value}">Tablón</a>
                 </div>
             </div>
 
-            <!-- Cada pestaña se recarga al hacer clic, así siempre refleja lo publicado en las otras -->
-            <div x-show="tab === 'tablon'" class="tab-pane">
-                <div id="tablon-panel" th:hx-get="@{/classroom/clase/{id}/tablon(id=${ctx.clase.id})}"
-                     hx-trigger="load" hx-swap="innerHTML">
-                    <div class="cr-loading">Cargando tablón…</div>
+            <div th:each="pestana : ${pestanas}" th:data-tab="${pestana.key}"
+                 x-show="tab === $el.dataset.tab" class="tab-pane" x-cloak>
+                <div th:id="|${pestana.key}-panel|">
+                    <div th:if="${pestana.key == tabInicial}" class="cr-loading"
+                         th:hx-get="@{/classroom/clase/{id}/{tab}(id=${ctx.clase.id},tab=${pestana.key})}"
+                         th:hx-replace-url="@{/classroom/{id}(id=${ctx.clase.id},tab=${pestana.key})}"
+                         th:hx-target="|#${pestana.key}-panel|" hx-trigger="load"
+                         hx-swap="innerHTML" hx-sync="closest .cr-clase:replace">Cargando…</div>
                 </div>
-            </div>
-            <div x-show="tab === 'tareas'" class="tab-pane" x-cloak>
-                <div id="tareas-panel"><div class="cr-loading">Cargando tareas…</div></div>
-            </div>
-            <div x-show="tab === 'materiales'" class="tab-pane" x-cloak>
-                <div id="materiales-panel"><div class="cr-loading">Cargando materiales…</div></div>
-            </div>
-            <div x-show="tab === 'personas'" class="tab-pane" x-cloak>
-                <div id="personas-panel"><div class="cr-loading">Cargando personas…</div></div>
             </div>
         </div>
 

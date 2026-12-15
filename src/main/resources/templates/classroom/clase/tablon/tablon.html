@@ -3,9 +3,10 @@
     <!-- ── Columna lateral: próximas entregas ── -->
     <aside class="cr-panel cr-side">
         <h5>Próximas entregas</h5>
-        <button type="button" th:each="p : ${proximas}" class="cr-side-item" @click="tab = 'tareas'"
+        <button type="button" th:each="p : ${proximas}" class="cr-side-item" data-tab-destino="tareas"
+                th:data-url-tab="@{/classroom/{id}(id=${ctx.clase.id},tab='tareas')}"
                 th:hx-get="@{/classroom/clase/{id}/tarea/{tid}(id=${ctx.clase.id}, tid=${p.id})}"
-                hx-target="#tareas-panel" hx-swap="innerHTML">
+                hx-target="#tareas-panel" hx-swap="innerHTML" hx-sync="closest .cr-clase:replace">
             <strong th:text="${p.titulo}">Tarea</strong>
             <span th:text="${'Vence ' + #temporals.format(p.fechaEntrega, 'dd/MM HH:mm')}">Vence 12/10</span>
         </button>
@@ -87,12 +88,14 @@
 
             <!-- Tarea o material: aviso compacto que lleva a su pestaña -->
             <div th:unless="${pub.tipo.name() == 'ANUNCIO'}" class="cr-panel cr-post-mini"
-                 th:data-tab="${pub.tipo.name() == 'TAREA'} ? 'tareas' : 'materiales'" @click="tab = $el.dataset.tab"
-                 th:hx-get="${pub.tipo.name() == 'TAREA'}
+                 th:with="esTarea=${pub.tipo.name() == 'TAREA'}, destino=${esTarea ? 'tareas' : 'materiales'}"
+                 th:data-tab-destino="${destino}"
+                 th:data-url-tab="@{/classroom/{id}(id=${ctx.clase.id},tab=${destino})}"
+                 th:hx-get="${esTarea}
                      ? @{/classroom/clase/{id}/tarea/{tid}(id=${ctx.clase.id}, tid=${pub.id})}
                      : @{/classroom/clase/{id}/materiales(id=${ctx.clase.id})}"
-                 th:hx-target="${pub.tipo.name() == 'TAREA'} ? '#tareas-panel' : '#materiales-panel'"
-                 hx-swap="innerHTML">
+                 th:hx-target="|#${destino}-panel|"
+                 hx-swap="innerHTML" hx-sync="closest .cr-clase:replace">
                 <span class="cr-type-ico" th:classappend="${pub.tipo.name() == 'MATERIAL'} ? 'material'"
                       th:text="${pub.tipo.name() == 'TAREA' ? '📝' : '📚'}">📝</span>
                 <div>

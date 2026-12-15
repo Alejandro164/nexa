@@ -54,6 +54,14 @@ public class ClassroomController {
     private static final String FRAGMENTO_PERSONAS = "classroom/clase/personas/personas :: content";
     private static final String FRAGMENTO_FORM = "classroom/clase/formulario :: form-content";
 
+    private static final Map<String, String> PESTANAS = new LinkedHashMap<>();
+    static {
+        PESTANAS.put("tablon", "Tablón");
+        PESTANAS.put("tareas", "Tareas");
+        PESTANAS.put("materiales", "Materiales");
+        PESTANAS.put("personas", "Personas");
+    }
+
     // Rubros de evaluación a los que puede ir una tarea calificable (mismos nombres que Gestión Académica)
     private static final Map<ClaveComponente, String> RUBROS = new LinkedHashMap<>();
     static {
@@ -79,11 +87,14 @@ public class ClassroomController {
         return htmxRequest ? "classroom/index :: htmx-content" : "classroom/index";
     }
 
-    @GetMapping("/clase/{claseId}")
+    @GetMapping({"/{claseId:\\d+}", "/clase/{claseId}"})
     public String clase(@PathVariable Long claseId,
+            @RequestParam(name = "tab", defaultValue = "tablon") String tab,
             @RequestHeader(value = "HX-Request", required = false) boolean htmxRequest,
             @AuthenticationPrincipal CustomUserDetails usuario, HttpSession session, Model model) {
         model.addAttribute("ctx", contexto(claseId, usuario, session));
+        model.addAttribute("pestanas", PESTANAS);
+        model.addAttribute("tabInicial", PESTANAS.containsKey(tab) ? tab : "tablon");
         return htmxRequest ? "classroom/clase/index :: htmx-content" : "classroom/clase/index";
     }
 
