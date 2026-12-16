@@ -151,6 +151,23 @@ No hay subpaquetes de service ni de controller. Un módulo nuevo no crea un paqu
 
 ## 6. Frontend
 
+### Cómo evitar patrones genéricos de interfaces generadas con IA
+
+Antes de crear o modificar una vista, identifica quién la usa, qué necesita hacer y qué pantalla de Nexa ya resuelve una tarea similar. Reutiliza sus componentes, la tipografía heredada y las variables de [estilos globales](src/main/resources/static/css/style.css). Aplica estas pautas a la parte que estás cambiando.
+
+| Evita | En Nexa |
+|---|---|
+| Una portada con saludo, título repetido y texto promocional antes de cada listado | Aprovecha el título de la barra superior. Empieza con la búsqueda, los filtros y los datos. En Classroom, la materia y la sección sí ayudan a identificar dónde se va a publicar. |
+| Tarjetas dentro de tarjetas o tres columnas idénticas para cualquier contenido | Para comparar estudiantes usa la [tabla de Expedientes](src/main/resources/templates/estudiantes/expedientes/lista.html). En el tablón cada anuncio puede tener su propia tarjeta. Agrupa autor, adjuntos y reacciones con espacio y divisores. |
+| Degradados decorativos, brillos, sombras intensas y un color distinto para cada dato | Reserva `var(--primary)` para la acción principal y usa el color de la materia para identificar la clase. Acompaña los estados con texto legible, como «Entregada» o «Pendiente». |
+| Botones, etiquetas redondeadas e íconos llamativos con el mismo peso visual | Destaca «Publicar». Mantén «Cancelar» en segundo plano. Sigue el [selector de orden del tablón](src/main/resources/templates/classroom/clase/tablon/tablon.html) para acciones auxiliares discretas. Conserva el valor elegido, la flecha, el nombre accesible y el foco visible. |
+| Frases de relleno, instrucciones que repiten el botón y menús con opciones de adorno | Usa verbos concretos como «Ver detalles» o «Guardar cambios». Explica solo lo que afecta a la decisión, como quién verá un anuncio o qué se perderá al eliminarlo. Muestra acciones disponibles para el rol actual. |
+| Cifras de ejemplo, gráficos sin datos y animaciones para llenar espacios vacíos | Muestra datos reales. Distingue entre carga, ausencia de registros, filtros sin coincidencias y error. Indica cómo continuar cuando haya una acción posible. |
+
+**Revisión antes de entregar.** ¿Se distingue la acción principal? ¿Cada bloque ayuda a identificar, comparar o actuar sobre los datos? ¿Siguen siendo legibles los nombres largos y accesibles los controles en un ancho reducido? Al simplificar, conserva las etiquetas de los campos, el contraste y el foco de teclado.
+
+Estas pautas adaptan las guías de [OpenAI sobre interfaces de trabajo](https://developers.openai.com/api/docs/guides/frontend-prompt) y [Anthropic sobre patrones visuales repetitivos](https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices#frontend-design). En [un estudio con 92 participantes](https://arxiv.org/abs/2605.15124), los prototipos generados con IA recibieron buenas valoraciones de usabilidad y eficiencia, pero valoraciones neutras o negativas de originalidad e innovación.
+
 ### Árbol
 
 ```
@@ -393,7 +410,7 @@ La columna “quién” resume `SecurityConfig`. El matcher exacto manda sobre e
 4. DTO solo en los casos de la sección 2.
 5. Controller `@Controller` con `@Autowired`. El `GET` de la página distingue `HX-Request`. Tabs y modales devuelven `:: content` o `:: form-content`.
 6. `requestMatchers` en `SecurityConfig` antes de `anyRequest`, con `hasAnyAuthority` y el rol completo.
-7. Templates como en la sección 6, copiando una página del mismo tipo (`personal/index.html` si tiene tabs). Título OOB incluido. Si hay listados, aplica las [reglas de tablas de datos](#tablas-de-datos).
+7. Templates como en la sección 6, copiando una página del mismo tipo (`personal/index.html` si tiene tabs). Título OOB incluido. Revisa las [pautas para evitar interfaces genéricas](#cómo-evitar-patrones-genéricos-de-interfaces-generadas-con-ia). Si hay listados, aplica las [reglas de tablas de datos](#tablas-de-datos).
 8. Ítem en `layout/sidebar.html` con `sec:authorize` y `x-show="ve(...)"`, más `hx-push-url="true"`.
 9. `./mvnw compile`. No ejecutar pruebas automatizadas (`./mvnw test`) salvo que el usuario las solicite explícitamente.
 
