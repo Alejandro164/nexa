@@ -11,6 +11,7 @@
               th:style="${ctx.clase.materia.color != null and ctx.clase.materia.color.matches('^#[0-9a-fA-F]{6}$')} ? '--clase-color: ' + ${ctx.clase.materia.color} : null"
               th:hx-post="@{/classroom/clase/{id}/publicacion(id=${ctx.clase.id})}"
               hx-encoding="multipart/form-data" th:hx-target="${panel}" hx-swap="innerHTML"
+              th:hx-include="${panel == '#tablon-panel'} ? '#cr-orden-tablon' : null"
               hx-indicator="#modal-loading-overlay" hx-disabled-elt="find button[type='submit']"
               hx-on::after-request="if (event.detail.successful && !event.detail.xhr.getResponseHeader('HX-Retarget')) cerrarPublicacionClassroom()"
               th:data-rubro="${pub != null and pub.claveComponente != null ? pub.claveComponente.name() : ''}"

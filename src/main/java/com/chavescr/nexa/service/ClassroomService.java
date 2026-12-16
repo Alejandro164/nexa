@@ -254,24 +254,43 @@ public class ClassroomService {
         return publicacionRepository.findByClaseIdOrderByFechaCreacionDesc(ctx.getClase().getId());
     }
 
-    public record LoteTablon(List<ClassroomPublicacion> publicaciones, Map<Long, ResumenAnuncio> resumenes,
-            Long siguiente) {
+    public enum OrdenTablon {
+        RECIENTES, ANTIGUAS, REACCIONES
     }
 
-    // El último id visible es el cursor. Las publicaciones nuevas no desplazan las ya leídas.
+    public record CursorTablon(long id, LocalDateTime fecha, int reacciones) {
+    }
+
+    public record LoteTablon(List<ClassroomPublicacion> publicaciones, Map<Long, ResumenAnuncio> resumenes,
+            OrdenTablon orden, CursorTablon siguiente) {
+    }
+
+    // El cursor conserva los criterios de la última tarjeta, incluso si luego se elimina.
     @Transactional(readOnly = true, rollbackFor = Exception.class)
-    public LoteTablon loteTablon(ContextoClase ctx, Long antesDe) {
+    public LoteTablon loteTablon(ContextoClase ctx, OrdenTablon orden, CursorTablon cursor) {
         Long claseId = ctx.getClase().getId();
-        var lote = publicacionRepository.findByClaseIdAndIdLessThanOrderByIdDesc(claseId,
-                antesDe == null ? Long.MAX_VALUE : antesDe, LOTE_TABLON);
+        long id = cursor == null ? 0 : cursor.id();
+        LocalDateTime fecha = cursor == null ? null : cursor.fecha();
+        var lote = switch (orden) {
+            case RECIENTES -> publicacionRepository.masRecientes(claseId, fecha, id, LOTE_TABLON);
+            case ANTIGUAS -> publicacionRepository.masAntiguas(claseId, fecha, id, LOTE_TABLON);
+            case REACCIONES -> publicacionRepository.masReacciones(claseId, fecha, id,
+                    cursor == null ? 0 : cursor.reacciones(), LOTE_TABLON);
+        };
         List<ClassroomPublicacion> publicaciones = lote.getContent();
         List<Long> anuncios = publicaciones.stream().filter(p -> p.getTipo() == TipoPublicacion.ANUNCIO)
                 .map(ClassroomPublicacion::getId).toList();
         Map<Long, ResumenAnuncio> resumenes = anuncios.isEmpty() ? Map.of()
                 : publicacionRepository.resumenAnuncios(claseId, anuncios, ctx.getUsuario()).stream()
                         .collect(Collectors.toMap(ResumenAnuncio::getId, Function.identity()));
-        Long siguiente = lote.hasNext() ? publicaciones.get(publicaciones.size() - 1).getId() : null;
-        return new LoteTablon(publicaciones, resumenes, siguiente);
+        CursorTablon siguiente = null;
+        if (lote.hasNext()) {
+            ClassroomPublicacion ultima = publicaciones.get(publicaciones.size() - 1);
+            ResumenAnuncio resumen = resumenes.get(ultima.getId());
+            siguiente = new CursorTablon(ultima.getId(), ultima.getFechaCreacion(),
+                    resumen == null ? 0 : resumen.getCantidad());
+        }
+        return new LoteTablon(publicaciones, resumenes, orden, siguiente);
     }
 
     /** Tareas o materiales agrupados por tema: primero los sin tema (clave ""), luego por nombre. */

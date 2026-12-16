@@ -30,7 +30,7 @@
                   @submit.capture="prepararEnvio($event)"
                   th:hx-post="@{/classroom/clase/{id}/publicacion(id=${ctx.clase.id})}"
                   hx-encoding="multipart/form-data" hx-target="#tablon-panel" hx-swap="innerHTML"
-                  hx-disabled-elt="find button[type='submit']" hx-sync="this:drop">
+                  hx-include="#cr-orden-tablon" hx-disabled-elt="find button[type='submit']" hx-sync="this:drop">
                 <input type="hidden" name="tipo" value="ANUNCIO">
                 <div class="cr-field">
                     <div class="cr-composer-head">
@@ -83,7 +83,22 @@
             </div>
         </div>
 
-        <th:block th:replace="~{:: publicaciones}"></th:block>
+        <label class="cr-orden" th:hidden="${lote.publicaciones.size() < 2}">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                 stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true">
+                <path d="M4 6h16M4 12h10M4 18h5"/>
+            </svg>
+            <select id="cr-orden-tablon" name="ordenTablon" aria-label="Ordenar publicaciones" aria-controls="cr-publicaciones"
+                    th:hx-get="@{/classroom/clase/{id}/tablon(id=${ctx.clase.id})}"
+                    hx-target="#cr-publicaciones" hx-swap="innerHTML" hx-sync="#cr-publicaciones:replace">
+                <option value="RECIENTES" th:selected="${lote.orden.name() == 'RECIENTES'}">Más recientes</option>
+                <option value="ANTIGUAS" th:selected="${lote.orden.name() == 'ANTIGUAS'}">Más antiguas</option>
+                <option value="REACCIONES" th:selected="${lote.orden.name() == 'REACCIONES'}">Más reacciones</option>
+            </select>
+        </label>
+        <div id="cr-publicaciones" class="cr-feed" th:unless="${lote.publicaciones.empty}">
+            <th:block th:replace="~{:: publicaciones}"></th:block>
+        </div>
         <div th:if="${lote.publicaciones.empty}" class="cr-panel cr-empty">
             <div class="cr-empty-icon">📣</div>
             <div th:text="${ctx.rol.docente ? 'Aquí aparecerán tus anuncios, tareas y materiales. ¡Publica el primero!' : 'Todavía no hay publicaciones en esta clase.'}">Sin publicaciones</div>
@@ -112,7 +127,7 @@
                                 hx-target="#modal-container" hx-swap="innerHTML" aria-haspopup="dialog" hx-sync="closest .cr-clase:replace">Editar</button>
                         <button type="button" class="danger" @click="menu = false"
                                 th:hx-post="@{/classroom/clase/{id}/publicacion/{pid}/eliminar(id=${ctx.clase.id}, pid=${pub.id})}"
-                                hx-target="#tablon-panel" hx-swap="innerHTML"
+                                hx-target="#tablon-panel" hx-swap="innerHTML" hx-include="#cr-orden-tablon"
                                 hx-trigger="crConfirmado" aria-haspopup="dialog" hx-disabled-elt="this"
                                 data-cr-confirmar="Eliminar anuncio" data-cr-mensaje="¿Eliminar este anuncio y sus comentarios?">Eliminar</button>
                     </div>
@@ -154,8 +169,8 @@
     </th:block>
 
     <button th:if="${lote.siguiente != null}" type="button" class="cr-ver-mas" aria-label="Ver más publicaciones"
-            th:hx-get="@{/classroom/clase/{id}/tablon(id=${ctx.clase.id},antesDe=${lote.siguiente})}"
-            hx-target="this" hx-swap="outerHTML" hx-sync="this:drop"
+            th:hx-get="@{/classroom/clase/{id}/tablon(id=${ctx.clase.id},ordenTablon=${lote.orden},antesDe=${lote.siguiente.id},fecha=${lote.siguiente.fecha.toString()},reacciones=${lote.siguiente.reacciones})}"
+            hx-target="this" hx-swap="outerHTML" hx-sync="#cr-publicaciones:drop"
             hx-on::before-swap="if (event.detail.shouldSwap) enfocarLoteClassroom(this)">Ver más</button>
 </th:block>
 

@@ -13,6 +13,7 @@ import java.util.Map;
 
 import org.springframework.core.io.Resource;
 import org.springframework.core.io.UrlResource;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.CacheControl;
 import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
@@ -39,7 +40,9 @@ import com.chavescr.nexa.entity.TipoPublicacion;
 import com.chavescr.nexa.exception.DireccionNoSeleccionadaException;
 import com.chavescr.nexa.security.CustomUserDetails;
 import com.chavescr.nexa.service.ClassroomService;
+import com.chavescr.nexa.service.ClassroomService.CursorTablon;
 import com.chavescr.nexa.service.ClassroomService.DatosPublicacion;
+import com.chavescr.nexa.service.ClassroomService.OrdenTablon;
 
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
@@ -108,8 +111,19 @@ public class ClassroomController {
 
     @GetMapping("/clase/{claseId}/tablon")
     public String tablon(@PathVariable Long claseId, @RequestParam(required = false) Long antesDe,
+            @RequestParam(defaultValue = "RECIENTES") OrdenTablon ordenTablon,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime fecha,
+            @RequestParam(defaultValue = "0") int reacciones,
+            @RequestHeader(value = "HX-Target", required = false) String destino,
             @AuthenticationPrincipal CustomUserDetails usuario, HttpSession session, Model model) {
-        return cargarTablon(contexto(claseId, usuario, session), antesDe, model);
+        ContextoClase ctx = contexto(claseId, usuario, session);
+        if (antesDe != null || "cr-publicaciones".equals(destino)) {
+            CursorTablon cursor = antesDe == null ? null : new CursorTablon(antesDe, fecha, reacciones);
+            model.addAttribute("ctx", ctx);
+            model.addAttribute("lote", classroomService.loteTablon(ctx, ordenTablon, cursor));
+            return "classroom/clase/tablon/tablon :: publicaciones";
+        }
+        return cargarTablon(ctx, ordenTablon, model);
     }
 
     @GetMapping("/clase/{claseId}/tareas")
@@ -169,6 +183,7 @@ public class ClassroomController {
     @PostMapping("/clase/{claseId}/publicacion")
     public String guardarPublicacion(@PathVariable Long claseId,
             @RequestHeader(value = "HX-Target", required = false) String destino,
+            @RequestParam(defaultValue = "RECIENTES") OrdenTablon ordenTablon,
             @RequestParam(required = false) Long publicacionId,
             @RequestParam(required = false) TipoPublicacion tipo,
             @RequestParam(required = false) String titulo,
@@ -194,12 +209,13 @@ public class ClassroomController {
             return error(response, e instanceof IOException ? "No se pudo guardar el archivo adjunto." : e.getMessage());
         }
         notificar(response, publicacionId == null ? mensajeCreado(guardada.getTipo()) : "Cambios guardados");
-        return panelDe(guardada.getTipo(), destino, ctx, model);
+        return panelDe(guardada.getTipo(), destino, ordenTablon, ctx, model);
     }
 
     @PostMapping("/clase/{claseId}/publicacion/{publicacionId}/eliminar")
     public String eliminarPublicacion(@PathVariable Long claseId, @PathVariable Long publicacionId,
             @RequestHeader(value = "HX-Target", required = false) String destino,
+            @RequestParam(defaultValue = "RECIENTES") OrdenTablon ordenTablon,
             @AuthenticationPrincipal CustomUserDetails usuario, HttpSession session, Model model,
             HttpServletResponse response) {
         ContextoClase ctx = contexto(claseId, usuario, session);
@@ -210,7 +226,7 @@ public class ClassroomController {
             return error(response, e.getMessage());
         }
         notificar(response, "Publicación eliminada");
-        return panelDe(tipo, destino, ctx, model);
+        return panelDe(tipo, destino, ordenTablon, ctx, model);
     }
 
     // ── Interacciones del tablón ──────────────────────────────────────────────
@@ -412,23 +428,20 @@ public class ClassroomController {
 
     // ── Internos ──────────────────────────────────────────────────────────────
 
-    private String panelDe(TipoPublicacion tipo, String destino, ContextoClase ctx, Model model) {
+    private String panelDe(TipoPublicacion tipo, String destino, OrdenTablon orden, ContextoClase ctx, Model model) {
         if ("tablon-panel".equals(destino)) {
-            return cargarTablon(ctx, null, model);
+            return cargarTablon(ctx, orden, model);
         }
         return switch (tipo) {
-            case ANUNCIO -> cargarTablon(ctx, null, model);
+            case ANUNCIO -> cargarTablon(ctx, orden, model);
             case TAREA -> cargarTareas(ctx, model);
             case MATERIAL -> cargarMateriales(ctx, model);
         };
     }
 
-    private String cargarTablon(ContextoClase ctx, Long antesDe, Model model) {
+    private String cargarTablon(ContextoClase ctx, OrdenTablon orden, Model model) {
         model.addAttribute("ctx", ctx);
-        model.addAttribute("lote", classroomService.loteTablon(ctx, antesDe));
-        if (antesDe != null) {
-            return "classroom/clase/tablon/tablon :: publicaciones";
-        }
+        model.addAttribute("lote", classroomService.loteTablon(ctx, orden, null));
         model.addAttribute("proximas", classroomService.proximasEntregas(ctx));
         return FRAGMENTO_TABLON;
     }

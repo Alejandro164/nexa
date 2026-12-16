@@ -41,6 +41,7 @@
                         <button type="button" class="danger"
                                 th:hx-post="@{/classroom/clase/{id}/publicacion/{pid}/eliminar(id=${ctx.clase.id}, pid=${pub.id})}"
                                 th:hx-target="${panel}" hx-swap="innerHTML"
+                                th:hx-include="${panel == '#tablon-panel'} ? '#cr-orden-tablon' : null"
                                 hx-trigger="crConfirmado" aria-haspopup="dialog" hx-disabled-elt="this"
                                 th:data-cr-confirmar="${conversacion ? 'Eliminar anuncio' : (esTarea ? 'Eliminar tarea' : 'Eliminar material')}"
                                 th:data-cr-mensaje="${conversacion ? '¿Eliminar este anuncio y sus comentarios?' : (esTarea ? '¿Eliminar esta tarea con sus entregas? Si ya tiene calificaciones no se podrá eliminar.' : '¿Eliminar este material?')}"

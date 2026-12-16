@@ -21,7 +21,35 @@ import com.chavescr.nexa.entity.Usuario;
 public interface ClassroomPublicacionRepository extends JpaRepository<ClassroomPublicacion, Long> {
 
     @EntityGraph(attributePaths = { "autor" })
-    Slice<ClassroomPublicacion> findByClaseIdAndIdLessThanOrderByIdDesc(Long claseId, Long antesDe, Pageable pagina);
+    @Query("""
+            select p from ClassroomPublicacion p
+            where p.clase.id = :claseId and (:id = 0 or p.fechaCreacion < :fecha
+                or (p.fechaCreacion = :fecha and p.id < :id))
+            order by p.fechaCreacion desc, p.id desc
+            """)
+    Slice<ClassroomPublicacion> masRecientes(@Param("claseId") Long claseId, @Param("fecha") LocalDateTime fecha,
+            @Param("id") long id, Pageable pagina);
+
+    @EntityGraph(attributePaths = { "autor" })
+    @Query("""
+            select p from ClassroomPublicacion p
+            where p.clase.id = :claseId and (:id = 0 or p.fechaCreacion > :fecha
+                or (p.fechaCreacion = :fecha and p.id > :id))
+            order by p.fechaCreacion asc, p.id asc
+            """)
+    Slice<ClassroomPublicacion> masAntiguas(@Param("claseId") Long claseId, @Param("fecha") LocalDateTime fecha,
+            @Param("id") long id, Pageable pagina);
+
+    @EntityGraph(attributePaths = { "autor" })
+    @Query("""
+            select p from ClassroomPublicacion p
+            where p.clase.id = :claseId and (:id = 0 or size(p.meGusta) < :cantidad
+                or (size(p.meGusta) = :cantidad and (p.fechaCreacion < :fecha
+                    or (p.fechaCreacion = :fecha and p.id < :id))))
+            order by size(p.meGusta) desc, p.fechaCreacion desc, p.id desc
+            """)
+    Slice<ClassroomPublicacion> masReacciones(@Param("claseId") Long claseId, @Param("fecha") LocalDateTime fecha,
+            @Param("id") long id, @Param("cantidad") int cantidad, Pageable pagina);
 
     interface ResumenAnuncio {
         Long getId();
