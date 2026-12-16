@@ -4,7 +4,9 @@ import java.io.IOException;
 import java.net.URI;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.Period;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -46,6 +48,7 @@ import com.chavescr.nexa.entity.EstadoEntrega;
 import com.chavescr.nexa.entity.Materia;
 import com.chavescr.nexa.entity.NivelAcademico;
 import com.chavescr.nexa.entity.PeriodoAcademico;
+import com.chavescr.nexa.entity.TelefonoUsuario;
 import com.chavescr.nexa.entity.TipoPublicacion;
 import com.chavescr.nexa.entity.Usuario;
 import com.chavescr.nexa.repository.ClassroomAdjuntoRepository;
@@ -208,6 +211,37 @@ public class ClassroomService {
         return subgrupoService.deMateria(ctx.getClase().getDireccion().getId(), periodoId,
                 ctx.getClase().getNivel().getId(), ctx.getClase().getMateria().getId(),
                 usuarioRepository.findEstudiantesActivosByNivelId(ctx.getClase().getNivel().getId()));
+    }
+
+    public record ContactoPersona(String nombre, String correo, List<String> telefonos) {
+        static ContactoPersona de(Usuario persona) {
+            List<String> numeros = persona.getTelefonosVisibles().stream()
+                    .map(TelefonoUsuario::getNumero)
+                    .filter(numero -> numero != null && !numero.isBlank())
+                    .distinct().toList();
+            return new ContactoPersona(persona.getNombre(), persona.getEmail(), numeros);
+        }
+    }
+
+    public record FichaEstudiante(ContactoPersona estudiante, Integer edad, List<ContactoPersona> encargados) {
+    }
+
+    @Transactional(readOnly = true, rollbackFor = Exception.class)
+    public FichaEstudiante fichaEstudiante(ContextoClase ctx, Long estudianteId) {
+        exigirDocente(ctx);
+        Long direccionId = ctx.getDireccionId();
+        Long nivelId = ctx.getClase().getNivel().getId();
+        Usuario estudiante = usuarioRepository.findEstudianteActivoConNivel(estudianteId, direccionId)
+                .filter(e -> e.getNivelAcademico() != null && nivelId.equals(e.getNivelAcademico().getId()))
+                .filter(e -> subgrupoService.asiste(e.getId(), direccionId, periodoId(direccionId),
+                        nivelId, ctx.getClase().getMateria().getId()))
+                .orElseThrow(() -> new IllegalArgumentException("El estudiante no pertenece a esta clase"));
+        List<ContactoPersona> encargados = usuarioRepository.findEncargadosActivosEnDireccion(estudianteId, direccionId)
+                .stream().map(ContactoPersona::de).toList();
+        LocalDate nacimiento = estudiante.getFechaNacimiento();
+        LocalDate hoy = LocalDate.now();
+        Integer edad = nacimiento == null || nacimiento.isAfter(hoy) ? null : Period.between(nacimiento, hoy).getYears();
+        return new FichaEstudiante(ContactoPersona.de(estudiante), edad, encargados);
     }
 
     // ── Publicaciones (tablón, tareas, materiales) ────────────────────────────

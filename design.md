@@ -225,6 +225,18 @@ El botón pide `hx-get="/ruta/form"` hacia `#modal-container` y abre el flag de 
 
 Estilo obligatorio de modales: **minimalistas**, sin fondos de color ni elementos visuales innecesarios. Superficie blanca (`#ffffff`), borde fino (`#e2e8f0`), divisores sutiles, tipografía limpia y botones sobrios usando el azul del sistema (`var(--primary)`) para la acción principal (evitar franjas rojas superiores, cajas con relleno de color o íconos decorativos llamativos). Referencia: `templates/estudiantes/components/confirmar-desactivar.html` y `templates/estudiantes/expedientes/ficha.html`.
 
+#### Modales de Classroom
+
+Estas reglas aplican a todos los roles y a todos los modales de Classroom, incluidos los de creación, edición y detalle. El redactor de anuncios del tablón sigue integrado en la página.
+
+- Reutiliza `.modal-backdrop.cr-modal`, `.modal-dialog.cr-publicacion` y `modalClassroom()` de `templates/classroom/clase/index.html`. El diálogo ocupa el **95 % del ancho disponible, con un máximo de 1100 px**. El fondo no lleva relleno horizontal. No definas anchos propios por tipo de publicación.
+- La altura máxima es `calc(100dvh - 2rem)`. Mantén visibles el encabezado y el pie de acciones cuando exista. El cuerpo se desplaza verticalmente. Usa `@container` para reorganizar campos, adjuntos, filtros y entregas según el ancho real. En pantallas estrechas, apila los campos y conserva las etiquetas de calificación. Los títulos largos deben ajustarse sin desplazar los controles.
+- Usa `classroom/clase/comunes :: cabeceraModal(vista, titulo)` con `'detalle'`, `'formulario'` o `'ficha'` según corresponda. Siempre muestra el título, el **menú de tres puntos (⋮)** y una **X independiente** con nombre accesible. En formularios el menú permite adjuntar archivos y agregar enlaces. En detalles permite copiar el enlace. Solo `ctx.rol.docente` puede editar y eliminar desde el detalle. Confirma antes de eliminar y conserva los permisos del servicio.
+- En Personas, solo quien imparte la clase puede abrir **Ver detalles**. La ficha de estudiante es de solo lectura. Valida sede, sección y subgrupo en el servicio. El menú permite copiar el nombre o el correo del estudiante. El control con el ícono de personas despliega los encargados activos de la sede dentro del mismo modal.
+- Solicita el fragmento con `aria-haspopup="dialog"`, `hx-target="#modal-container"` y `hx-swap="innerHTML"`. Abre al montar el contenido recibido. Conserva la pestaña de origen (`origen=tablon` desde el tablón) y el historial de los detalles con `?tarea=` o `?material=`.
+- Usa `role="dialog"`, `aria-modal="true"` y `aria-labelledby="cr-publicacion-titulo"`. Enfoca el primer campo del formulario o la X en el detalle. Tab y Mayús+Tab mantienen el foco dentro del diálogo. Escape cierra primero el menú abierto y después el modal. La X, Cancelar y el clic en el fondo siguen el mismo cierre y devuelven el foco al control de origen o a la pestaña activa.
+- Al guardar una publicación, muestra el progreso y evita envíos duplicados. Actualiza el panel de origen y cierra solo si la respuesta fue exitosa y no incluye `HX-Retarget`. Los errores de negocio usan HTTP 422 y `classroomError` para conservar lo escrito. Al calificar o gestionar entregas, actualiza la fila o el cuerpo dentro del detalle y mantén el modal abierto.
+
 ### Avisos
 
 `layout/toast.html` escucha `@notify.window` y se oculta a los 3 segundos. Para usarlo, el `HX-Trigger` dispara `notify` con `{type, message}`.

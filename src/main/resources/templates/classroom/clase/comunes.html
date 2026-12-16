@@ -4,6 +4,47 @@
     <!-- Respuesta de error (422): htmx no la inserta, solo procesa el HX-Trigger con el mensaje -->
     <th:block th:fragment="vacio"></th:block>
 
+    <!-- Cabecera común de los modales de Classroom. -->
+    <header th:fragment="cabeceraModal(vista, titulo)" class="modal-header" th:with="detalle=${vista == 'detalle'}">
+        <div class="cr-detalle-titulo">
+            <span th:if="${detalle}" th:text="${(esTarea ? 'Tarea' : 'Material') + (pub.tema != null ? ' · ' + pub.tema : '')}"></span>
+            <span th:if="${vista == 'ficha'}">Estudiante</span>
+            <h3 class="modal-title" id="cr-publicacion-titulo" th:text="${titulo}"></h3>
+            <span th:if="${detalle}" class="cr-meta"
+                  th:text="${pub.autor.nombre + ' · ' + #temporals.format(pub.fechaCreacion, 'dd/MM/yyyy HH:mm') + (pub.fechaEdicion != null ? ' · Editado' : '')}"></span>
+            <p th:unless="${detalle}" th:text="|${ctx.clase.materia.nombre} · Sección ${ctx.clase.seccion}|"></p>
+        </div>
+        <div class="cr-detalle-acciones">
+            <details class="cr-menu" @click.outside="$el.open = false"
+                     @focusout="if ($event.relatedTarget && !$el.contains($event.relatedTarget)) $el.open = false">
+                <summary class="cr-icon-btn" aria-label="Más opciones">⋮</summary>
+                <div class="cr-menu-list" @click.capture="if ($event.target.closest('button')) cerrarMenu()">
+                    <th:block th:if="${vista == 'ficha'}">
+                        <button type="button" th:data-texto="${titulo}" @click="copiarTexto($el.dataset.texto, 'Nombre copiado')">Copiar nombre</button>
+                        <button th:unless="${#strings.isEmpty(ficha.estudiante.correo)}" type="button" th:data-texto="${ficha.estudiante.correo}"
+                                @click="copiarTexto($el.dataset.texto, 'Correo copiado')">Copiar correo</button>
+                    </th:block>
+                    <th:block th:if="${vista == 'formulario'}">
+                        <button type="button" @click="$refs.selector.click()">Adjuntar archivos</button>
+                        <button type="button" @click="$refs.entradaEnlace.focus()">Agregar enlace</button>
+                    </th:block>
+                    <button th:if="${detalle}" type="button" @click="copiarTexto(window.location.href, 'Enlace copiado')">Copiar enlace</button>
+                    <th:block th:if="${detalle and ctx.rol.docente}">
+                        <button type="button" aria-haspopup="dialog"
+                                th:hx-get="@{/classroom/clase/{id}/form(id=${ctx.clase.id},publicacionId=${pub.id},origen=${desdeTablon ? 'tablon' : 'listado'})}"
+                                hx-target="#modal-container" hx-swap="innerHTML" hx-sync="this:drop">Editar</button>
+                        <button type="button" class="danger"
+                                th:hx-post="@{/classroom/clase/{id}/publicacion/{pid}/eliminar(id=${ctx.clase.id}, pid=${pub.id})}"
+                                th:hx-target="${panel}" hx-swap="innerHTML"
+                                th:hx-confirm="${esTarea ? '¿Eliminar esta tarea con sus entregas? Si ya tiene calificaciones no se podrá eliminar.' : '¿Eliminar este material?'}"
+                                hx-on::after-request="if (event.detail.successful && !event.detail.xhr.getResponseHeader('HX-Retarget')) cerrarPublicacionClassroom()">Eliminar</button>
+                    </th:block>
+                </div>
+            </details>
+            <button type="button" class="cr-icon-btn close-btn" x-ref="cerrar" aria-label="Cerrar" @click="cerrar()">&times;</button>
+        </div>
+    </header>
+
     <!-- Avatar con la inicial y un color estable por usuario -->
     <span th:fragment="avatar(usuario, tam)" class="cr-avatar" th:classappend="${tam}"
           th:style="|background: hsl(${(usuario.id * 47) % 360}, 45%, 45%)|"
@@ -44,8 +85,7 @@
             </div>
             <button th:if="${ctx.rol.docente}" type="button" class="btn-primary" aria-haspopup="dialog"
                     th:hx-get="@{/classroom/clase/{id}/form(id=${ctx.clase.id}, tipo=${esTarea ? 'TAREA' : 'MATERIAL'})}"
-                    hx-target="#modal-container" hx-swap="innerHTML"
-                    hx-on::after-request="if (event.detail.successful) abrirModalAcademico()"
+                    hx-target="#modal-container" hx-swap="innerHTML" hx-sync="closest .cr-clase:replace"
                     th:text="${esTarea ? '+ Crear tarea' : '+ Crear material'}"></button>
         </div>
         <div class="cr-panel cr-empty" x-ref="sinResultados" hidden>

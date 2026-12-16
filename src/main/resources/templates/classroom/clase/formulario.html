@@ -2,51 +2,37 @@
      th:with="esTarea=${tipo.name() == 'TAREA'}, esAnuncio=${tipo.name() == 'ANUNCIO'},
               panel=${esAnuncio or desdeTablon ? '#tablon-panel' : (esTarea ? '#tareas-panel' : '#materiales-panel')},
               nombre=${esTarea ? 'tarea' : (esAnuncio ? 'anuncio' : 'material')},
+              tituloFormulario=${(pub == null ? (esTarea ? 'Nueva ' : 'Nuevo ') : 'Editar ') + nombre},
               conAdjuntos=${pub != null and !pub.adjuntos.empty}">
-    <div class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="cr-publicacion-titulo"
-         onclick="if(event.target===this) cerrarPublicacionClassroom()">
+    <div class="modal-backdrop cr-modal" role="dialog" aria-modal="true" aria-labelledby="cr-publicacion-titulo"
+         x-data="modalClassroom()" @click.self="cerrar()"
+         @keydown.escape.window.capture.stop.prevent="escapar()" @keydown.tab="mantenerFoco($event)">
         <form class="modal-dialog cr-publicacion"
-              th:classappend="${esTarea} ? 'cr-modal-tarea' : null"
-              th:style="${esTarea and ctx.clase.materia.color != null and ctx.clase.materia.color.matches('^#[0-9a-fA-F]{6}$')} ? '--clase-color: ' + ${ctx.clase.materia.color} : null"
+              th:style="${ctx.clase.materia.color != null and ctx.clase.materia.color.matches('^#[0-9a-fA-F]{6}$')} ? '--clase-color: ' + ${ctx.clase.materia.color} : null"
               th:hx-post="@{/classroom/clase/{id}/publicacion(id=${ctx.clase.id})}"
               hx-encoding="multipart/form-data" th:hx-target="${panel}" hx-swap="innerHTML"
-              th:hx-replace-url="${esTarea and pub == null} ? @{/classroom/{id}(id=${ctx.clase.id},tab='tareas')} : null"
               hx-indicator="#modal-loading-overlay" hx-disabled-elt="find button[type='submit']"
               hx-on::after-request="if (event.detail.successful && !event.detail.xhr.getResponseHeader('HX-Retarget')) cerrarPublicacionClassroom()"
               th:data-rubro="${pub != null and pub.claveComponente != null ? pub.claveComponente.name() : ''}"
               th:data-actuales="${conAdjuntos ? pub.adjuntos.size() : 0}"
-              x-data="adjuntosClassroom()" @submit.capture="prepararEnvio($event)"
-              x-init="$nextTick(() => ($refs.titulo || $refs.contenido).focus())">
+              x-data="adjuntosClassroom()" @submit.capture="prepararEnvio($event)">
             <div class="modal-loading-overlay htmx-indicator" id="modal-loading-overlay">
                 <div class="spinner"></div>
                 <span role="status" x-text="mensajeEnvio">Guardando…</span>
             </div>
-            <div class="modal-header">
-                <div>
-                    <h3 class="modal-title" id="cr-publicacion-titulo"
-                        th:text="${(pub == null ? (esTarea ? 'Nueva ' : 'Nuevo ') : 'Editar ') + nombre}">Nueva tarea</h3>
-                    <p th:if="${esTarea}" th:text="|${ctx.clase.materia.nombre} · Sección ${ctx.clase.seccion}|"></p>
-                </div>
-                <button type="button" class="close-btn" aria-label="Cerrar" onclick="cerrarPublicacionClassroom()">&times;</button>
-            </div>
+            <header th:replace="~{classroom/clase/comunes :: cabeceraModal('formulario', ${tituloFormulario})}"></header>
             <div class="modal-body">
                 <input type="hidden" name="tipo" th:value="${tipo.name()}">
                 <input th:if="${pub != null}" type="hidden" name="publicacionId" th:value="${pub.id}">
 
-                <div th:unless="${esAnuncio}" class="cr-field">
-                    <label for="cr-titulo">Título *</label>
-                    <input id="cr-titulo" type="text"
-                           oninvalid="this.setCustomValidity('Escribe un título para continuar.')"
-                           oninput="this.setCustomValidity('')" name="titulo" x-ref="titulo" maxlength="200" required th:value="${pub?.titulo}"
-                           th:placeholder="${esTarea ? 'Ej. Collage de mi comunidad' : 'Ej. Presentación de la unidad 1'}">
-                </div>
-                <div class="cr-field">
-                    <label for="cr-contenido" th:text="${esAnuncio ? 'Anuncio' : (esTarea ? 'Instrucciones' : 'Descripción')}"></label>
-                    <textarea id="cr-contenido" name="contenido" x-ref="contenido" maxlength="5000" rows="3" th:text="${pub?.contenido}"
-                              th:placeholder="${esTarea ? 'Indica qué deben hacer y cómo entregar el trabajo' : 'Escribe el contenido'}"></textarea>
-                </div>
-
-                <div th:unless="${esAnuncio}" th:class="${esTarea ? 'cr-row' : null}">
+                <div th:unless="${esAnuncio}" class="cr-row cr-datos">
+                    <div class="cr-field">
+                        <label for="cr-titulo">Título *</label>
+                        <input id="cr-titulo" type="text"
+                               oninvalid="this.setCustomValidity('Escribe un título para continuar.')"
+                               oninput="this.setCustomValidity('')" name="titulo" maxlength="200" required th:value="${pub?.titulo}"
+                               th:placeholder="${esTarea ? 'Ej. Collage de mi comunidad' : 'Ej. Presentación de la unidad 1'}">
+                    </div>
                     <div class="cr-field">
                         <label for="cr-tema">Tema</label>
                         <input id="cr-tema" type="text" name="tema" maxlength="100" list="cr-temas" th:value="${pub?.tema}"
@@ -60,6 +46,12 @@
                         <input id="cr-fecha" type="datetime-local" name="fechaEntrega" :required="!!rubro"
                                th:value="${pub?.fechaEntrega != null ? #temporals.format(pub.fechaEntrega, 'yyyy-MM-dd') + 'T' + #temporals.format(pub.fechaEntrega, 'HH:mm') : null}">
                     </div>
+                </div>
+
+                <div class="cr-field">
+                    <label for="cr-contenido" th:text="${esAnuncio ? 'Anuncio' : (esTarea ? 'Instrucciones' : 'Descripción')}"></label>
+                    <textarea id="cr-contenido" name="contenido" maxlength="5000" rows="3" th:text="${pub?.contenido}"
+                              th:placeholder="${esTarea ? 'Indica qué deben hacer y cómo entregar el trabajo' : 'Escribe el contenido'}"></textarea>
                 </div>
 
                 <section th:if="${esTarea}" class="cr-evaluacion" aria-labelledby="cr-evaluacion-titulo">
@@ -107,7 +99,7 @@
                 </div>
             </div>
             <div class="modal-footer">
-                <button type="button" class="btn-secondary" onclick="cerrarPublicacionClassroom()">Cancelar</button>
+                <button type="button" class="btn-secondary" @click="cerrar()">Cancelar</button>
                 <button type="submit" class="btn-primary"
                         th:text="${pub != null ? 'Guardar cambios' : (esTarea ? 'Asignar tarea' : 'Publicar')}">Publicar</button>
             </div>

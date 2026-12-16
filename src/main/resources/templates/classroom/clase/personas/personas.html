@@ -1,24 +1,37 @@
 <div th:fragment="content" xmlns:th="http://www.thymeleaf.org" class="cr-personas">
-
     <section class="cr-panel cr-personas-grupo">
-        <h4>Docentes <span th:text="${ctx.docentes.size()}">1</span></h4>
+        <header class="cr-toolbar">
+            <h4>Docentes <span th:text="${ctx.docentes.size()}"></span></h4>
+        </header>
         <div th:each="d : ${ctx.docentes}" class="cr-persona">
             <span th:replace="~{classroom/clase/comunes :: avatar(${d}, '')}"></span>
             <div>
                 <strong th:text="${d.nombre}">Docente</strong>
-                <span th:if="${d.email != null}" class="cr-meta" style="display: block;" th:text="${d.email}">correo</span>
+                <span th:if="${d.email != null}" class="cr-meta" th:text="${d.email}"></span>
             </div>
         </div>
         <p th:if="${ctx.docentes.empty}" class="cr-meta">Esta clase no tiene docente en el horario.</p>
     </section>
 
-    <section class="cr-panel cr-personas-grupo">
-        <h4>Estudiantes
-            <span th:text="${estudiantes.size() == 1 ? '1 estudiante' : estudiantes.size() + ' estudiantes'}">30</span></h4>
-        <div th:each="e : ${estudiantes}" class="cr-persona">
+    <section class="cr-panel cr-personas-grupo" x-data="personasClassroom()">
+        <header class="cr-toolbar">
+            <h4>Estudiantes <span th:text="${estudiantes.size()}"></span></h4>
+            <label th:unless="${estudiantes.empty}" class="cr-busqueda">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                    <circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/>
+                </svg>
+                <input type="search" placeholder="Buscar estudiante" aria-label="Buscar estudiante" @input="filtrar($el.value)">
+            </label>
+        </header>
+        <div th:each="e : ${estudiantes}" class="cr-persona" th:data-nombre="${e.nombre}">
             <span th:replace="~{classroom/clase/comunes :: avatar(${e}, 'sm')}"></span>
             <strong th:text="${e.nombre}">Estudiante</strong>
+            <button th:if="${ctx.rol.docente}" type="button" class="cr-gestionar"
+                    th:aria-label="|Ver detalles de ${e.nombre}|" aria-haspopup="dialog"
+                    th:hx-get="@{/classroom/clase/{id}/personas/{eid}(id=${ctx.clase.id},eid=${e.id})}"
+                    hx-target="#modal-container" hx-swap="innerHTML" hx-sync="closest .cr-clase:replace">Ver detalles</button>
         </div>
         <p th:if="${estudiantes.empty}" class="cr-meta">La sección no tiene estudiantes activos.</p>
+        <p x-show="sinResultados" x-cloak role="status" class="cr-meta">No se encontraron estudiantes con ese nombre.</p>
     </section>
 </div>

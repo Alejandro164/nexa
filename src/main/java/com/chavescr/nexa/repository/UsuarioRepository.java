@@ -141,6 +141,12 @@ public interface UsuarioRepository extends JpaRepository<Usuario, Long> {
        @Query("SELECT DISTINCT p FROM Usuario e JOIN e.padres p WHERE e.id = :estudianteId ORDER BY p.nombre")
        List<Usuario> findPadresByEstudianteId(@Param("estudianteId") Long estudianteId);
 
+       @Query("SELECT DISTINCT p FROM Usuario p JOIN p.estudiantes e JOIN p.direcciones d JOIN p.roles r "
+                     + "LEFT JOIN FETCH p.telefonos WHERE e.id = :estudianteId AND d.id = :direccionId "
+                     + "AND p.activo = true AND r.nombre = 'ROLE_PADRE' ORDER BY p.nombre")
+       List<Usuario> findEncargadosActivosEnDireccion(@Param("estudianteId") Long estudianteId,
+                     @Param("direccionId") Long direccionId);
+
        @Query("SELECT e.id, p FROM Usuario e JOIN e.padres p WHERE e.id IN :ids")
        List<Object[]> findPadresByEstudianteIds(@Param("ids") Collection<Long> ids);
 

@@ -133,6 +133,20 @@ public class ClassroomController {
         return FRAGMENTO_PERSONAS;
     }
 
+    @GetMapping("/clase/{claseId}/personas/{estudianteId}")
+    public String fichaEstudiante(@PathVariable Long claseId, @PathVariable Long estudianteId,
+            @AuthenticationPrincipal CustomUserDetails usuario, HttpSession session, Model model,
+            HttpServletResponse response) {
+        try {
+            ContextoClase ctx = contexto(claseId, usuario, session);
+            model.addAttribute("ctx", ctx);
+            model.addAttribute("ficha", classroomService.fichaEstudiante(ctx, estudianteId));
+            return "classroom/clase/personas/ficha :: content";
+        } catch (IllegalArgumentException e) {
+            return error(response, e.getMessage());
+        }
+    }
+
     // ── Publicaciones ─────────────────────────────────────────────────────────
 
     @GetMapping("/clase/{claseId}/form")

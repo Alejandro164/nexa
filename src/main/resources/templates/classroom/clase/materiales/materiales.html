@@ -19,8 +19,7 @@
                         <div class="cr-menu-list">
                             <button type="button" @click="$el.closest('details').open = false" aria-haspopup="dialog"
                                     th:hx-get="@{/classroom/clase/{id}/form(id=${ctx.clase.id}, publicacionId=${m.id})}"
-                                    hx-target="#modal-container" hx-swap="innerHTML"
-                                    hx-on::after-request="if (event.detail.successful) abrirModalAcademico()">Editar</button>
+                                    hx-target="#modal-container" hx-swap="innerHTML" hx-sync="closest .cr-clase:replace">Editar</button>
                             <button type="button" class="danger" @click="$el.closest('details').open = false"
                                     th:hx-post="@{/classroom/clase/{id}/publicacion/{pid}/eliminar(id=${ctx.clase.id}, pid=${m.id})}"
                                     hx-target="#materiales-panel" hx-swap="innerHTML"

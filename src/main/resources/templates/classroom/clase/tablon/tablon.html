@@ -49,11 +49,11 @@
             </form>
             <div class="cr-quick">
                 <button type="button" class="cr-btn cr-btn-secondary cr-btn-sm"
-                        th:hx-get="@{/classroom/clase/{id}/form(id=${ctx.clase.id}, tipo='TAREA')}"
-                        hx-target="#modal-container" hx-swap="innerHTML" onclick="abrirModalAcademico()">📝 Crear tarea</button>
+                        th:hx-get="@{/classroom/clase/{id}/form(id=${ctx.clase.id}, tipo='TAREA', origen='tablon')}"
+                        hx-target="#modal-container" hx-swap="innerHTML" aria-haspopup="dialog" hx-sync="closest .cr-clase:replace">📝 Crear tarea</button>
                 <button type="button" class="cr-btn cr-btn-secondary cr-btn-sm"
-                        th:hx-get="@{/classroom/clase/{id}/form(id=${ctx.clase.id}, tipo='MATERIAL')}"
-                        hx-target="#modal-container" hx-swap="innerHTML" onclick="abrirModalAcademico()">📚 Crear material</button>
+                        th:hx-get="@{/classroom/clase/{id}/form(id=${ctx.clase.id}, tipo='MATERIAL', origen='tablon')}"
+                        hx-target="#modal-container" hx-swap="innerHTML" aria-haspopup="dialog" hx-sync="closest .cr-clase:replace">📚 Crear material</button>
             </div>
         </div>
 
@@ -74,7 +74,7 @@
                         <div class="cr-menu-list" x-show="menu" x-cloak>
                             <button type="button" @click="menu = false"
                                     th:hx-get="@{/classroom/clase/{id}/form(id=${ctx.clase.id}, publicacionId=${pub.id})}"
-                                    hx-target="#modal-container" hx-swap="innerHTML" onclick="abrirModalAcademico()">Editar</button>
+                                    hx-target="#modal-container" hx-swap="innerHTML" aria-haspopup="dialog" hx-sync="closest .cr-clase:replace">Editar</button>
                             <button type="button" class="danger" @click="menu = false"
                                     th:hx-post="@{/classroom/clase/{id}/publicacion/{pid}/eliminar(id=${ctx.clase.id}, pid=${pub.id})}"
                                     hx-target="#tablon-panel" hx-swap="innerHTML"
