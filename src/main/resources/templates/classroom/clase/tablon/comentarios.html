@@ -2,29 +2,26 @@
     <div th:fragment="content" class="modal-backdrop cr-modal" role="dialog" aria-modal="true"
          aria-labelledby="cr-publicacion-titulo" x-data="modalClassroom()" @click.self="cerrar()"
          @keydown.escape.window.capture.stop.prevent="escapar()" @keydown.tab="mantenerFoco($event)">
-        <div class="modal-dialog cr-publicacion"
+        <div class="modal-dialog cr-publicacion" th:with="pub=${lote.anuncio}, desdeTablon=true, panel='#tablon-panel'"
              th:style="${ctx.clase.materia.color != null and ctx.clase.materia.color.matches('^#[0-9a-fA-F]{6}$')} ? '--clase-color: ' + ${ctx.clase.materia.color} : null">
-            <header th:replace="~{classroom/clase/comunes :: cabeceraModal('comentarios', 'Comentarios')}"></header>
-            <div class="modal-body cr-comentarios" x-ref="comentarios" tabindex="0" role="region" aria-label="Comentarios del anuncio">
-                <div class="cr-contexto-anuncio">
-                    <strong th:text="${lote.anuncio.autor.nombre}"></strong>
-                    <span class="cr-meta" th:text="${#temporals.format(lote.anuncio.fechaCreacion, 'dd/MM/yyyy HH:mm')}"></span>
-                    <p class="cr-texto" th:text="${lote.anuncio.contenido != null ? #strings.abbreviate(lote.anuncio.contenido, 180) : 'Anuncio con adjuntos'}"></p>
-                </div>
+            <header th:replace="~{classroom/clase/comunes :: cabeceraModal('comentarios', ${pub.autor.nombre})}"></header>
+            <div class="modal-body cr-comentarios" tabindex="0" role="region" aria-label="Comentarios del anuncio">
+                <p class="cr-texto cr-contexto-anuncio"
+                   th:text="${pub.contenido != null ? #strings.abbreviate(pub.contenido, 180) : 'Anuncio con adjuntos'}"></p>
                 <div id="cr-lista-comentarios" aria-live="polite">
                     <th:block th:replace="~{:: lista}"></th:block>
                 </div>
                 <p class="cr-meta cr-sin-comentarios">Todavía no hay comentarios.</p>
             </div>
             <form th:if="${ctx.rol.docente or ctx.rol.estudiante}" class="modal-footer cr-comentar"
-                  th:hx-post="@{/classroom/clase/{id}/publicacion/{pid}/comentarios(id=${ctx.clase.id},pid=${lote.anuncio.id})}"
+                  th:hx-post="@{/classroom/clase/{id}/publicacion/{pid}/comentarios(id=${ctx.clase.id},pid=${pub.id})}"
                   hx-target="#cr-lista-comentarios" hx-swap="afterbegin" hx-disabled-elt="find button" hx-sync="this:drop"
                   hx-on::after-request="if (event.detail.successful && !event.detail.xhr.getResponseHeader('HX-Retarget')) {
                       this.reset(); this.elements.contenido.focus(); this.previousElementSibling.scrollTop = 0;
                   }">
                 <span th:replace="~{classroom/clase/comunes :: avatar(${ctx.usuario}, 'sm')}"></span>
                 <textarea name="contenido" rows="2" maxlength="2000" placeholder="Agrega un comentario…"
-                          aria-label="Comentario para la clase" required x-ref="comentario"
+                          aria-label="Comentario para la clase" required
                           @keydown.ctrl.enter.prevent="$el.form.requestSubmit()"
                           @keydown.meta.enter.prevent="$el.form.requestSubmit()"></textarea>
                 <button type="submit" class="btn-primary" aria-label="Enviar comentario">

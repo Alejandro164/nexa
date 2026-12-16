@@ -21,39 +21,65 @@
 
         <!-- ── Redactor de anuncios (solo docente) ── -->
         <div th:if="${ctx.rol.docente}" class="cr-panel cr-composer" x-data="{ abierto: false }">
-            <button type="button" class="cr-composer-trigger" x-show="!abierto" @click="abierto = true; $nextTick(() => $refs.texto.focus())">
+            <button type="button" class="cr-composer-trigger" x-show="!abierto" x-ref="abrir"
+                    aria-controls="cr-redactor" :aria-expanded="abierto" @click="abierto = true">
                 <span th:replace="~{classroom/clase/comunes :: avatar(${ctx.usuario}, '')}"></span>
                 <span>Anuncia algo a tu clase…</span>
             </button>
-            <form x-show="abierto" x-cloak
+            <form id="cr-redactor" x-show="abierto" x-cloak x-data="adjuntosClassroom()"
+                  @submit.capture="prepararEnvio($event)"
                   th:hx-post="@{/classroom/clase/{id}/publicacion(id=${ctx.clase.id})}"
-                  hx-encoding="multipart/form-data" hx-target="#tablon-panel" hx-swap="innerHTML">
+                  hx-encoding="multipart/form-data" hx-target="#tablon-panel" hx-swap="innerHTML"
+                  hx-disabled-elt="find button[type='submit']" hx-sync="this:drop">
                 <input type="hidden" name="tipo" value="ANUNCIO">
-                <textarea name="contenido" x-ref="texto" maxlength="5000"
-                          placeholder="Escribe un aviso para tus estudiantes…"></textarea>
-                <div class="cr-field" style="margin: 0.75rem 0 0;">
-                    <input type="file" name="archivos" multiple class="cr-file-input">
+                <div class="cr-field">
+                    <div class="cr-composer-head">
+                        <label for="cr-anuncio">Nuevo anuncio</label>
+                        <span class="cr-meta" id="cr-destinatarios">
+                            <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
+                                <circle cx="9" cy="7" r="4"/><path d="M2 21v-2a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v2M16 3a4 4 0 0 1 0 8m2 3a5 5 0 0 1 4 5v2"/>
+                            </svg>
+                            Toda la sección
+                        </span>
+                    </div>
+                    <textarea id="cr-anuncio" name="contenido" rows="4" maxlength="5000" :readonly="enviando"
+                              aria-describedby="cr-destinatarios" x-effect="if (abierto) $nextTick(() => $el.focus())"
+                              placeholder="Escribe un aviso para tus estudiantes…"></textarea>
                 </div>
-                <div class="cr-field" style="margin: 0.6rem 0 0;" x-data="{ enlaces: false }">
-                    <button type="button" class="cr-btn cr-btn-secondary cr-btn-sm" x-show="!enlaces" @click="enlaces = true">🔗 Agregar enlace</button>
-                    <textarea x-show="enlaces" x-cloak name="enlaces" style="min-height: 60px;"
-                              placeholder="Un enlace por línea (ej. https://youtube.com/…)"></textarea>
+                <div class="cr-recursos" :inert="enviando">
+                    <div th:replace="~{classroom/clase/comunes :: recursos(true, null)}"></div>
                 </div>
                 <div class="cr-composer-actions">
-                    <span class="cr-meta">Lo verán todos los estudiantes de la sección.</span>
-                    <div style="display: flex; gap: 0.5rem;">
-                        <button type="button" class="cr-btn cr-btn-secondary" @click="abierto = false">Cancelar</button>
-                        <button type="submit" class="cr-btn cr-btn-primary">Publicar</button>
-                    </div>
+                    <span class="cr-meta" role="status"
+                          x-text="enviando ? mensajeEnvio : total + ' de 10 adjuntos'">0 de 10 adjuntos</span>
+                    <button type="button" class="btn-secondary" :disabled="enviando"
+                            @click="abierto = false; $nextTick(() => $refs.abrir.focus())">Cancelar</button>
+                    <button type="submit" class="btn-primary">
+                        <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
+                            <path d="m22 2-7 20-4-9-9-4 20-7ZM11 13 22 2"/>
+                        </svg>
+                        Publicar
+                    </button>
                 </div>
             </form>
             <div class="cr-quick">
-                <button type="button" class="cr-btn cr-btn-secondary cr-btn-sm"
+                <button type="button" class="btn-secondary"
                         th:hx-get="@{/classroom/clase/{id}/form(id=${ctx.clase.id}, tipo='TAREA', origen='tablon')}"
-                        hx-target="#modal-container" hx-swap="innerHTML" aria-haspopup="dialog" hx-sync="closest .cr-clase:replace">📝 Crear tarea</button>
-                <button type="button" class="cr-btn cr-btn-secondary cr-btn-sm"
+                        hx-target="#modal-container" hx-swap="innerHTML" aria-haspopup="dialog" hx-sync="closest .cr-clase:replace">
+                    <svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true">
+                        <rect x="8" y="2" width="8" height="4" rx="1"/>
+                        <path d="M8 4H5a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1V5a1 1 0 0 0-1-1h-3M8 14l3 3 5-6"/>
+                    </svg>
+                    Crear tarea
+                </button>
+                <button type="button" class="btn-secondary"
                         th:hx-get="@{/classroom/clase/{id}/form(id=${ctx.clase.id}, tipo='MATERIAL', origen='tablon')}"
-                        hx-target="#modal-container" hx-swap="innerHTML" aria-haspopup="dialog" hx-sync="closest .cr-clase:replace">📚 Crear material</button>
+                        hx-target="#modal-container" hx-swap="innerHTML" aria-haspopup="dialog" hx-sync="closest .cr-clase:replace">
+                    <svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M12 6c-3-2-6-2-10-2v15c4 0 7 0 10 2 3-2 6-2 10-2V4c-4 0-7 0-10 2Zm0 0v15"/>
+                    </svg>
+                    Crear material
+                </button>
             </div>
         </div>
 

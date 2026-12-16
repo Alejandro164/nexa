@@ -722,9 +722,9 @@ public class ClassroomService {
 
     @Transactional(readOnly = true, rollbackFor = Exception.class)
     public URI firmarDescarga(ClassroomAdjunto adjunto, String disposicion) {
-        ClassroomPublicacion tarea = adjunto.getPublicacion() != null
+        ClassroomPublicacion pub = adjunto.getPublicacion() != null
                 ? adjunto.getPublicacion() : adjunto.getEntrega().getPublicacion();
-        return URI.create(almacen.firmarLectura(adjunto.getClaveR2(), disposicion, prefijoTarea(tarea)));
+        return URI.create(almacen.firmarLectura(adjunto.getClaveR2(), disposicion, prefijoPublicacion(pub)));
     }
 
     // ── Internos ──────────────────────────────────────────────────────────────
@@ -907,8 +907,8 @@ public class ClassroomService {
             ClassroomAdjunto adjunto = new ClassroomAdjunto();
             adjunto.setNombre(nombre.length() > 255 ? nombre.substring(0, 255) : nombre);
             adjunto.setTamanoBytes(archivo.getSize());
-            if (pub.getTipo() == TipoPublicacion.TAREA) {
-                adjunto.setClaveR2(subirArchivoTarea(pub, archivo, adjunto.getNombre()));
+            if (pub.getTipo() == TipoPublicacion.TAREA || pub.getTipo() == TipoPublicacion.ANUNCIO) {
+                adjunto.setClaveR2(subirAdjuntoR2(pub, archivo, adjunto.getNombre()));
             } else {
                 ClassroomClase clase = pub.getClase();
                 String ruta = almacenamientoService.guardar(archivo, clase.getDireccion(), "classroom",
@@ -932,17 +932,23 @@ public class ClassroomService {
         }
     }
 
-    private static String prefijoTarea(ClassroomPublicacion tarea) {
-        ClassroomClase clase = tarea.getClase();
+    // El explorador solo indexa NubeNodo. Estos objetos pertenecen exclusivamente a ClassroomAdjunto.
+    private static String prefijoPublicacion(ClassroomPublicacion pub) {
+        ClassroomClase clase = pub.getClase();
+        String carpeta = switch (pub.getTipo()) {
+            case ANUNCIO -> "anuncios";
+            case TAREA -> "tareas";
+            case MATERIAL -> "materiales";
+        };
         return AlmacenObjetos.prefijoDireccion(clase.getDireccion()) + "/classroom/" + clase.getId()
-                + "/tareas/" + tarea.getId();
+                + "/" + carpeta + "/" + pub.getId();
     }
 
-    private String subirArchivoTarea(ClassroomPublicacion tarea, MultipartFile archivo, String nombre) throws IOException {
+    private String subirAdjuntoR2(ClassroomPublicacion pub, MultipartFile archivo, String nombre) throws IOException {
         if (!almacen.configurado()) {
-            throw new IllegalArgumentException("El almacenamiento de tareas en Cloudflare R2 no está configurado.");
+            throw new IllegalArgumentException("El almacenamiento de Classroom en Cloudflare R2 no está configurado.");
         }
-        String prefijo = prefijoTarea(tarea);
+        String prefijo = prefijoPublicacion(pub);
         String clave = prefijo + "/" + UUID.randomUUID();
         String tipo = MediaTypeFactory.getMediaType(nombre).orElse(MediaType.APPLICATION_OCTET_STREAM).toString();
         Path temporal = Files.createTempFile("nexa-classroom-", ".tmp");
@@ -1016,7 +1022,7 @@ public class ClassroomService {
         if (rutas.isEmpty() && claves.isEmpty()) {
             return;
         }
-        String prefijo = claves.isEmpty() ? null : prefijoTarea(pub);
+        String prefijo = claves.isEmpty() ? null : prefijoPublicacion(pub);
         Runnable eliminar = () -> {
             claves.forEach(clave -> borrarObjeto(clave, prefijo));
             rutas.forEach(almacenamientoService::eliminar);

@@ -5,26 +5,25 @@
     <th:block th:fragment="vacio"></th:block>
 
     <!-- Cabecera común de los modales de Classroom. -->
-    <header th:fragment="cabeceraModal(vista, titulo)" class="modal-header" th:with="detalle=${vista == 'detalle'}">
+    <header th:fragment="cabeceraModal(vista, titulo)" class="modal-header"
+            th:with="detalle=${vista == 'detalle'}, conversacion=${vista == 'comentarios'}">
         <div class="cr-detalle-titulo">
             <span th:if="${detalle}" th:text="${(esTarea ? 'Tarea' : 'Material') + (pub.tema != null ? ' · ' + pub.tema : '')}"></span>
             <span th:if="${vista == 'ficha'}">Estudiante</span>
             <h3 th:if="${vista == 'confirmacion'}" class="modal-title" id="cr-confirmar-titulo" x-text="titulo"></h3>
             <h3 th:unless="${vista == 'confirmacion'}" class="modal-title" id="cr-publicacion-titulo" th:text="${titulo}"></h3>
+            <span th:if="${conversacion}" class="cr-meta"
+                  th:text="${#temporals.format(pub.fechaCreacion, 'dd/MM/yyyy HH:mm') + (pub.fechaEdicion != null ? ' · Editado' : '')}"></span>
             <span th:if="${detalle}" class="cr-meta"
                   th:text="${pub.autor.nombre + ' · ' + #temporals.format(pub.fechaCreacion, 'dd/MM/yyyy HH:mm') + (pub.fechaEdicion != null ? ' · Editado' : '')}"></span>
-            <p th:unless="${detalle or vista == 'confirmacion'}" th:text="|${ctx.clase.materia.nombre} · Sección ${ctx.clase.seccion}|"></p>
+            <p th:unless="${detalle or conversacion or vista == 'confirmacion'}" th:text="|${ctx.clase.materia.nombre} · Sección ${ctx.clase.seccion}|"></p>
         </div>
         <div class="cr-detalle-acciones">
-            <details class="cr-menu" @click.outside="$el.open = false"
+            <details th:if="${!conversacion or ctx.rol.docente}" class="cr-menu" @click.outside="$el.open = false"
                      @focusout="if ($event.relatedTarget && !$el.contains($event.relatedTarget)) $el.open = false">
-                <summary class="cr-icon-btn" aria-label="Más opciones">⋮</summary>
+                <summary class="cr-icon-btn" th:aria-label="${conversacion ? 'Opciones del anuncio' : 'Más opciones'}">⋮</summary>
                 <div class="cr-menu-list" @click.capture="if ($event.target.closest('button')) cerrarMenu()">
                     <button th:if="${vista == 'confirmacion'}" type="button" @click="copiarTexto(mensaje, 'Mensaje copiado')">Copiar mensaje</button>
-                    <th:block th:if="${vista == 'comentarios'}">
-                        <button type="button" @click="$refs.comentarios.scrollTop = 0; $refs.comentarios.focus()">Volver al inicio</button>
-                        <button th:if="${ctx.rol.docente or ctx.rol.estudiante}" type="button" @click="$refs.comentario.focus()">Escribir comentario</button>
-                    </th:block>
                     <th:block th:if="${vista == 'ficha'}">
                         <button type="button" th:data-texto="${titulo}" @click="copiarTexto($el.dataset.texto, 'Nombre copiado')">Copiar nombre</button>
                         <button th:unless="${#strings.isEmpty(ficha.estudiante.correo)}" type="button" th:data-texto="${ficha.estudiante.correo}"
@@ -35,7 +34,7 @@
                         <button type="button" @click="$refs.entradaEnlace.focus()">Agregar enlace</button>
                     </th:block>
                     <button th:if="${detalle}" type="button" @click="copiarTexto(window.location.href, 'Enlace copiado')">Copiar enlace</button>
-                    <th:block th:if="${detalle and ctx.rol.docente}">
+                    <th:block th:if="${(detalle or conversacion) and ctx.rol.docente}">
                         <button type="button" aria-haspopup="dialog"
                                 th:hx-get="@{/classroom/clase/{id}/form(id=${ctx.clase.id},publicacionId=${pub.id},origen=${desdeTablon ? 'tablon' : 'listado'})}"
                                 hx-target="#modal-container" hx-swap="innerHTML" hx-sync="this:drop">Editar</button>
@@ -43,8 +42,8 @@
                                 th:hx-post="@{/classroom/clase/{id}/publicacion/{pid}/eliminar(id=${ctx.clase.id}, pid=${pub.id})}"
                                 th:hx-target="${panel}" hx-swap="innerHTML"
                                 hx-trigger="crConfirmado" aria-haspopup="dialog" hx-disabled-elt="this"
-                                th:data-cr-confirmar="${esTarea ? 'Eliminar tarea' : 'Eliminar material'}"
-                                th:data-cr-mensaje="${esTarea ? '¿Eliminar esta tarea con sus entregas? Si ya tiene calificaciones no se podrá eliminar.' : '¿Eliminar este material?'}"
+                                th:data-cr-confirmar="${conversacion ? 'Eliminar anuncio' : (esTarea ? 'Eliminar tarea' : 'Eliminar material')}"
+                                th:data-cr-mensaje="${conversacion ? '¿Eliminar este anuncio y sus comentarios?' : (esTarea ? '¿Eliminar esta tarea con sus entregas? Si ya tiene calificaciones no se podrá eliminar.' : '¿Eliminar este material?')}"
                                 hx-on::after-request="if (event.detail.successful && !event.detail.xhr.getResponseHeader('HX-Retarget')) cerrarPublicacionClassroom()">Eliminar</button>
                     </th:block>
                 </div>
