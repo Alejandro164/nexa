@@ -10,6 +10,52 @@
           th:text="${usuario.nombre != null and !usuario.nombre.isEmpty() ? usuario.nombre.substring(0, 1) : '?'}"
           th:title="${usuario.nombre}">A</span>
 
+    <th:block th:fragment="barraListado(esTarea)">
+        <div class="cr-toolbar cr-listado-barra">
+            <h4 class="module-card-title">
+                <span th:text="${esTarea ? 'Tareas' : 'Materiales'}"></span>
+                <span class="cr-total" aria-live="polite">(<span x-ref="total" th:text="${totalPublicaciones}">0</span>)</span>
+            </h4>
+            <div class="cr-filtros" th:if="${!grupos.empty}">
+                <label class="cr-busqueda">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                        <circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/>
+                    </svg>
+                    <input type="search" th:placeholder="${esTarea ? 'Buscar tarea o tema' : 'Buscar material o tema'}"
+                           th:aria-label="${esTarea ? 'Buscar tarea o tema' : 'Buscar material o tema'}"
+                           x-ref="busqueda" @input="filtrar()">
+                </label>
+                <select th:aria-label="${esTarea ? 'Filtrar tareas' : 'Filtrar materiales'}" x-ref="filtro" @change="filtrar()">
+                    <th:block th:if="${esTarea}">
+                        <option value="">Todas las tareas</option>
+                        <option value="proxima">Próximas</option>
+                        <option value="vencida">Vencidas</option>
+                        <option th:if="${ctx.rol.revision}" value="revision">Por revisar</option>
+                        <option th:if="${ctx.rol.estudiante}" value="pendiente">Sin entregar</option>
+                        <option value="sinNota">Sin nota</option>
+                    </th:block>
+                    <th:block th:unless="${esTarea}">
+                        <option value="">Todos los materiales</option>
+                        <option value="archivos">Con archivos</option>
+                        <option value="enlaces">Con enlaces</option>
+                        <option value="texto">Solo texto</option>
+                    </th:block>
+                </select>
+            </div>
+            <button th:if="${ctx.rol.docente}" type="button" class="btn-primary" aria-haspopup="dialog"
+                    th:hx-get="@{/classroom/clase/{id}/form(id=${ctx.clase.id}, tipo=${esTarea ? 'TAREA' : 'MATERIAL'})}"
+                    hx-target="#modal-container" hx-swap="innerHTML"
+                    hx-on::after-request="if (event.detail.successful) abrirModalAcademico()"
+                    th:text="${esTarea ? '+ Crear tarea' : '+ Crear material'}"></button>
+        </div>
+        <div class="cr-panel cr-empty" x-ref="sinResultados" hidden>
+            <p th:text="${esTarea ? 'No hay tareas que coincidan con la búsqueda.' : 'No hay materiales que coincidan con la búsqueda.'}"></p>
+            <button type="button" class="btn-secondary" @click="$refs.busqueda.value = ''; $refs.filtro.value = ''; filtrar()">
+                Limpiar filtros
+            </button>
+        </div>
+    </th:block>
+
     <th:block th:fragment="existentes(adjuntos, sonEnlaces)">
         <label th:each="a : ${adjuntos}" th:if="${a.enlace == sonEnlaces}" class="cr-recurso">
             <span th:text="${a.nombre}" th:title="${a.nombre}"></span>

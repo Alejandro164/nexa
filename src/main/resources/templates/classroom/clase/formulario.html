@@ -1,18 +1,18 @@
 <div th:fragment="form-content" xmlns:th="http://www.thymeleaf.org"
      th:with="esTarea=${tipo.name() == 'TAREA'}, esAnuncio=${tipo.name() == 'ANUNCIO'},
-              panel=${esTarea ? '#tareas-panel' : (esAnuncio ? '#tablon-panel' : '#materiales-panel')},
+              panel=${esAnuncio or desdeTablon ? '#tablon-panel' : (esTarea ? '#tareas-panel' : '#materiales-panel')},
               nombre=${esTarea ? 'tarea' : (esAnuncio ? 'anuncio' : 'material')},
               conAdjuntos=${pub != null and !pub.adjuntos.empty}">
     <div class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="cr-publicacion-titulo"
-         onclick="if(event.target===this) cerrarModalAcademico()">
+         onclick="if(event.target===this) cerrarPublicacionClassroom()">
         <form class="modal-dialog cr-publicacion"
               th:classappend="${esTarea} ? 'cr-modal-tarea' : null"
               th:style="${esTarea and ctx.clase.materia.color != null and ctx.clase.materia.color.matches('^#[0-9a-fA-F]{6}$')} ? '--clase-color: ' + ${ctx.clase.materia.color} : null"
               th:hx-post="@{/classroom/clase/{id}/publicacion(id=${ctx.clase.id})}"
               hx-encoding="multipart/form-data" th:hx-target="${panel}" hx-swap="innerHTML"
-              th:hx-replace-url="${esTarea} ? @{/classroom/{id}(id=${ctx.clase.id},tab='tareas')} : null"
+              th:hx-replace-url="${esTarea and pub == null} ? @{/classroom/{id}(id=${ctx.clase.id},tab='tareas')} : null"
               hx-indicator="#modal-loading-overlay" hx-disabled-elt="find button[type='submit']"
-              hx-on::after-request="if (event.detail.successful && !event.detail.xhr.getResponseHeader('HX-Retarget')) cerrarModalAcademico()"
+              hx-on::after-request="if (event.detail.successful && !event.detail.xhr.getResponseHeader('HX-Retarget')) cerrarPublicacionClassroom()"
               th:data-rubro="${pub != null and pub.claveComponente != null ? pub.claveComponente.name() : ''}"
               th:data-actuales="${conAdjuntos ? pub.adjuntos.size() : 0}"
               x-data="adjuntosClassroom()" @submit.capture="prepararEnvio($event)"
@@ -27,7 +27,7 @@
                         th:text="${(pub == null ? (esTarea ? 'Nueva ' : 'Nuevo ') : 'Editar ') + nombre}">Nueva tarea</h3>
                     <p th:if="${esTarea}" th:text="|${ctx.clase.materia.nombre} · Sección ${ctx.clase.seccion}|"></p>
                 </div>
-                <button type="button" class="close-btn" aria-label="Cerrar" onclick="cerrarModalAcademico()">&times;</button>
+                <button type="button" class="close-btn" aria-label="Cerrar" onclick="cerrarPublicacionClassroom()">&times;</button>
             </div>
             <div class="modal-body">
                 <input type="hidden" name="tipo" th:value="${tipo.name()}">
@@ -107,7 +107,7 @@
                 </div>
             </div>
             <div class="modal-footer">
-                <button type="button" class="btn-secondary" onclick="cerrarModalAcademico()">Cancelar</button>
+                <button type="button" class="btn-secondary" onclick="cerrarPublicacionClassroom()">Cancelar</button>
                 <button type="submit" class="btn-primary"
                         th:text="${pub != null ? 'Guardar cambios' : (esTarea ? 'Asignar tarea' : 'Publicar')}">Publicar</button>
             </div>

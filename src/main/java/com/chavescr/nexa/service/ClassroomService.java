@@ -278,6 +278,35 @@ public class ClassroomService {
         return ids;
     }
 
+    public record PonderacionTarea(int pesoRubro, double pesoFinal, Integer puntosTotales) {}
+
+    /** El reparto del rubro incluye todas sus actividades, incluso las que aún no tienen nota. */
+    @Transactional(readOnly = true, rollbackFor = Exception.class)
+    public PonderacionTarea ponderacionTarea(ContextoClase ctx, ClassroomPublicacion tarea) {
+        if (!tarea.isCalificable()) {
+            return null;
+        }
+        Long direccionId = ctx.getDireccionId();
+        Long nivelId = ctx.getClase().getNivel().getId();
+        Long materiaId = ctx.getClase().getMateria().getId();
+        Componente componente = componenteRepository.findByIdAndDireccionId(tarea.getComponenteId(), direccionId)
+                .filter(c -> nivelId.equals(c.getNivel().getId()) && c.getMateria() != null
+                        && materiaId.equals(c.getMateria().getId()))
+                .orElse(null);
+        if (componente == null) {
+            return null;
+        }
+        Long periodoId = componente.getPeriodo() == null ? null : componente.getPeriodo().getId();
+        ClaveComponente clave = componente.getClave();
+        List<Componente> actividades = componenteService.listar(direccionId, clave, nivelId, materiaId, periodoId);
+        Double pesoInterno = componenteService.calcularPesosEfectivos(actividades).get(componente.getId());
+        if (pesoInterno == null) {
+            return null;
+        }
+        int rubro = gestionAcademicaService.pesoRubro(direccionId, materiaId, clave);
+        return new PonderacionTarea(rubro, rubro * pesoInterno / 100.0, componente.getPuntosTotales());
+    }
+
     /** Porcentaje fijo del componente vinculado a la tarea (null = ponderado automático). */
     @Transactional(readOnly = true, rollbackFor = Exception.class)
     public Integer porcentajeComponente(ContextoClase ctx, ClassroomPublicacion tarea) {

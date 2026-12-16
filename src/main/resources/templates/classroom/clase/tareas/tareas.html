@@ -1,58 +1,13 @@
-<div th:fragment="content" xmlns:th="http://www.thymeleaf.org" class="cr-tareas"
-     x-data="{
-         normalizar(texto) {
-             return texto.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
-         },
-         filtrar() {
-             const texto = this.normalizar(this.$refs.busqueda.value);
-             const filtro = this.$refs.filtro.value;
-             let total = 0;
-             this.$refs.tarjetas.querySelectorAll('.cr-tarea').forEach(tarjeta => {
-                 const coincide = this.normalizar(tarjeta.dataset.busqueda).includes(texto);
-                 tarjeta.hidden = !coincide || (filtro !== '' && tarjeta.dataset[filtro] !== 'true');
-                 if (!tarjeta.hidden) total++;
-             });
-             this.$refs.total.textContent = total;
-             this.$refs.tarjetas.hidden = total === 0;
-             this.$refs.sinResultados.hidden = total !== 0;
-         }
-     }">
-    <div class="cr-toolbar cr-tareas-barra">
-        <h4 class="module-card-title">Tareas <span aria-live="polite">(<span x-ref="total" th:text="${totalTareas}">0</span>)</span></h4>
-        <div class="cr-filtros" th:if="${!grupos.empty}">
-            <label class="cr-busqueda">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                    <circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/>
-                </svg>
-                <input type="search" placeholder="Buscar tarea o tema" aria-label="Buscar por tarea o tema"
-                       x-ref="busqueda" @input="filtrar()">
-            </label>
-            <select aria-label="Filtrar tareas" x-ref="filtro" @change="filtrar()">
-                <option value="">Todas las tareas</option>
-                <option value="proxima">Próximas</option>
-                <option value="vencida">Vencidas</option>
-                <option th:if="${ctx.rol.revision}" value="revision">Por revisar</option>
-                <option th:if="${ctx.rol.estudiante}" value="pendiente">Sin entregar</option>
-                <option value="sinNota">Sin nota</option>
-            </select>
-        </div>
-        <button th:if="${ctx.rol.docente}" type="button" class="btn-primary" aria-haspopup="dialog"
-                th:hx-get="@{/classroom/clase/{id}/form(id=${ctx.clase.id}, tipo='TAREA')}"
-                hx-target="#modal-container" hx-swap="innerHTML"
-                hx-on::after-request="if (event.detail.successful) abrirModalAcademico()">+ Crear tarea</button>
-    </div>
+<div th:fragment="content" xmlns:th="http://www.thymeleaf.org" class="cr-listado" x-data="listadoClassroom()">
+    <th:block th:replace="~{classroom/clase/comunes :: barraListado(true)}"></th:block>
     <div th:if="${grupos.empty}" class="cr-panel cr-empty"
          th:text="${ctx.rol.docente ? 'Crea la primera tarea para compartirla con la clase.' : 'Todavía no hay tareas en esta clase.'}"></div>
-    <div class="cr-panel cr-empty" x-ref="sinResultados" hidden>
-        <p>No hay tareas que coincidan con la búsqueda.</p>
-        <button type="button" class="btn-secondary" @click="$refs.busqueda.value = ''; $refs.filtro.value = ''; filtrar()">
-            Limpiar filtros
-        </button>
-    </div>
-
-    <div th:unless="${grupos.empty}" class="cr-tarjetas" x-ref="tarjetas">
+    <div th:unless="${grupos.empty}" hidden class="cr-refrescar-entregas" th:hx-get="@{/classroom/clase/{id}/tareas(id=${ctx.clase.id})}"
+         hx-trigger="entregaActualizada" hx-target="next .cr-tarjetas" hx-select=".cr-tarjetas > article"
+         hx-swap="innerHTML" hx-sync="this:replace"></div>
+    <div th:unless="${grupos.empty}" @htmx:after-swap="filtrar()" class="cr-tarjetas" x-ref="tarjetas">
         <th:block th:each="grupo : ${grupos}">
-            <article th:each="t : ${grupo.value}" class="cr-panel cr-tarea"
+            <article th:each="t : ${grupo.value}" class="cr-panel cr-tarjeta"
                 th:with="entrega=${ctx.rol.estudiante ? misEntregas.get(t.id) : null},
                          pendiente=${entrega == null or entrega.estado.name() == 'ASIGNADA'},
                          revisar=${ctx.rol.revision ? porRevisar.get(t.id) : 0},
@@ -61,14 +16,14 @@
                 th:data-busqueda="|${t.titulo} ${grupo.key}|" th:data-proxima="${t.fechaEntrega != null and !t.vencida}"
                 th:data-vencida="${t.vencida}" th:data-revision="${revisar > 0}"
                 th:data-pendiente="${pendiente}" th:data-sin-nota="${!t.calificable}">
-                <header class="cr-tarea-encabezado">
-                    <span class="cr-tarea-tema" th:text="${grupo.key.isEmpty() ? 'Sin tema' : grupo.key}"></span>
+                <header class="cr-tarjeta-encabezado">
+                    <span class="cr-tarjeta-tema" th:text="${grupo.key.isEmpty() ? 'Sin tema' : grupo.key}"></span>
                     <span th:if="${t.puntosTotales != null}" class="cr-tarea-puntos"
                           th:text="${t.puntosTotales == 1 ? '1 punto' : t.puntosTotales + ' puntos'}"></span>
                 </header>
                 <h5>
-                    <button type="button" class="cr-tarea-detalle" th:text="${t.titulo}"
-                            th:hx-get="${detalle}" hx-target="#tareas-panel" hx-swap="innerHTML"
+                    <button type="button" class="cr-abrir-detalle" th:text="${t.titulo}" th:data-detalle="|tarea-${t.id}|"
+                            th:hx-get="${detalle}" aria-haspopup="dialog" hx-target="#modal-container" hx-swap="innerHTML"
                             hx-sync="closest .cr-clase:replace">Tarea</button>
                 </h5>
                 <div class="cr-tarea-estado">
@@ -82,9 +37,9 @@
                               th:text="${entrega.tarde ? 'Entregada tarde' : 'Entregada'}"></span>
                     </th:block>
                 </div>
-                <footer class="cr-tarea-pie">
-                    <span th:if="${t.fechaEntrega == null}" class="cr-tarea-plazo">Sin fecha de entrega</span>
-                    <div th:if="${t.fechaEntrega != null}" class="cr-tarea-plazo">
+                <footer class="cr-tarjeta-pie">
+                    <span th:if="${t.fechaEntrega == null}" class="cr-tarjeta-fecha">Sin fecha de entrega</span>
+                    <div th:if="${t.fechaEntrega != null}" class="cr-tarjeta-fecha">
                         <span th:classappend="${t.vencida ? 'cr-vencida' : null}"
                               th:text="${t.vencida ? 'Venció' : 'Fecha de entrega'}"></span>
                         <time th:datetime="${t.fechaEntrega}" th:text="${#temporals.format(t.fechaEntrega, 'dd/MM/yyyy · HH:mm')}"></time>
@@ -94,7 +49,7 @@
                        th:href="${url}" th:hx-get="${url}" hx-target=".content-area" hx-swap="innerHTML" hx-push-url="true"
                        th:aria-label="|Gestionar ${t.titulo} en Gestión Académica|" title="Abrir en Gestión Académica">Gestionar</a>
                     <button th:if="${!ctx.rol.estudiante and !gestionar}" type="button" class="cr-gestionar"
-                            th:hx-get="${detalle}" hx-target="#tareas-panel" hx-swap="innerHTML" hx-sync="closest .cr-clase:replace"
+                            th:hx-get="${detalle}" aria-haspopup="dialog" hx-target="#modal-container" hx-swap="innerHTML" hx-sync="closest .cr-clase:replace"
                             th:text="${ctx.rol.docente ? 'Ver entregas' : 'Ver detalle'}"></button>
                 </footer>
             </article>

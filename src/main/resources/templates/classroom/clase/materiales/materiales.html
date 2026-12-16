@@ -1,46 +1,52 @@
-<div th:fragment="content" xmlns:th="http://www.thymeleaf.org">
+<div th:fragment="content" xmlns:th="http://www.thymeleaf.org" class="cr-listado" x-data="listadoClassroom()">
+    <th:block th:replace="~{classroom/clase/comunes :: barraListado(false)}"></th:block>
+    <div th:if="${grupos.empty}" class="cr-panel cr-empty"
+         th:text="${ctx.rol.docente ? 'Comparte el primer material con la clase.' : 'Todavía no hay materiales en esta clase.'}"></div>
 
-    <div class="cr-toolbar">
-        <h4>Materiales</h4>
-        <button th:if="${ctx.rol.docente}" type="button" class="cr-btn cr-btn-primary"
-                th:hx-get="@{/classroom/clase/{id}/form(id=${ctx.clase.id}, tipo='MATERIAL')}"
-                hx-target="#modal-container" hx-swap="innerHTML" onclick="abrirModalAcademico()">+ Crear material</button>
-    </div>
-
-    <div th:if="${grupos.empty}" class="cr-panel cr-empty">
-        <div class="cr-empty-icon">📚</div>
-        <div th:text="${ctx.rol.docente ? 'Comparte lecturas, presentaciones o enlaces útiles para la clase.' : 'Todavía no hay materiales en esta clase.'}">Sin materiales</div>
-    </div>
-
-    <div th:each="grupo : ${grupos}" class="cr-tema">
-        <h5 th:if="${!grupo.key.isEmpty()}" class="cr-tema-titulo" th:text="${grupo.key}">Unidad 1</h5>
-
-        <article th:each="m : ${grupo.value}" class="cr-panel cr-material" x-data="{ abierto: false }">
-            <div class="cr-material-head" @click="abierto = !abierto">
-                <span class="cr-type-ico material">📚</span>
-                <div>
-                    <strong th:text="${m.titulo}">Material</strong>
-                    <span class="cr-meta"
-                          th:text="${#temporals.format(m.fechaCreacion, 'dd/MM/yyyy') + (m.adjuntos.empty ? '' : ' · ' + m.adjuntos.size() + (m.adjuntos.size() == 1 ? ' adjunto' : ' adjuntos'))}">fecha</span>
+    <div th:unless="${grupos.empty}" class="cr-tarjetas" x-ref="tarjetas">
+        <th:block th:each="grupo : ${grupos}">
+            <article th:each="m : ${grupo.value}" class="cr-panel cr-tarjeta cr-material"
+                     th:with="cantidad=${m.adjuntos.size()}, enlaces=${#lists.size(m.adjuntos.?[enlace])},
+                              detalle=@{/classroom/clase/{id}/material/{mid}(id=${ctx.clase.id},mid=${m.id})}"
+                     th:data-busqueda="|${m.titulo} ${grupo.key}|"
+                     th:data-archivos="${cantidad > enlaces}" th:data-enlaces="${enlaces > 0}"
+                     th:data-texto="${cantidad == 0}">
+                <header class="cr-tarjeta-encabezado">
+                    <span class="cr-tarjeta-tema" th:text="${grupo.key.isEmpty() ? 'Sin tema' : grupo.key}"></span>
+                    <details th:if="${ctx.rol.docente}" class="cr-menu" @click.outside="$el.open = false"
+                             @keydown.escape="$el.open = false; $el.querySelector('summary').focus()">
+                        <summary class="cr-icon-btn" th:aria-label="|Opciones de ${m.titulo}|">⋮</summary>
+                        <div class="cr-menu-list">
+                            <button type="button" @click="$el.closest('details').open = false" aria-haspopup="dialog"
+                                    th:hx-get="@{/classroom/clase/{id}/form(id=${ctx.clase.id}, publicacionId=${m.id})}"
+                                    hx-target="#modal-container" hx-swap="innerHTML"
+                                    hx-on::after-request="if (event.detail.successful) abrirModalAcademico()">Editar</button>
+                            <button type="button" class="danger" @click="$el.closest('details').open = false"
+                                    th:hx-post="@{/classroom/clase/{id}/publicacion/{pid}/eliminar(id=${ctx.clase.id}, pid=${m.id})}"
+                                    hx-target="#materiales-panel" hx-swap="innerHTML"
+                                    hx-confirm="¿Eliminar este material?">Eliminar</button>
+                        </div>
+                    </details>
+                </header>
+                <h5>
+                    <button type="button" class="cr-abrir-detalle" th:text="${m.titulo}" th:data-detalle="|material-${m.id}|" aria-haspopup="dialog"
+                            th:hx-get="${detalle}" hx-target="#modal-container" hx-swap="innerHTML"
+                            hx-sync="closest .cr-clase:replace">Material</button>
+                </h5>
+                <div class="cr-material-cuerpo">
+                    <p th:if="${m.contenido != null}" class="cr-texto" th:text="${#strings.abbreviate(m.contenido, 110)}"></p>
+                    <span th:if="${cantidad > 0}" class="cr-meta"
+                          th:text="${cantidad == 1 ? '1 adjunto' : cantidad + ' adjuntos'}"></span>
                 </div>
-                <div th:if="${ctx.rol.docente}" class="cr-menu" x-data="{ menu: false }" @click.outside="menu = false" @click.stop>
-                    <button type="button" class="cr-icon-btn" @click="menu = !menu" aria-label="Opciones">⋮</button>
-                    <div class="cr-menu-list" x-show="menu" x-cloak>
-                        <button type="button" @click="menu = false"
-                                th:hx-get="@{/classroom/clase/{id}/form(id=${ctx.clase.id}, publicacionId=${m.id})}"
-                                hx-target="#modal-container" hx-swap="innerHTML" onclick="abrirModalAcademico()">Editar</button>
-                        <button type="button" class="danger" @click="menu = false"
-                                th:hx-post="@{/classroom/clase/{id}/publicacion/{pid}/eliminar(id=${ctx.clase.id}, pid=${m.id})}"
-                                hx-target="#materiales-panel" hx-swap="innerHTML"
-                                hx-confirm="¿Eliminar este material?">Eliminar</button>
+                <footer class="cr-tarjeta-pie">
+                    <div class="cr-tarjeta-fecha">
+                        Publicado
+                        <time th:datetime="${m.fechaCreacion}" th:text="${#temporals.format(m.fechaCreacion, 'dd/MM/yyyy · HH:mm')}"></time>
                     </div>
-                </div>
-                <span class="cr-meta" x-text="abierto ? '▲' : '▼'">▼</span>
-            </div>
-            <div x-show="abierto" x-cloak style="padding-top: 0.85rem; margin-top: 0.85rem; border-top: 1px solid #f1f5f9;">
-                <p th:if="${m.contenido != null}" class="cr-texto" th:text="${m.contenido}">Descripción</p>
-                <div th:replace="~{classroom/clase/comunes :: chips(${m.adjuntos})}"></div>
-            </div>
-        </article>
+                    <button type="button" class="cr-gestionar" aria-haspopup="dialog" th:hx-get="${detalle}"
+                            hx-target="#modal-container" hx-swap="innerHTML" hx-sync="closest .cr-clase:replace">Ver material</button>
+                </footer>
+            </article>
+        </th:block>
     </div>
 </div>

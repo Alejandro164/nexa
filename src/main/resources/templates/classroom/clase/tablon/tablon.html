@@ -1,12 +1,15 @@
 <div th:fragment="content" xmlns:th="http://www.thymeleaf.org" class="cr-stream">
 
     <!-- ── Columna lateral: próximas entregas ── -->
+    <div th:if="${ctx.rol.estudiante}" hidden class="cr-refrescar-entregas" th:hx-get="@{/classroom/clase/{id}/tablon(id=${ctx.clase.id})}"
+         hx-trigger="entregaActualizada" hx-target="next .cr-side" hx-select=".cr-side"
+         hx-swap="outerHTML" hx-sync="this:replace"></div>
     <aside class="cr-panel cr-side">
         <h5>Próximas entregas</h5>
-        <button type="button" th:each="p : ${proximas}" class="cr-side-item" data-tab-destino="tareas"
-                th:data-url-tab="@{/classroom/{id}(id=${ctx.clase.id},tab='tareas')}"
-                th:hx-get="@{/classroom/clase/{id}/tarea/{tid}(id=${ctx.clase.id}, tid=${p.id})}"
-                hx-target="#tareas-panel" hx-swap="innerHTML" hx-sync="closest .cr-clase:replace">
+        <button type="button" th:each="p : ${proximas}" class="cr-side-item" aria-haspopup="dialog"
+                th:data-detalle="|tarea-${p.id}|"
+                th:hx-get="@{/classroom/clase/{id}/tarea/{tid}(id=${ctx.clase.id}, tid=${p.id}, origen='tablon')}"
+                hx-target="#modal-container" hx-swap="innerHTML" hx-sync="closest .cr-clase:replace">
             <strong th:text="${p.titulo}">Tarea</strong>
             <span th:text="${'Vence ' + #temporals.format(p.fechaEntrega, 'dd/MM HH:mm')}">Vence 12/10</span>
         </button>
@@ -86,24 +89,20 @@
                 <div th:replace="~{:: comentarios}"></div>
             </article>
 
-            <!-- Tarea o material: aviso compacto que lleva a su pestaña -->
-            <div th:unless="${pub.tipo.name() == 'ANUNCIO'}" class="cr-panel cr-post-mini"
-                 th:with="esTarea=${pub.tipo.name() == 'TAREA'}, destino=${esTarea ? 'tareas' : 'materiales'}"
-                 th:data-tab-destino="${destino}"
-                 th:data-url-tab="@{/classroom/{id}(id=${ctx.clase.id},tab=${destino})}"
-                 th:hx-get="${esTarea}
-                     ? @{/classroom/clase/{id}/tarea/{tid}(id=${ctx.clase.id}, tid=${pub.id})}
-                     : @{/classroom/clase/{id}/materiales(id=${ctx.clase.id})}"
-                 th:hx-target="|#${destino}-panel|"
-                 hx-swap="innerHTML" hx-sync="closest .cr-clase:replace">
+            <button type="button" th:unless="${pub.tipo.name() == 'ANUNCIO'}" class="cr-panel cr-post-mini"
+                    th:data-detalle="|${pub.tipo.name() == 'TAREA' ? 'tarea' : 'material'}-${pub.id}|"
+                    aria-haspopup="dialog" hx-target="#modal-container" hx-swap="innerHTML" hx-sync="closest .cr-clase:replace"
+                    th:hx-get="${pub.tipo.name() == 'TAREA'}
+                        ? @{/classroom/clase/{id}/tarea/{tid}(id=${ctx.clase.id},tid=${pub.id},origen='tablon')}
+                        : @{/classroom/clase/{id}/material/{mid}(id=${ctx.clase.id},mid=${pub.id},origen='tablon')}">
                 <span class="cr-type-ico" th:classappend="${pub.tipo.name() == 'MATERIAL'} ? 'material'"
                       th:text="${pub.tipo.name() == 'TAREA' ? '📝' : '📚'}">📝</span>
-                <div>
+                <span class="cr-post-resumen">
                     <strong th:text="${pub.autor.nombre + (pub.tipo.name() == 'TAREA' ? ' asignó una tarea: ' : ' publicó un material: ') + pub.titulo}">Docente asignó una tarea</strong>
                     <span class="cr-meta" th:text="${#temporals.format(pub.fechaCreacion, 'dd/MM/yyyy HH:mm')}">12/10/2026</span>
-                </div>
+                </span>
                 <span th:if="${pub.calificable}" class="cr-badge rubro" th:text="${pub.etiquetaRubro}">Tarea</span>
-            </div>
+            </button>
         </th:block>
 
         <div th:if="${publicaciones.empty}" class="cr-panel cr-empty">

@@ -1,0 +1,45 @@
+<div th:fragment="content" xmlns:th="http://www.thymeleaf.org"
+     th:with="esTarea=${pub.tipo.name() == 'TAREA'},
+              panel=${desdeTablon ? '#tablon-panel' : (esTarea ? '#tareas-panel' : '#materiales-panel')}"
+     class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="cr-detalle-titulo"
+     th:data-tipo="${esTarea ? 'tarea' : 'material'}" th:data-id="${pub.id}"
+     x-data="detalleClassroom()" @click.self="cerrar()" @keydown.escape.prevent="cerrar()" @keydown.tab="mantenerFoco($event)">
+    <div class="modal-dialog cr-publicacion cr-modal-detalle"
+         th:classappend="${esTarea ? 'cr-modal-tarea' : 'cr-modal-material'}"
+         th:style="${ctx.clase.materia.color != null and ctx.clase.materia.color.matches('^#[0-9a-fA-F]{6}$')} ? '--clase-color: ' + ${ctx.clase.materia.color} : null">
+        <header class="modal-header">
+            <div class="cr-detalle-titulo">
+                <span th:text="${(esTarea ? 'Tarea' : 'Material') + (pub.tema != null ? ' · ' + pub.tema : '')}"></span>
+                <h3 class="modal-title" id="cr-detalle-titulo" th:text="${pub.titulo}"></h3>
+                <span class="cr-meta" th:text="${pub.autor.nombre + ' · ' + #temporals.format(pub.fechaCreacion, 'dd/MM/yyyy HH:mm') + (pub.fechaEdicion != null ? ' · Editado' : '')}"></span>
+            </div>
+            <div class="cr-detalle-acciones">
+                <details th:if="${ctx.rol.docente}" class="cr-menu" @click.outside="$el.open = false"
+                         @keydown.escape="if ($el.open) { $event.stopPropagation(); $el.open = false; $refs.opciones.focus() }"
+                         @focusout="if ($event.relatedTarget && !$el.contains($event.relatedTarget)) $el.open = false">
+                    <summary class="cr-icon-btn" x-ref="opciones" th:aria-label="|Opciones de ${pub.titulo}|">⋮</summary>
+                    <div class="cr-menu-list" @click="$el.closest('details').open = false; $refs.opciones.focus()">
+                        <button type="button" aria-haspopup="dialog"
+                                th:hx-get="@{/classroom/clase/{id}/form(id=${ctx.clase.id},publicacionId=${pub.id},origen=${desdeTablon ? 'tablon' : 'listado'})}"
+                                hx-target="#modal-container" hx-swap="innerHTML">Editar</button>
+                        <button type="button" class="danger"
+                                th:hx-post="@{/classroom/clase/{id}/publicacion/{pid}/eliminar(id=${ctx.clase.id}, pid=${pub.id})}"
+                                th:hx-target="${panel}" hx-swap="innerHTML"
+                                th:hx-confirm="${esTarea ? '¿Eliminar esta tarea con sus entregas? Si ya tiene calificaciones no se podrá eliminar.' : '¿Eliminar este material?'}"
+                                hx-on::after-request="if (event.detail.successful && !event.detail.xhr.getResponseHeader('HX-Retarget')) cerrarPublicacionClassroom()">Eliminar</button>
+                    </div>
+                </details>
+                <button type="button" class="cr-icon-btn close-btn" x-ref="cerrar" aria-label="Cerrar" @click="cerrar()">&times;</button>
+            </div>
+        </header>
+        <div th:if="${esTarea}" class="modal-body" id="cr-detalle-tarea"
+             th:data-panel="${panel}" @htmx:after-swap="actualizarEntrega($el.dataset.panel, $event.target)">
+            <div th:replace="~{classroom/clase/tareas/detalle :: content}"></div>
+        </div>
+        <div th:unless="${esTarea}" class="modal-body">
+            <p th:if="${pub.contenido != null}" class="cr-texto" th:text="${pub.contenido}"></p>
+            <div th:replace="~{classroom/clase/comunes :: chips(${pub.adjuntos})}"></div>
+            <p th:if="${pub.contenido == null and pub.adjuntos.empty}" class="cr-meta">Sin descripción ni adjuntos.</p>
+        </div>
+    </div>
+</div>

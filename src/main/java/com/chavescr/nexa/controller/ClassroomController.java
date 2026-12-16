@@ -51,7 +51,8 @@ public class ClassroomController {
     private static final String FRAGMENTO_TABLON = "classroom/clase/tablon/tablon :: content";
     private static final String FRAGMENTO_COMENTARIOS = "classroom/clase/tablon/tablon :: comentarios";
     private static final String FRAGMENTO_TAREAS = "classroom/clase/tareas/tareas :: content";
-    private static final String FRAGMENTO_DETALLE = "classroom/clase/tareas/detalle :: content";
+    private static final String MODAL_DETALLE = "classroom/clase/detalle :: content";
+    private static final String CUERPO_TAREA = "classroom/clase/tareas/detalle :: content";
     private static final String FRAGMENTO_MATERIALES = "classroom/clase/materiales/materiales :: content";
     private static final String FRAGMENTO_PERSONAS = "classroom/clase/personas/personas :: content";
     private static final String FRAGMENTO_FORM = "classroom/clase/formulario :: form-content";
@@ -92,11 +93,14 @@ public class ClassroomController {
     @GetMapping({"/{claseId:\\d+}", "/clase/{claseId}"})
     public String clase(@PathVariable Long claseId,
             @RequestParam(name = "tab", defaultValue = "tablon") String tab,
+            @RequestParam(name = "tarea", required = false) String tarea,
+            @RequestParam(name = "material", required = false) String material,
             @RequestHeader(value = "HX-Request", required = false) boolean htmxRequest,
             @AuthenticationPrincipal CustomUserDetails usuario, HttpSession session, Model model) {
         model.addAttribute("ctx", contexto(claseId, usuario, session));
         model.addAttribute("pestanas", PESTANAS);
         model.addAttribute("tabInicial", PESTANAS.containsKey(tab) ? tab : "tablon");
+        model.addAttribute("conDetalle", tarea != null || material != null);
         return htmxRequest ? "classroom/clase/index :: htmx-content" : "classroom/clase/index";
     }
 
@@ -134,11 +138,13 @@ public class ClassroomController {
     @GetMapping("/clase/{claseId}/form")
     public String formulario(@PathVariable Long claseId, @RequestParam(required = false) TipoPublicacion tipo,
             @RequestParam(required = false) Long publicacionId,
+            @RequestParam(required = false) String origen,
             @AuthenticationPrincipal CustomUserDetails usuario, HttpSession session, Model model) {
         ContextoClase ctx = contexto(claseId, usuario, session);
         ClassroomPublicacion pub = publicacionId != null ? classroomService.publicacion(ctx, publicacionId) : null;
         model.addAttribute("ctx", ctx);
         model.addAttribute("pub", pub);
+        model.addAttribute("desdeTablon", "tablon".equals(origen));
         model.addAttribute("tipo", pub != null ? pub.getTipo() : (tipo != null ? tipo : TipoPublicacion.ANUNCIO));
         model.addAttribute("temas", classroomService.temas(ctx));
         model.addAttribute("rubros", RUBROS);
@@ -148,6 +154,7 @@ public class ClassroomController {
 
     @PostMapping("/clase/{claseId}/publicacion")
     public String guardarPublicacion(@PathVariable Long claseId,
+            @RequestHeader(value = "HX-Target", required = false) String destino,
             @RequestParam(required = false) Long publicacionId,
             @RequestParam(required = false) TipoPublicacion tipo,
             @RequestParam(required = false) String titulo,
@@ -173,11 +180,12 @@ public class ClassroomController {
             return error(response, e instanceof IOException ? "No se pudo guardar el archivo adjunto." : e.getMessage());
         }
         notificar(response, publicacionId == null ? mensajeCreado(guardada.getTipo()) : "Cambios guardados");
-        return panelDe(guardada.getTipo(), ctx, model);
+        return panelDe(guardada.getTipo(), destino, ctx, model);
     }
 
     @PostMapping("/clase/{claseId}/publicacion/{publicacionId}/eliminar")
     public String eliminarPublicacion(@PathVariable Long claseId, @PathVariable Long publicacionId,
+            @RequestHeader(value = "HX-Target", required = false) String destino,
             @AuthenticationPrincipal CustomUserDetails usuario, HttpSession session, Model model,
             HttpServletResponse response) {
         ContextoClase ctx = contexto(claseId, usuario, session);
@@ -188,7 +196,7 @@ public class ClassroomController {
             return error(response, e.getMessage());
         }
         notificar(response, "Publicación eliminada");
-        return panelDe(tipo, ctx, model);
+        return panelDe(tipo, destino, ctx, model);
     }
 
     // ── Comentarios ───────────────────────────────────────────────────────────
@@ -222,12 +230,41 @@ public class ClassroomController {
         return FRAGMENTO_COMENTARIOS;
     }
 
+    @GetMapping("/clase/{claseId}/material/{materialId}")
+    public String detalleMaterial(@PathVariable Long claseId, @PathVariable Long materialId,
+            @RequestParam(required = false) String origen,
+            @AuthenticationPrincipal CustomUserDetails usuario, HttpSession session, Model model,
+            HttpServletResponse response) {
+        ContextoClase ctx = contexto(claseId, usuario, session);
+        try {
+            ClassroomPublicacion material = classroomService.publicacion(ctx, materialId);
+            if (material.getTipo() != TipoPublicacion.MATERIAL) {
+                return error(response, "Material no encontrado");
+            }
+            model.addAttribute("ctx", ctx);
+            model.addAttribute("pub", material);
+            model.addAttribute("desdeTablon", "tablon".equals(origen));
+            return MODAL_DETALLE;
+        } catch (IllegalArgumentException e) {
+            return error(response, e.getMessage());
+        }
+    }
+
     // ── Tareas: detalle, entrega y calificación ───────────────────────────────
 
     @GetMapping("/clase/{claseId}/tarea/{tareaId}")
     public String detalleTarea(@PathVariable Long claseId, @PathVariable Long tareaId,
-            @AuthenticationPrincipal CustomUserDetails usuario, HttpSession session, Model model) {
-        return cargarDetalle(contexto(claseId, usuario, session), tareaId, model);
+            @RequestParam(required = false) String origen,
+            @AuthenticationPrincipal CustomUserDetails usuario, HttpSession session, Model model,
+            HttpServletResponse response) {
+        ContextoClase ctx = contexto(claseId, usuario, session);
+        try {
+            cargarDetalle(ctx, tareaId, model);
+            model.addAttribute("desdeTablon", "tablon".equals(origen));
+            return MODAL_DETALLE;
+        } catch (IllegalArgumentException e) {
+            return error(response, e.getMessage());
+        }
     }
 
     @PostMapping("/clase/{claseId}/tarea/{tareaId}/entregar")
@@ -332,7 +369,10 @@ public class ClassroomController {
 
     // ── Internos ──────────────────────────────────────────────────────────────
 
-    private String panelDe(TipoPublicacion tipo, ContextoClase ctx, Model model) {
+    private String panelDe(TipoPublicacion tipo, String destino, ContextoClase ctx, Model model) {
+        if ("tablon-panel".equals(destino)) {
+            return cargarTablon(ctx, model);
+        }
         return switch (tipo) {
             case ANUNCIO -> cargarTablon(ctx, model);
             case TAREA -> cargarTareas(ctx, model);
@@ -351,7 +391,7 @@ public class ClassroomController {
         var grupos = classroomService.porTema(ctx, TipoPublicacion.TAREA);
         model.addAttribute("ctx", ctx);
         model.addAttribute("grupos", grupos);
-        model.addAttribute("totalTareas", grupos.values().stream().mapToInt(List::size).sum());
+        model.addAttribute("totalPublicaciones", grupos.values().stream().mapToInt(List::size).sum());
         model.addAttribute("gestionables", classroomService.componentesGestionables(ctx, grupos));
         if (ctx.getRol().isEstudiante()) {
             model.addAttribute("misEntregas", classroomService.entregasPropias(ctx));
@@ -362,22 +402,30 @@ public class ClassroomController {
     }
 
     private String cargarMateriales(ContextoClase ctx, Model model) {
+        var grupos = classroomService.porTema(ctx, TipoPublicacion.MATERIAL);
         model.addAttribute("ctx", ctx);
-        model.addAttribute("grupos", classroomService.porTema(ctx, TipoPublicacion.MATERIAL));
+        model.addAttribute("grupos", grupos);
+        model.addAttribute("totalPublicaciones", grupos.values().stream().mapToInt(List::size).sum());
         return FRAGMENTO_MATERIALES;
     }
 
     private String cargarDetalle(ContextoClase ctx, Long tareaId, Model model) {
         ClassroomPublicacion tarea = classroomService.tarea(ctx, tareaId);
         model.addAttribute("ctx", ctx);
+        model.addAttribute("pub", tarea);
         model.addAttribute("tarea", tarea);
+        var ponderacion = classroomService.ponderacionTarea(ctx, tarea);
+        model.addAttribute("pesoRubro", ponderacion != null ? ponderacion.pesoRubro() : null);
+        model.addAttribute("pesoTarea", ponderacion != null ? ponderacion.pesoFinal() : null);
+        model.addAttribute("maximoPuntos", ponderacion != null && ponderacion.puntosTotales() != null
+                ? ponderacion.puntosTotales() : tarea.getPuntosTotales());
         if (ctx.getRol().isEstudiante()) {
             model.addAttribute("entrega", classroomService.entregaPropia(ctx, tarea));
             model.addAttribute("nota", classroomService.notaPropia(ctx, tarea));
         } else {
             model.addAttribute("filas", classroomService.filasEntrega(ctx, tarea));
         }
-        return FRAGMENTO_DETALLE;
+        return CUERPO_TAREA;
     }
 
     private ContextoClase contexto(Long claseId, CustomUserDetails usuario, HttpSession session) {
