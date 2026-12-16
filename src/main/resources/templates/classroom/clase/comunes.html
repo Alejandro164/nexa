@@ -10,6 +10,71 @@
           th:text="${usuario.nombre != null and !usuario.nombre.isEmpty() ? usuario.nombre.substring(0, 1) : '?'}"
           th:title="${usuario.nombre}">A</span>
 
+    <th:block th:fragment="existentes(adjuntos, sonEnlaces)">
+        <label th:each="a : ${adjuntos}" th:if="${a.enlace == sonEnlaces}" class="cr-recurso">
+            <span th:text="${a.nombre}" th:title="${a.nombre}"></span>
+            <input type="checkbox" name="quitarAdjunto" th:value="${a.id}" th:data-url="${a.url}" x-model="quitados"> Quitar
+        </label>
+    </th:block>
+
+    <!-- El formulario mantiene una sola selección al combinar el explorador y el arrastre. -->
+    <div th:fragment="recursos(permiteEnlaces, adjuntos)" class="cr-selector">
+        <div class="cr-recursos-grupo">
+            <h4 th:if="${permiteEnlaces}">Archivos</h4>
+            <input type="file" multiple hidden x-ref="selector"
+                   @change="agregarArchivos($el.files); $el.value = ''">
+            <input type="file" multiple hidden x-ref="archivosEnvio" name="archivos">
+            <button type="button" class="cr-soltar" :class="{ 'cr-arrastrando': arrastrando }"
+                    @click="$refs.selector.click()" @dragover.prevent="arrastrando = true"
+                    @dragleave="arrastrando = false"
+                    @drop.prevent="arrastrando = false; agregarArchivos($event.dataTransfer.files)">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                     stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M12 16V3m-5 5 5-5 5 5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/>
+                </svg>
+                <span><strong>Selecciona archivos</strong> o arrástralos aquí</span>
+            </button>
+            <template x-for="(archivo, i) in archivos" :key="i">
+                <div class="cr-recurso">
+                    <span x-text="archivo.name" :title="archivo.name"></span>
+                    <small x-text="tamano(archivo.size)"></small>
+                    <button type="button" @click="archivos.splice(i, 1); error = ''"
+                            :aria-label="'Quitar ' + archivo.name">Quitar</button>
+                </div>
+            </template>
+            <th:block th:replace="~{classroom/clase/comunes :: existentes(${adjuntos}, false)}"></th:block>
+        </div>
+        <div th:if="${permiteEnlaces}" class="cr-recursos-grupo">
+            <h4>Enlaces</h4>
+            <div class="cr-agregar-enlace">
+                <div class="cr-prefijos" role="group" aria-label="Prefijo del enlace">
+                    <template x-for="base in ['https://', 'https://www.']" :key="base">
+                        <button type="button" :aria-pressed="prefijo === base" x-text="base"
+                                @click="prefijo = base; error = ''; $refs.entradaEnlace.focus()"></button>
+                    </template>
+                </div>
+                <textarea x-ref="entradaEnlace" rows="1" inputmode="url" enterkeyhint="done"
+                          autocapitalize="off" autocomplete="off" spellcheck="false"
+                          aria-label="Enlace" placeholder="Escribe o pega un enlace"
+                          @input="error = ''" @paste="pegarEnlaces($event)"
+                          @keydown.enter.prevent="if ($el.value.trim()) agregarEnlaces()"></textarea>
+            </div>
+            <div class="cr-enlaces" x-show="enlaces.length" x-cloak aria-live="polite">
+                <template x-for="(url, i) in enlaces" :key="url">
+                    <span class="cr-enlace">
+                        <a :href="url" :title="url" x-text="url"
+                           target="_blank" rel="noopener noreferrer"></a>
+                        <button type="button" @click="enlaces.splice(i, 1); error = ''"
+                                :aria-label="'Quitar ' + url" title="Quitar enlace">×</button>
+                    </span>
+                </template>
+            </div>
+            <input type="hidden" name="enlaces" x-ref="enlacesEnvio">
+            <th:block th:replace="~{classroom/clase/comunes :: existentes(${adjuntos}, true)}"></th:block>
+        </div>
+        <p class="cr-error-adjuntos" x-ref="aviso" role="alert" x-show="error" x-text="error" x-cloak></p>
+    </div>
+
     <!-- Archivos y enlaces adjuntos -->
     <div th:fragment="chips(adjuntos)" th:if="${adjuntos != null and !adjuntos.empty}" class="cr-adjuntos">
         <a th:each="a : ${adjuntos}" class="cr-chip" target="_blank" rel="noopener noreferrer"

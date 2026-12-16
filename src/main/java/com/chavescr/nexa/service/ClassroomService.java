@@ -2,20 +2,27 @@ package com.chavescr.nexa.service;
 
 import java.io.IOException;
 import java.net.URI;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.UUID;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.http.MediaType;
+import org.springframework.http.MediaTypeFactory;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -60,6 +67,7 @@ import com.chavescr.nexa.repository.UsuarioRepository;
 @Transactional
 public class ClassroomService {
 
+    private static final Logger log = LoggerFactory.getLogger(ClassroomService.class);
     private static final Set<String> ROLES_SUPERVISION = Set.of("ROLE_ADMIN", "ROLE_DIRECTOR");
     private static final int MAX_ADJUNTOS = 10;
 
@@ -72,7 +80,9 @@ public class ClassroomService {
     private final UsuarioRepository usuarioRepository;
     private final ComponenteRepository componenteRepository;
     private final ComponenteService componenteService;
+    private final GestionAcademicaService gestionAcademicaService;
     private final AlmacenamientoService almacenamientoService;
+    private final AlmacenObjetos almacen;
     private final SubgrupoService subgrupoService;
 
     public ClassroomService(ClassroomClaseRepository claseRepository,
@@ -84,7 +94,9 @@ public class ClassroomService {
             UsuarioRepository usuarioRepository,
             ComponenteRepository componenteRepository,
             ComponenteService componenteService,
+            GestionAcademicaService gestionAcademicaService,
             AlmacenamientoService almacenamientoService,
+            AlmacenObjetos almacen,
             SubgrupoService subgrupoService) {
         this.claseRepository = claseRepository;
         this.publicacionRepository = publicacionRepository;
@@ -95,7 +107,9 @@ public class ClassroomService {
         this.usuarioRepository = usuarioRepository;
         this.componenteRepository = componenteRepository;
         this.componenteService = componenteService;
+        this.gestionAcademicaService = gestionAcademicaService;
         this.almacenamientoService = almacenamientoService;
+        this.almacen = almacen;
         this.subgrupoService = subgrupoService;
     }
 
@@ -238,6 +252,32 @@ public class ClassroomService {
                 .orElseThrow(() -> new IllegalArgumentException("Publicación no encontrada"));
     }
 
+    /** Solo enlaza filas visibles en la materia, sección y período de Gestión Académica. */
+    @Transactional(rollbackFor = Exception.class)
+    public Set<Long> componentesGestionables(ContextoClase ctx, Map<String, List<ClassroomPublicacion>> grupos) {
+        if (!ctx.getRol().isDocente() || grupos.isEmpty()) {
+            return Set.of();
+        }
+        Long direccionId = ctx.getDireccionId();
+        Long periodoId = periodoId(direccionId);
+        if (periodoId == null) {
+            return Set.of();
+        }
+        Long nivelId = ctx.getClase().getNivel().getId();
+        Long materiaId = ctx.getClase().getMateria().getId();
+        Set<ClaveComponente> claves = grupos.values().stream().flatMap(List::stream)
+                .filter(ClassroomPublicacion::isCalificable)
+                .map(ClassroomPublicacion::getClaveComponente).collect(Collectors.toSet());
+        Set<Long> ids = new HashSet<>();
+        for (var pestana : gestionAcademicaService.pestanas(direccionId, materiaId)) {
+            if (claves.contains(pestana.getClave())) {
+                componenteService.listar(direccionId, pestana.getClave(), nivelId, materiaId, periodoId)
+                        .forEach(componente -> ids.add(componente.getId()));
+            }
+        }
+        return ids;
+    }
+
     /** Porcentaje fijo del componente vinculado a la tarea (null = ponderado automático). */
     @Transactional(readOnly = true, rollbackFor = Exception.class)
     public Integer porcentajeComponente(ContextoClase ctx, ClassroomPublicacion tarea) {
@@ -298,6 +338,7 @@ public class ClassroomService {
             }
             pub.setFechaEntrega(datos.fechaEntrega());
             pub.setPuntosTotales(datos.puntosTotales());
+            pub.setRubrica(texto(datos.rubrica(), 5000, "La rúbrica"));
         }
         publicacionRepository.save(pub);
 
@@ -307,8 +348,8 @@ public class ClassroomService {
 
         List<ClassroomAdjunto> quitados = pub.getAdjuntos().stream().filter(a -> quitar.contains(a.getId())).toList();
         pub.getAdjuntos().removeAll(quitados);
-        eliminarArchivosAlConfirmar(quitados);
-        agregarAdjuntos(ctx.getClase(), pub.getAdjuntos(), a -> a.setPublicacion(pub), archivos, enlaces);
+        eliminarArchivosAlConfirmar(pub, quitados);
+        agregarAdjuntos(pub, pub.getAdjuntos(), a -> a.setPublicacion(pub), archivos, enlaces);
         return publicacionRepository.save(pub);
     }
 
@@ -323,7 +364,7 @@ public class ClassroomService {
         List<ClassroomAdjunto> adjuntos = new ArrayList<>(pub.getAdjuntos());
         pub.getEntregas().forEach(e -> adjuntos.addAll(e.getAdjuntos()));
         publicacionRepository.delete(pub);
-        eliminarArchivosAlConfirmar(adjuntos);
+        eliminarArchivosAlConfirmar(pub, adjuntos);
         return pub.getTipo();
     }
 
@@ -457,7 +498,7 @@ public class ClassroomService {
         entrega.setEstado(EstadoEntrega.ENTREGADA);
         entrega.setFechaEntrega(LocalDateTime.now());
         entregaRepository.save(entrega);
-        agregarAdjuntos(ctx.getClase(), entrega.getAdjuntos(), a -> a.setEntrega(entrega), nuevos, List.of());
+        agregarAdjuntos(tarea, entrega.getAdjuntos(), a -> a.setEntrega(entrega), nuevos, List.of());
         entregaRepository.save(entrega);
     }
 
@@ -479,7 +520,7 @@ public class ClassroomService {
     @Transactional(rollbackFor = Exception.class)
     public Long quitarArchivoEntrega(ContextoClase ctx, Long adjuntoId) {
         exigirEstudiante(ctx);
-        ClassroomAdjunto adjunto = adjuntoRepository.findById(adjuntoId)
+        ClassroomAdjunto adjunto = adjuntoRepository.findEnDireccion(adjuntoId, ctx.getDireccionId())
                 .filter(a -> a.getEntrega() != null)
                 .orElseThrow(() -> new IllegalArgumentException("Archivo no encontrado"));
         ClassroomEntrega entrega = adjunto.getEntrega();
@@ -492,7 +533,7 @@ public class ClassroomService {
         }
         entrega.getAdjuntos().remove(adjunto);
         entregaRepository.save(entrega);
-        eliminarArchivosAlConfirmar(List.of(adjunto));
+        eliminarArchivosAlConfirmar(entrega.getPublicacion(), List.of(adjunto));
         return entrega.getPublicacion().getId();
     }
 
@@ -532,15 +573,15 @@ public class ClassroomService {
     /** Adjunto descargable por el usuario: debe pertenecer a la clase y, si es de una entrega, ser suya o docente. */
     @Transactional(readOnly = true, rollbackFor = Exception.class)
     public ClassroomAdjunto adjuntoParaDescarga(Long direccionId, Long adjuntoId, Long usuarioId, Set<String> roles) {
-        ClassroomAdjunto adjunto = adjuntoRepository.findById(adjuntoId)
+        ClassroomAdjunto adjunto = adjuntoRepository.findEnDireccion(adjuntoId, direccionId)
                 .filter(a -> !a.isEnlace())
                 .orElseThrow(() -> new IllegalArgumentException("Archivo no encontrado"));
         ClassroomClase clase = adjunto.getPublicacion() != null
                 ? adjunto.getPublicacion().getClase()
                 : adjunto.getEntrega().getPublicacion().getClase();
         ContextoClase ctx = contexto(direccionId, clase.getId(), usuarioId, roles);
-        if (adjunto.getEntrega() != null && ctx.getRol().isEstudiante()
-                && !adjunto.getEntrega().getEstudiante().getId().equals(usuarioId)) {
+        if (adjunto.getEntrega() != null && !ctx.getRol().isRevision()
+                && !(ctx.getRol().isEstudiante() && adjunto.getEntrega().getEstudiante().getId().equals(usuarioId))) {
             throw new AccessDeniedException("No tienes acceso a este archivo");
         }
         return adjunto;
@@ -548,6 +589,13 @@ public class ClassroomService {
 
     public Path rutaFisica(ClassroomAdjunto adjunto) {
         return almacenamientoService.resolver(adjunto.getRuta());
+    }
+
+    @Transactional(readOnly = true, rollbackFor = Exception.class)
+    public URI firmarDescarga(ClassroomAdjunto adjunto, String disposicion) {
+        ClassroomPublicacion tarea = adjunto.getPublicacion() != null
+                ? adjunto.getPublicacion() : adjunto.getEntrega().getPublicacion();
+        return URI.create(almacen.firmarLectura(adjunto.getClaveR2(), disposicion, prefijoTarea(tarea)));
     }
 
     // ── Internos ──────────────────────────────────────────────────────────────
@@ -720,20 +768,25 @@ public class ClassroomService {
         return entrega;
     }
 
-    private void agregarAdjuntos(ClassroomClase clase, List<ClassroomAdjunto> destino,
+    private void agregarAdjuntos(ClassroomPublicacion pub, List<ClassroomAdjunto> destino,
             Consumer<ClassroomAdjunto> vincular, List<MultipartFile> archivos, List<String> enlaces)
             throws IOException {
         for (MultipartFile archivo : archivos) {
-            String ruta = almacenamientoService.guardar(archivo, clase.getDireccion(), "classroom",
-                    String.valueOf(clase.getId()));
-            // Si la transacción se revierte, el archivo recién escrito no debe quedar huérfano en disco
-            alRevertir(() -> almacenamientoService.eliminar(ruta));
             String nombre = archivo.getOriginalFilename() != null ? archivo.getOriginalFilename() : "archivo";
             nombre = nombre.substring(Math.max(nombre.lastIndexOf('/'), nombre.lastIndexOf('\\')) + 1);
+            nombre = DisposicionContenido.limpiar(nombre);
             ClassroomAdjunto adjunto = new ClassroomAdjunto();
             adjunto.setNombre(nombre.length() > 255 ? nombre.substring(0, 255) : nombre);
-            adjunto.setRuta(ruta);
             adjunto.setTamanoBytes(archivo.getSize());
+            if (pub.getTipo() == TipoPublicacion.TAREA) {
+                adjunto.setClaveR2(subirArchivoTarea(pub, archivo, adjunto.getNombre()));
+            } else {
+                ClassroomClase clase = pub.getClase();
+                String ruta = almacenamientoService.guardar(archivo, clase.getDireccion(), "classroom",
+                        String.valueOf(clase.getId()));
+                alRevertir(() -> almacenamientoService.eliminar(ruta));
+                adjunto.setRuta(ruta);
+            }
             int punto = nombre.lastIndexOf('.');
             if (punto > 0 && nombre.length() - punto <= 20) {
                 adjunto.setExtension(nombre.substring(punto + 1).toUpperCase());
@@ -747,6 +800,40 @@ public class ClassroomService {
             adjunto.setUrl(url);
             vincular.accept(adjunto);
             destino.add(adjunto);
+        }
+    }
+
+    private static String prefijoTarea(ClassroomPublicacion tarea) {
+        ClassroomClase clase = tarea.getClase();
+        return AlmacenObjetos.prefijoDireccion(clase.getDireccion()) + "/classroom/" + clase.getId()
+                + "/tareas/" + tarea.getId();
+    }
+
+    private String subirArchivoTarea(ClassroomPublicacion tarea, MultipartFile archivo, String nombre) throws IOException {
+        if (!almacen.configurado()) {
+            throw new IllegalArgumentException("El almacenamiento de tareas en Cloudflare R2 no está configurado.");
+        }
+        String prefijo = prefijoTarea(tarea);
+        String clave = prefijo + "/" + UUID.randomUUID();
+        String tipo = MediaTypeFactory.getMediaType(nombre).orElse(MediaType.APPLICATION_OCTET_STREAM).toString();
+        Path temporal = Files.createTempFile("nexa-classroom-", ".tmp");
+        try {
+            archivo.transferTo(temporal);
+            alRevertir(() -> borrarObjeto(clave, prefijo));
+            almacen.subir(clave, temporal, tipo, prefijo);
+            return clave;
+        } catch (IllegalStateException e) {
+            throw new IllegalArgumentException("No se pudo subir el archivo a Cloudflare R2. Vuelve a intentarlo.", e);
+        } finally {
+            Files.deleteIfExists(temporal);
+        }
+    }
+
+    private void borrarObjeto(String clave, String prefijo) {
+        try {
+            almacen.borrar(clave, prefijo);
+        } catch (IllegalStateException | IllegalArgumentException e) {
+            log.warn("No se pudo eliminar el adjunto de Classroom en R2: {}", clave, e);
         }
     }
 
@@ -772,36 +859,48 @@ public class ClassroomService {
             if (url.isEmpty()) {
                 continue;
             }
-            if (!url.matches("(?i)^https?://.*")) {
+            if (!url.matches("(?i)^[a-z][a-z0-9+.-]*:.*")) {
                 url = "https://" + url;
             }
             try {
                 URI uri = URI.create(url);
-                if (uri.getHost() == null || url.length() > 1000) {
+                if (!("http".equalsIgnoreCase(uri.getScheme()) || "https".equalsIgnoreCase(uri.getScheme()))
+                        || uri.getHost() == null || uri.getUserInfo() != null || url.length() > 1000) {
                     throw new IllegalArgumentException();
                 }
             } catch (IllegalArgumentException e) {
-                throw new IllegalArgumentException("Enlace no válido: " + linea.trim());
+                throw new IllegalArgumentException("Revisa los enlaces. Usa direcciones HTTP o HTTPS de hasta 1000 caracteres.");
             }
-            enlaces.add(url);
+            if (!enlaces.contains(url)) {
+                enlaces.add(url);
+            }
+            if (enlaces.size() > MAX_ADJUNTOS) {
+                throw new IllegalArgumentException("Máximo " + MAX_ADJUNTOS + " adjuntos por publicación");
+            }
         }
         return enlaces;
     }
 
-    private void eliminarArchivosAlConfirmar(List<ClassroomAdjunto> adjuntos) {
+    private void eliminarArchivosAlConfirmar(ClassroomPublicacion pub, List<ClassroomAdjunto> adjuntos) {
         List<String> rutas = adjuntos.stream().map(ClassroomAdjunto::getRuta).filter(r -> r != null).toList();
-        if (rutas.isEmpty()) {
+        List<String> claves = adjuntos.stream().map(ClassroomAdjunto::getClaveR2).filter(c -> c != null).toList();
+        if (rutas.isEmpty() && claves.isEmpty()) {
             return;
         }
+        String prefijo = claves.isEmpty() ? null : prefijoTarea(pub);
+        Runnable eliminar = () -> {
+            claves.forEach(clave -> borrarObjeto(clave, prefijo));
+            rutas.forEach(almacenamientoService::eliminar);
+        };
         if (TransactionSynchronizationManager.isSynchronizationActive()) {
             TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
                 @Override
                 public void afterCommit() {
-                    rutas.forEach(almacenamientoService::eliminar);
+                    eliminar.run();
                 }
             });
         } else {
-            rutas.forEach(almacenamientoService::eliminar);
+            eliminar.run();
         }
     }
 
@@ -851,7 +950,7 @@ public class ClassroomService {
     }
 
     /** Datos del formulario de publicación (anuncio, tarea o material). */
-    public record DatosPublicacion(String titulo, String contenido, String tema, LocalDateTime fechaEntrega,
+    public record DatosPublicacion(String titulo, String contenido, String tema, String rubrica, LocalDateTime fechaEntrega,
             Integer puntosTotales, ClaveComponente claveComponente, Integer porcentaje,
             List<MultipartFile> archivos, String enlaces, List<Long> quitarAdjuntos) {
     }

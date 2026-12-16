@@ -41,6 +41,10 @@
 
             <p th:if="${tarea.contenido != null}" class="cr-texto" th:text="${tarea.contenido}">Instrucciones</p>
             <p th:if="${tarea.contenido == null}" class="cr-meta" style="margin: 0;">Sin instrucciones adicionales.</p>
+            <section th:if="${tarea.rubrica != null}" class="cr-rubrica">
+                <h4>Rúbrica</h4>
+                <p class="cr-texto" th:text="${tarea.rubrica}"></p>
+            </section>
             <div th:replace="~{classroom/clase/comunes :: chips(${tarea.adjuntos})}"></div>
 
             <div th:if="${tarea.calificable and !ctx.rol.estudiante}" class="cr-nota-info"
@@ -155,7 +159,9 @@
             </th:block>
 
             <!-- Entregar -->
-            <form th:if="${estado == 'ASIGNADA'}"
+            <form th:if="${estado == 'ASIGNADA'}" x-data="adjuntosClassroom()" @submit.capture="prepararEnvio($event)"
+                  th:data-actuales="${entrega != null ? entrega.adjuntos.size() : 0}"
+                  hx-disabled-elt="find button[type='submit']"
                   th:hx-post="@{/classroom/clase/{id}/tarea/{tid}/entregar(id=${ctx.clase.id}, tid=${tarea.id})}"
                   hx-encoding="multipart/form-data" hx-target="#tareas-panel" hx-swap="innerHTML">
                 <div class="cr-field">
@@ -163,9 +169,8 @@
                               placeholder="Escribe tu respuesta (opcional)"
                               th:text="${entrega != null ? entrega.texto : null}"></textarea>
                 </div>
-                <div class="cr-field">
-                    <input type="file" name="archivos" multiple class="cr-file-input">
-                </div>
+                <div th:replace="~{classroom/clase/comunes :: recursos(false, null)}"></div>
+                <p class="cr-meta" role="status" x-show="enviando" x-cloak x-text="mensajeEnvio"></p>
                 <button type="submit" class="cr-btn cr-btn-primary" style="width: 100%;"
                         th:text="${tarea.vencida ? 'Entregar (tarde)' : 'Entregar'}">Entregar</button>
             </form>

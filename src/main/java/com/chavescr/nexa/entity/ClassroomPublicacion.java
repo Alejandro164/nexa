@@ -52,6 +52,9 @@ public class ClassroomPublicacion {
     @Column(length = 5000)
     private String contenido;
 
+    @Column(length = 5000)
+    private String rubrica;
+
     // Agrupa tareas y materiales (ej. "Unidad 1"); vacío = sin tema
     @Column(length = 100)
     private String tema;
@@ -160,6 +163,14 @@ public class ClassroomPublicacion {
 
     public void setContenido(String contenido) {
         this.contenido = contenido;
+    }
+
+    public String getRubrica() {
+        return rubrica;
+    }
+
+    public void setRubrica(String rubrica) {
+        this.rubrica = rubrica;
     }
 
     public String getTema() {

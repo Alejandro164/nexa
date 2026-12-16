@@ -59,6 +59,7 @@ public class MenuController {
     @GetMapping("/gestion-academica")
     public String gestionAcademica(@RequestHeader(value = "HX-Request", required = false) boolean htmxRequest,
             @RequestParam(required = false) Long materiaId, @RequestParam(required = false) Long nivelId,
+            @RequestParam(required = false) Long componenteId,
             @RequestParam(required = false) String tab,
             Model model, HttpSession session, HttpServletRequest request) {
         Long direccionId = (Long) session.getAttribute("SESSION_DIRECCION_ID");
@@ -88,6 +89,7 @@ public class MenuController {
         model.addAttribute("nivelId", seccionElegida);
         model.addAttribute("pestanas", pestanas);
         model.addAttribute("tabInicial", tabValida ? tab : "asistencia");
+        model.addAttribute("componenteDestacado", componenteId);
         return htmxRequest ? "gestion-academica/index :: htmx-content" : "gestion-academica/index";
     }
 

@@ -16,7 +16,7 @@ import jakarta.persistence.Table;
 /**
  * Archivo o enlace adjunto a una publicación (lo sube el docente) o a una entrega (lo sube el
  * estudiante). Exactamente uno de {@code publicacion}/{@code entrega} está definido, y
- * exactamente uno de {@code ruta} (archivo en disco) / {@code url} (enlace externo).
+ * se guarda una ruta local, una clave privada de R2 o un enlace externo.
  */
 @Entity
 @Table(name = "classroom_adjuntos")
@@ -40,6 +40,9 @@ public class ClassroomAdjunto {
     // Relativa a ruta.recursos: <cédula>/classroom/<claseId>/...
     @Column(length = 500)
     private String ruta;
+
+    @Column(name = "clave_r2", length = 500)
+    private String claveR2;
 
     @Column(length = 1000)
     private String url;
@@ -96,6 +99,14 @@ public class ClassroomAdjunto {
 
     public void setRuta(String ruta) {
         this.ruta = ruta;
+    }
+
+    public String getClaveR2() {
+        return claveR2;
+    }
+
+    public void setClaveR2(String claveR2) {
+        this.claveR2 = claveR2;
     }
 
     public String getUrl() {

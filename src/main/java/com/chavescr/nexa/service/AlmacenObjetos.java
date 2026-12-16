@@ -6,6 +6,8 @@ import java.time.Duration;
 import java.util.Optional;
 import java.util.OptionalLong;
 
+import com.chavescr.nexa.entity.Direccion;
+
 /**
  * Almacén de objetos privado, reutilizable por cualquier módulo.
  * Toda clave se rechaza si está vacía, contiene {@code ..} o no empieza por el prefijo de la dirección.
@@ -13,6 +15,12 @@ import java.util.OptionalLong;
  * y el resto de la aplicación sigue arrancando.
  */
 public interface AlmacenObjetos {
+
+    static String prefijoDireccion(Direccion direccion) {
+        String cedula = direccion.getInstitucion() != null ? direccion.getInstitucion().getCedula() : null;
+        String digitos = cedula == null ? "" : cedula.replaceAll("\\D", "");
+        return (digitos.isBlank() ? "" : digitos + "/") + "dir-" + direccion.getId();
+    }
 
     boolean configurado();
 

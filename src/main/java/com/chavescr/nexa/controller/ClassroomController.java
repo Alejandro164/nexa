@@ -13,8 +13,10 @@ import java.util.Map;
 
 import org.springframework.core.io.Resource;
 import org.springframework.core.io.UrlResource;
+import org.springframework.http.CacheControl;
 import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.MediaTypeFactory;
 import org.springframework.http.ResponseEntity;
@@ -151,6 +153,7 @@ public class ClassroomController {
             @RequestParam(required = false) String titulo,
             @RequestParam(required = false) String contenido,
             @RequestParam(required = false) String tema,
+            @RequestParam(required = false) String rubrica,
             @RequestParam(required = false) String fechaEntrega,
             @RequestParam(required = false) Integer puntosTotales,
             @RequestParam(required = false) ClaveComponente claveComponente,
@@ -164,7 +167,7 @@ public class ClassroomController {
         ClassroomPublicacion guardada;
         try {
             guardada = classroomService.guardarPublicacion(ctx, publicacionId, tipo,
-                    new DatosPublicacion(titulo, contenido, tema, parseFechaHora(fechaEntrega), puntosTotales,
+                    new DatosPublicacion(titulo, contenido, tema, rubrica, parseFechaHora(fechaEntrega), puntosTotales,
                             claveComponente, porcentaje, archivos, enlaces, quitarAdjunto));
         } catch (IllegalArgumentException | IOException e) {
             return error(response, e instanceof IOException ? "No se pudo guardar el archivo adjunto." : e.getMessage());
@@ -295,18 +298,31 @@ public class ClassroomController {
     @GetMapping("/adjunto/{adjuntoId}")
     public ResponseEntity<Resource> descargar(@PathVariable Long adjuntoId,
             @AuthenticationPrincipal CustomUserDetails usuario, HttpSession session) throws MalformedURLException {
-        ClassroomAdjunto adjunto = classroomService.adjuntoParaDescarga(requerirDireccion(session), adjuntoId,
-                usuario.getId(), usuario.getRoles());
+        Long direccionId = requerirDireccion(session);
+        ClassroomAdjunto adjunto;
+        try {
+            adjunto = classroomService.adjuntoParaDescarga(direccionId, adjuntoId, usuario.getId(), usuario.getRoles());
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.notFound().build();
+        }
+        MediaType tipo = MediaTypeFactory.getMediaType(adjunto.getNombre()).orElse(MediaType.APPLICATION_OCTET_STREAM);
+        boolean enLinea = MediaType.APPLICATION_PDF.includes(tipo)
+                || ("image".equals(tipo.getType()) && !"svg+xml".equals(tipo.getSubtype()));
+        ContentDisposition disposicion = (enLinea ? ContentDisposition.inline() : ContentDisposition.attachment())
+                .filename(adjunto.getNombre(), StandardCharsets.UTF_8)
+                .build();
+        if (adjunto.getClaveR2() != null) {
+            try {
+                return ResponseEntity.status(HttpStatus.FOUND).cacheControl(CacheControl.noStore())
+                        .location(classroomService.firmarDescarga(adjunto, disposicion.toString())).build();
+            } catch (IllegalStateException e) {
+                return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).build();
+            }
+        }
         Path ruta = classroomService.rutaFisica(adjunto);
         if (!Files.isReadable(ruta)) {
             return ResponseEntity.notFound().build();
         }
-        MediaType tipo = MediaTypeFactory.getMediaType(adjunto.getNombre()).orElse(MediaType.APPLICATION_OCTET_STREAM);
-        // PDF e imágenes se abren en el navegador; el resto se descarga
-        boolean enLinea = MediaType.APPLICATION_PDF.includes(tipo) || "image".equals(tipo.getType());
-        ContentDisposition disposicion = (enLinea ? ContentDisposition.inline() : ContentDisposition.attachment())
-                .filename(adjunto.getNombre(), StandardCharsets.UTF_8)
-                .build();
         return ResponseEntity.ok()
                 .contentType(tipo)
                 .header(HttpHeaders.CONTENT_DISPOSITION, disposicion.toString())
@@ -335,9 +351,11 @@ public class ClassroomController {
         var grupos = classroomService.porTema(ctx, TipoPublicacion.TAREA);
         model.addAttribute("ctx", ctx);
         model.addAttribute("grupos", grupos);
+        model.addAttribute("totalTareas", grupos.values().stream().mapToInt(List::size).sum());
+        model.addAttribute("gestionables", classroomService.componentesGestionables(ctx, grupos));
         if (ctx.getRol().isEstudiante()) {
             model.addAttribute("misEntregas", classroomService.entregasPropias(ctx));
-        } else {
+        } else if (ctx.getRol().isRevision()) {
             model.addAttribute("porRevisar", classroomService.entregasPorRevisar(ctx, grupos));
         }
         return FRAGMENTO_TAREAS;

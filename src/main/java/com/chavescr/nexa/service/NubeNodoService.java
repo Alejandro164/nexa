@@ -771,16 +771,7 @@ public class NubeNodoService {
     }
 
     public String prefijoDe(Long direccionId) {
-        return carpetaDireccion(direccion(direccionId));
-    }
-
-    private static String carpetaDireccion(Direccion direccion) {
-        String cedula = direccion.getInstitucion() != null ? direccion.getInstitucion().getCedula() : null;
-        String digitos = cedula == null ? "" : cedula.replaceAll("\\D", "");
-        if (digitos.isBlank()) {
-            return "dir-" + direccion.getId();
-        }
-        return digitos + "/dir-" + direccion.getId();
+        return AlmacenObjetos.prefijoDireccion(direccion(direccionId));
     }
 
     private Path resolverRutaLocalSegura(String urlArchivo) {

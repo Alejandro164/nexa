@@ -130,6 +130,8 @@
                 margin-left: auto;
                 flex: 0 0 auto;
             }
+            .table tbody tr.ga-destacado > td { background: #eff6ff; }
+            .table tbody tr.ga-destacado > td:first-child { box-shadow: inset 3px 0 var(--primary); }
             .ga-nuevo-componente {
                 height: 38px;
                 padding-top: 0;
@@ -383,6 +385,17 @@
                  th:data-tab="${p.id}"
                  x-show="activeTab === $el.dataset.tab">
                 <div th:id="${p.panelId}"
+                     th:data-destacado="${p.id == tabInicial ? componenteDestacado : null}"
+                     hx-on::after-swap="
+                         if (!this.dataset.destacado || event.detail.target !== this) return;
+                         const fila = document.getElementById('ga-componente-' + this.dataset.destacado);
+                         delete this.dataset.destacado;
+                         if (fila && this.contains(fila)) {
+                             fila.classList.add('ga-destacado');
+                             fila.tabIndex = -1;
+                             fila.focus({preventScroll: true});
+                             fila.scrollIntoView({block: 'nearest'});
+                         }"
                      th:hx-get="${p.id == tabInicial} ? @{${p.url}(materiaId=${materiaId},nivelId=${nivelId})} : null"
                      th:hx-trigger="${p.id == tabInicial ? 'load' : null}" hx-swap="innerHTML">
                     <div class="card"><div style="padding: 2rem; text-align:center; color: var(--text-secondary);">Cargando…</div></div>

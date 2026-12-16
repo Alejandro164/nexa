@@ -34,7 +34,7 @@
                         <tr th:if="${rubros == null or rubros.empty}">
                             <td colspan="7" class="table-empty" th:text="${vista.mensajeVacio}">No hay registros.</td>
                         </tr>
-                        <tr th:each="r : ${rubros}">
+                        <tr th:each="r : ${rubros}" th:id="|ga-componente-${r.id}|">
                             <td><strong th:text="${r.titulo}">Rubro</strong></td>
                             <td>
                                 <span th:if="${r.promedio != null}"

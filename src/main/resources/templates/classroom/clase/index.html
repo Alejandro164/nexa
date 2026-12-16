@@ -18,7 +18,18 @@
     <main layout:fragment="content" hx-history="false">
         <style>
             /* ════════ Estructura de la clase ════════ */
-            .cr-clase { --clase-color: var(--primary); }
+            /* El modal se monta fuera de la clase, en el contenedor global. */
+            .cr-clase, .cr-modal-tarea {
+                --clase-color: var(--primary);
+                --clase-tinta: color-mix(in srgb, var(--clase-color) 40%, #0f172a);
+                --clase-suave: color-mix(in srgb, var(--clase-color) 8%, white);
+            }
+            /* Limita la luminosidad de los textos incluso con materias de colores claros. */
+            @supports (color: oklch(from red l c h)) {
+                .cr-clase, .cr-modal-tarea {
+                    --clase-tinta: oklch(from var(--clase-color) min(l, .48) min(c, .17) h);
+                }
+            }
             .cr-back {
                 display: inline-flex;
                 align-items: center;
@@ -247,7 +258,7 @@
             .cr-badge.entregada { background: #dbeafe; color: #1e40af; }
             .cr-badge.devuelta { background: #dcfce7; color: #166534; }
             .cr-badge.tarde { background: #fee2e2; color: #991b1b; }
-            .cr-badge.rubro { background: #f3e8ff; color: #6b21a8; }
+            .cr-badge.rubro { background: var(--clase-suave); color: var(--clase-tinta); }
             .cr-badge.pendiente { background: #fef3c7; color: #92400e; }
 
             .cr-empty {
@@ -274,7 +285,7 @@
             }
             .cr-side-item strong { display: block; font-size: 0.8rem; color: #334155; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
             .cr-side-item span { font-size: 0.72rem; color: var(--text-secondary); }
-            .cr-side-item:hover strong { color: var(--primary); }
+            .cr-side-item:hover strong { color: var(--clase-tinta); }
             .cr-feed { display: flex; flex-direction: column; gap: 1rem; min-width: 0; }
 
             .cr-composer { padding: 1rem 1.2rem; }
@@ -345,7 +356,7 @@
                 transition: background 0.2s;
                 border-radius: 14px;
             }
-            .cr-post-mini:hover { background: #f8fafc; }
+            .cr-post-mini:hover { background: color-mix(in srgb, var(--clase-color) 3%, white); }
             .cr-type-ico {
                 width: 38px;
                 height: 38px;
@@ -392,20 +403,115 @@
                 margin: 0 0 0.25rem;
                 border-bottom: 2px solid color-mix(in srgb, var(--clase-color) 25%, transparent);
             }
-            .cr-item {
+            .cr-tareas { container-type: inline-size; }
+            .cr-tareas-barra { flex-wrap: wrap; gap: .75rem; }
+            .cr-tareas-barra h4 { margin-right: auto; }
+            .cr-tareas-barra h4 > span { font-size: .9rem; font-weight: 400; color: var(--text-secondary); }
+            .cr-filtros, .cr-busqueda { display: flex; align-items: center; gap: .6rem; }
+            .cr-filtros select, .cr-busqueda {
+                height: 36px;
+                min-width: 0;
+                padding: 0 .7rem;
+                border: 1px solid var(--border);
+                border-radius: 8px;
+                background: #fff;
+                font: inherit;
+                font-size: .84rem;
+                color: #334155;
+            }
+            .cr-busqueda { color: var(--text-secondary); }
+            .cr-busqueda input { width: 12rem; min-width: 0; font: inherit; color: #0f172a; border: none; outline: none; }
+            .cr-busqueda svg { flex-shrink: 0; }
+            .cr-busqueda:focus-within, .cr-filtros select:focus-visible,
+            .cr-tareas button:focus-visible, .cr-gestionar:focus-visible {
+                outline: 2px solid var(--clase-tinta);
+                outline-offset: 2px;
+            }
+            .cr-tareas .cr-empty button { margin-top: .75rem; }
+            .cr-tarjetas:not([hidden]) {
+                display: grid;
+                grid-template-columns: repeat(3, minmax(0, 1fr));
+                gap: 1rem;
+            }
+            .cr-tarea:not([hidden]) {
+                position: relative;
+                display: flex;
+                flex-direction: column;
+                gap: .55rem;
+                padding: 1.15rem 1.25rem 1rem;
+                transition: border-color .15s ease;
+            }
+            .cr-tarea:is(:hover, :focus-within) { border-color: color-mix(in srgb, var(--clase-tinta) 38%, white); }
+            .cr-tarea-encabezado, .cr-tarea-estado, .cr-tarea-pie {
                 display: flex;
                 align-items: center;
-                gap: 12px;
-                padding: 0.8rem 0.9rem;
-                border-bottom: 1px solid #f1f5f9;
-                cursor: pointer;
-                border-radius: 10px;
-                transition: background 0.2s;
+                justify-content: space-between;
+                gap: .5rem .9rem;
+                font-size: .82rem;
+                line-height: 1.4;
+                color: var(--text-secondary);
             }
-            .cr-item:hover { background: #f8fafc; }
-            .cr-item-main { flex: 1; min-width: 0; }
-            .cr-item-main strong { display: block; font-size: 0.9rem; color: #0f172a; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-            .cr-item-side { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+            .cr-tarea-encabezado { align-items: baseline; }
+            .cr-tarea-tema { color: var(--clase-tinta); font-weight: 600; overflow-wrap: anywhere; }
+            .cr-tarea-puntos { white-space: nowrap; font-variant-numeric: tabular-nums; }
+            .cr-tarea h5 { margin: 0; font-size: 1.03rem; line-height: 1.4; font-weight: 600; }
+            .cr-tarea-detalle {
+                display: block;
+                padding: 0;
+                border: none;
+                background: transparent;
+                font: inherit;
+                color: #0f172a;
+                cursor: pointer;
+                text-align: left;
+                overflow-wrap: anywhere;
+            }
+            /* El título abre la tarjeta y la acción del pie mantiene su propio destino. */
+            .cr-tarea-detalle::after { content: ""; position: absolute; inset: 0; border-radius: 14px; }
+            .cr-tarea-estado { flex-wrap: wrap; margin-bottom: .45rem; }
+            .cr-revisar { color: var(--primary); font-weight: 600; }
+            .cr-tarea-pie {
+                margin-top: auto;
+                padding-top: .85rem;
+                border-top: 1px solid #edf1f6;
+                flex-wrap: wrap;
+            }
+            .cr-tarea-plazo { font-size: .76rem; }
+            .cr-tarea-plazo time {
+                display: block;
+                margin-top: .12rem;
+                color: #334155;
+                font-size: .83rem;
+                font-weight: 500;
+                font-variant-numeric: tabular-nums;
+            }
+            .cr-vencida { color: #92400e; }
+            .cr-gestionar {
+                position: relative;
+                padding: .49rem .8rem;
+                border: 1px solid var(--border);
+                border-radius: 8px;
+                background: white;
+                font: inherit;
+                font-weight: 600;
+                color: var(--clase-tinta);
+                white-space: nowrap;
+                cursor: pointer;
+                text-decoration: none;
+            }
+            .cr-gestionar:hover { background: var(--clase-suave); border-color: transparent; }
+
+            @container (max-width: 1040px) {
+                .cr-tarjetas:not([hidden]) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+            }
+            @container (max-width: 700px) {
+                .cr-filtros { order: 1; width: 100%; flex-wrap: wrap; }
+                .cr-busqueda { flex: 1 1 10rem; }
+                .cr-busqueda input { width: 100%; }
+                .cr-filtros select { flex: 1 1 8rem; }
+                .cr-tarjetas:not([hidden]) { grid-template-columns: minmax(0, 1fr); gap: .8rem; }
+                .cr-tarea:not([hidden]) { padding: 1rem; }
+            }
 
             .cr-material { padding: 1rem 1.1rem; margin-bottom: 0.75rem; }
             .cr-material-head { display: flex; align-items: center; gap: 12px; cursor: pointer; }
@@ -417,7 +523,7 @@
             .cr-detalle.revision { grid-template-columns: 1fr; }
             .cr-detalle-main { padding: 1.4rem 1.5rem; }
             .cr-detalle-titulo { display: flex; align-items: flex-start; gap: 14px; }
-            .cr-detalle-titulo h3 { margin: 0 0 4px; font-size: 1.35rem; font-weight: 700; color: var(--clase-color); }
+            .cr-detalle-titulo h3 { margin: 0 0 4px; font-size: 1.35rem; font-weight: 700; color: var(--clase-tinta); }
             .cr-detalle-info {
                 display: flex;
                 flex-wrap: wrap;
@@ -435,8 +541,8 @@
                 margin-top: 1rem;
                 padding: 0.7rem 0.9rem;
                 border-radius: 10px;
-                background: #f5f3ff;
-                color: #5b21b6;
+                background: var(--clase-suave);
+                color: var(--clase-tinta);
                 font-size: 0.8rem;
             }
             .cr-trabajo { padding: 1.2rem; position: sticky; top: 1rem; }
@@ -512,14 +618,152 @@
             .cr-field > label { display: block; font-size: 0.8rem; font-weight: 600; color: #334155; margin-bottom: 0.35rem; }
             .cr-field textarea { min-height: 110px; resize: vertical; }
             .cr-field small { display: block; margin-top: 0.3rem; font-size: 0.74rem; color: var(--text-secondary); }
-            .cr-row { display: grid; grid-template-columns: 1fr 1fr; gap: 0.85rem; }
-            .cr-calificable {
-                border: 1px solid #e9d5ff;
-                background: #faf5ff;
-                border-radius: 12px;
-                padding: 0.9rem 1rem 0.1rem;
-                margin-bottom: 1rem;
+            .modal-dialog.cr-publicacion {
+                display: flex;
+                flex-direction: column;
+                max-width: 660px;
+                max-height: calc(100dvh - 2rem);
+                background: #fff;
+                border: 1px solid #e2e8f0;
+                border-radius: 16px;
             }
+            .modal-dialog.cr-modal-tarea {
+                width: 95vw;
+                max-width: 1100px;
+                flex-shrink: 0;
+            }
+            .cr-publicacion .modal-header, .cr-publicacion > .modal-footer { flex-shrink: 0; }
+            .cr-publicacion .modal-header p, .cr-ayuda {
+                color: var(--text-secondary);
+                font-size: .8rem;
+                line-height: 1.5;
+            }
+            .cr-publicacion .modal-header p { margin: .2rem 0 0; }
+            .cr-modal-tarea .modal-header p { color: var(--clase-tinta); font-weight: 600; }
+            .cr-modal-tarea .cr-field :is(input, select, textarea):focus {
+                border-color: var(--clase-tinta);
+                box-shadow: 0 0 0 3px var(--clase-suave);
+            }
+            .cr-publicacion .modal-body { max-height: none; overscroll-behavior: contain; }
+            .cr-publicacion .cr-field { min-width: 0; }
+            .cr-publicacion .cr-field :is(input, textarea, select) { background: #fff; min-width: 0; }
+            .cr-publicacion .cr-field textarea { min-height: 0; line-height: 1.5; display: block; }
+            .cr-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 1rem; }
+            .cr-puntaje { display: flex; gap: .75rem; }
+            .cr-puntaje .cr-field { flex: 1; }
+            .cr-evaluacion, .cr-recursos { border-top: 1px solid #e2e8f0; padding-top: 1rem; }
+            .cr-evaluacion h4 { margin: 0 0 .75rem; font-size: .92rem; }
+            .cr-ayuda { margin: -.35rem 0 1rem; }
+            .cr-ayuda p { margin: 0; }
+            .cr-ayuda p + p { margin-top: .25rem; font-weight: 600; }
+            .cr-opcional, .cr-total-adjuntos {
+                font-size: .76rem;
+                font-weight: 400;
+                color: var(--text-secondary);
+            }
+            .cr-rubrica { margin-top: 1.15rem; padding-top: 1rem; border-top: 1px solid var(--border); }
+            .cr-rubrica h4 { margin: 0 0 .45rem; font-size: .92rem; color: var(--clase-tinta); }
+            .cr-recursos { container-type: inline-size; }
+            .cr-selector { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; }
+            .cr-recursos-grupo { display: grid; grid-template-columns: minmax(0, 1fr); gap: .65rem; align-content: start; }
+            .cr-recursos-grupo h4 { margin: 0; font-size: .92rem; }
+            .cr-total-adjuntos { margin: .65rem 0 0; }
+            .cr-trabajo .cr-selector { margin-bottom: .8rem; }
+            .cr-recursos :is(.cr-soltar, .cr-agregar-enlace) { min-height: 3.75rem; }
+            @container (min-width: 580px) {
+                .cr-recursos .cr-selector { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+            }
+            @container (min-width: 580px) and (max-width: 900px) {
+                .cr-recursos :is(.cr-soltar, .cr-agregar-enlace) { min-height: 5.5rem; }
+            }
+            .cr-soltar {
+                display: flex;
+                justify-content: center;
+                align-items: center;
+                gap: .65rem;
+                padding: 1rem;
+                background: #fff;
+                border: 1px dashed #b6c4d4;
+                border-radius: 10px;
+                cursor: pointer;
+                color: var(--text-secondary);
+                font: inherit;
+                font-size: .84rem;
+            }
+            .cr-soltar > * { pointer-events: none; }
+            .cr-soltar svg { flex-shrink: 0; }
+            .cr-soltar strong, .cr-soltar svg { color: var(--clase-tinta, var(--primary)); }
+            .cr-soltar:is(:hover, :focus-visible, .cr-arrastrando) { border-color: var(--clase-tinta, var(--primary)); }
+            .cr-soltar.cr-arrastrando { outline: 2px solid var(--clase-tinta, var(--primary)); }
+            .cr-prefijos, .cr-enlaces { display: flex; flex-wrap: wrap; gap: .45rem; }
+            .cr-prefijos button, .cr-enlace {
+                display: inline-flex;
+                align-items: center;
+                border: 1px solid var(--border);
+                border-radius: 999px;
+                background: #fff;
+                font: inherit;
+                font-size: .8rem;
+                color: #475569;
+            }
+            .cr-prefijos button { cursor: pointer; padding: .42rem .8rem; font-weight: 500; }
+            .cr-prefijos button:is(:hover, [aria-pressed="true"]) {
+                color: var(--clase-tinta, var(--primary));
+                border-color: currentColor;
+            }
+            .cr-prefijos button[aria-pressed="true"] { font-weight: 600; }
+            .cr-agregar-enlace {
+                display: flex;
+                align-items: center;
+                flex-wrap: wrap;
+                gap: .5rem .8rem;
+                border: 1px solid var(--border);
+                border-radius: 8px;
+                padding: .4rem .6rem;
+                font-size: .84rem;
+                line-height: 1.4;
+            }
+            .cr-agregar-enlace:focus-within {
+                border-color: var(--clase-tinta, var(--primary));
+                box-shadow: 0 0 0 3px var(--clase-suave, #eef2f7);
+            }
+            .cr-agregar-enlace textarea {
+                flex: 1 1 12rem;
+                min-width: 0;
+                border: none;
+                padding: 0;
+                outline: none;
+                font: inherit;
+                resize: vertical;
+            }
+            .cr-enlace { max-width: min(100%, 22rem); padding-left: .75rem; }
+            .cr-enlace a { color: var(--primary); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+            .cr-enlace button {
+                border: none;
+                background: transparent;
+                color: var(--text-secondary);
+                font-size: 1.1rem;
+                padding: .25rem .65rem;
+                cursor: pointer;
+            }
+            .cr-enlace button:hover { color: #0f172a; }
+            .cr-recurso {
+                display: flex;
+                align-items: center;
+                gap: .6rem;
+                font-size: .82rem;
+                color: #334155;
+                padding: .35rem 0;
+                border-bottom: 1px solid #f1f5f9;
+            }
+            .cr-recurso > :first-child { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+            .cr-recurso small { color: var(--text-secondary); white-space: nowrap; }
+            .cr-recurso button { cursor: pointer; border: 0; background: none; font: inherit; color: var(--primary); padding: .3rem 0; }
+            .cr-recurso button:hover { text-decoration: underline; }
+            label.cr-recurso { cursor: pointer; }
+            .cr-recurso:has(input:checked) span { text-decoration: line-through; color: var(--text-secondary); }
+            .cr-error-adjuntos { grid-column: 1 / -1; margin: 0; line-height: 1.45; color: #b91c1c; font-size: .82rem; }
+            .modal-dialog.cr-publicacion > .modal-footer { margin: 0; background: #fff; flex-wrap: wrap; }
 
             @media (max-width: 900px) {
                 .cr-stream, .cr-detalle { grid-template-columns: 1fr; }
@@ -527,7 +771,9 @@
                 .cr-fila { grid-template-columns: 1fr; gap: 0.5rem; }
             }
             @media (max-width: 600px) {
-                .cr-row, .cr-stats { grid-template-columns: 1fr; }
+                .cr-row, .cr-stats { grid-template-columns: minmax(0, 1fr); }
+                .cr-publicacion .modal-header, .cr-publicacion .modal-body,
+                .modal-dialog.cr-publicacion > .modal-footer { padding: 1rem; }
                 .cr-hero h3 { font-size: 1.3rem; }
             }
         </style>
@@ -548,6 +794,7 @@
                  }
              }"
              @htmx:before-request="prepararNavegacion($event.detail.elt)"
+             @htmx:after-swap="if ($event.target.id === 'tareas-panel') tab = 'tareas'"
              @htmx:after-request="activarPestana($event)"
              th:style="${ctx.clase.materia.color != null and ctx.clase.materia.color.matches('^#[0-9a-fA-F]{6}$')} ? '--clase-color: ' + ${ctx.clase.materia.color} : null">
 
@@ -587,6 +834,143 @@
         </div>
 
         <script th:inline="none">
+            function adjuntosClassroom() {
+                return {
+                    prefijo: 'https://',
+                    rubro: '', actuales: 0, quitados: [], archivos: [], enlaces: [],
+                    arrastrando: false, error: '', enviando: false, progreso: 0,
+                    init() {
+                        this.rubro = this.$el.dataset.rubro || '';
+                        this.actuales = Number(this.$el.dataset.actuales || 0);
+                        this.$el.addEventListener('htmx:beforeRequest', () => {
+                            this.progreso = 0;
+                            this.enviando = true;
+                            this.error = '';
+                        });
+                        this.$el.addEventListener('htmx:xhr:progress', ({detail}) => {
+                            if (detail.total && this.progreso < 100) {
+                                this.progreso = Math.floor(detail.loaded * 100 / detail.total);
+                            }
+                        });
+                        this.$el.addEventListener('htmx:afterRequest', ({detail}) => {
+                            this.enviando = false;
+                            if (detail.xhr.status === 413) this.error = 'El envío supera los 100 MB. Quita un archivo.';
+                            if (detail.xhr.status === 0) this.error = 'Se interrumpió la conexión. Vuelve a intentarlo.';
+                        });
+                    },
+                    get mensajeEnvio() {
+                        if (!this.archivos.length || this.progreso === 100) return 'Guardando…';
+                        return 'Subiendo archivos… ' + this.progreso + ' %';
+                    },
+                    get total() {
+                        return this.actuales - this.quitados.length + this.archivos.length + this.enlaces.length;
+                    },
+                    tamano(bytes) {
+                        return bytes < 1048576 ? Math.ceil(bytes / 1024) + ' KB'
+                            : (bytes / 1048576).toLocaleString('es-CR', { maximumFractionDigits: 1 }) + ' MB';
+                    },
+                    agregarArchivos(seleccion) {
+                        this.error = '';
+                        const nuevos = [];
+                        for (const archivo of seleccion) {
+                            if (!archivo.size) {
+                                this.error = 'No se pueden adjuntar archivos vacíos.';
+                                continue;
+                            }
+                            if ([...this.archivos, ...nuevos].some(a => a.name === archivo.name
+                                    && a.size === archivo.size && a.lastModified === archivo.lastModified)) {
+                                this.error = 'Se omitieron los archivos repetidos.';
+                                continue;
+                            }
+                            nuevos.push(archivo);
+                            if (this.total + nuevos.length > 10) {
+                                this.error = 'La selección supera el máximo de 10 adjuntos.';
+                                return;
+                            }
+                        }
+                        if ([...this.archivos, ...nuevos].reduce((total, a) => total + a.size, 0) >= 100 * 1024 * 1024) {
+                            this.error = 'Los archivos del envío deben sumar menos de 100 MB.';
+                            return;
+                        }
+                        this.archivos.push(...nuevos);
+                    },
+                    tieneDominio(texto) {
+                        return /^[^/\s]+\.[a-z]{2,}(?:[/?#]|$)/i.test(texto);
+                    },
+                    pegarEnlaces(evento) {
+                        const campo = evento.target;
+                        const texto = evento.clipboardData?.getData('text/plain')?.trim();
+                        if (!texto || (campo.value && campo.selectionEnd - campo.selectionStart !== campo.value.length)) return;
+                        if (!/^https?:\/\//i.test(texto) && !this.tieneDominio(texto) && !texto.includes('\n')) return;
+                        evento.preventDefault();
+                        campo.value = texto;
+                        this.agregarEnlaces();
+                    },
+                    resolverEnlace(linea) {
+                        if (/^[a-z][a-z0-9+.-]*:/i.test(linea)) return new URL(linea);
+                        if (linea.startsWith('//')) return new URL('https:' + linea);
+                        const base = /^www\./i.test(linea) ? 'https://' : this.prefijo;
+                        return new URL(base + linea);
+                    },
+                    agregarEnlaces() {
+                        const campo = this.$refs.entradaEnlace;
+                        const lineas = campo.value.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+                        this.error = '';
+                        try {
+                            const existentes = new Set(this.enlaces);
+                            this.$root.querySelectorAll('input[data-url]:not(:checked)').forEach(input => {
+                                existentes.add(new URL(input.dataset.url).href);
+                            });
+                            const nuevos = new Set();
+                            for (const linea of lineas) {
+                                const url = this.resolverEnlace(linea);
+                                if (!['http:', 'https:'].includes(url.protocol) || url.href.length > 1000
+                                        || url.username || url.password) throw new Error();
+                                if (!existentes.has(url.href)) nuevos.add(url.href);
+                            }
+                            if (!nuevos.size) {
+                                campo.value = '';
+                                this.error = lineas.length ? 'El enlace ya está en la lista.' : 'Escribe o pega un enlace.';
+                            } else if (this.total + nuevos.size > 10) {
+                                this.error = 'Puedes incluir hasta 10 adjuntos entre archivos y enlaces.';
+                            } else {
+                                this.enlaces.push(...nuevos);
+                                campo.value = '';
+                                this.prefijo = 'https://';
+                            }
+                        } catch {
+                            this.error = 'Revisa los enlaces. Usa direcciones HTTP o HTTPS, una por línea.';
+                        }
+                        campo.focus();
+                        return !this.error;
+                    },
+                    prepararEnvio(evento) {
+                        const campo = this.$refs.entradaEnlace;
+                        if (this.total > 10 || (campo && campo.value.trim() && !this.agregarEnlaces())) {
+                            if (this.total > 10) this.error = 'Quita adjuntos hasta dejar un máximo de 10.';
+                            evento.preventDefault();
+                            evento.stopImmediatePropagation();
+                            this.$nextTick(() => this.$refs.aviso.scrollIntoView({ block: 'nearest' }));
+                            return;
+                        }
+                        // HTMX recoge los campos durante el envío, antes del siguiente ciclo de Alpine.
+                        if (campo) this.$refs.enlacesEnvio.value = this.enlaces.join('\n');
+                        this.$refs.archivosEnvio.value = '';
+                        if (this.archivos.length) {
+                            try {
+                                const datos = new DataTransfer();
+                                this.archivos.forEach(archivo => datos.items.add(archivo));
+                                this.$refs.archivosEnvio.files = datos.files;
+                            } catch {
+                                evento.preventDefault();
+                                evento.stopImmediatePropagation();
+                                this.error = 'El navegador no pudo adjuntar los archivos. Vuelve a seleccionarlos.';
+                            }
+                        }
+                    }
+                };
+            }
+
             if (!window.classroomEventsRegistrados) {
                 document.addEventListener('classroomGuardado', function (event) {
                     if (typeof showNotification === 'function' && event.detail && event.detail.mensaje) {
