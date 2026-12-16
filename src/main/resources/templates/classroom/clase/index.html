@@ -732,6 +732,28 @@
             .cr-persona:not([hidden]) ~ .cr-persona { border-top: 1px solid #edf1f6; }
             .cr-persona strong { font-size: .88rem; color: #0f172a; font-weight: 500; }
             .cr-persona .cr-meta { display: block; margin-top: .2rem; }
+            .cr-paginacion {
+                display: flex;
+                flex-wrap: wrap;
+                align-items: center;
+                gap: .75rem 1rem;
+                border-top: 1px solid var(--border);
+                padding: .85rem 0 .35rem;
+                color: var(--text-secondary);
+                font-size: .82rem;
+            }
+            .cr-paginacion [role="status"] { margin-right: auto; }
+            .cr-paginacion select {
+                margin-left: .4rem;
+                padding: .4rem;
+                font: inherit;
+                color: #334155;
+                background: white;
+                border: 1px solid var(--border);
+                border-radius: 8px;
+            }
+            .cr-paginacion .pagination { margin: 0; flex-wrap: wrap; }
+            .cr-paginacion .pagination-item:disabled { opacity: .5; cursor: not-allowed; }
             @container (max-width: 820px) {
                 .cr-personas { grid-template-columns: minmax(0, 1fr); gap: 1rem; }
                 .cr-personas-grupo { padding: 1rem 1rem .4rem; }
@@ -739,6 +761,7 @@
             @container (max-width: 450px) {
                 .cr-personas .cr-busqueda { flex-basis: 100%; }
                 .cr-persona .cr-gestionar { grid-column: 2 / -1; justify-self: start; }
+                .cr-paginacion .pagination { width: 100%; }
             }
 
             .cr-ficha-datos {
@@ -1173,14 +1196,31 @@
 
             function personasClassroom() {
                 return {
-                    sinResultados: false,
-                    filtrar(valor) {
-                        const texto = normalizarClassroom(valor);
-                        const filas = this.$root.querySelectorAll('[data-nombre]');
-                        filas.forEach(fila => {
-                            fila.hidden = !normalizarClassroom(fila.dataset.nombre).includes(texto);
+                    pagina: 1, tamano: 10, total: 0, busqueda: '',
+                    get inicio() { return (this.pagina - 1) * this.tamano; },
+                    get totalPaginas() { return Math.ceil(this.total / this.tamano); },
+                    get paginas() {
+                        const cantidad = Math.min(5, this.totalPaginas);
+                        const primera = Math.max(1, Math.min(this.pagina - 2, this.totalPaginas - cantidad + 1));
+                        return Array.from({ length: cantidad }, (_, i) => primera + i);
+                    },
+                    init() { this.actualizar(); },
+                    actualizar(pagina = 1) {
+                        this.pagina = pagina;
+                        const inicio = this.inicio;
+                        const fin = inicio + this.tamano;
+                        let coincidencias = 0;
+                        this.$root.querySelectorAll('[data-nombre]').forEach(fila => {
+                            const coincide = normalizarClassroom(fila.dataset.nombre).includes(this.busqueda);
+                            fila.hidden = !coincide || coincidencias < inicio || coincidencias >= fin;
+                            if (coincide) coincidencias++;
                         });
-                        this.sinResultados = !this.$root.querySelector('[data-nombre]:not([hidden])');
+                        this.total = coincidencias;
+                    },
+                    irA(pagina) {
+                        if (pagina === this.pagina || pagina < 1 || pagina > this.totalPaginas) return;
+                        this.actualizar(pagina);
+                        this.$root.querySelector('.cr-toolbar').scrollIntoView({ block: 'nearest' });
                     }
                 };
             }

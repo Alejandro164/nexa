@@ -20,7 +20,8 @@
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
                     <circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/>
                 </svg>
-                <input type="search" placeholder="Buscar estudiante" aria-label="Buscar estudiante" @input="filtrar($el.value)">
+                <input type="search" placeholder="Buscar estudiante" aria-label="Buscar estudiante"
+                       @input="busqueda = normalizarClassroom($el.value); actualizar()">
             </label>
         </header>
         <div th:each="e : ${estudiantes}" class="cr-persona" th:data-nombre="${e.nombre}">
@@ -32,6 +33,30 @@
                     hx-target="#modal-container" hx-swap="innerHTML" hx-sync="closest .cr-clase:replace">Ver detalles</button>
         </div>
         <p th:if="${estudiantes.empty}" class="cr-meta">La sección no tiene estudiantes activos.</p>
-        <p x-show="sinResultados" x-cloak role="status" class="cr-meta">No se encontraron estudiantes con ese nombre.</p>
+        <p th:unless="${estudiantes.empty}" x-show="total === 0" x-cloak role="status" class="cr-meta">
+            No se encontraron estudiantes con ese nombre.
+        </p>
+        <footer th:unless="${estudiantes.empty}" class="cr-paginacion" x-show="total > 0" x-cloak>
+            <span role="status" x-text="(inicio + 1) + '–' + Math.min(inicio + tamano, total) + ' de ' + total"></span>
+            <label>Filas
+                <select aria-label="Estudiantes por página" :value="tamano" @change="tamano = Number($el.value); actualizar()">
+                    <option value="5">5</option>
+                    <option value="10">10</option>
+                    <option value="25">25</option>
+                    <option value="50">50</option>
+                </select>
+            </label>
+            <nav class="pagination" aria-label="Paginación de estudiantes" x-show="totalPaginas > 1">
+                <button type="button" class="pagination-item" aria-label="Página anterior"
+                        :disabled="pagina === 1" @click="irA(pagina - 1)">‹</button>
+                <template x-for="numero in paginas" :key="numero">
+                    <button type="button" class="pagination-item" :class="{ active: pagina === numero }"
+                            :aria-label="'Página ' + numero" :aria-current="pagina === numero ? 'page' : null"
+                            @click="irA(numero)" x-text="numero"></button>
+                </template>
+                <button type="button" class="pagination-item" aria-label="Página siguiente"
+                        :disabled="pagina >= totalPaginas" @click="irA(pagina + 1)">›</button>
+            </nav>
+        </footer>
     </section>
 </div>
