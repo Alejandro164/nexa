@@ -272,7 +272,7 @@
             .cr-empty .cr-empty-icon { font-size: 2.2rem; margin-bottom: 0.4rem; }
 
             /* ════════ Tablón ════════ */
-            .cr-stream { display: grid; grid-template-columns: 230px 1fr; gap: 1.25rem; align-items: start; }
+            .cr-stream { display: grid; grid-template-columns: 230px minmax(0, 1fr); gap: 1.25rem; align-items: start; }
             .cr-side { padding: 1rem 1.1rem; position: sticky; top: 1rem; }
             .cr-side h5 { margin: 0 0 0.75rem; font-size: 0.85rem; font-weight: 700; color: #0f172a; }
             .cr-side-item {
@@ -378,25 +378,75 @@
             .cr-post-mini .cr-post-resumen { min-width: 0; flex: 1; }
             .cr-post-mini strong { display: block; font-size: 0.87rem; color: #0f172a; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-            .cr-comentarios { border-top: 1px solid #f1f5f9; padding: 0.75rem 0 0.9rem; }
-            .cr-comentarios-count { font-size: 0.78rem; font-weight: 600; color: var(--text-secondary); margin-bottom: 0.5rem; }
-            .cr-comentario { display: flex; gap: 10px; padding: 6px 0; }
-            .cr-comentario div { flex: 1; min-width: 0; }
-            .cr-comentario strong { font-size: 0.8rem; color: #0f172a; margin-right: 6px; }
-            .cr-comentario p { margin: 2px 0 0; font-size: 0.85rem; color: #334155; white-space: pre-wrap; word-wrap: break-word; }
-            .cr-comentario .cr-icon-btn { width: 26px; height: 26px; font-size: 0.9rem; opacity: 0; }
-            .cr-comentario:hover .cr-icon-btn { opacity: 1; }
-            .cr-comentar { display: flex; align-items: center; gap: 10px; margin-top: 0.4rem; }
-            .cr-comentar input {
-                flex: 1;
-                border: 1px solid var(--border);
-                border-radius: 999px;
-                padding: 0.5rem 0.95rem;
-                font-family: inherit;
-                font-size: 0.84rem;
-                background: var(--input-bg);
+            .cr-interacciones {
+                display: flex;
+                flex-wrap: wrap;
+                gap: .25rem .8rem;
+                border-top: 1px solid var(--border);
+                padding: .45rem 0;
             }
-            .cr-comentar input:focus { outline: none; border-color: var(--primary-light); background: #fff; }
+            .cr-interaccion, .cr-ver-mas {
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                gap: .45rem;
+                padding: .6rem .7rem;
+                border: none;
+                border-radius: 8px;
+                background: white;
+                color: #475569;
+                cursor: pointer;
+                font: inherit;
+                font-size: .85rem;
+                font-weight: 600;
+                font-variant-numeric: tabular-nums;
+            }
+            .cr-interaccion:enabled:hover, .cr-ver-mas:hover { background: #f1f5f9; color: var(--primary); }
+            .cr-interaccion:disabled { cursor: default; }
+            .cr-me-gusta[aria-pressed="true"] { color: var(--clase-tinta); }
+            .cr-me-gusta[aria-pressed="true"] svg { fill: currentColor; }
+            .cr-ver-mas { width: 100%; border: 1px solid var(--border); color: var(--primary); }
+            .cr-ver-mas.htmx-request, .cr-interaccion.htmx-request { opacity: .65; cursor: progress; }
+            .cr-publicacion > .modal-body.cr-comentarios { max-height: 60dvh; }
+            .cr-interaccion:focus-visible, .cr-ver-mas:focus-visible, .cr-comentario:focus-visible,
+            .cr-post:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+            .cr-contexto-anuncio { font-size: .88rem; padding-bottom: 1rem; border-bottom: 1px solid var(--border); }
+            .cr-contexto-anuncio p { margin-top: .45rem; }
+            .cr-comentario { display: flex; gap: .75rem; padding: 1rem 0; }
+            .cr-comentario + .cr-comentario { border-top: 1px solid #edf1f6; }
+            .cr-comentario > div { flex: 1; min-width: 0; }
+            .cr-comentario .cr-menu { align-self: flex-start; }
+            .cr-comentario .cr-menu-list { min-width: 10.5rem; }
+            .cr-comentario .cr-menu-list button { font-weight: 500; }
+            .cr-comentario strong { font-size: .85rem; color: #0f172a; margin-right: .4rem; }
+            .cr-comentario p { margin: .3rem 0 0; font-size: .88rem; color: #334155; white-space: pre-wrap; }
+            #cr-lista-comentarios:has(> *) + .cr-sin-comentarios { display: none; }
+            .cr-sin-comentarios { margin: 1rem 0 0; font-size: .88rem; }
+            .cr-comentar { align-items: center; }
+            .cr-comentar button { display: inline-flex; align-items: center; justify-content: center; padding: .6rem; }
+            .cr-comentar textarea {
+                flex: 1;
+                min-width: 0;
+                max-height: 24dvh;
+                resize: vertical;
+                border: 1px solid var(--border);
+                border-radius: 12px;
+                padding: .7rem .9rem;
+                font-family: inherit;
+                font-size: .92rem;
+                line-height: 1.5;
+                color: #0f172a;
+                background: white;
+            }
+            .cr-comentar textarea:focus {
+                outline: none;
+                border-color: var(--primary);
+                box-shadow: 0 0 0 3px var(--clase-suave);
+            }
+            @container (max-width: 450px) {
+                .cr-comentar .cr-avatar { display: none; }
+                .cr-comentar textarea { font-size: 1rem; }
+            }
 
             /* ════════ Tareas y materiales ════════ */
             .cr-listado { container-type: inline-size; }
@@ -517,6 +567,15 @@
 
             /* ════════ Modales de Classroom ════════ */
             .modal-backdrop.cr-modal { padding: 1rem 0; }
+            .cr-modal.cr-confirmacion { z-index: 10080; }
+            .cr-confirmacion blockquote {
+                margin: 1rem 0 0;
+                padding-left: .85rem;
+                border-left: 2px solid var(--border);
+                font-size: .88rem;
+                color: var(--text-secondary);
+                white-space: pre-wrap;
+            }
             .modal-dialog.cr-publicacion {
                 container-type: inline-size;
                 display: flex;
@@ -548,7 +607,7 @@
             }
             .cr-detalle-acciones { display: flex; align-items: center; gap: .25rem; flex-shrink: 0; }
             .cr-detalle-acciones .close-btn { font-size: 1.5rem; }
-            .cr-detalle-acciones .cr-menu[open] > summary { background: #f1f5f9; color: #0f172a; }
+            .cr-publicacion .cr-menu[open] > summary { background: #f1f5f9; color: #0f172a; }
             .cr-detalle-titulo { min-width: 0; max-height: 35dvh; overflow-y: auto; overflow-wrap: anywhere; }
             .cr-detalle-titulo > span:first-child { font-size: .81rem; color: var(--clase-tinta); font-weight: 600; }
             .cr-detalle-titulo h3 { margin: .3rem 0; line-height: 1.35; color: #0f172a; }
@@ -957,14 +1016,18 @@
             }
         </style>
 
+        <div th:replace="~{classroom/clase/comunes :: confirmacion}"></div>
+
         <div class="cr-clase"
              th:data-tab-inicial="${tabInicial}"
+             th:data-base="@{/classroom/clase/{id}(id=${ctx.clase.id})}"
              x-data="{
                  tab: $el.dataset.tabInicial,
                  prepararNavegacion({ elt: origen, target }) {
                      if (target?.id === 'modal-container') {
                          const menu = origen.closest('.cr-menu');
-                         target.origenClassroom = menu?.querySelector('summary, button') || origen;
+                         target.origenClassroom = origen === this.$root ? origen.querySelector('.config-tab-btn.active')
+                             : menu?.querySelector('summary, button') || origen;
                      }
                      const { tabDestino } = origen.dataset;
                      if (!tabDestino) return;
@@ -974,7 +1037,7 @@
                  activarPestana(evento) {
                      const { tabDestino, detalle } = evento.detail.elt.dataset;
                      if (evento.detail.successful && tabDestino) this.tab = tabDestino;
-                     if (evento.detail.failed && detalle) quitarDetalleDeUrl();
+                     if (evento.detail.failed && (detalle || evento.detail.elt === this.$root)) quitarDetalleDeUrl();
                  }
              }"
              @htmx:before-request="prepararNavegacion($event.detail)"
@@ -1029,17 +1092,33 @@
                 history.replaceState(estado, '', url);
             }
 
+            function enfocarLoteClassroom(boton) {
+                if (!boton.matches(':focus-visible')) return;
+                const anterior = boton.previousElementSibling;
+                const lista = boton.parentElement;
+                requestAnimationFrame(() => {
+                    const primero = anterior ? anterior.nextElementSibling : lista.firstElementChild;
+                    primero?.focus({ preventScroll: true });
+                });
+            }
+
             function abrirDetalleDesdeUrl(clase, tab) {
                 const params = new URLSearchParams(location.search);
                 if (params.has('tarea') && params.has('material')) return quitarDetalleDeUrl();
                 const tipo = params.has('tarea') ? 'tarea' : 'material';
                 const id = params.get(tipo);
                 if (id === null) return;
-                // Reutiliza el acceso de la pestaña para conservar su origen y sus permisos.
-                const boton = /^[1-9]\d*$/.test(id)
-                    && clase.querySelector(`#${tab}-panel [data-detalle="${tipo}-${id}"]`);
-                if (boton) boton.click();
-                else quitarDetalleDeUrl();
+                if (!/^[1-9]\d*$/.test(id)) return quitarDetalleDeUrl();
+                const boton = clase.querySelector(`#${tab}-panel [data-detalle="${tipo}-${id}"]`);
+                if (boton) return boton.click();
+                // Un enlace compartido puede apuntar a una publicación anterior al primer lote.
+                if (tab === 'tablon') {
+                    htmx.ajax('GET', `${clase.dataset.base}/${tipo}/${id}?origen=tablon`, {
+                        source: clase, target: '#modal-container', swap: 'innerHTML'
+                    });
+                } else {
+                    quitarDetalleDeUrl();
+                }
             }
 
             function navegarDetalleClassroom(evento, clase, tab) {
@@ -1076,8 +1155,80 @@
                 destino?.focus({ preventScroll: true });
             }
 
+            function controlesModalClassroom() {
+                return {
+                    cerrarMenu() {
+                        const menu = this.$el.closest('.cr-modal').querySelector('.cr-menu[open]');
+                        if (!menu) return false;
+                        menu.open = false;
+                        menu.querySelector('summary').focus();
+                        return true;
+                    },
+                    escapar() {
+                        if (this.$el.closest('[inert]')) return;
+                        if (!this.cerrarMenu()) this.cerrar();
+                    },
+                    async copiarTexto(texto, mensaje) {
+                        try {
+                            await navigator.clipboard.writeText(texto);
+                            showNotification(mensaje);
+                        } catch {
+                            showNotification('No se pudo copiar al portapapeles.', 'error');
+                        }
+                    },
+                    mantenerFoco(evento) {
+                        const controles = Array.from(this.$el.querySelectorAll('button, a[href], input, textarea, select, summary, [tabindex]'))
+                            .filter(el => el.tabIndex >= 0 && !el.disabled && el.getClientRects().length);
+                        const primero = controles[0];
+                        const ultimo = controles[controles.length - 1];
+                        if (document.activeElement === (evento.shiftKey ? primero : ultimo)) {
+                            evento.preventDefault();
+                            (evento.shiftKey ? ultimo : primero).focus();
+                        }
+                    }
+                };
+            }
+
+            function confirmacionClassroom() {
+                return {
+                    ...controlesModalClassroom(),
+                    origen: null, fondo: null, titulo: '', mensaje: '', accion: '', extracto: '',
+                    solicitar(boton) {
+                        if (!boton || this.origen || boton.disabled) return;
+                        this.fondo = boton.closest('.cr-modal, .cr-clase');
+                        if (!this.fondo) return;
+                        this.origen = boton;
+                        this.titulo = boton.dataset.crConfirmar;
+                        this.mensaje = boton.dataset.crMensaje;
+                        this.accion = boton.textContent.trim();
+                        const texto = boton.closest('.cr-comentario')?.querySelector('p').textContent || '';
+                        this.extracto = texto.length > 180 ? texto.slice(0, 180) + '…' : texto;
+                        this.fondo.inert = true;
+                        this.$nextTick(() => this.$refs.cancelar.focus({ preventScroll: true }));
+                    },
+                    cerrar() {
+                        const boton = this.origen;
+                        if (!boton) return;
+                        this.cerrarMenu();
+                        this.origen = null;
+                        this.fondo.inert = false;
+                        this.fondo = null;
+                        const destino = boton.closest('.cr-menu')?.querySelector('summary, button') || boton;
+                        destino.focus({ preventScroll: true });
+                    },
+                    confirmar() {
+                        const boton = this.origen;
+                        this.cerrar();
+                        if (!boton?.isConnected) return;
+                        boton.closest('.cr-comentarios')?.focus({ preventScroll: true });
+                        htmx.trigger(boton, 'crConfirmado');
+                    }
+                };
+            }
+
             function modalClassroom() {
                 return {
+                    ...controlesModalClassroom(),
                     init() {
                         const { tipo, id } = this.$el.dataset;
                         const url = new URL(location.href);
@@ -1094,24 +1245,6 @@
                     cerrar() {
                         cerrarPublicacionClassroom();
                     },
-                    cerrarMenu() {
-                        const menu = this.$el.closest('.cr-modal').querySelector('.cr-menu[open]');
-                        if (!menu) return false;
-                        menu.open = false;
-                        menu.querySelector('summary').focus();
-                        return true;
-                    },
-                    escapar() {
-                        if (!this.cerrarMenu()) this.cerrar();
-                    },
-                    async copiarTexto(texto, mensaje) {
-                        try {
-                            await navigator.clipboard.writeText(texto);
-                            showNotification(mensaje);
-                        } catch {
-                            showNotification('No se pudo copiar al portapapeles.', 'error');
-                        }
-                    },
                     actualizarEntrega(panel, destino) {
                         if (destino.id === 'cr-detalle-tarea') {
                             this.$refs.cerrar.focus({ preventScroll: true });
@@ -1123,16 +1256,6 @@
                         }
                         const recarga = document.querySelector(panel + ' .cr-refrescar-entregas');
                         if (recarga) htmx.trigger(recarga, 'entregaActualizada');
-                    },
-                    mantenerFoco(evento) {
-                        const controles = Array.from(this.$el.querySelectorAll('button, a[href], input, textarea, select, summary, [tabindex]'))
-                            .filter(el => el.tabIndex >= 0 && !el.disabled && el.getClientRects().length);
-                        const primero = controles[0];
-                        const ultimo = controles[controles.length - 1];
-                        if (document.activeElement === (evento.shiftKey ? primero : ultimo)) {
-                            evento.preventDefault();
-                            (evento.shiftKey ? ultimo : primero).focus();
-                        }
                     }
                 };
             }

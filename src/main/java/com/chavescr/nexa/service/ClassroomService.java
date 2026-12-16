@@ -23,6 +23,7 @@ import java.util.stream.Collectors;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.http.MediaType;
 import org.springframework.http.MediaTypeFactory;
 import org.springframework.security.access.AccessDeniedException;
@@ -56,6 +57,7 @@ import com.chavescr.nexa.repository.ClassroomClaseRepository;
 import com.chavescr.nexa.repository.ClassroomComentarioRepository;
 import com.chavescr.nexa.repository.ClassroomEntregaRepository;
 import com.chavescr.nexa.repository.ClassroomPublicacionRepository;
+import com.chavescr.nexa.repository.ClassroomPublicacionRepository.ResumenAnuncio;
 import com.chavescr.nexa.repository.ComponenteRepository;
 import com.chavescr.nexa.repository.HorarioLeccionRepository;
 import com.chavescr.nexa.repository.UsuarioRepository;
@@ -73,6 +75,7 @@ public class ClassroomService {
     private static final Logger log = LoggerFactory.getLogger(ClassroomService.class);
     private static final Set<String> ROLES_SUPERVISION = Set.of("ROLE_ADMIN", "ROLE_DIRECTOR");
     private static final int MAX_ADJUNTOS = 10;
+    private static final PageRequest LOTE_TABLON = PageRequest.of(0, 10);
 
     private final ClassroomClaseRepository claseRepository;
     private final ClassroomPublicacionRepository publicacionRepository;
@@ -249,6 +252,26 @@ public class ClassroomService {
     @Transactional(readOnly = true, rollbackFor = Exception.class)
     public List<ClassroomPublicacion> tablon(ContextoClase ctx) {
         return publicacionRepository.findByClaseIdOrderByFechaCreacionDesc(ctx.getClase().getId());
+    }
+
+    public record LoteTablon(List<ClassroomPublicacion> publicaciones, Map<Long, ResumenAnuncio> resumenes,
+            Long siguiente) {
+    }
+
+    // El último id visible es el cursor. Las publicaciones nuevas no desplazan las ya leídas.
+    @Transactional(readOnly = true, rollbackFor = Exception.class)
+    public LoteTablon loteTablon(ContextoClase ctx, Long antesDe) {
+        Long claseId = ctx.getClase().getId();
+        var lote = publicacionRepository.findByClaseIdAndIdLessThanOrderByIdDesc(claseId,
+                antesDe == null ? Long.MAX_VALUE : antesDe, LOTE_TABLON);
+        List<ClassroomPublicacion> publicaciones = lote.getContent();
+        List<Long> anuncios = publicaciones.stream().filter(p -> p.getTipo() == TipoPublicacion.ANUNCIO)
+                .map(ClassroomPublicacion::getId).toList();
+        Map<Long, ResumenAnuncio> resumenes = anuncios.isEmpty() ? Map.of()
+                : publicacionRepository.resumenAnuncios(claseId, anuncios, ctx.getUsuario()).stream()
+                        .collect(Collectors.toMap(ResumenAnuncio::getId, Function.identity()));
+        Long siguiente = lote.hasNext() ? publicaciones.get(publicaciones.size() - 1).getId() : null;
+        return new LoteTablon(publicaciones, resumenes, siguiente);
     }
 
     /** Tareas o materiales agrupados por tema: primero los sin tema (clave ""), luego por nombre. */
@@ -431,14 +454,55 @@ public class ClassroomService {
         return pub.getTipo();
     }
 
-    // ── Comentarios ───────────────────────────────────────────────────────────
+    // ── Interacciones de los anuncios ────────────────────────────────────────
+
+    private ClassroomPublicacion anuncio(ContextoClase ctx, Long publicacionId) {
+        ClassroomPublicacion pub = publicacion(ctx, publicacionId);
+        if (pub.getTipo() != TipoPublicacion.ANUNCIO) {
+            throw new IllegalArgumentException("Anuncio no encontrado");
+        }
+        return pub;
+    }
+
+    private void exigirParticipante(ContextoClase ctx) {
+        if (!ctx.getRol().isDocente() && !ctx.getRol().isEstudiante()) {
+            throw new AccessDeniedException("Solo docentes y estudiantes de la clase pueden participar");
+        }
+    }
 
     @Transactional(rollbackFor = Exception.class)
-    public ClassroomPublicacion comentar(ContextoClase ctx, Long publicacionId, String contenido) {
-        if (ctx.getRol().isSupervisor()) {
-            throw new AccessDeniedException("La supervisión de la clase es de solo lectura");
+    public ResumenAnuncio meGusta(ContextoClase ctx, Long publicacionId, boolean activo) {
+        exigirParticipante(ctx);
+        anuncio(ctx, publicacionId);
+        if (activo) {
+            publicacionRepository.agregarMeGusta(publicacionId, ctx.getUsuario().getId());
+        } else {
+            publicacionRepository.quitarMeGusta(publicacionId, ctx.getUsuario().getId());
         }
-        ClassroomPublicacion pub = publicacion(ctx, publicacionId);
+        return publicacionRepository.resumenAnuncios(ctx.getClase().getId(), List.of(publicacionId), ctx.getUsuario())
+                .stream().findFirst().orElseThrow(() -> new IllegalArgumentException("Anuncio no encontrado"));
+    }
+
+    public record LoteComentarios(ClassroomPublicacion anuncio, List<ClassroomComentario> comentarios, Long siguiente) {
+    }
+
+    @Transactional(readOnly = true, rollbackFor = Exception.class)
+    public LoteComentarios comentarios(ContextoClase ctx, Long publicacionId, Long antesDe) {
+        ClassroomPublicacion pub = anuncio(ctx, publicacionId);
+        var lote = comentarioRepository.findByPublicacionIdAndIdLessThanOrderByIdDesc(publicacionId,
+                antesDe == null ? Long.MAX_VALUE : antesDe, LOTE_TABLON);
+        List<ClassroomComentario> comentarios = lote.getContent();
+        Long siguiente = lote.hasNext() ? comentarios.get(comentarios.size() - 1).getId() : null;
+        return new LoteComentarios(pub, comentarios, siguiente);
+    }
+
+    public record CambioComentario(Long publicacionId, long total, ClassroomComentario nuevo) {
+    }
+
+    @Transactional(rollbackFor = Exception.class)
+    public CambioComentario comentar(ContextoClase ctx, Long publicacionId, String contenido) {
+        exigirParticipante(ctx);
+        ClassroomPublicacion pub = anuncio(ctx, publicacionId);
         String texto = texto(contenido, 2000, "El comentario");
         if (texto == null) {
             throw new IllegalArgumentException("Escribe un comentario");
@@ -447,22 +511,24 @@ public class ClassroomService {
         comentario.setPublicacion(pub);
         comentario.setAutor(ctx.getUsuario());
         comentario.setContenido(texto);
-        pub.getComentarios().add(comentario);
-        return publicacionRepository.save(pub);
+        comentarioRepository.save(comentario);
+        return new CambioComentario(publicacionId, comentarioRepository.countByPublicacionId(publicacionId), comentario);
     }
 
     @Transactional(rollbackFor = Exception.class)
-    public ClassroomPublicacion eliminarComentario(ContextoClase ctx, Long comentarioId) {
+    public CambioComentario eliminarComentario(ContextoClase ctx, Long comentarioId) {
+        exigirParticipante(ctx);
         ClassroomComentario comentario = comentarioRepository.findById(comentarioId)
                 .filter(c -> c.getPublicacion().getClase().getId().equals(ctx.getClase().getId()))
+                .filter(c -> c.getPublicacion().getTipo() == TipoPublicacion.ANUNCIO)
                 .orElseThrow(() -> new IllegalArgumentException("Comentario no encontrado"));
         boolean esAutor = comentario.getAutor().getId().equals(ctx.getUsuario().getId());
         if (!esAutor && !ctx.getRol().isDocente()) {
             throw new AccessDeniedException("Solo el autor o el docente pueden eliminar este comentario");
         }
-        ClassroomPublicacion pub = comentario.getPublicacion();
-        pub.getComentarios().remove(comentario);
-        return publicacionRepository.save(pub);
+        Long publicacionId = comentario.getPublicacion().getId();
+        comentarioRepository.delete(comentario);
+        return new CambioComentario(publicacionId, comentarioRepository.countByPublicacionId(publicacionId), null);
     }
 
     // ── Tareas y entregas ─────────────────────────────────────────────────────

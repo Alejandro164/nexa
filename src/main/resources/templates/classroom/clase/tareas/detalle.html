@@ -203,7 +203,8 @@
             <button th:if="${estado == 'ENTREGADA'}" type="button" class="cr-btn cr-btn-secondary" style="width: 100%; margin-top: 0.5rem;"
                     th:hx-post="@{/classroom/clase/{id}/tarea/{tid}/anular(id=${ctx.clase.id}, tid=${tarea.id})}"
                     hx-target="#cr-detalle-tarea" hx-swap="innerHTML"
-                    hx-confirm="¿Anular la entrega? Podrás modificarla y volver a entregar.">Anular entrega</button>
+                    hx-trigger="crConfirmado" aria-haspopup="dialog" hx-disabled-elt="this"
+                    data-cr-confirmar="Anular entrega" data-cr-mensaje="¿Anular la entrega? Podrás modificarla y volver a entregar.">Anular entrega</button>
 
             <p th:if="${estado == 'DEVUELTA'}" class="cr-meta" style="margin: 0.6rem 0 0;">
                 El docente ya revisó tu trabajo.</p>

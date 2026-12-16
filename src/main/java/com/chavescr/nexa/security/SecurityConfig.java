@@ -170,6 +170,10 @@ public class SecurityConfig {
 
                         // ── Classroom: docentes y estudiantes de cada clase; ADMIN/DIRECTOR en solo lectura.
                         //    La pertenencia a cada clase la valida ClassroomService ──
+                        .requestMatchers(HttpMethod.GET, "/classroom/clase/*/publicacion/*/comentarios")
+                        .hasAnyAuthority(ADMIN, DIRECTOR, DOCENTE, ESTUDIANTE, PADRE)
+                        .requestMatchers(HttpMethod.POST, "/classroom/clase/*/publicacion/*/me-gusta")
+                        .hasAnyAuthority(ADMIN, DIRECTOR, DOCENTE, ESTUDIANTE)
                         .requestMatchers(HttpMethod.GET, "/classroom/clase/*/personas/*")
                         .hasAnyAuthority(ADMIN, DIRECTOR, DOCENTE)
                         .requestMatchers(HttpMethod.GET, "/classroom/clase/*/material/*", "/classroom/**")

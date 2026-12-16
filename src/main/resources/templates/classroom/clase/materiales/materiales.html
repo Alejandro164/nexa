@@ -23,7 +23,8 @@
                             <button type="button" class="danger" @click="$el.closest('details').open = false"
                                     th:hx-post="@{/classroom/clase/{id}/publicacion/{pid}/eliminar(id=${ctx.clase.id}, pid=${m.id})}"
                                     hx-target="#materiales-panel" hx-swap="innerHTML"
-                                    hx-confirm="¿Eliminar este material?">Eliminar</button>
+                                    hx-trigger="crConfirmado" aria-haspopup="dialog" hx-disabled-elt="this"
+                                    data-cr-confirmar="Eliminar material" data-cr-mensaje="¿Eliminar este material?">Eliminar</button>
                         </div>
                     </details>
                 </header>

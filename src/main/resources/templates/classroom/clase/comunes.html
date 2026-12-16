@@ -9,16 +9,22 @@
         <div class="cr-detalle-titulo">
             <span th:if="${detalle}" th:text="${(esTarea ? 'Tarea' : 'Material') + (pub.tema != null ? ' · ' + pub.tema : '')}"></span>
             <span th:if="${vista == 'ficha'}">Estudiante</span>
-            <h3 class="modal-title" id="cr-publicacion-titulo" th:text="${titulo}"></h3>
+            <h3 th:if="${vista == 'confirmacion'}" class="modal-title" id="cr-confirmar-titulo" x-text="titulo"></h3>
+            <h3 th:unless="${vista == 'confirmacion'}" class="modal-title" id="cr-publicacion-titulo" th:text="${titulo}"></h3>
             <span th:if="${detalle}" class="cr-meta"
                   th:text="${pub.autor.nombre + ' · ' + #temporals.format(pub.fechaCreacion, 'dd/MM/yyyy HH:mm') + (pub.fechaEdicion != null ? ' · Editado' : '')}"></span>
-            <p th:unless="${detalle}" th:text="|${ctx.clase.materia.nombre} · Sección ${ctx.clase.seccion}|"></p>
+            <p th:unless="${detalle or vista == 'confirmacion'}" th:text="|${ctx.clase.materia.nombre} · Sección ${ctx.clase.seccion}|"></p>
         </div>
         <div class="cr-detalle-acciones">
             <details class="cr-menu" @click.outside="$el.open = false"
                      @focusout="if ($event.relatedTarget && !$el.contains($event.relatedTarget)) $el.open = false">
                 <summary class="cr-icon-btn" aria-label="Más opciones">⋮</summary>
                 <div class="cr-menu-list" @click.capture="if ($event.target.closest('button')) cerrarMenu()">
+                    <button th:if="${vista == 'confirmacion'}" type="button" @click="copiarTexto(mensaje, 'Mensaje copiado')">Copiar mensaje</button>
+                    <th:block th:if="${vista == 'comentarios'}">
+                        <button type="button" @click="$refs.comentarios.scrollTop = 0; $refs.comentarios.focus()">Volver al inicio</button>
+                        <button th:if="${ctx.rol.docente or ctx.rol.estudiante}" type="button" @click="$refs.comentario.focus()">Escribir comentario</button>
+                    </th:block>
                     <th:block th:if="${vista == 'ficha'}">
                         <button type="button" th:data-texto="${titulo}" @click="copiarTexto($el.dataset.texto, 'Nombre copiado')">Copiar nombre</button>
                         <button th:unless="${#strings.isEmpty(ficha.estudiante.correo)}" type="button" th:data-texto="${ficha.estudiante.correo}"
@@ -36,7 +42,9 @@
                         <button type="button" class="danger"
                                 th:hx-post="@{/classroom/clase/{id}/publicacion/{pid}/eliminar(id=${ctx.clase.id}, pid=${pub.id})}"
                                 th:hx-target="${panel}" hx-swap="innerHTML"
-                                th:hx-confirm="${esTarea ? '¿Eliminar esta tarea con sus entregas? Si ya tiene calificaciones no se podrá eliminar.' : '¿Eliminar este material?'}"
+                                hx-trigger="crConfirmado" aria-haspopup="dialog" hx-disabled-elt="this"
+                                th:data-cr-confirmar="${esTarea ? 'Eliminar tarea' : 'Eliminar material'}"
+                                th:data-cr-mensaje="${esTarea ? '¿Eliminar esta tarea con sus entregas? Si ya tiene calificaciones no se podrá eliminar.' : '¿Eliminar este material?'}"
                                 hx-on::after-request="if (event.detail.successful && !event.detail.xhr.getResponseHeader('HX-Retarget')) cerrarPublicacionClassroom()">Eliminar</button>
                     </th:block>
                 </div>
@@ -44,6 +52,27 @@
             <button type="button" class="cr-icon-btn close-btn" x-ref="cerrar" aria-label="Cerrar" @click="cerrar()">&times;</button>
         </div>
     </header>
+
+    <!-- Se monta junto a la clase para conservar el contenido y el borrador del modal de origen. -->
+    <div th:fragment="confirmacion" class="modal-backdrop cr-modal cr-confirmacion" role="dialog" aria-modal="true"
+         aria-labelledby="cr-confirmar-titulo" aria-describedby="cr-confirmar-mensaje"
+         x-data="confirmacionClassroom()" x-show="origen" x-cloak
+         @click.window="solicitar($event.target.closest?.('[data-cr-confirmar]'))"
+         @popstate.window.capture="cerrar()"
+         @click.self="cerrar()" @keydown.tab="mantenerFoco($event)"
+         @keydown.escape.window.capture="if (origen) { $event.stopImmediatePropagation(); $event.preventDefault(); escapar() }">
+        <div class="modal-dialog cr-publicacion">
+            <header th:replace="~{classroom/clase/comunes :: cabeceraModal('confirmacion', 'Confirmar acción')}"></header>
+            <div class="modal-body">
+                <p id="cr-confirmar-mensaje" class="cr-texto" x-text="mensaje"></p>
+                <blockquote x-show="extracto" x-text="extracto"></blockquote>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn-secondary" x-ref="cancelar" @click="cerrar()">Cancelar</button>
+                <button type="button" class="btn-primary" @click="confirmar()" x-text="accion"></button>
+            </div>
+        </div>
+    </div>
 
     <!-- Avatar con la inicial y un color estable por usuario -->
     <span th:fragment="avatar(usuario, tam)" class="cr-avatar" th:classappend="${tam}"

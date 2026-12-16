@@ -49,7 +49,7 @@ import jakarta.servlet.http.HttpSession;
 public class ClassroomController {
 
     private static final String FRAGMENTO_TABLON = "classroom/clase/tablon/tablon :: content";
-    private static final String FRAGMENTO_COMENTARIOS = "classroom/clase/tablon/tablon :: comentarios";
+    private static final String CAMBIO_COMENTARIO = "classroom/clase/tablon/comentarios :: cambio";
     private static final String FRAGMENTO_TAREAS = "classroom/clase/tareas/tareas :: content";
     private static final String MODAL_DETALLE = "classroom/clase/detalle :: content";
     private static final String CUERPO_TAREA = "classroom/clase/tareas/detalle :: content";
@@ -107,9 +107,9 @@ public class ClassroomController {
     // ── Pestañas ──────────────────────────────────────────────────────────────
 
     @GetMapping("/clase/{claseId}/tablon")
-    public String tablon(@PathVariable Long claseId, @AuthenticationPrincipal CustomUserDetails usuario,
-            HttpSession session, Model model) {
-        return cargarTablon(contexto(claseId, usuario, session), model);
+    public String tablon(@PathVariable Long claseId, @RequestParam(required = false) Long antesDe,
+            @AuthenticationPrincipal CustomUserDetails usuario, HttpSession session, Model model) {
+        return cargarTablon(contexto(claseId, usuario, session), antesDe, model);
     }
 
     @GetMapping("/clase/{claseId}/tareas")
@@ -213,7 +213,36 @@ public class ClassroomController {
         return panelDe(tipo, destino, ctx, model);
     }
 
-    // ── Comentarios ───────────────────────────────────────────────────────────
+    // ── Interacciones del tablón ──────────────────────────────────────────────
+
+    @PostMapping("/clase/{claseId}/publicacion/{publicacionId}/me-gusta")
+    public String meGusta(@PathVariable Long claseId, @PathVariable Long publicacionId, @RequestParam boolean activo,
+            @AuthenticationPrincipal CustomUserDetails usuario, HttpSession session, Model model,
+            HttpServletResponse response) {
+        ContextoClase ctx = contexto(claseId, usuario, session);
+        try {
+            model.addAttribute("resumen", classroomService.meGusta(ctx, publicacionId, activo));
+            model.addAttribute("ctx", ctx);
+            return "classroom/clase/tablon/tablon :: reaccion";
+        } catch (IllegalArgumentException e) {
+            return error(response, e.getMessage());
+        }
+    }
+
+    @GetMapping("/clase/{claseId}/publicacion/{publicacionId}/comentarios")
+    public String comentarios(@PathVariable Long claseId, @PathVariable Long publicacionId,
+            @RequestParam(required = false) Long antesDe, @AuthenticationPrincipal CustomUserDetails usuario,
+            HttpSession session, Model model, HttpServletResponse response) {
+        ContextoClase ctx = contexto(claseId, usuario, session);
+        try {
+            model.addAttribute("ctx", ctx);
+            model.addAttribute("lote", classroomService.comentarios(ctx, publicacionId, antesDe));
+            return antesDe == null ? "classroom/clase/tablon/comentarios :: content"
+                    : "classroom/clase/tablon/comentarios :: lista";
+        } catch (IllegalArgumentException e) {
+            return error(response, e.getMessage());
+        }
+    }
 
     @PostMapping("/clase/{claseId}/publicacion/{publicacionId}/comentarios")
     public String comentar(@PathVariable Long claseId, @PathVariable Long publicacionId,
@@ -222,12 +251,12 @@ public class ClassroomController {
             HttpServletResponse response) {
         ContextoClase ctx = contexto(claseId, usuario, session);
         try {
-            model.addAttribute("pub", classroomService.comentar(ctx, publicacionId, contenido));
+            model.addAttribute("cambio", classroomService.comentar(ctx, publicacionId, contenido));
         } catch (IllegalArgumentException e) {
             return error(response, e.getMessage());
         }
         model.addAttribute("ctx", ctx);
-        return FRAGMENTO_COMENTARIOS;
+        return CAMBIO_COMENTARIO;
     }
 
     @PostMapping("/clase/{claseId}/comentario/{comentarioId}/eliminar")
@@ -236,12 +265,12 @@ public class ClassroomController {
             HttpServletResponse response) {
         ContextoClase ctx = contexto(claseId, usuario, session);
         try {
-            model.addAttribute("pub", classroomService.eliminarComentario(ctx, comentarioId));
+            model.addAttribute("cambio", classroomService.eliminarComentario(ctx, comentarioId));
         } catch (IllegalArgumentException e) {
             return error(response, e.getMessage());
         }
         model.addAttribute("ctx", ctx);
-        return FRAGMENTO_COMENTARIOS;
+        return CAMBIO_COMENTARIO;
     }
 
     @GetMapping("/clase/{claseId}/material/{materialId}")
@@ -385,18 +414,21 @@ public class ClassroomController {
 
     private String panelDe(TipoPublicacion tipo, String destino, ContextoClase ctx, Model model) {
         if ("tablon-panel".equals(destino)) {
-            return cargarTablon(ctx, model);
+            return cargarTablon(ctx, null, model);
         }
         return switch (tipo) {
-            case ANUNCIO -> cargarTablon(ctx, model);
+            case ANUNCIO -> cargarTablon(ctx, null, model);
             case TAREA -> cargarTareas(ctx, model);
             case MATERIAL -> cargarMateriales(ctx, model);
         };
     }
 
-    private String cargarTablon(ContextoClase ctx, Model model) {
+    private String cargarTablon(ContextoClase ctx, Long antesDe, Model model) {
         model.addAttribute("ctx", ctx);
-        model.addAttribute("publicaciones", classroomService.tablon(ctx));
+        model.addAttribute("lote", classroomService.loteTablon(ctx, antesDe));
+        if (antesDe != null) {
+            return "classroom/clase/tablon/tablon :: publicaciones";
+        }
         model.addAttribute("proximas", classroomService.proximasEntregas(ctx));
         return FRAGMENTO_TABLON;
     }
