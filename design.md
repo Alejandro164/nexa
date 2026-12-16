@@ -219,6 +219,39 @@ Nivel 2, dentro del fragmento (`personal/regimen/index.html`):
 - El primer panel entra con `th:replace`. Los siguientes, con `hx-get` al endpoint del sub-tab.
 - No se anida otro `x-data`: el interno no ve las funciones del padre.
 
+### Tablas de datos
+
+Para crear o modificar una tabla de listado, sigue el patrón de `/estudiantes`. Consulta [la barra de filtros de Expedientes](src/main/resources/templates/estudiantes/expedientes/directorio.html), [la tabla y el paginador de Expedientes](src/main/resources/templates/estudiantes/expedientes/lista.html), [las acciones de Matrícula](src/main/resources/templates/estudiantes/matricula/lista.html) y [las filas de Relaciones Familiares](src/main/resources/templates/estudiantes/familiares/lista.html).
+
+#### Estructura y diseño
+
+Dentro de `.module-card`, coloca primero la barra de filtros, luego la tabla y al final la paginación. Reutiliza las clases globales de Nexa. Los estilos `.est-*` de [Estudiantes](src/main/resources/templates/estudiantes/index.html) son locales al módulo. En otros módulos adapta esos estilos dentro del HTML de la pantalla.
+
+| Elemento | Regla |
+|---|---|
+| Barra y pie | Fondo `#f8fafc`, separadores de 1 px `#e2e8f0` y controles que puedan pasar a otra línea. Buscador y filtros de al menos 40 px de alto, con foco visible en `var(--primary)`. Acción principal a la derecha. |
+| Tabla | Usa `.table-container` con `<table class="table">`, `<thead>`, `<th scope="col">` y `<tbody>`. Ocupa el ancho disponible. Mantén la barra y el pie fuera del desplazamiento horizontal. |
+| Filas | Encabezados breves de `0.75rem`, texto de `0.875rem`, divisores sutiles y resaltado suave al pasar el puntero. Destaca el nombre en la primera columna. Usa texto secundario para datos complementarios y «—» para valores ausentes. |
+| Estados y relaciones | Usa etiquetas compactas con texto legible, como «Activo» o «Inactivo». Si una celda contiene muchos vínculos, muestra los dos primeros y permite desplegar «Ver N más» y «Ver menos». |
+| Acciones | Última columna alineada a la derecha con `.table-actions`. Coloca primero la consulta y al final las acciones destructivas. Cada botón de ícono lleva `aria-label` y una ayuda visible al pasar el puntero o recibir foco. |
+
+#### Búsqueda, actualización y permisos
+
+- Busca en todo el conjunto autorizado antes de paginar. Si hay varias columnas de búsqueda, ofrece «Todas» y adapta el texto de ayuda al campo elegido. Permite borrar la consulta y limpiar los filtros activos.
+- Para búsquedas remotas, espera 300–350 ms tras la última pulsación. Al presionar Enter, busca de inmediato. Mantén el formulario fuera del fragmento que HTMX sustituye para conservar el foco. Usa `hx-indicator` en los resultados y `hx-sync` con `replace` si pueden solaparse solicitudes.
+- Distingue «Cargando…», «Aún no hay registros» y «No se encontraron coincidencias con los filtros aplicados». Para una tabla vacía, usa una celda `.table-empty` con `colspan` igual al número de columnas visibles.
+- Muestra solo acciones autorizadas y valida rol y dirección en el servidor. Si el estado se puede cambiar, usa un botón. Antes de eliminar o desactivar, confirma el registro y explica el efecto sobre sus datos.
+
+#### Paginación
+
+- En listados que pueden crecer, empieza con **10 filas** y ofrece **10, 25 y 50** en el selector «Filas». Muestra a la izquierda el intervalo y el total filtrado («Mostrando 11–20 de 36 estudiantes»). Con una sola página conserva el intervalo y el selector. Sin resultados oculta el pie.
+- A la derecha usa `<nav>` con nombre accesible, `.pagination` y botones `.pagination-item`. Deshabilita «Anterior» y «Siguiente» en los extremos. Marca la página actual con `.active` y `aria-current="page"`. Hasta siete páginas muestra todas. Con más, muestra la primera, la última, la actual y sus vecinas con «…» en los saltos.
+- Al cambiar la búsqueda, un filtro o el tamaño, vuelve a la página 1. Al paginar, cerrar una ficha o actualizar una fila, conserva filtros y tamaño. Mantén la página actual tras una edición y vuelve a la última válida si desaparece la última fila de una página.
+
+#### Pantallas pequeñas
+
+A 640 px o menos, deja que el buscador y la acción principal ocupen todo el ancho. Ajusta filtros y paginación en varias líneas. Si las columnas deben conservarse juntas, limita el desplazamiento horizontal a `.table-container`. Para filas con datos agrupados, sigue [Relaciones Familiares](src/main/resources/templates/estudiantes/familiares/directorio.html), que a 760 px o menos apila los datos, mantiene los encabezados accesibles y deja las acciones a la vista.
+
 ### Modales
 
 El botón pide `hx-get="/ruta/form"` hacia `#modal-container` y abre el flag de Alpine (solo si `event.detail.successful`). El contenedor escucha `@close-modal.window` y Escape. El fragmento del formulario es `form-content`. Al guardar, el controller devuelve la lista actualizada o, si hay error de validación, reescribe el modal con `HX-Retarget` y `HX-Reswap` (comprobar `!event.detail.xhr.getResponseHeader('HX-Retarget')` antes de cerrar el modal).
@@ -349,7 +382,7 @@ La columna “quién” resume `SecurityConfig`. El matcher exacto manda sobre e
 4. DTO solo en los casos de la sección 2.
 5. Controller `@Controller` con `@Autowired`. El `GET` de la página distingue `HX-Request`. Tabs y modales devuelven `:: content` o `:: form-content`.
 6. `requestMatchers` en `SecurityConfig` antes de `anyRequest`, con `hasAnyAuthority` y el rol completo.
-7. Templates como en la sección 6, copiando una página del mismo tipo (`personal/index.html` si tiene tabs). Título OOB incluido.
+7. Templates como en la sección 6, copiando una página del mismo tipo (`personal/index.html` si tiene tabs). Título OOB incluido. Si hay listados, aplica las [reglas de tablas de datos](#tablas-de-datos).
 8. Ítem en `layout/sidebar.html` con `sec:authorize` y `x-show="ve(...)"`, más `hx-push-url="true"`.
 9. `./mvnw compile`. No ejecutar pruebas automatizadas (`./mvnw test`) salvo que el usuario las solicite explícitamente.
 
