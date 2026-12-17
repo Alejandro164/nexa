@@ -31,6 +31,7 @@ import org.springframework.http.MediaType;
 import org.springframework.http.MediaTypeFactory;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
@@ -101,6 +102,7 @@ public class ClassroomService {
     private final GestionAcademicaService gestionAcademicaService;
     private final AlmacenamientoService almacenamientoService;
     private final AlmacenObjetos almacen;
+    private final ClassroomPdfService pdfService;
     private final SubgrupoService subgrupoService;
 
     public ClassroomService(ClassroomClaseRepository claseRepository,
@@ -115,6 +117,7 @@ public class ClassroomService {
             GestionAcademicaService gestionAcademicaService,
             AlmacenamientoService almacenamientoService,
             AlmacenObjetos almacen,
+            ClassroomPdfService pdfService,
             SubgrupoService subgrupoService) {
         this.claseRepository = claseRepository;
         this.publicacionRepository = publicacionRepository;
@@ -128,6 +131,7 @@ public class ClassroomService {
         this.gestionAcademicaService = gestionAcademicaService;
         this.almacenamientoService = almacenamientoService;
         this.almacen = almacen;
+        this.pdfService = pdfService;
         this.subgrupoService = subgrupoService;
     }
 
@@ -800,7 +804,7 @@ public class ClassroomService {
             int aciertos = 0;
             for (Marca marca : marcas) {
                 ClassroomAdjunto archivo = marca == null ? null : archivos.get(marca.archivo());
-                if (archivo == null || marca.pagina() < 1 || (marca.pagina() != 1 && !"PDF".equals(archivo.getExtension()))
+                if (archivo == null || marca.pagina() < 1 || (marca.pagina() != 1 && !archivo.isPdfRevision())
                         || !Double.isFinite(marca.x()) || marca.x() < 0 || marca.x() > 1
                         || !Double.isFinite(marca.y()) || marca.y() < 0 || marca.y() > 1
                         || !("✓".equals(marca.tipo()) || "✗".equals(marca.tipo()))) {
@@ -845,9 +849,12 @@ public class ClassroomService {
         return almacenamientoService.resolver(adjunto.getRuta());
     }
 
-    @Transactional(readOnly = true, rollbackFor = Exception.class)
+    // El adjunto ya se autorizó en adjuntoParaDescarga. No mantener una transacción durante la conversión.
+    @Transactional(propagation = Propagation.NOT_SUPPORTED, readOnly = true, rollbackFor = Exception.class)
     public Optional<InputStream> abrirParaRevision(ClassroomAdjunto adjunto) {
-        return almacen.abrir(adjunto.getClaveR2(), prefijoPublicacion(adjunto.getEntrega().getPublicacion()));
+        String prefijo = prefijoPublicacion(adjunto.getEntrega().getPublicacion());
+        if (adjunto.isOfficeRevision()) return pdfService.abrir(pdfService.documento(adjunto, prefijo));
+        return almacen.abrir(adjunto.getClaveR2(), prefijo);
     }
 
     @Transactional(readOnly = true, rollbackFor = Exception.class)
@@ -1052,6 +1059,10 @@ public class ClassroomService {
             }
             vincular.accept(adjunto);
             destino.add(adjunto);
+            if (adjunto.isOfficeRevision()) {
+                var documento = pdfService.documento(adjunto, prefijoPublicacion(pub));
+                alConfirmar(() -> pdfService.preparar(documento));
+            }
         }
         for (String url : enlaces) {
             ClassroomAdjunto adjunto = new ClassroomAdjunto();
@@ -1153,19 +1164,25 @@ public class ClassroomService {
             return;
         }
         String prefijo = claves.isEmpty() ? null : prefijoPublicacion(pub);
-        Runnable eliminar = () -> {
+        var documentos = adjuntos.stream().filter(ClassroomAdjunto::isOfficeRevision)
+                .map(a -> pdfService.documento(a, prefijo)).toList();
+        alConfirmar(() -> {
             claves.forEach(clave -> borrarObjeto(clave, prefijo));
             rutas.forEach(almacenamientoService::eliminar);
-        };
+            documentos.forEach(pdfService::eliminar);
+        });
+    }
+
+    private void alConfirmar(Runnable accion) {
         if (TransactionSynchronizationManager.isSynchronizationActive()) {
             TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
                 @Override
                 public void afterCommit() {
-                    eliminar.run();
+                    accion.run();
                 }
             });
         } else {
-            eliminar.run();
+            accion.run();
         }
     }
 

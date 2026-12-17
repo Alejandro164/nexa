@@ -69,10 +69,23 @@ public class ClassroomAdjunto {
         return url != null;
     }
 
+    public boolean isOfficeRevision() {
+        if (entrega == null || isEnlace() || extension == null) return false;
+        return switch (extension) {
+            case "DOC", "DOCX", "PPT", "PPTX" -> true;
+            default -> false;
+        };
+    }
+
+    public boolean isPdfRevision() {
+        return "PDF".equals(extension) || isOfficeRevision();
+    }
+
     public boolean isAnotable() {
         if (isEnlace() || extension == null) return false;
+        if (isPdfRevision()) return true;
         return switch (extension) {
-            case "PDF", "JPG", "JPEG", "PNG", "GIF", "WEBP", "AVIF", "BMP" -> true;
+            case "JPG", "JPEG", "PNG", "GIF", "WEBP", "AVIF", "BMP" -> true;
             default -> false;
         };
     }

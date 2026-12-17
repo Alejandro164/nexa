@@ -429,22 +429,23 @@ public class ClassroomController {
         ContentDisposition disposicion = (enLinea ? ContentDisposition.inline() : ContentDisposition.attachment())
                 .filename(adjunto.getNombre(), StandardCharsets.UTF_8)
                 .build();
-        if (adjunto.getClaveR2() != null) {
-            try {
-                // El visor necesita leer los bytes en el mismo origen, sin redirigir al bucket privado.
-                if (revision && adjunto.getEntrega() != null && adjunto.isAnotable()) {
-                    var contenido = classroomService.abrirParaRevision(adjunto);
-                    if (contenido.isEmpty()) return ResponseEntity.notFound().build();
-                    return ResponseEntity.ok().cacheControl(CacheControl.noStore())
-                            .contentType(MediaType.APPLICATION_OCTET_STREAM)
-                            .header("X-Content-Type-Options", "nosniff")
-                            .body(new InputStreamResource(contenido.get()));
-                }
+        try {
+            // El visor necesita leer los bytes en el mismo origen. La descarga normal conserva el original.
+            if (revision && adjunto.getEntrega() != null && adjunto.isAnotable()
+                    && (adjunto.isOfficeRevision() || adjunto.getClaveR2() != null)) {
+                var contenido = classroomService.abrirParaRevision(adjunto);
+                if (contenido.isEmpty()) return ResponseEntity.status(adjunto.isOfficeRevision() ? 422 : 404).build();
+                return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                        .contentType(adjunto.isPdfRevision() ? MediaType.APPLICATION_PDF : MediaType.APPLICATION_OCTET_STREAM)
+                        .header("X-Content-Type-Options", "nosniff")
+                        .body(new InputStreamResource(contenido.get()));
+            }
+            if (adjunto.getClaveR2() != null) {
                 return ResponseEntity.status(HttpStatus.FOUND).cacheControl(CacheControl.noStore())
                         .location(classroomService.firmarDescarga(adjunto, disposicion.toString())).build();
-            } catch (IllegalStateException e) {
-                return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).build();
             }
+        } catch (IllegalStateException e) {
+            return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).build();
         }
         Path ruta = classroomService.rutaFisica(adjunto);
         if (!Files.isReadable(ruta)) {

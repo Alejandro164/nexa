@@ -4,7 +4,8 @@
         <div class="cr-adjuntos" role="group" aria-label="Archivos de la entrega">
             <th:block th:each="a : ${entrega.adjuntos}" th:with="url=@{/classroom/adjunto/{id}(id=${a.id})}">
                 <button th:if="${a.anotable}" type="button" class="cr-chip"
-                        th:data-archivo="${a.id}" th:data-formato="${a.extension == 'PDF' ? 'pdf' : 'imagen'}"
+                        th:data-archivo="${a.id}" th:data-formato="${a.pdfRevision ? 'pdf' : 'imagen'}"
+                        th:data-office="${a.officeRevision ? (a.extension.startsWith('DOC') ? 'Word' : 'PowerPoint') : null}"
                         th:data-puntos="${a.puntosAsignados}"
                         th:data-url="${url}" th:data-nombre="${a.nombre}" th:title="|Ver ${a.nombre}|"
                         :aria-pressed="vista?.archivo === $el.dataset.archivo" @click="abrir($el.dataset)">
@@ -72,7 +73,14 @@
                     <span x-text="mensajeCarga">Cargando archivo…</span>
                     <span class="cr-progreso-visor" aria-hidden="true"></span>
                 </div>
-                <p class="cr-meta cr-fallo-visor" x-show="fallo" x-cloak role="alert" x-text="fallo"></p>
+                <div class="cr-meta cr-fallo-visor" x-show="fallo" x-cloak role="alert">
+                    <p x-text="fallo"></p>
+                    <div class="cr-visor-opciones" x-show="vista?.office">
+                        <button type="button" @click="abrir(vista)">Reintentar</button>
+                        <a th:if="${ctx.rol.revision}" :href="vista?.url" download
+                           x-text="'Descargar archivo de ' + vista?.office"></a>
+                    </div>
+                </div>
                 <div class="cr-desplazamiento" x-ref="area" x-show="listo" x-cloak @scroll="colocarEditor()" @resize.window="colocarEditor()">
                     <div class="cr-pagina" x-ref="hoja" :style="{width: zoom + '%'}">
                         <canvas x-ref="lienzo" :aria-label="vista?.nombre + ', página ' + pagina"
@@ -152,6 +160,7 @@
             .cr-archivos-revision .cr-chip span:nth-child(2), .cr-reparto-fila span:first-child {
                 min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
             }
+            .cr-archivos-revision .cr-chip-ico { min-width: 2.4rem; }
             .cr-archivos-revision .cr-chip small { color: var(--primary); font-weight: 700; white-space: nowrap; }
             .cr-visor, .cr-reparto { margin-top: .75rem; font-size: .82rem; color: #334155; }
             :is(.cr-visor, .cr-reparto) :is(button, input, textarea) { font: inherit; color: inherit; }
@@ -340,10 +349,11 @@
                             if (marca.tipo === 'X') marca.tipo = '✗';
                         }
                         this.archivos = Array.from(this.$root.querySelectorAll('[data-archivo]'), b => ({...b.dataset}));
-                        for (const f of this.archivos) {
-                            if (f.puntos != null) this.reparto[f.archivo] = Number(f.puntos);
+                        this.distribuir = this.archivos.some(f => f.puntos != null);
+                        if (this.distribuir) {
+                            // Un reparto anterior a la conversión de Office ya suma el total de la tarea.
+                            for (const f of this.archivos) this.reparto[f.archivo] = Number(f.puntos ?? 0);
                         }
-                        this.distribuir = Object.keys(this.reparto).length > 0;
                         const inicio = this.marcas[0];
                         this.vista = this.archivos.find(f => f.archivo === inicio?.archivo) || this.archivos[0];
                         this.$nextTick(() => {
@@ -356,6 +366,7 @@
                     get mensajeCarga() {
                         if (this.vista?.formato === 'imagen') return 'Cargando imagen…';
                         if (this.paginas > 1) return 'Preparando página ' + this.pagina + ' de ' + this.paginas + '…';
+                        if (this.vista?.office) return 'Preparando vista PDF de ' + this.vista.office + '…';
                         return 'Cargando PDF…';
                     },
                     alternarReparto() {
@@ -478,7 +489,9 @@
                             }
                             await this.ir(Math.min(inicio, this.paginas));
                         } catch {
-                            if (actual === version) this.fallo = 'No se pudo cargar el archivo. Vuelve a seleccionarlo para reintentar.';
+                            if (actual === version) this.fallo = datos.office
+                                ? 'No se pudo preparar el PDF. El archivo original sigue disponible.'
+                                : 'No se pudo cargar el archivo. Vuelve a seleccionarlo para reintentar.';
                         }
                     },
                     async ir(numero) {
