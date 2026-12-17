@@ -55,86 +55,35 @@
                     </div>
                     <div class="cr-columnas cr-cabecera" aria-hidden="true">
                         <span>Estudiante</span>
+                        <span>Estado</span>
                         <span th:if="${tarea.calificable}">Puntos</span>
                         <span th:if="${tarea.calificable}">Aporte final</span>
-                        <span>Comentario privado</span>
+                        <span>Fecha de entrega</span>
                     </div>
 
-                    <article th:each="f : ${filas}" class="cr-fila" th:id="|cr-entrega-${f.estudiante.id}|"
-                             th:data-nombre="${f.estudiante.nombre}" th:data-estado="${f.estado.name()}"
-                             th:with="trabajo=${f.entrega != null and (f.entrega.texto != null or !f.entrega.adjuntos.empty)},
-                                      revisada=${f.estado.name() == 'DEVUELTA'}"
-                             x-data="calificacionClassroom()">
-                        <div class="cr-columnas">
-                            <div class="cr-fila-est">
-                                <span th:replace="~{classroom/clase/comunes :: avatar(${f.estudiante}, 'sm')}"></span>
-                                <div>
-                                    <strong th:text="${f.estudiante.nombre}">Estudiante</strong>
-                                    <div class="cr-fila-estado">
-                                        <span th:if="${f.estado.name() == 'ASIGNADA'}" class="cr-badge"
-                                              th:classappend="${tarea.vencida ? 'tarde' : 'asignada'}"
-                                              th:text="${tarea.vencida ? 'Sin entregar' : 'Asignada'}"></span>
-                                        <span th:if="${f.estado.name() == 'ENTREGADA'}" class="cr-badge entregada">Entregada</span>
-                                        <span th:if="${revisada}" class="cr-badge devuelta">Revisada</span>
-                                        <span th:if="${f.tarde}" class="cr-badge tarde">Tarde</span>
-                                        <time th:if="${f.entrega != null and f.entrega.fechaEntrega != null}" class="cr-meta"
-                                              th:datetime="${f.entrega.fechaEntrega}"
-                                              th:text="${#temporals.format(f.entrega.fechaEntrega, 'dd/MM HH:mm')}"></time>
-                                        <button th:if="${trabajo}" type="button" class="cr-ver-trabajo" @click="ver = !ver"
-                                                :aria-expanded="ver" th:aria-controls="|cr-trabajo-${f.estudiante.id}|"
-                                                x-text="ver ? 'Ocultar trabajo' : 'Ver trabajo'">Ver trabajo</button>
-                                    </div>
-                                </div>
-                            </div>
-
-                            <form th:if="${ctx.rol.docente}" class="cr-calificar"
-                                  th:hx-post="@{/classroom/clase/{id}/tarea/{tid}/calificar(id=${ctx.clase.id}, tid=${tarea.id})}"
-                                  hx-target="closest .cr-fila" th:hx-select="|#cr-entrega-${f.estudiante.id}|"
-                                  hx-swap="outerHTML" hx-disabled-elt="find button[type='submit']">
-                                <input type="hidden" name="estudianteId" th:value="${f.estudiante.id}">
-                                <label th:if="${tarea.calificable}" class="cr-puntos">
-                                    <span class="cr-etiqueta-movil">Puntos</span>
-                                    <span class="cr-puntos-campo" :class="{ 'cr-invalido': error }">
-                                        <input type="number" name="puntos" min="0" step="1" inputmode="numeric"
-                                               th:max="${maximoPuntos}" th:value="${f.puntos}" placeholder="—" required
-                                               th:aria-label="|Puntos de ${f.estudiante.nombre} sobre ${maximoPuntos}|"
-                                               th:aria-describedby="|cr-error-${f.estudiante.id}|" :aria-invalid="!!error"
-                                               th:data-peso="${pesoTarea}" th:data-nota="${f.calificacion}"
-                                               x-init="calcular($el, $el.dataset.nota)" @input="calcular($el)">
-                                        <span th:text="|/ ${maximoPuntos}|"></span>
-                                    </span>
-                                </label>
-                                <div th:if="${tarea.calificable}" class="cr-porcentaje">
-                                    <span class="cr-etiqueta-movil">Aporte final</span>
-                                    <output aria-live="polite" th:aria-label="|Aporte a la nota final de ${f.estudiante.nombre}|" x-text="aporte"
-                                            :class="{ 'cr-sin-nota': aporte === '—' }">—</output>
-                                </div>
-                                <label class="cr-comentario-nota">
-                                    <span class="cr-etiqueta-movil">Comentario privado</span>
-                                    <input type="text" name="comentario" maxlength="500" placeholder="Opcional"
-                                           th:aria-label="|Comentario privado para ${f.estudiante.nombre}|"
-                                           th:value="${f.entrega != null ? f.entrega.comentarioDocente : null}">
-                                </label>
-                                <button type="submit" class="cr-btn cr-btn-primary cr-btn-sm cr-guardar-nota"
-                                        th:title="${tarea.calificable ? 'Guardar la nota en Gestión Académica y devolver la tarea' : 'Devolver la tarea al estudiante'}"
-                                        :disabled="!valida" th:text="${revisada ? 'Actualizar' : (tarea.calificable ? 'Calificar' : 'Devolver')}"></button>
-                                <span th:if="${tarea.calificable}" class="cr-error-nota" role="alert" x-show="error" x-cloak
-                                      th:id="|cr-error-${f.estudiante.id}|" x-text="error"></span>
-                            </form>
-                            <th:block th:if="${ctx.rol.supervisor}">
-                                <span th:if="${tarea.calificable}" class="cr-puntos"
-                                      th:text="${f.puntos != null ? f.puntos + ' / ' + maximoPuntos : '—'}"></span>
-                                <strong th:if="${tarea.calificable}" class="cr-porcentaje"
-                                        th:data-peso="${pesoTarea}" th:data-puntos="${f.puntos}" th:data-maximo="${maximoPuntos}"
-                                        th:data-nota="${f.calificacion}" x-text="aporteClassroom($el.dataset)">—</strong>
-                                <span class="cr-comentario-nota cr-meta"
-                                      th:text="${f.entrega != null and f.entrega.comentarioDocente != null ? f.entrega.comentarioDocente : '—'}"></span>
-                            </th:block>
+                    <article th:each="f : ${filas}" class="cr-fila cr-columnas" th:id="|cr-entrega-${f.estudiante.id}|"
+                             th:data-nombre="${f.estudiante.nombre}" th:data-estado="${f.estado.name()}">
+                        <div class="cr-fila-est">
+                            <span th:replace="~{classroom/clase/comunes :: avatar(${f.estudiante}, 'sm')}"></span>
+                            <strong th:text="${f.estudiante.nombre}">Estudiante</strong>
                         </div>
-                        <div th:if="${trabajo}" class="cr-trabajo-entregado" th:id="|cr-trabajo-${f.estudiante.id}|" x-show="ver" x-cloak>
-                            <div th:if="${f.entrega.texto != null}" class="cr-texto" th:text="${f.entrega.texto}"></div>
-                            <div th:replace="~{classroom/clase/comunes :: chips(${f.entrega.adjuntos})}"></div>
+                        <div class="cr-fila-estado">
+                            <span class="cr-etiqueta-movil">Estado</span>
+                            <th:block th:replace="~{:: estadoEntrega}"></th:block>
                         </div>
+                        <th:block th:replace="~{:: notasEntrega}"></th:block>
+                        <div class="cr-fecha-entrega">
+                            <span class="cr-etiqueta-movil">Fecha de entrega</span>
+                            <time th:if="${f.entrega != null and f.entrega.fechaEntrega != null}"
+                                  th:datetime="${f.entrega.fechaEntrega}"
+                                  th:text="${#temporals.format(f.entrega.fechaEntrega, 'dd/MM/yyyy · HH:mm')}"></time>
+                            <span th:unless="${f.entrega != null and f.entrega.fechaEntrega != null}" class="cr-meta">—</span>
+                        </div>
+                        <button type="button" class="btn-secondary cr-abrir-revision" aria-haspopup="dialog"
+                                th:aria-label="|${ctx.rol.docente ? 'Revisar' : 'Ver'} entrega de ${f.estudiante.nombre}|"
+                                th:hx-get="@{/classroom/clase/{id}/tarea/{tid}/revision/{eid}(id=${ctx.clase.id},tid=${tarea.id},eid=${f.estudiante.id})}"
+                                hx-target="#cr-revision-modal" hx-swap="innerHTML" hx-sync="#cr-revision-modal:replace"
+                                th:text="${ctx.rol.docente ? 'Revisar' : 'Ver detalle'}">Revisar</button>
                     </article>
                     <p class="cr-empty" x-show="!visibles" x-cloak>Sin entregas para este filtro.</p>
                 </th:block>
@@ -211,3 +160,29 @@
         </aside>
     </div>
 </div>
+
+<th:block th:fragment="estadoEntrega" xmlns:th="http://www.thymeleaf.org">
+    <span th:if="${f.estado.name() == 'ASIGNADA'}" class="cr-badge"
+          th:classappend="${tarea.vencida ? 'tarde' : 'asignada'}"
+          th:text="${tarea.vencida ? 'Sin entregar' : 'Asignada'}"></span>
+    <span th:if="${f.estado.name() == 'ENTREGADA'}" class="cr-badge entregada">Entregada</span>
+    <span th:if="${f.estado.name() == 'DEVUELTA'}" class="cr-badge devuelta">Revisada</span>
+    <span th:if="${f.tarde}" class="cr-badge tarde">Tarde</span>
+</th:block>
+
+<th:block th:fragment="notasEntrega" xmlns:th="http://www.thymeleaf.org" th:if="${tarea.calificable}"
+          th:with="calificada=${f.puntos != null or f.calificacion != null}">
+    <div class="cr-valor-nota">
+        <span class="cr-etiqueta-movil">Puntos</span>
+        <span th:unless="${calificada}" class="cr-sin-nota">Sin calificar</span>
+        <strong th:if="${calificada}"
+                th:text="${f.puntos != null ? f.puntos + ' / ' + maximoPuntos : f.calificacion + ' %'}"></strong>
+    </div>
+    <div class="cr-valor-nota">
+        <span class="cr-etiqueta-movil">Aporte final</span>
+        <span th:unless="${calificada}" class="cr-sin-nota">Sin calificar</span>
+        <strong th:if="${calificada}" th:data-peso="${pesoTarea}" th:data-puntos="${f.puntos}"
+                th:data-maximo="${maximoPuntos}" th:data-nota="${f.calificacion}"
+                x-text="aporteClassroom($el.dataset)">—</strong>
+    </div>
+</th:block>

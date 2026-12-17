@@ -10,13 +10,16 @@
         <div class="cr-detalle-titulo">
             <span th:if="${detalle}" th:text="${(esTarea ? 'Tarea' : 'Material') + (pub.tema != null ? ' · ' + pub.tema : '')}"></span>
             <span th:if="${vista == 'ficha'}">Estudiante</span>
+            <span th:if="${vista == 'revision'}">Revisión de entrega</span>
             <h3 th:if="${vista == 'confirmacion'}" class="modal-title" id="cr-confirmar-titulo" x-text="titulo"></h3>
-            <h3 th:unless="${vista == 'confirmacion'}" class="modal-title" id="cr-publicacion-titulo" th:text="${titulo}"></h3>
+            <h3 th:unless="${vista == 'confirmacion'}" class="modal-title"
+                th:id="${vista == 'revision' ? 'cr-revision-titulo' : 'cr-publicacion-titulo'}" th:text="${titulo}"></h3>
+            <span th:if="${vista == 'revision'}" class="cr-meta" th:text="${tarea.titulo}"></span>
             <span th:if="${conversacion}" class="cr-meta"
                   th:text="${#temporals.format(pub.fechaCreacion, 'dd/MM/yyyy HH:mm') + (pub.fechaEdicion != null ? ' · Editado' : '')}"></span>
             <span th:if="${detalle}" class="cr-meta"
                   th:text="${pub.autor.nombre + ' · ' + #temporals.format(pub.fechaCreacion, 'dd/MM/yyyy HH:mm') + (pub.fechaEdicion != null ? ' · Editado' : '')}"></span>
-            <p th:unless="${detalle or conversacion or vista == 'confirmacion'}" th:text="|${ctx.clase.materia.nombre} · Sección ${ctx.clase.seccion}|"></p>
+            <p th:unless="${detalle or conversacion or vista == 'confirmacion' or vista == 'revision'}" th:text="|${ctx.clase.materia.nombre} · Sección ${ctx.clase.seccion}|"></p>
         </div>
         <div class="cr-detalle-acciones">
             <details th:if="${!conversacion or ctx.rol.docente}" class="cr-menu" @click.outside="$el.open = false"
@@ -24,6 +27,10 @@
                 <summary class="cr-icon-btn" th:aria-label="${conversacion ? 'Opciones del anuncio' : 'Más opciones'}">⋮</summary>
                 <div class="cr-menu-list" @click.capture="if ($event.target.closest('button')) cerrarMenu()">
                     <button th:if="${vista == 'confirmacion'}" type="button" @click="copiarTexto(mensaje, 'Mensaje copiado')">Copiar mensaje</button>
+                    <th:block th:if="${vista == 'revision'}">
+                        <button type="button" th:data-texto="${titulo}" @click="copiarTexto($el.dataset.texto, 'Nombre copiado')">Copiar nombre</button>
+                        <button type="button" @click="copiarTexto(window.location.href, 'Enlace copiado')">Copiar enlace de la tarea</button>
+                    </th:block>
                     <th:block th:if="${vista == 'ficha'}">
                         <button type="button" th:data-texto="${titulo}" @click="copiarTexto($el.dataset.texto, 'Nombre copiado')">Copiar nombre</button>
                         <button th:unless="${#strings.isEmpty(ficha.estudiante.correo)}" type="button" th:data-texto="${ficha.estudiante.correo}"

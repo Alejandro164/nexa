@@ -574,13 +574,29 @@ public class ClassroomService {
                 .collect(Collectors.toMap(e -> e.getEstudiante().getId(), Function.identity()));
         Map<Long, FilaNota> notas = notas(ctx, tarea);
         return estudiantes(ctx).stream()
-                .map(est -> {
-                    FilaNota nota = notas.get(est.getId());
-                    return new FilaEntrega(est, entregas.get(est.getId()),
-                            nota != null ? nota.getPuntosObtenidos() : null,
-                            nota != null ? nota.getCalificacion() : null);
-                })
+                .map(est -> filaEntrega(est, entregas.get(est.getId()), notas.get(est.getId())))
                 .toList();
+    }
+
+    @Transactional(readOnly = true, rollbackFor = Exception.class)
+    public FilaEntrega revisionEntrega(ContextoClase ctx, ClassroomPublicacion tarea, Long estudianteId) {
+        if (!ctx.getRol().isRevision() || !tarea.getClase().getId().equals(ctx.getClase().getId())) {
+            throw new AccessDeniedException("No tienes acceso a esta revisión");
+        }
+        Usuario estudiante = estudianteDeClase(ctx, estudianteId);
+        ClassroomEntrega entrega = entregaRepository.findByPublicacionIdAndEstudianteId(tarea.getId(), estudianteId)
+                .orElse(null);
+        return filaEntrega(estudiante, entrega, notas(ctx, tarea).get(estudianteId));
+    }
+
+    private FilaEntrega filaEntrega(Usuario estudiante, ClassroomEntrega entrega, FilaNota nota) {
+        return new FilaEntrega(estudiante, entrega, nota != null ? nota.getPuntosObtenidos() : null,
+                nota != null ? nota.getCalificacion() : null);
+    }
+
+    private Usuario estudianteDeClase(ContextoClase ctx, Long estudianteId) {
+        return estudiantes(ctx).stream().filter(e -> e.getId().equals(estudianteId)).findFirst()
+                .orElseThrow(() -> new IllegalArgumentException("El estudiante no pertenece a esta clase"));
     }
 
     @Transactional(readOnly = true, rollbackFor = Exception.class)
@@ -693,10 +709,7 @@ public class ClassroomService {
     public void calificar(ContextoClase ctx, Long tareaId, Long estudianteId, Integer puntos, String comentario) {
         exigirDocente(ctx);
         ClassroomPublicacion tarea = tarea(ctx, tareaId);
-        Usuario estudiante = estudiantes(ctx).stream()
-                .filter(e -> e.getId().equals(estudianteId))
-                .findFirst()
-                .orElseThrow(() -> new IllegalArgumentException("El estudiante no pertenece a esta clase"));
+        Usuario estudiante = estudianteDeClase(ctx, estudianteId);
         String observacion = texto(comentario, 500, "El comentario");
 
         if (tarea.isCalificable()) {

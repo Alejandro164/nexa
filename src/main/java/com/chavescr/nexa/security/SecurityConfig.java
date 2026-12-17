@@ -174,7 +174,8 @@ public class SecurityConfig {
                         .hasAnyAuthority(ADMIN, DIRECTOR, DOCENTE, ESTUDIANTE, PADRE)
                         .requestMatchers(HttpMethod.POST, "/classroom/clase/*/publicacion/*/me-gusta")
                         .hasAnyAuthority(ADMIN, DIRECTOR, DOCENTE, ESTUDIANTE)
-                        .requestMatchers(HttpMethod.GET, "/classroom/clase/*/personas/*")
+                        .requestMatchers(HttpMethod.GET, "/classroom/clase/*/personas/*",
+                                "/classroom/clase/*/tarea/*/revision/*")
                         .hasAnyAuthority(ADMIN, DIRECTOR, DOCENTE)
                         .requestMatchers(HttpMethod.GET, "/classroom/clase/*/material/*", "/classroom/**")
                         .hasAnyAuthority(ADMIN, DIRECTOR, DOCENTE, ESTUDIANTE, PADRE)

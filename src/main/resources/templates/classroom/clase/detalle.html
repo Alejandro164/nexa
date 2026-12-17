@@ -1,6 +1,6 @@
-<div th:fragment="content" xmlns:th="http://www.thymeleaf.org"
-     th:with="esTarea=${pub.tipo.name() == 'TAREA'},
-              panel=${desdeTablon ? '#tablon-panel' : (esTarea ? '#tareas-panel' : '#materiales-panel')}"
+<th:block th:fragment="content" xmlns:th="http://www.thymeleaf.org"
+          th:with="esTarea=${pub.tipo.name() == 'TAREA'}">
+<div th:with="panel=${desdeTablon ? '#tablon-panel' : (esTarea ? '#tareas-panel' : '#materiales-panel')}"
      class="modal-backdrop cr-modal" role="dialog" aria-modal="true" aria-labelledby="cr-publicacion-titulo"
      x-data="modalClassroom()" @click.self="cerrar()"
      @keydown.escape.window.capture.stop.prevent="escapar()" @keydown.tab="mantenerFoco($event)"
@@ -19,3 +19,5 @@
         </div>
     </div>
 </div>
+<div th:if="${esTarea and ctx.rol.revision}" id="cr-revision-modal"></div>
+</th:block>

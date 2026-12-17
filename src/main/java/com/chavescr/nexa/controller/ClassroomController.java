@@ -326,6 +326,20 @@ public class ClassroomController {
         }
     }
 
+    @GetMapping("/clase/{claseId}/tarea/{tareaId}/revision/{estudianteId}")
+    public String revisarEntrega(@PathVariable Long claseId, @PathVariable Long tareaId, @PathVariable Long estudianteId,
+            @AuthenticationPrincipal CustomUserDetails usuario, HttpSession session, Model model,
+            HttpServletResponse response) {
+        ContextoClase ctx = contexto(claseId, usuario, session);
+        try {
+            ClassroomPublicacion tarea = datosTarea(ctx, tareaId, model);
+            model.addAttribute("f", classroomService.revisionEntrega(ctx, tarea, estudianteId));
+            return "classroom/clase/tareas/revision :: content";
+        } catch (IllegalArgumentException e) {
+            return error(response, e.getMessage());
+        }
+    }
+
     @PostMapping("/clase/{claseId}/tarea/{tareaId}/entregar")
     public String entregar(@PathVariable Long claseId, @PathVariable Long tareaId,
             @RequestParam(required = false) String texto,
@@ -468,7 +482,7 @@ public class ClassroomController {
         return FRAGMENTO_MATERIALES;
     }
 
-    private String cargarDetalle(ContextoClase ctx, Long tareaId, Model model) {
+    private ClassroomPublicacion datosTarea(ContextoClase ctx, Long tareaId, Model model) {
         ClassroomPublicacion tarea = classroomService.tarea(ctx, tareaId);
         model.addAttribute("ctx", ctx);
         model.addAttribute("pub", tarea);
@@ -478,6 +492,11 @@ public class ClassroomController {
         model.addAttribute("pesoTarea", ponderacion != null ? ponderacion.pesoFinal() : null);
         model.addAttribute("maximoPuntos", ponderacion != null && ponderacion.puntosTotales() != null
                 ? ponderacion.puntosTotales() : tarea.getPuntosTotales());
+        return tarea;
+    }
+
+    private String cargarDetalle(ContextoClase ctx, Long tareaId, Model model) {
+        ClassroomPublicacion tarea = datosTarea(ctx, tareaId, model);
         if (ctx.getRol().isEstudiante()) {
             model.addAttribute("entrega", classroomService.entregaPropia(ctx, tarea));
             model.addAttribute("nota", classroomService.notaPropia(ctx, tarea));

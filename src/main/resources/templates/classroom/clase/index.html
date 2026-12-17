@@ -678,23 +678,19 @@
                 border-top: 1px solid var(--border);
                 margin-top: 1.4rem;
                 padding-top: 1.1rem;
-                --columnas: minmax(0, 1.3fr) 7.2rem 8rem minmax(0, 1fr) 6rem;
+                --columnas: minmax(0, 1fr) 6.5rem 6rem 8rem 9rem 6rem;
             }
-            .cr-revision.sin-nota { --columnas: minmax(0, 1.3fr) minmax(0, 1fr) 6rem; }
+            .cr-revision.sin-nota { --columnas: minmax(0, 1.5fr) minmax(7rem, 1fr) minmax(10rem, 1fr) 6rem; }
             .cr-revision-titulo { display: flex; justify-content: space-between; align-items: center; gap: .8rem; flex-wrap: wrap; }
             .cr-revision-titulo h4 { color: #0f172a; font-size: 1rem; margin: 0; }
             .cr-filtros-entrega { display: flex; gap: 1.25rem; border-bottom: 1px solid var(--border); overflow-x: auto; }
-            .cr-filtros-entrega button, .cr-ver-trabajo {
+            .cr-filtros-entrega button {
                 background: none;
                 border: none;
-                padding: 0;
                 font: inherit;
                 font-weight: 600;
                 cursor: pointer;
                 white-space: nowrap;
-                color: var(--clase-tinta);
-            }
-            .cr-filtros-entrega button {
                 font-size: .82rem;
                 color: var(--text-secondary);
                 padding: .9rem 0 .65rem;
@@ -724,57 +720,88 @@
             }
             .cr-fila { padding: .9rem 0; border-top: 1px solid #edf1f6; }
             .cr-fila-est { display: flex; align-items: center; gap: .7rem; min-width: 0; }
-            .cr-fila-est strong { font-size: .87rem; color: #0f172a; font-weight: 600; }
-            .cr-fila-estado { display: flex; align-items: center; gap: .35rem .5rem; flex-wrap: wrap; margin-top: .25rem; }
+            .cr-fila[hidden] { display: none; }
+            .cr-fila-est strong { min-width: 0; overflow-wrap: anywhere; font-size: .87rem; color: #0f172a; font-weight: 600; }
+            .cr-fila-estado { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem; }
             .cr-fila-estado .cr-badge { padding: .15rem .45rem; font-weight: 500; }
-            .cr-ver-trabajo { font-size: .77rem; }
-            .cr-ver-trabajo:hover { text-decoration: underline; }
-            .cr-trabajo-entregado { margin-top: .8rem; padding: .25rem 1rem; border-left: 2px solid var(--border); }
-            .cr-calificar { display: contents; }
-            .cr-puntos, .cr-porcentaje, .cr-comentario-nota { min-width: 0; font-variant-numeric: tabular-nums; }
-            .cr-puntos-campo, .cr-comentario-nota input {
-                display: flex;
-                align-items: center;
+            .cr-modal.cr-modal-revision { z-index: 10070; }
+            .cr-revision-contenido { display: grid; grid-template-columns: minmax(0, 1fr) minmax(20rem, 36%); align-items: start; gap: 1.5rem; }
+            .cr-revision-contenido h4 { font-size: .91rem; color: #0f172a; margin: 0 0 .65rem; }
+            .cr-trabajo-entregado { min-width: 0; }
+            .cr-archivos-revision .cr-adjuntos { margin-top: 0; }
+            .cr-texto + .cr-archivos-revision { margin-top: .75rem; }
+            .cr-archivos-revision .cr-chip { max-width: 100%; font-family: inherit; cursor: pointer; min-width: 0; }
+            .cr-archivos-revision .cr-chip[aria-pressed="true"] { color: var(--primary); border-color: currentColor; }
+            .cr-archivos-revision :is(a, button):focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+            .cr-vista-entrega { display: grid; grid-template-columns: minmax(0, 1fr); gap: .65rem; margin-top: .65rem; }
+            .cr-vista-entrega a { justify-self: start; font-size: .8rem; color: var(--primary); font-weight: 600; }
+            .cr-vista-entrega img { max-width: 100%; max-height: 50dvh; object-fit: contain; justify-self: start; }
+            .cr-vista-entrega iframe { width: 100%; height: 55dvh; border: 1px solid var(--border); border-radius: 8px; }
+            .cr-valor-nota, .cr-fecha-entrega { font-variant-numeric: tabular-nums; }
+            .cr-valor-nota strong, .cr-porcentaje output { font-weight: 600; color: #0f172a; }
+            .cr-sin-nota { color: var(--text-secondary); font-size: .8rem; }
+            .cr-abrir-revision { min-height: 36px; padding: .5rem; color: var(--primary); background: white; }
+            .cr-abrir-revision:is(:hover, :focus-visible) { border-color: var(--primary); background: #f8fafc; }
+            .cr-calificar {
+                display: grid;
+                grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+                align-items: start;
+                gap: 1rem;
+                padding-left: 1.25rem;
+                border-left: 1px solid var(--border);
+                font-size: .86rem;
+                color: #334155;
+            }
+            .cr-calificar :is(label, .cr-porcentaje) > span:first-child, .cr-etiqueta-movil {
+                display: block;
+                margin-bottom: .35rem;
+                font-size: .78rem;
+                font-weight: 600;
+                color: var(--text-secondary);
+            }
+            .cr-puntos-campo, .cr-comentario-nota textarea {
                 width: 100%;
+                box-sizing: border-box;
                 padding: 0 .65rem;
-                height: 36px;
                 background: white;
                 border: 1px solid var(--border);
                 border-radius: 8px;
                 font: inherit;
                 color: #0f172a;
             }
-            .cr-puntos-campo input { border: 0; outline: 0; padding: 0; width: 100%; min-width: 0; font: inherit; color: inherit; }
+            .cr-puntos-campo, .cr-porcentaje output { display: flex; align-items: center; height: 36px; }
+            .cr-puntos-campo input { border: 0; outline: 0; width: 100%; min-width: 0; padding: 0; font: inherit; color: inherit; }
             .cr-puntos-campo span { color: var(--text-secondary); white-space: nowrap; font-size: .8rem; }
-            .cr-puntos-campo:focus-within, .cr-comentario-nota input:focus {
+            .cr-puntos-campo:focus-within, .cr-comentario-nota textarea:focus {
                 outline: 0;
                 border-color: var(--clase-tinta);
                 box-shadow: 0 0 0 3px var(--clase-suave);
             }
             .cr-puntos-campo.cr-invalido { border-color: #b91c1c; }
-            .cr-error-nota { grid-column: 2 / -1; font-size: .78rem; color: #b91c1c; }
-            .cr-porcentaje { color: #0f172a; font-weight: 600; font-size: .87rem; }
-            .cr-sin-nota { color: #94a3b8; font-weight: 400; }
-            .cr-guardar-nota { width: 100%; height: 36px; border-radius: 8px; }
-            .cr-guardar-nota:disabled { opacity: 1; color: #64748b; background: #f1f5f9; box-shadow: none; }
-            .cr-etiqueta-movil { display: none; }
-            @container (max-width: 760px) {
-                .cr-columnas { grid-template-columns: 7.2rem 8rem minmax(0, 1fr) 6rem; gap: .65rem; align-items: end; }
+            .cr-error-nota { grid-column: 1 / -1; font-size: .78rem; color: #b91c1c; }
+            .cr-comentario-nota textarea { display: block; padding: .55rem .65rem; line-height: 1.5; resize: vertical; }
+            .cr-comentario-nota { grid-column: 1 / -1; }
+            .cr-fila .cr-etiqueta-movil { display: none; }
+            @container (max-width: 880px) {
+                .cr-columnas { grid-template-columns: 1fr 1fr 1.25fr 1.5fr 6rem; gap: .75rem; }
+                .sin-nota .cr-columnas { grid-template-columns: 1fr 1.5fr 6rem; }
                 .cr-cabecera { display: none; }
-                .cr-fila-est, .cr-error-nota { grid-column: 1 / -1; }
-                .cr-etiqueta-movil { display: block; margin-bottom: .3rem; font-size: .75rem; font-weight: 500; color: var(--text-secondary); }
-                .cr-porcentaje output { display: flex; align-items: center; min-height: 36px; }
-                .cr-comentario-nota { grid-column: 3; }
-                .sin-nota .cr-comentario-nota { grid-column: 1 / 4; }
-                .cr-guardar-nota { grid-column: 4; }
+                .cr-fila-est { grid-column: 1 / -1; }
+                .cr-fila .cr-etiqueta-movil { display: block; }
+                .cr-fila-estado .cr-etiqueta-movil { flex-basis: 100%; margin-bottom: 0; }
+            }
+            @container (max-width: 760px) {
+                .cr-revision-contenido { grid-template-columns: minmax(0, 1fr); gap: 1rem; }
+                .cr-calificar { padding: 1rem 0 0; border-left: 0; border-top: 1px solid var(--border); }
+            }
+            @container (max-width: 660px) {
+                .cr-columnas, .sin-nota .cr-columnas { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+                .cr-abrir-revision { grid-column: 1 / -1; justify-self: end; }
             }
             @container (max-width: 510px) {
-                .cr-filtros-entrega { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 .65rem; }
+                .cr-filtros-entrega { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .65rem; }
                 .cr-filtros-entrega button { padding: .65rem 0; text-align: left; white-space: normal; }
-                .cr-columnas { grid-template-columns: 7.2rem minmax(0, 1fr) 6rem; }
-                .cr-porcentaje { grid-column: 2 / -1; }
-                .cr-comentario-nota, .sin-nota .cr-comentario-nota { grid-column: 1 / 3; }
-                .cr-guardar-nota { grid-column: 3; }
+                .cr-modal-revision .modal-footer button { flex: 1 0 auto; }
             }
 
             .cr-respuesta { margin-top: 0.4rem; padding: 0.6rem 0.75rem; background: #f8fafc; border-radius: 8px; font-size: 0.82rem; }
@@ -1271,11 +1298,6 @@
                     actualizarEntrega(panel, destino) {
                         if (destino.id === 'cr-detalle-tarea') {
                             this.$refs.cerrar.focus({ preventScroll: true });
-                        } else if (document.activeElement === document.body && destino.matches('.cr-fila')) {
-                            const control = destino.hidden
-                                ? destino.closest('.cr-revision').querySelector('[aria-pressed="true"]')
-                                : destino.querySelector('input:not([type="hidden"])');
-                            (control || this.$refs.cerrar).focus({ preventScroll: true });
                         }
                         const recarga = document.querySelector(panel + ' .cr-refrescar-entregas');
                         if (recarga) htmx.trigger(recarga, 'entregaActualizada');
@@ -1320,9 +1342,35 @@
                 return porcentajeClassroom(valor * fraccion) + ' de ' + porcentajeClassroom(valor);
             }
 
-            function calificacionClassroom() {
+            function modalRevisionClassroom() {
                 return {
-                    ver: false, valida: true, aporte: '—', error: '',
+                    ...controlesModalClassroom(),
+                    fondo: null, guardando: false, valida: true, aporte: '—', error: '',
+                    init() {
+                        this.fondo = document.getElementById('cr-detalle-tarea').closest('.cr-modal');
+                        this.fondo.inert = true;
+                        this.$nextTick(() => {
+                            const campo = this.$root.querySelector('[name="puntos"], [name="comentario"]');
+                            (campo || this.$refs.cerrar).focus({ preventScroll: true });
+                        });
+                    },
+                    finalizar({ successful, xhr }) {
+                        // Espera a que HTMX actualice la fila y Alpine vuelva a observar el árbol.
+                        this.$nextTick(() => {
+                            this.guardando = false;
+                            if (successful && !xhr.getResponseHeader('HX-Retarget')) this.cerrar();
+                        });
+                    },
+                    cerrar() {
+                        if (this.guardando) return;
+                        const fila = document.getElementById(this.$root.dataset.fila);
+                        const destino = fila && !fila.hidden
+                            ? fila.querySelector('.cr-abrir-revision')
+                            : this.fondo.querySelector('.cr-filtros-entrega [aria-pressed="true"]');
+                        this.fondo.inert = false;
+                        htmx.remove(this.$root);
+                        destino?.focus({ preventScroll: true });
+                    },
                     calcular(campo, guardada) {
                         const puntos = campo.valueAsNumber;
                         const maximo = Number(campo.max);
