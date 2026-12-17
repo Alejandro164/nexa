@@ -27,6 +27,9 @@ public final class MensajeriaVista {
     public record Cita(String autor, String texto) {
     }
 
+    public record Bandeja(List<Resumen> filas, boolean hayMas, int paginas) {
+    }
+
     public record Archivo(Long mensajeId, String nombre, String tamano, boolean imagen) {
     }
 
@@ -47,7 +50,7 @@ public final class MensajeriaVista {
 
     /** Conversación abierta: cabecera, mensajes y última lectura del interlocutor para saber si hay cambios. */
     public record Hilo(Long id, String nombre, String iniciales, String rol, String colorAvatar, String direccion,
-            List<Mensaje> mensajes, long leidoHasta) {
+            List<Mensaje> mensajes, long leidoHasta, boolean hayAnteriores) {
     }
 
     /** Persona a la que se puede escribir (selector de "Nuevo"). */

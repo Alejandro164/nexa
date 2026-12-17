@@ -27,6 +27,7 @@ import org.springframework.web.socket.handler.ConcurrentWebSocketSessionDecorato
 import org.springframework.web.socket.handler.TextWebSocketHandler;
 
 import com.chavescr.nexa.dto.CambioMensajeria;
+import com.chavescr.nexa.service.MensajeriaService;
 import com.chavescr.nexa.service.VersionMensajeria;
 
 import jakarta.annotation.PreDestroy;
@@ -41,8 +42,11 @@ public class MensajeriaSocket extends TextWebSocketHandler {
             new ArrayBlockingQueue<>(512), new ThreadPoolExecutor.CallerRunsPolicy());
     private final ObjectProvider<SessionRepository<?>> sesiones;
     private final VersionMensajeria versiones;
+    private final MensajeriaService mensajeria;
 
-    public MensajeriaSocket(ObjectProvider<SessionRepository<?>> sesiones, VersionMensajeria versiones) {
+    public MensajeriaSocket(ObjectProvider<SessionRepository<?>> sesiones, VersionMensajeria versiones,
+            MensajeriaService mensajeria) {
+        this.mensajeria = mensajeria;
         this.versiones = versiones;
         this.sesiones = sesiones;
     }
@@ -59,7 +63,8 @@ public class MensajeriaSocket extends TextWebSocketHandler {
             return canales;
         });
         // Comparar después del registro cubre los cambios ocurridos desde que se generó el HTML.
-        enviar(canal, new TextMessage("LISTO:" + versiones.actual(usuario(canal))));
+        Long usuario = usuario(canal);
+        enviar(canal, new TextMessage("LISTO:" + versiones.actual(usuario) + ":" + mensajeria.contarNoLeidos(usuario)));
     }
 
     @Override
@@ -96,35 +101,51 @@ public class MensajeriaSocket extends TextWebSocketHandler {
     @TransactionalEventListener
     public void confirmado(CambioMensajeria cambio) {
         String aviso = cambio.tipo() + ":" + cambio.conversacion() + ":" + cambio.mensaje();
-        avisar(cambio.otro(), aviso);
+        avisar(cambio.otro(), aviso, cambio.tipo() == CambioMensajeria.Tipo.MENSAJE);
         // Las otras pestañas del lector actualizan el contador, no el estado de lectura de su interlocutor.
         avisar(cambio.actor(), cambio.tipo() == CambioMensajeria.Tipo.LECTURA
-                ? "LISTA:" + cambio.conversacion() + ":0" : aviso);
+                ? "LISTA:" + cambio.conversacion() + ":0" : aviso, cambio.tipo() != CambioMensajeria.Tipo.REACCION);
     }
 
-    private void avisar(Long usuario, String aviso) {
+    private void avisar(Long usuario, String aviso, boolean actualizarContador) {
         // Avanza también cuando no hay pestañas conectadas.
         long version = versiones.avanzar(usuario);
         var canales = conexiones.get(usuario);
         if (canales == null) return;
-        canales.values().forEach(canal -> salidas.execute(() -> {
-            try {
-                // En producción Spring Session guarda la sesión en Redis. Leerla no prolonga su vigencia.
-                var repositorio = sesiones.getIfAvailable();
-                if (repositorio != null) {
-                    var sesion = repositorio.findById((String) canal.getAttributes().get("sesion"));
-                    if (sesion == null || sesion.isExpired()
-                            || !canal.getAttributes().get("direccion").equals(sesion.getAttribute("SESSION_DIRECCION_ID"))) {
-                        cerrar(canal, CloseStatus.POLICY_VIOLATION);
-                        return;
-                    }
+        salidas.execute(() -> {
+            // Una sola consulta por participante, aunque tenga varias pestañas abiertas.
+            String total = "";
+            if (actualizarContador) {
+                try {
+                    total = ":" + mensajeria.contarNoLeidos(usuario);
+                } catch (RuntimeException ex) {
+                    log.warn("No se pudo actualizar el contador de mensajes", ex);
+                    canales.values().forEach(canal -> cerrar(canal, CloseStatus.SERVER_ERROR));
+                    return;
                 }
-                enviar(canal, new TextMessage(aviso + ":" + version));
-            } catch (RuntimeException ex) {
-                log.warn("No se pudo comprobar la sesión de mensajería", ex);
-                cerrar(canal, CloseStatus.SERVER_ERROR);
             }
-        }));
+            TextMessage mensaje = new TextMessage(aviso + ":" + version + total);
+            canales.values().forEach(canal -> enviarAviso(canal, mensaje));
+        });
+    }
+
+    private void enviarAviso(WebSocketSession canal, TextMessage mensaje) {
+        try {
+            // En producción Spring Session guarda la sesión en Redis. Leerla no prolonga su vigencia.
+            var repositorio = sesiones.getIfAvailable();
+            if (repositorio != null) {
+                var sesion = repositorio.findById((String) canal.getAttributes().get("sesion"));
+                if (sesion == null || sesion.isExpired()
+                        || !canal.getAttributes().get("direccion").equals(sesion.getAttribute("SESSION_DIRECCION_ID"))) {
+                    cerrar(canal, CloseStatus.POLICY_VIOLATION);
+                    return;
+                }
+            }
+            enviar(canal, mensaje);
+        } catch (RuntimeException ex) {
+            log.warn("No se pudo comprobar la sesión de mensajería", ex);
+            cerrar(canal, CloseStatus.SERVER_ERROR);
+        }
     }
 
     @EventListener

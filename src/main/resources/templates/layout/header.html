@@ -32,6 +32,24 @@
                 <polyline points="12 7 12 12 15.5 14" />
             </svg>
         </button>
+        <a id="ms-acceso" class="topbar-icon-btn" title="Mensajes"
+           th:if="${session.SESSION_DIRECCION_ID != null}"
+           sec:authorize="hasAnyAuthority('ROLE_ADMIN', 'ROLE_DIRECTOR', 'ROLE_DOCENTE', 'ROLE_PADRE', 'ROLE_ESTUDIANTE')"
+           th:href="@{/comunicacion}" th:hx-get="@{/comunicacion}" hx-target=".content-area"
+           hx-swap="innerHTML" hx-push-url="true" x-data="mensajesCabecera()" th:data-ws="@{/comunicacion/ws}">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                 stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
+                <path d="M8 8h8M8 12h5"/>
+            </svg>
+            <span class="mensajes-etiqueta">Mensajes</span>
+            <span th:fragment="contador" id="ms-contador" class="mensajes-contador" role="status"
+                  th:hx-get="@{/comunicacion/mensajeria/contador}" hx-trigger="msRespaldo"
+                  hx-target="this" hx-swap="outerHTML" hx-push-url="false"
+                  th:with="total=${mensajesNoLeidos ?: 0}"
+                  th:attr="hidden=${total == 0} ? 'hidden' : null,aria-label=|${total} sin leer|"
+                  th:text="${total > 99 ? '99+' : total}"></span>
+        </a>
         <div class="topbar-profile" x-data="{ open: false }" @click.outside="open = false">
             <button class="topbar-icon-btn" type="button"
                     @click="open = !open; if (open) htmx.ajax('GET', '/notificaciones', { target: '#notif-dropdown', swap: 'innerHTML' })">

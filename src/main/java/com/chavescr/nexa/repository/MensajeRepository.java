@@ -20,6 +20,10 @@ public interface MensajeRepository extends JpaRepository<Mensaje, Long> {
             + "WHERE m.conversacion.id = :conversacionId AND m.id > :desde ORDER BY m.id DESC")
     List<Mensaje> recientes(@Param("conversacionId") Long conversacionId, @Param("desde") long desde, Pageable limite);
 
+    @Query("SELECT m FROM Mensaje m JOIN FETCH m.autor LEFT JOIN FETCH m.respuestaA "
+            + "WHERE m.conversacion.id = :conversacionId AND m.id < :antes ORDER BY m.id DESC")
+    List<Mensaje> anteriores(@Param("conversacionId") Long conversacionId, @Param("antes") long antes, Pageable limite);
+
     @Query("SELECT m FROM Mensaje m JOIN FETCH m.autor JOIN FETCH m.conversacion WHERE m.id IN "
             + "(SELECT MAX(m2.id) FROM Mensaje m2 WHERE m2.conversacion.id IN :ids GROUP BY m2.conversacion.id)")
     List<Mensaje> ultimosPorConversacion(@Param("ids") Collection<Long> ids);
@@ -31,6 +35,14 @@ public interface MensajeRepository extends JpaRepository<Mensaje, Long> {
             + "GROUP BY c.id")
     List<Object[]> contarNoLeidosPorConversacion(@Param("ids") Collection<Long> ids,
             @Param("usuarioId") Long usuarioId);
+
+    /** Mismos participantes y cursores que la bandeja, incluyendo las páginas aún no cargadas. */
+    @Query("""
+            SELECT COUNT(m) FROM Mensaje m JOIN m.conversacion c
+            WHERE (c.usuarioA.id = :yo AND m.autor.id = c.usuarioB.id AND m.id > c.ultimoLeidoA)
+               OR (c.usuarioB.id = :yo AND m.autor.id = c.usuarioA.id AND m.id > c.ultimoLeidoB)
+            """)
+    long contarNoLeidos(@Param("yo") Long usuarioId);
 
     @Query("SELECT COUNT(m) FROM Mensaje m WHERE m.conversacion.id = :conversacionId "
             + "AND m.autor.id <> :destinatarioId AND m.id > :desde")

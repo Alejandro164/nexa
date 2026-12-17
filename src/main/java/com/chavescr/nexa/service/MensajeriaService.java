@@ -1,6 +1,7 @@
 package com.chavescr.nexa.service;
 
 import java.io.IOException;
+import java.text.Normalizer;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
@@ -53,7 +54,11 @@ public class MensajeriaService {
             "✅", "👀");
 
     private static final Locale ES = Locale.forLanguageTag("es-CR");
-    private static final int MAX_MENSAJES = 300;
+    private static final int TAMANO_BANDEJA = 30;
+    private static final int TAMANO_HISTORIAL = 50;
+    private static final int MAX_NUEVOS = 300;
+    private static final int MAX_PAGINAS_SINCRONIZADAS = 100;
+    private static final int MAX_MENSAJES_SINCRONIZADOS = 1000;
     private static final int MAX_TEXTO = 4000;
     private static final int MAX_CONTACTOS = 30;
     private static final long MAX_ARCHIVO = 15L * 1024 * 1024;
@@ -110,7 +115,25 @@ public class MensajeriaService {
     /** {@code direccionId} es la dirección activa: solo sirve para marcar las conversaciones de otras direcciones. */
     @Transactional(readOnly = true, rollbackFor = Exception.class)
     public List<MensajeriaVista.Resumen> listar(Long usuarioId, Long direccionId) {
-        List<Conversacion> conversaciones = conversacionRepository.listarDeUsuario(usuarioId);
+        return resumir(conversacionRepository.listarDeUsuario(usuarioId), usuarioId, direccionId);
+    }
+
+    @Transactional(readOnly = true, rollbackFor = Exception.class)
+    public MensajeriaVista.Bandeja bandeja(Long usuarioId, Long direccionId, String buscar, boolean sinLeer,
+            int paginas, boolean mas) {
+        String texto = Normalizer.normalize(buscar.strip().toLowerCase(ES), Normalizer.Form.NFD)
+                .replaceAll("\\p{M}+", "");
+        // Al cargar más se pide solo la página siguiente. Si un envío altera el orden,
+        // se reconstruyen las páginas visibles para no perder conversaciones ni repetirlas.
+        PageRequest pagina = mas ? PageRequest.of(paginas, TAMANO_BANDEJA)
+                : PageRequest.of(0, TAMANO_BANDEJA * Math.min(MAX_PAGINAS_SINCRONIZADAS, paginas));
+        var ids = conversacionRepository.idsBandeja(usuarioId, texto, sinLeer, pagina);
+        var filas = ids.isEmpty() ? List.<Conversacion>of() : conversacionRepository.porIds(usuarioId, ids.getContent());
+        int cargadas = mas ? paginas + 1 : pagina.getPageSize() / TAMANO_BANDEJA;
+        return new MensajeriaVista.Bandeja(resumir(filas, usuarioId, direccionId), ids.hasNext(), cargadas);
+    }
+
+    private List<MensajeriaVista.Resumen> resumir(List<Conversacion> conversaciones, Long usuarioId, Long direccionId) {
         if (conversaciones.isEmpty()) {
             return List.of();
         }
@@ -140,8 +163,8 @@ public class MensajeriaService {
     }
 
     @Transactional(readOnly = true, rollbackFor = Exception.class)
-    public long contarNoLeidos(Long usuarioId, Long direccionId) {
-        return listar(usuarioId, direccionId).stream().mapToLong(MensajeriaVista.Resumen::noLeidos).sum();
+    public long contarNoLeidos(Long usuarioId) {
+        return mensajeRepository.contarNoLeidos(usuarioId);
     }
 
     // ── Hilo ──────────────────────────────────────────────────────────────────
@@ -155,12 +178,18 @@ public class MensajeriaService {
     /** El cursor es el último id mostrado. Solo se confirma la lectura de mensajes que se van a entregar. */
     @Transactional(rollbackFor = Exception.class)
     public MensajeriaVista.Hilo abrirDesde(Long conversacionId, Long usuarioId, Long direccionActivaId, long desde) {
-        Conversacion conversacion = requerir(conversacionId, usuarioId);
-        Usuario otro = conversacion.getOtro(usuarioId);
-        Long otroLeido = conversacion.getUltimoLeido(otro.getId());
+        return abrirDesde(conversacionId, usuarioId, direccionActivaId, desde, TAMANO_HISTORIAL);
+    }
 
+    @Transactional(rollbackFor = Exception.class)
+    public MensajeriaVista.Hilo abrirDesde(Long conversacionId, Long usuarioId, Long direccionActivaId, long desde,
+            int visibles) {
+        Conversacion conversacion = requerir(conversacionId, usuarioId);
+        int limite = Math.max(TAMANO_HISTORIAL, Math.min(visibles, MAX_MENSAJES_SINCRONIZADOS));
         List<Mensaje> mensajes = new ArrayList<>(
-                mensajeRepository.recientes(conversacionId, desde, PageRequest.of(0, MAX_MENSAJES)));
+                mensajeRepository.recientes(conversacionId, desde, PageRequest.of(0, desde > 0 ? MAX_NUEVOS : limite + 1)));
+        boolean hayAnteriores = desde > 0 ? mensajes.size() == MAX_NUEVOS : mensajes.size() > limite;
+        if (desde == 0 && hayAnteriores) mensajes.remove(limite);
         if (!mensajes.isEmpty()) {
             Long hasta = mensajes.get(0).getId();
             if (hasta > conversacion.getUltimoLeido(usuarioId)
@@ -169,6 +198,24 @@ public class MensajeriaService {
                 avisar(Tipo.LECTURA, conversacion, usuarioId, hasta);
             }
         }
+        return prepararHilo(conversacion, usuarioId, direccionActivaId, mensajes, hayAnteriores);
+    }
+
+    /** Leer una página antigua no adelanta el recibo de lectura ni emite avisos. */
+    @Transactional(readOnly = true, rollbackFor = Exception.class)
+    public MensajeriaVista.Hilo anteriores(Long conversacionId, Long usuarioId, Long direccionId, long antes) {
+        Conversacion conversacion = requerir(conversacionId, usuarioId);
+        List<Mensaje> mensajes = new ArrayList<>(mensajeRepository.anteriores(conversacionId, antes,
+                PageRequest.of(0, TAMANO_HISTORIAL + 1)));
+        boolean hayAnteriores = mensajes.size() > TAMANO_HISTORIAL;
+        if (hayAnteriores) mensajes.remove(TAMANO_HISTORIAL);
+        return prepararHilo(conversacion, usuarioId, direccionId, mensajes, hayAnteriores);
+    }
+
+    private MensajeriaVista.Hilo prepararHilo(Conversacion conversacion, Long usuarioId, Long direccionActivaId,
+            List<Mensaje> mensajes, boolean hayAnteriores) {
+        Usuario otro = conversacion.getOtro(usuarioId);
+        Long otroLeido = conversacion.getUltimoLeido(otro.getId());
         Collections.reverse(mensajes);
 
         Map<Long, List<MensajeReaccion>> reacciones = mensajes.isEmpty() ? Map.of()
@@ -183,7 +230,7 @@ public class MensajeriaService {
         String rol = RolVista.principal(otro);
         return new MensajeriaVista.Hilo(conversacion.getId(), otro.getNombre(), RolVista.iniciales(otro.getNombre()),
                 RolVista.etiqueta(rol), colorAvatar(otro), otraDireccion(conversacion, direccionActivaId), vista,
-                otroLeido);
+                otroLeido, hayAnteriores);
     }
 
     private MensajeriaVista.Mensaje vistaMensaje(Mensaje m, Long usuarioId, Long otroLeido,

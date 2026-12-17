@@ -775,6 +775,7 @@
             display: flex;
             align-items: center;
             gap: 16px;
+            min-width: 0;
         }
 
         .mobile-menu-btn {
@@ -842,6 +843,31 @@
         .topbar-icon-btn svg {
             width: 20px;
             height: 20px;
+        }
+
+        #ms-acceso { text-decoration: none; }
+        .mensajes-etiqueta {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            overflow: hidden;
+            clip-path: inset(50%);
+        }
+        .mensajes-contador {
+            position: absolute;
+            top: -4px;
+            right: -5px;
+            min-width: 20px;
+            padding: 0 4px;
+            border: 2px solid var(--surface-solid);
+            border-radius: 999px;
+            background: var(--primary);
+            color: #fff;
+            text-align: center;
+            font-size: 0.6875rem;
+            font-weight: 600;
+            line-height: 16px;
+            pointer-events: none;
         }
 
         .notification-dot {
@@ -1012,9 +1038,22 @@
         }
 
         @media (max-width: 640px) {
+            .topbar-right, .topbar-left { gap: 6px; }
+            .topbar-profile { margin-left: 0; }
+            .topbar-title { min-width: 0; }
+            .topbar-title :is(h2, p) {
+                white-space: nowrap;
+                overflow: hidden;
+                text-overflow: ellipsis;
+            }
             .profile-name {
                 display: none;
             }
+        }
+        @media (max-width: 480px) {
+            .topbar-icon-btn { width: 36px; height: 36px; }
+            .profile-btn .chevron-icon { display: none; }
+            .profile-btn { padding: 3px; }
         }
 
         .content-area {

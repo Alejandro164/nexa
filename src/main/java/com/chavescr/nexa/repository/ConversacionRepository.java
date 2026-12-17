@@ -3,6 +3,8 @@ package com.chavescr.nexa.repository;
 import java.util.List;
 import java.util.Optional;
 
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Slice;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
@@ -24,6 +26,32 @@ public interface ConversacionRepository extends JpaRepository<Conversacion, Long
             + "AND EXISTS (SELECT 1 FROM Mensaje m WHERE m.conversacion = c) "
             + "ORDER BY c.fechaUltimoMensaje DESC, c.id DESC")
     List<Conversacion> listarDeUsuario(@Param("usuarioId") Long usuarioId);
+
+    // Paginar antes de traer los roles. El join con el último mensaje excluye los hilos vacíos.
+    @Query(value = """
+            SELECT c.id FROM mensajeria_conversaciones c
+            JOIN usuarios u ON u.id = CASE WHEN c.usuario_a_id = :yo THEN c.usuario_b_id ELSE c.usuario_a_id END
+            JOIN mensajeria_mensajes m ON m.id = (
+                SELECT max(ult.id) FROM mensajeria_mensajes ult WHERE ult.conversacion_id = c.id)
+            WHERE (c.usuario_a_id = :yo OR c.usuario_b_id = :yo)
+              AND (NOT :sinLeer OR EXISTS (
+                  SELECT 1 FROM mensajeria_mensajes pendiente
+                  WHERE pendiente.conversacion_id = c.id AND pendiente.autor_id <> :yo
+                    AND pendiente.id > CASE WHEN c.usuario_a_id = :yo THEN c.ultimo_leido_a ELSE c.ultimo_leido_b END))
+              AND (:buscar = '' OR strpos(
+                  translate(lower(concat(u.nombre, ' ', CASE WHEN m.autor_id = :yo THEN 'Tú: ' ELSE '' END,
+                      coalesce(nullif(m.texto, ''), CASE WHEN m.archivo_imagen THEN 'Foto' ELSE m.archivo_nombre END))),
+                      'áéíóúüñ', 'aeiouun'), :buscar) > 0)
+            ORDER BY c.fecha_ultimo_mensaje DESC, c.id DESC
+            """, nativeQuery = true)
+    Slice<Long> idsBandeja(@Param("yo") Long usuarioId, @Param("buscar") String buscar,
+            @Param("sinLeer") boolean sinLeer, Pageable pagina);
+
+    @Query("SELECT c FROM Conversacion c JOIN FETCH c.usuarioA JOIN FETCH c.usuarioB JOIN FETCH c.direccion "
+            + "LEFT JOIN FETCH c.usuarioA.roles LEFT JOIN FETCH c.usuarioB.roles "
+            + "WHERE c.id IN :ids AND (c.usuarioA.id = :yo OR c.usuarioB.id = :yo) "
+            + "ORDER BY c.fechaUltimoMensaje DESC, c.id DESC")
+    List<Conversacion> porIds(@Param("yo") Long usuarioId, @Param("ids") List<Long> ids);
 
     @Query("SELECT c FROM Conversacion c JOIN FETCH c.usuarioA JOIN FETCH c.usuarioB JOIN FETCH c.direccion "
             + "WHERE c.id = :id")

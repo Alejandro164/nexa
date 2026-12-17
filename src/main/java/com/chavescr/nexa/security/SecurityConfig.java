@@ -192,6 +192,7 @@ public class SecurityConfig {
 
                         // ── Comunicación: visible para todos los roles (declarado explícito) ──
                         .requestMatchers(HttpMethod.GET, "/comunicacion/ws",
+                                "/comunicacion/mensajeria/contador",
                                 "/comunicacion/mensajeria/mensaje/*/reacciones")
                         .hasAnyAuthority(ADMIN, DIRECTOR, DOCENTE, PADRE, ESTUDIANTE)
                         .requestMatchers("/comunicacion/**")

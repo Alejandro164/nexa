@@ -4,6 +4,134 @@
  * Compatible con navegación HTMX: se inicializa en DOMContentLoaded y htmx:afterSettle.
  */
 
+// El encabezado persiste entre navegaciones HTMX. El chat se suscribe solo mientras está montado.
+const canalMensajeria = { estado: 'esperando', version: null };
+
+function mensajesCabecera() {
+    let enlace, socket, reintento, respaldo, versionTotal, versionRespaldo;
+    let demora = 1000;
+    const eventos = new AbortController();
+    const opciones = { signal: eventos.signal };
+
+    function publicar(aviso = null) {
+        document.dispatchEvent(new CustomEvent('msSocket', { detail: aviso }));
+    }
+
+    function mostrarTotal(version, total) {
+        // Los envíos de dos transacciones pueden llegar en orden inverso.
+        if (total == null || (versionTotal && BigInt(version) < BigInt(versionTotal))) return;
+        versionTotal = version;
+        const contador = enlace.querySelector('#ms-contador');
+        const etiqueta = total + ' sin leer';
+        if (contador.getAttribute('aria-label') === etiqueta) return;
+        contador.textContent = Number(total) > 99 ? '99+' : total;
+        contador.setAttribute('aria-label', etiqueta);
+        contador.hidden = total === '0';
+    }
+
+    function recibir(evento) {
+        if (document.hidden) return;
+        const [tipo, marca, cantidad, version, total] = evento.data.split(':');
+        if (tipo === 'LISTO') {
+            clearTimeout(reintento);
+            clearInterval(respaldo);
+            respaldo = null;
+            versionRespaldo = null;
+            demora = 1000;
+            canalMensajeria.estado = 'conectado';
+            if (!canalMensajeria.version || BigInt(marca) > BigInt(canalMensajeria.version)) {
+                canalMensajeria.version = marca;
+            }
+            mostrarTotal(marca, cantidad);
+            publicar();
+            return;
+        }
+        if (!canalMensajeria.version || BigInt(version) > BigInt(canalMensajeria.version)) {
+            canalMensajeria.version = version;
+        }
+        mostrarTotal(version, total);
+        publicar(evento.data);
+    }
+
+    function comprobar() {
+        if (document.hidden) return;
+        htmx.trigger(enlace.querySelector('#ms-contador'), 'msRespaldo');
+        publicar();
+    }
+
+    function reconectar() {
+        clearTimeout(reintento);
+        socket = null;
+        if (document.hidden || !enlace.isConnected) return;
+        if (!respaldo) {
+            canalMensajeria.estado = 'respaldo';
+            comprobar();
+            respaldo = setInterval(comprobar, 30000);
+        }
+        reintento = setTimeout(conectar, demora + Math.random() * 500);
+        demora = Math.min(30000, demora * 2);
+    }
+
+    function conectar() {
+        if (document.hidden || socket || !enlace.isConnected) return;
+        clearTimeout(reintento);
+        const url = new URL(enlace.dataset.ws, location.href);
+        url.protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
+        try {
+            socket = new WebSocket(url);
+        } catch {
+            reconectar();
+            return;
+        }
+        canalMensajeria.version = null;
+        versionTotal = null;
+        socket.onmessage = recibir;
+        socket.onclose = reconectar;
+        reintento = setTimeout(() => socket?.close(), 12000);
+    }
+
+    function desconectar() {
+        clearTimeout(reintento);
+        clearInterval(respaldo);
+        respaldo = null;
+        if (socket) {
+            socket.onmessage = socket.onclose = null;
+            socket.close();
+            socket = null;
+        }
+        canalMensajeria.estado = 'esperando';
+        publicar();
+    }
+
+    return {
+        init() {
+            enlace = this.$el;
+            document.addEventListener('visibilitychange', () => document.hidden ? desconectar() : conectar(), opciones);
+            window.addEventListener('pagehide', desconectar, opciones);
+            window.addEventListener('pageshow', conectar, opciones);
+            window.addEventListener('online', conectar, opciones);
+            enlace.addEventListener('htmx:configRequest', e => {
+                if (e.detail.target.id === 'ms-contador' && versionRespaldo) {
+                    e.detail.parameters.version = versionRespaldo;
+                }
+            }, opciones);
+            enlace.addEventListener('htmx:beforeSwap', e => {
+                if (e.detail.target.id !== 'ms-contador') return;
+                if (canalMensajeria.estado !== 'respaldo') {
+                    e.detail.shouldSwap = false;
+                } else if (e.detail.xhr.status === 200) {
+                    versionRespaldo = e.detail.xhr.getResponseHeader('X-Mensajeria-Version');
+                }
+            }, opciones);
+            conectar();
+        },
+        destroy() {
+            eventos.abort();
+            desconectar();
+        }
+    };
+}
+
 function initComponentes() {
     if (!document.querySelector('.comp-section')) return;
 
