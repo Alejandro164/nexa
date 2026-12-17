@@ -907,7 +907,7 @@ if (!window._modalGlobalEventsRegistered) {
     });
     document.addEventListener('click', function (e) {
         var modal = document.getElementById('modal-container');
-        if (modal && modal.classList.contains('show') && e.target === modal) {
+        if (modal && modal.classList.contains('show') && e.target === modal && !modal.querySelector('.cr-modal')) {
             cerrarModalAcademico();
         }
     });

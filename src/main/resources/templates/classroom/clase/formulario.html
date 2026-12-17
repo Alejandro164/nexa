@@ -5,7 +5,7 @@
               tituloFormulario=${(pub == null ? (esTarea ? 'Nueva ' : 'Nuevo ') : 'Editar ') + nombre},
               conAdjuntos=${pub != null and !pub.adjuntos.empty}">
     <div class="modal-backdrop cr-modal" role="dialog" aria-modal="true" aria-labelledby="cr-publicacion-titulo"
-         x-data="modalClassroom()" @click.self="cerrar()"
+         x-data="modalClassroom()" @mousedown.self.prevent
          @keydown.escape.window.capture.stop.prevent="escapar()" @keydown.tab="mantenerFoco($event)">
         <form class="modal-dialog cr-publicacion"
               th:style="${ctx.clase.materia.color != null and ctx.clase.materia.color.matches('^#[0-9a-fA-F]{6}$')} ? '--clase-color: ' + ${ctx.clase.materia.color} : null"

@@ -1,6 +1,6 @@
 <th:block xmlns:th="http://www.thymeleaf.org">
     <div th:fragment="content" class="modal-backdrop cr-modal" role="dialog" aria-modal="true"
-         aria-labelledby="cr-publicacion-titulo" x-data="modalClassroom()" @click.self="cerrar()"
+         aria-labelledby="cr-publicacion-titulo" x-data="modalClassroom()" @mousedown.self.prevent
          @keydown.escape.window.capture.stop.prevent="escapar()" @keydown.tab="mantenerFoco($event)">
         <div class="modal-dialog cr-publicacion" th:with="pub=${lote.anuncio}, desdeTablon=true, panel='#tablon-panel'"
              th:style="${ctx.clase.materia.color != null and ctx.clase.materia.color.matches('^#[0-9a-fA-F]{6}$')} ? '--clase-color: ' + ${ctx.clase.materia.color} : null">

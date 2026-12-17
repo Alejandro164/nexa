@@ -2,7 +2,7 @@
           th:with="esTarea=${pub.tipo.name() == 'TAREA'}">
 <div th:with="panel=${desdeTablon ? '#tablon-panel' : (esTarea ? '#tareas-panel' : '#materiales-panel')}"
      class="modal-backdrop cr-modal" role="dialog" aria-modal="true" aria-labelledby="cr-publicacion-titulo"
-     x-data="modalClassroom()" @click.self="cerrar()"
+     x-data="modalClassroom()" @mousedown.self.prevent
      @keydown.escape.window.capture.stop.prevent="escapar()" @keydown.tab="mantenerFoco($event)"
      th:data-tipo="${esTarea ? 'tarea' : 'material'}" th:data-id="${pub.id}">
     <div class="modal-dialog cr-publicacion cr-modal-detalle"
