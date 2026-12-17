@@ -1,9 +1,18 @@
 <div th:fragment="content" class="card contact-directory" xmlns:th="http://www.thymeleaf.org"
      x-data="{
          espera: null, subir: false,
-         buscar(pagina = 1, demora = 0, subir = false) {
+         buscar(pagina = 1, demora = 0, paginar = false) {
              clearTimeout(this.espera);
-             this.subir = subir;
+             const panel = this.$refs.resultados;
+             this.subir = false;
+             if (paginar) {
+                 const area = panel.querySelector('.contact-results').getBoundingClientRect();
+                 const cabecera = document.querySelector('.topbar');
+                 this.subir = area.top < (cabecera?.getBoundingClientRect().bottom ?? 0);
+                 panel.style.setProperty('--contact-alto', area.height + 'px');
+             } else {
+                 panel.style.removeProperty('--contact-alto');
+             }
              this.$refs.pagina.value = pagina;
              this.espera = setTimeout(() => htmx.trigger(this.$refs.formulario, 'filtrar'), demora);
          },
@@ -70,7 +79,7 @@
         </select>
         <button type="button" class="btn btn-secondary btn-sm" @click="limpiar()">Limpiar filtros</button>
     </form>
-    <div th:id="|contacto-resultados-${tipo}|">
+    <div th:id="|contacto-resultados-${tipo}|" class="contact-listado" x-ref="resultados">
         <th:block th:replace="~{contacto/directorio :: resultados}"></th:block>
     </div>
 </div>
@@ -84,7 +93,7 @@
     <th:block th:if="${soloResultados}">
         <span th:replace="~{contacto/directorio :: contador}"></span>
     </th:block>
-    <div class="contact-loading" role="status">Cargando…</div>
+    <div class="contact-loading" role="status">Cargando contactos…</div>
     <div class="contact-results">
         <p th:if="${directorio.total() == 0}" class="table-empty" role="status"
            th:text="${filtros.activos()} ? 'No se encontraron coincidencias con los filtros aplicados.' : 'Aún no hay registros.'"></p>
@@ -99,7 +108,7 @@
             th:with="actual=${directorio.pagina()},tamano=${directorio.tamano()},inicio=${(actual - 1) * tamano}">
         <span role="status" th:text="|Mostrando ${inicio + 1}–${inicio + directorio.filas().size()} de ${directorio.total()}|"></span>
         <label>Filas
-            <select aria-label="Tarjetas por página" @change="$refs.tamano.value = $el.value; buscar(1, 0, true)">
+            <select aria-label="Tarjetas por página" @change="$refs.tamano.value = $el.value; buscar()">
                 <option value="10" th:selected="${tamano == 10}">10</option>
                 <option value="25" th:selected="${tamano == 25}">25</option>
                 <option value="50" th:selected="${tamano == 50}">50</option>

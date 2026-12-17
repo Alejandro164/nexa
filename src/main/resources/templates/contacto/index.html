@@ -171,14 +171,59 @@
             .contact-page label { display: flex; align-items: center; gap: .5rem; }
             .contact-page .pagination { margin: 0; flex-wrap: wrap; }
             .contact-page .pagination-item:disabled { cursor: default; }
+            /* Usar las propias tarjetas como esqueleto conserva cada fila y su altura real. */
+            .contact-listado { position: relative; }
+            .contact-listado > .contact-results {
+                min-height: min(var(--contact-alto, 0px), 65dvh);
+                overflow-anchor: none;
+            }
             .contact-loading { display: none; }
-            .htmx-request > .contact-loading, .contact-tab.htmx-request:empty::before {
+            .contact-listado.htmx-request > .contact-loading {
+                display: block;
+                position: absolute;
+                width: 1px;
+                height: 1px;
+                overflow: hidden;
+                clip-path: inset(50%);
+            }
+            .contact-listado.htmx-request .contact-avatar {
+                background: #e2e8f0;
+                color: transparent;
+            }
+            .contact-listado.htmx-request :is(.contact-info, .contact-actions) {
+                visibility: hidden;
+            }
+            .contact-listado.htmx-request .contact-info { position: relative; }
+            .contact-listado.htmx-request .contact-info::before,
+            .contact-listado.htmx-request .contact-info::after {
+                content: '';
+                visibility: visible;
+                position: absolute;
+                left: 0;
+                top: calc(50% - 17px);
+                width: 65%;
+                height: 12px;
+                border-radius: 6px;
+                background: #e2e8f0;
+            }
+            .contact-listado.htmx-request .contact-info::after {
+                top: calc(50% + 7px);
+                width: 90%;
+                height: 10px;
+                background: #edf2f7;
+            }
+            @media (prefers-reduced-motion: no-preference) {
+                .contact-listado.htmx-request .contact-grid {
+                    animation: contacto-cargando 850ms ease-in-out infinite alternate;
+                }
+                @keyframes contacto-cargando { to { opacity: .6; } }
+            }
+            .contact-tab.htmx-request:empty::before {
                 display: block;
                 padding: 1.5rem;
                 color: var(--text-secondary);
+                content: 'Cargando…';
             }
-            .contact-tab.htmx-request:empty::before { content: 'Cargando…'; }
-            .htmx-request > .contact-loading ~ * { opacity: .55; }
             @container (max-width: 420px) {
                 .contact-card { padding: 1rem; gap: .75rem; }
                 .contact-actions { flex-direction: column; }
