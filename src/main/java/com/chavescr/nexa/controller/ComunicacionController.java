@@ -349,15 +349,23 @@ public class ComunicacionController {
         return VISTA + " :: contactos";
     }
 
-    /** Abre el hilo elegido en el selector sin reemplazar la búsqueda ni los filtros de la bandeja. */
+    /** El selector actualiza el hilo. Desde otra pantalla se abre el módulo con ese hilo seleccionado. */
     @PostMapping("/mensajeria/nueva")
     public String nueva(@RequestParam Long usuarioId, @ModelAttribute FiltroBandeja filtro,
-            @AuthenticationPrincipal CustomUserDetails usuario,
-            HttpSession session, HttpServletResponse response, Model model) {
+            @RequestParam(defaultValue = "false") boolean abrirPagina, @AuthenticationPrincipal CustomUserDetails usuario,
+            HttpSession session, HttpServletRequest request, HttpServletResponse response, Model model) {
         Long direccionId = direccionId(session);
         try {
             Long conversacionId = mensajeriaService.abrirOCrear(usuario.getId(), usuarioId, direccionId);
+            if (abrirPagina) {
+                model.addAttribute("versionMensajeria", versiones.actual(usuario.getId()));
+                model.addAttribute("enfocarRedactor", true);
+            }
             cargarHilo(model, conversacionId, usuario.getId(), direccionId, filtro);
+            if (abrirPagina) {
+                response.setHeader("HX-Push-Url", request.getContextPath() + MensajeriaService.enlace(conversacionId));
+                return "comunicacion/index :: htmx-content";
+            }
         } catch (IllegalArgumentException e) {
             return errorMensaje(response, e.getMessage());
         }

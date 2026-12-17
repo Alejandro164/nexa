@@ -9,6 +9,7 @@
                 <strong th:text="${d.nombre}">Docente</strong>
                 <span th:if="${d.email != null}" class="cr-meta" th:text="${d.email}"></span>
             </div>
+            <th:block th:replace="~{:: mensaje(${d})}"></th:block>
         </div>
         <p th:if="${ctx.docentes.empty}" class="cr-meta">Esta clase no tiene docente en el horario.</p>
     </section>
@@ -26,11 +27,14 @@
         </header>
         <div th:each="e : ${estudiantes}" class="cr-persona" th:data-nombre="${e.nombre}">
             <span th:replace="~{classroom/clase/comunes :: avatar(${e}, 'sm')}"></span>
-            <strong th:text="${e.nombre}">Estudiante</strong>
-            <button th:if="${ctx.rol.docente}" type="button" class="cr-gestionar"
-                    th:aria-label="|Ver detalles de ${e.nombre}|" aria-haspopup="dialog"
-                    th:hx-get="@{/classroom/clase/{id}/personas/{eid}(id=${ctx.clase.id},eid=${e.id})}"
-                    hx-target="#modal-container" hx-swap="innerHTML" hx-sync="closest .cr-clase:replace">Ver detalles</button>
+            <div class="cr-persona-estudiante">
+                <strong th:text="${e.nombre}">Estudiante</strong>
+                <button th:if="${ctx.rol.docente}" type="button" class="cr-gestionar"
+                        th:aria-label="|Ver detalles de ${e.nombre}|" aria-haspopup="dialog"
+                        th:hx-get="@{/classroom/clase/{id}/personas/{eid}(id=${ctx.clase.id},eid=${e.id})}"
+                        hx-target="#modal-container" hx-swap="innerHTML" hx-sync="closest .cr-clase:replace">Ver detalles</button>
+            </div>
+            <th:block th:replace="~{:: mensaje(${e})}"></th:block>
         </div>
         <p th:if="${estudiantes.empty}" class="cr-meta">La sección no tiene estudiantes activos.</p>
         <p th:unless="${estudiantes.empty}" x-show="total === 0" x-cloak role="status" class="cr-meta">
@@ -60,3 +64,15 @@
         </footer>
     </section>
 </div>
+
+<button th:fragment="mensaje(persona)" xmlns:th="http://www.thymeleaf.org"
+        th:if="${destinatarios.contains(persona.id)}" type="button" class="cr-persona-mensaje"
+        th:title="|Escribir a ${persona.nombre}|" th:aria-label="|Escribir un mensaje a ${persona.nombre}|"
+        th:hx-post="@{/comunicacion/mensajeria/nueva(usuarioId=${persona.id},abrirPagina=true)}"
+        hx-target=".content-area" hx-swap="innerHTML" hx-sync="closest .cr-personas:drop" hx-disabled-elt="this">
+    <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+         stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
+        <path d="M8 8h8M8 12h5"/>
+    </svg>
+</button>

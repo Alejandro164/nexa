@@ -410,6 +410,16 @@ public class MensajeriaService {
 
     // ── Contactos y nuevas conversaciones ─────────────────────────────────────
 
+    /** Resuelve los accesos del listado completo sin cargar las direcciones de cada persona. */
+    @Transactional(readOnly = true, rollbackFor = Exception.class)
+    public Set<Long> destinatariosPermitidos(Usuario yo, Long direccionId, List<Usuario> personas) {
+        List<Long> candidatos = personas.stream()
+                .filter(otro -> !yo.getId().equals(otro.getId()) && vinculoPermitido(yo, otro))
+                .map(Usuario::getId).toList();
+        return candidatos.isEmpty() ? Set.of()
+                : Set.copyOf(usuarioRepository.idsActivosEnDireccion(direccionId, candidatos));
+    }
+
     @Transactional(readOnly = true, rollbackFor = Exception.class)
     public List<MensajeriaVista.Contacto> contactos(Long usuarioId, Long direccionId, String busqueda) {
         Usuario yo = usuarioRepository.findById(usuarioId)
@@ -508,6 +518,10 @@ public class MensajeriaService {
                 || !enDireccion(otro, direccionId)) {
             return false;
         }
+        return vinculoPermitido(yo, otro);
+    }
+
+    private boolean vinculoPermitido(Usuario yo, Usuario otro) {
         return esPersonal(yo) || esPersonal(otro)
                 || familiares(yo).stream().anyMatch(f -> f.getId().equals(otro.getId()));
     }

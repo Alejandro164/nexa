@@ -90,6 +90,10 @@ public interface UsuarioRepository extends JpaRepository<Usuario, Long> {
                      "WHERE i.id = :direccionId AND u.activo = true ORDER BY u.nombre")
        List<Usuario> findActivosByDireccionId(@Param("direccionId") Long direccionId);
 
+       @Query("SELECT u.id FROM Usuario u JOIN u.direcciones d "
+                     + "WHERE d.id = :direccionId AND u.activo = true AND u.id IN :ids")
+       List<Long> idsActivosEnDireccion(@Param("direccionId") Long direccionId, @Param("ids") Collection<Long> ids);
+
        @Query("SELECT DISTINCT u FROM Usuario u JOIN u.direcciones i JOIN u.roles r " +
                      "WHERE i.id = :direccionId AND u.activo = true AND r.nombre = :rolNombre ORDER BY u.nombre")
        List<Usuario> findActivosByDireccionIdAndRol(@Param("direccionId") Long direccionId,

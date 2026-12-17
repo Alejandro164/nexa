@@ -854,6 +854,30 @@
             .cr-persona:not([hidden]) ~ .cr-persona { border-top: 1px solid #edf1f6; }
             .cr-persona strong { font-size: .88rem; color: #0f172a; font-weight: 500; }
             .cr-persona .cr-meta { display: block; margin-top: .2rem; }
+            .cr-persona-estudiante {
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                gap: .65rem;
+            }
+            .cr-persona-mensaje {
+                display: inline-grid;
+                place-items: center;
+                width: 36px;
+                height: 36px;
+                padding: 0;
+                border: 0;
+                border-radius: 8px;
+                background: transparent;
+                color: var(--text-secondary);
+                cursor: pointer;
+            }
+            .cr-persona-mensaje:hover, .cr-persona-mensaje:focus-visible {
+                background: var(--sidebar-bg-active);
+                color: var(--primary);
+            }
+            .cr-persona-mensaje:focus-visible { outline: 2px solid var(--primary); }
+            .cr-persona-mensaje:disabled { opacity: .55; cursor: wait; }
             .cr-paginacion {
                 display: flex;
                 flex-wrap: wrap;
@@ -882,7 +906,7 @@
             }
             @container (max-width: 450px) {
                 .cr-personas .cr-busqueda { flex-basis: 100%; }
-                .cr-persona .cr-gestionar { grid-column: 2 / -1; justify-self: start; }
+                .cr-persona-estudiante { flex-direction: column; align-items: flex-start; gap: .4rem; }
                 .cr-paginacion .pagination { width: 100%; }
             }
 

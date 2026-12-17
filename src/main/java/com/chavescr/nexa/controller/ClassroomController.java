@@ -10,6 +10,7 @@ import java.time.format.DateTimeParseException;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Stream;
 
 import org.springframework.core.io.InputStreamResource;
 import org.springframework.core.io.Resource;
@@ -44,6 +45,7 @@ import com.chavescr.nexa.service.ClassroomService;
 import com.chavescr.nexa.service.ClassroomService.CursorTablon;
 import com.chavescr.nexa.service.ClassroomService.DatosPublicacion;
 import com.chavescr.nexa.service.ClassroomService.OrdenTablon;
+import com.chavescr.nexa.service.MensajeriaService;
 
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
@@ -79,9 +81,11 @@ public class ClassroomController {
     }
 
     private final ClassroomService classroomService;
+    private final MensajeriaService mensajeriaService;
 
-    public ClassroomController(ClassroomService classroomService) {
+    public ClassroomController(ClassroomService classroomService, MensajeriaService mensajeriaService) {
         this.classroomService = classroomService;
+        this.mensajeriaService = mensajeriaService;
     }
 
     // ── Páginas ───────────────────────────────────────────────────────────────
@@ -143,8 +147,12 @@ public class ClassroomController {
     public String personas(@PathVariable Long claseId, @AuthenticationPrincipal CustomUserDetails usuario,
             HttpSession session, Model model) {
         ContextoClase ctx = contexto(claseId, usuario, session);
+        var estudiantes = classroomService.estudiantes(ctx);
+        var personas = Stream.concat(ctx.getDocentes().stream(), estudiantes.stream()).toList();
         model.addAttribute("ctx", ctx);
-        model.addAttribute("estudiantes", classroomService.estudiantes(ctx));
+        model.addAttribute("estudiantes", estudiantes);
+        model.addAttribute("destinatarios", mensajeriaService.destinatariosPermitidos(
+                ctx.getUsuario(), ctx.getDireccionId(), personas));
         return FRAGMENTO_PERSONAS;
     }
 

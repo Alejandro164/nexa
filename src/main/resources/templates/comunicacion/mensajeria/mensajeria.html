@@ -1287,6 +1287,7 @@
             </div>
             <div class="ms-barra">
                 <textarea x-ref="texto" x-model="texto" name="texto" rows="1" maxlength="4000" placeholder="Escribe un mensaje…"
+                          th:autofocus="${enfocarRedactor == true}"
                           :readonly="enviando" aria-label="Escribe un mensaje" @keydown.enter="enter($event)"></textarea>
                 <div class="ms-emoji" @click.outside="abierto = false">
                     <button type="button" class="ms-adjuntar" :disabled="enviando" :class="{ 'activo': abierto }" aria-label="Emojis" x-ref="botonEmojis"
