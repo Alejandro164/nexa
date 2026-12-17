@@ -53,6 +53,10 @@ public class ClassroomAdjunto {
     @Column(name = "tamano_bytes")
     private Long tamanoBytes;
 
+    // Máximo para este archivo de la entrega. Null conserva el límite compartido de la tarea.
+    @Column(name = "puntos_asignados")
+    private Integer puntosAsignados;
+
     @Column(name = "fecha_creacion", nullable = false, updatable = false)
     private LocalDateTime fechaCreacion;
 
@@ -139,6 +143,14 @@ public class ClassroomAdjunto {
 
     public void setTamanoBytes(Long tamanoBytes) {
         this.tamanoBytes = tamanoBytes;
+    }
+
+    public Integer getPuntosAsignados() {
+        return puntosAsignados;
+    }
+
+    public void setPuntosAsignados(Integer puntosAsignados) {
+        this.puntosAsignados = puntosAsignados;
     }
 
     public LocalDateTime getFechaCreacion() {

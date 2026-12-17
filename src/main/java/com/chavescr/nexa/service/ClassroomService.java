@@ -65,6 +65,7 @@ import com.chavescr.nexa.repository.ComponenteRepository;
 import com.chavescr.nexa.repository.HorarioLeccionRepository;
 import com.chavescr.nexa.repository.UsuarioRepository;
 import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
@@ -730,14 +731,14 @@ public class ClassroomService {
      */
     @Transactional(rollbackFor = Exception.class)
     public void calificar(ContextoClase ctx, Long tareaId, Long estudianteId, Integer puntos, String comentario,
-            String marcas) {
+            String marcas, String reparto) {
         exigirDocente(ctx);
         ClassroomPublicacion tarea = tarea(ctx, tareaId);
         Usuario estudiante = estudianteDeClase(ctx, estudianteId);
         String observacion = texto(comentario, 500, "El comentario");
         ClassroomEntrega entrega = entregaRepository.findForUpdateByPublicacionIdAndEstudianteId(tarea.getId(), estudiante.getId())
                 .orElseGet(() -> nuevaEntrega(tarea, estudiante));
-        puntos = aplicarMarcas(ctx, tarea, entrega, marcas, puntos);
+        puntos = aplicarMarcas(ctx, tarea, entrega, marcas, reparto, puntos);
 
         if (tarea.isCalificable()) {
             if (puntos == null) {
@@ -755,15 +756,24 @@ public class ClassroomService {
     }
 
     // Las coordenadas son fracciones del ancho y alto visibles de la página, con origen arriba a la izquierda.
-    private record Marca(String archivo, int pagina, double x, double y, String tipo, String comentario) {}
+    private record Marca(String archivo, int pagina, double x, double y, String tipo, String comentario) {
+        Marca {
+            // Conserva el resultado de las revisiones anteriores.
+            if ("/".equals(tipo)) tipo = "✓";
+            if ("X".equals(tipo)) tipo = "✗";
+        }
+    }
 
     private Integer aplicarMarcas(ContextoClase ctx, ClassroomPublicacion tarea, ClassroomEntrega entrega,
-            String datos, Integer puntosManuales) {
+            String datos, String distribucion, Integer puntosManuales) {
         try {
             Marca[] marcas = JSON_MARCAS.readValue(datos, Marca[].class);
+            Map<String, Integer> reparto = JSON_MARCAS.readValue(distribucion, new TypeReference<>() {});
             if (marcas == null) throw new IllegalArgumentException("Faltan las marcas de revisión.");
-            if (marcas.length == 0) {
+            if (reparto == null) throw new IllegalArgumentException("Falta el reparto de puntos.");
+            if (marcas.length == 0 && reparto.isEmpty()) {
                 entrega.setMarcasRevision(null);
+                entrega.getAdjuntos().forEach(a -> a.setPuntosAsignados(null));
                 return puntosManuales;
             }
             if (!tarea.isCalificable() || entrega.getFechaEntrega() == null) {
@@ -777,22 +787,36 @@ public class ClassroomService {
             Map<String, ClassroomAdjunto> archivos = entrega.getAdjuntos().stream()
                     .filter(ClassroomAdjunto::isAnotable)
                     .collect(Collectors.toMap(a -> a.getId().toString(), Function.identity()));
+            if (!reparto.isEmpty()) {
+                if (!archivos.keySet().equals(reparto.keySet())) {
+                    throw new IllegalArgumentException("Los archivos de la entrega cambiaron. Vuelve a abrir la revisión.");
+                }
+                if (reparto.values().stream().anyMatch(p -> p == null || p < 0)
+                        || reparto.values().stream().mapToLong(Integer::longValue).sum() != maximo) {
+                    throw new IllegalArgumentException("Distribuye los " + maximo + " puntos entre los archivos usando enteros desde cero.");
+                }
+            }
+            Map<String, Integer> usadas = new HashMap<>();
             int aciertos = 0;
             for (Marca marca : marcas) {
                 ClassroomAdjunto archivo = marca == null ? null : archivos.get(marca.archivo());
                 if (archivo == null || marca.pagina() < 1 || (marca.pagina() != 1 && !"PDF".equals(archivo.getExtension()))
                         || !Double.isFinite(marca.x()) || marca.x() < 0 || marca.x() > 1
                         || !Double.isFinite(marca.y()) || marca.y() < 0 || marca.y() > 1
-                        || !("/".equals(marca.tipo()) || "X".equals(marca.tipo()))) {
+                        || !("✓".equals(marca.tipo()) || "✗".equals(marca.tipo()))) {
                     throw new IllegalArgumentException("Revisa la posición y el archivo de cada marca.");
                 }
                 if (marca.comentario() == null || marca.comentario().length() > 500) {
                     throw new IllegalArgumentException("Cada comentario de marca admite hasta 500 caracteres.");
                 }
-                if ("/".equals(marca.tipo())) aciertos++;
+                if (!reparto.isEmpty() && usadas.merge(marca.archivo(), 1, Integer::sum) > reparto.get(marca.archivo())) {
+                    throw new IllegalArgumentException("Hay más marcas que puntos asignados a un archivo.");
+                }
+                if ("✓".equals(marca.tipo())) aciertos++;
             }
-            entrega.setMarcasRevision(JSON_MARCAS.writeValueAsString(marcas));
-            return aciertos;
+            archivos.forEach((id, archivo) -> archivo.setPuntosAsignados(reparto.get(id)));
+            entrega.setMarcasRevision(marcas.length == 0 ? null : JSON_MARCAS.writeValueAsString(marcas));
+            return marcas.length == 0 ? puntosManuales : aciertos;
         } catch (JsonProcessingException e) {
             throw new IllegalArgumentException("No se pudieron leer las marcas de revisión.", e);
         }

@@ -14,12 +14,17 @@
             <h3 th:if="${vista == 'confirmacion'}" class="modal-title" id="cr-confirmar-titulo" x-text="titulo"></h3>
             <h3 th:unless="${vista == 'confirmacion'}" class="modal-title"
                 th:id="${vista == 'revision' ? 'cr-revision-titulo' : 'cr-publicacion-titulo'}" th:text="${titulo}"></h3>
-            <span th:if="${vista == 'revision'}" class="cr-meta" th:text="${tarea.titulo}"></span>
             <span th:if="${conversacion}" class="cr-meta"
                   th:text="${#temporals.format(pub.fechaCreacion, 'dd/MM/yyyy HH:mm') + (pub.fechaEdicion != null ? ' · Editado' : '')}"></span>
             <span th:if="${detalle}" class="cr-meta"
                   th:text="${pub.autor.nombre + ' · ' + #temporals.format(pub.fechaCreacion, 'dd/MM/yyyy HH:mm') + (pub.fechaEdicion != null ? ' · Editado' : '')}"></span>
             <p th:unless="${detalle or conversacion or vista == 'confirmacion' or vista == 'revision'}" th:text="|${ctx.clase.materia.nombre} · Sección ${ctx.clase.seccion}|"></p>
+        </div>
+        <div th:if="${vista == 'revision'}" class="cr-estado-revision">
+            <th:block th:replace="~{classroom/clase/tareas/detalle :: estadoEntrega}"></th:block>
+            <time th:if="${enviada}" th:datetime="${f.entrega.fechaEntrega}"
+                  th:text="|Entrega del ${#temporals.format(f.entrega.fechaEntrega, 'dd/MM/yyyy · HH:mm')}|"></time>
+            <span th:unless="${tarea.calificable}">Sin calificación</span>
         </div>
         <div class="cr-detalle-acciones">
             <details th:if="${!conversacion or ctx.rol.docente}" class="cr-menu" @click.outside="$el.open = false"

@@ -395,11 +395,12 @@ public class ClassroomController {
             @RequestParam(required = false) String puntos,
             @RequestParam(required = false) String comentario,
             @RequestParam(defaultValue = "[]") String marcas,
+            @RequestParam(defaultValue = "{}") String reparto,
             @AuthenticationPrincipal CustomUserDetails usuario, HttpSession session, Model model,
             HttpServletResponse response) {
         ContextoClase ctx = contexto(claseId, usuario, session);
         try {
-            classroomService.calificar(ctx, tareaId, estudianteId, parseEntero(puntos), comentario, marcas);
+            classroomService.calificar(ctx, tareaId, estudianteId, parseEntero(puntos), comentario, marcas, reparto);
         } catch (IllegalArgumentException e) {
             return error(response, e.getMessage());
         }

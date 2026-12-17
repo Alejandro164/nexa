@@ -10,12 +10,6 @@
          th:style="${ctx.clase.materia.color != null and ctx.clase.materia.color.matches('^#[0-9a-fA-F]{6}$')} ? '--clase-color: ' + ${ctx.clase.materia.color} : null">
         <header th:replace="~{classroom/clase/comunes :: cabeceraModal('revision', ${f.estudiante.nombre})}"></header>
         <div class="modal-body">
-            <div class="cr-detalle-info">
-                <th:block th:replace="~{classroom/clase/tareas/detalle :: estadoEntrega}"></th:block>
-                <time th:if="${enviada}" th:datetime="${f.entrega.fechaEntrega}"
-                      th:text="|Entrega del ${#temporals.format(f.entrega.fechaEntrega, 'dd/MM/yyyy · HH:mm')}|"></time>
-                <span th:unless="${tarea.calificable}">Sin calificación</span>
-            </div>
             <div class="cr-revision-contenido">
                 <section class="cr-trabajo-entregado" :inert="guardando">
                     <h4>Trabajo del estudiante</h4>
@@ -34,6 +28,7 @@
                       @htmx:after-request="finalizar($event.detail)">
                     <input type="hidden" name="estudianteId" th:value="${f.estudiante.id}">
                     <input type="hidden" name="marcas" :value="marcasJson">
+                    <input type="hidden" name="reparto" :value="repartoJson">
                     <label th:if="${tarea.calificable}" class="cr-puntos">
                         <span>Puntos</span>
                         <span class="cr-puntos-campo" :class="{ 'cr-invalido': error }">
@@ -76,7 +71,7 @@
             <button type="button" class="btn-secondary" @click="cerrar()" :disabled="guardando"
                     th:text="${ctx.rol.docente ? 'Cancelar' : 'Cerrar'}"></button>
             <button th:if="${ctx.rol.docente}" type="submit" form="cr-form-revision" class="btn-primary"
-                    :disabled="guardando || !valida" th:text="${revisada ? 'Guardar cambios' : 'Guardar y devolver'}"></button>
+                    :disabled="guardando || !valida || !repartoValido" th:text="${revisada ? 'Guardar cambios' : 'Guardar revisión'}"></button>
         </div>
     </div>
 </div>

@@ -728,6 +728,17 @@
             .cr-fila-estado { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem; }
             .cr-fila-estado .cr-badge { padding: .15rem .45rem; font-weight: 500; }
             .cr-modal.cr-modal-revision { z-index: 10070; }
+            .cr-estado-revision {
+                display: flex;
+                align-items: center;
+                justify-content: flex-end;
+                flex-wrap: wrap;
+                gap: .4rem .75rem;
+                margin-left: auto;
+                align-self: center;
+                font-size: .82rem;
+                color: #334155;
+            }
             .cr-revision-contenido { display: grid; grid-template-columns: minmax(0, 1fr) minmax(20rem, 36%); align-items: start; gap: 1.5rem; }
             .cr-revision-contenido h4 { font-size: .91rem; color: #0f172a; margin: 0 0 .65rem; }
             .cr-trabajo-entregado { min-width: 0; }
@@ -790,6 +801,9 @@
                 .cr-fila-estado .cr-etiqueta-movil { flex-basis: 100%; margin-bottom: 0; }
             }
             @container (max-width: 760px) {
+                .cr-modal-revision .cr-publicacion > .modal-header { flex-wrap: wrap; row-gap: .35rem; }
+                .cr-modal-revision .cr-detalle-titulo { flex: 1; }
+                .cr-estado-revision { order: 1; flex-basis: 100%; justify-content: flex-start; }
                 .cr-revision-contenido { grid-template-columns: minmax(0, 1fr); gap: 1rem; }
                 .cr-calificar { padding: 1rem 0 0; border-left: 0; border-top: 1px solid var(--border); }
             }
@@ -1355,10 +1369,12 @@
                             (campo || this.$refs.cerrar).focus({ preventScroll: true });
                         });
                     },
-                    marcasJson: '[]', porMarcas: false, manual: '', resumen: '',
-                    actualizarMarcas({marcas, aciertos}) {
+                    marcasJson: '[]', repartoJson: '{}', repartoValido: true, porMarcas: false, manual: '', resumen: '',
+                    actualizarMarcas({marcas, aciertos, reparto, repartoValido}) {
                         const campo = this.$refs.puntos;
                         if (!campo) return;
+                        this.repartoJson = JSON.stringify(reparto);
+                        this.repartoValido = repartoValido;
                         if (!this.porMarcas) this.manual = campo.value;
                         this.marcasJson = JSON.stringify(marcas);
                         this.porMarcas = marcas.length > 0;
