@@ -40,6 +40,7 @@
             var pausado = false;
             var cierrePendiente = false;
             var nodosViejos = [];
+            const anexos = new WeakMap();
 
             function pausarAlpine() {
                 if (!window.Alpine || typeof Alpine.stopObservingMutations !== 'function') return;
@@ -111,6 +112,12 @@
                 pausarAlpine();
                 var target = evt.detail.target;
                 if (!target || target.nodeType !== 1 || target === document.body) return;
+                // Al anexar mensajes, Alpine ya está montado en todo el historial anterior.
+                const xhr = evt.detail.xhr;
+                if (xhr?.getResponseHeader('HX-Reswap') === 'beforeend') {
+                    anexos.set(xhr, { target, ultimo: target.lastElementChild });
+                    return;
+                }
                 var swap = (evt.detail.elt && evt.detail.elt.getAttribute('hx-swap')) || '';
                 if (swap.replace(/\s+/g, '').indexOf('outerHTML') === 0) {
                     nodosViejos.push(target);
@@ -128,6 +135,17 @@
             document.addEventListener('htmx:afterSettle', function (evt) {
                 try {
                     var detalle = evt.detail || {};
+                    const anexo = anexos.get(detalle.xhr);
+                    if (anexo && anexo.target === evt.target) {
+                        anexos.delete(detalle.xhr);
+                        let nodo = anexo.ultimo ? anexo.ultimo.nextElementSibling : evt.target.firstElementChild;
+                        while (nodo) {
+                            const siguiente = nodo.nextElementSibling;
+                            montarAlpine(nodo);
+                            nodo = siguiente;
+                        }
+                        return;
+                    }
                     var nodos = [detalle.elt, detalle.target, evt.target];
                     var sinCambio = nodos.some(function (nodo) {
                         var swap = nodo && nodo.getAttribute && nodo.getAttribute('hx-swap');

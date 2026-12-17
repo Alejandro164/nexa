@@ -27,6 +27,7 @@ import org.springframework.web.socket.handler.ConcurrentWebSocketSessionDecorato
 import org.springframework.web.socket.handler.TextWebSocketHandler;
 
 import com.chavescr.nexa.dto.CambioMensajeria;
+import com.chavescr.nexa.service.VersionMensajeria;
 
 import jakarta.annotation.PreDestroy;
 
@@ -39,8 +40,10 @@ public class MensajeriaSocket extends TextWebSocketHandler {
     private final ThreadPoolExecutor salidas = new ThreadPoolExecutor(2, 8, 30, TimeUnit.SECONDS,
             new ArrayBlockingQueue<>(512), new ThreadPoolExecutor.CallerRunsPolicy());
     private final ObjectProvider<SessionRepository<?>> sesiones;
+    private final VersionMensajeria versiones;
 
-    public MensajeriaSocket(ObjectProvider<SessionRepository<?>> sesiones) {
+    public MensajeriaSocket(ObjectProvider<SessionRepository<?>> sesiones, VersionMensajeria versiones) {
+        this.versiones = versiones;
         this.sesiones = sesiones;
     }
 
@@ -55,8 +58,8 @@ public class MensajeriaSocket extends TextWebSocketHandler {
             canales.put(canal.getId(), canal);
             return canales;
         });
-        // El cliente sincroniza después del registro, para cubrir la ventana entre el HTML y la conexión.
-        enviar(canal, new TextMessage("LISTO"));
+        // Comparar después del registro cubre los cambios ocurridos desde que se generó el HTML.
+        enviar(canal, new TextMessage("LISTO:" + versiones.actual(usuario(canal))));
     }
 
     @Override
@@ -100,6 +103,8 @@ public class MensajeriaSocket extends TextWebSocketHandler {
     }
 
     private void avisar(Long usuario, String aviso) {
+        // Avanza también cuando no hay pestañas conectadas.
+        long version = versiones.avanzar(usuario);
         var canales = conexiones.get(usuario);
         if (canales == null) return;
         canales.values().forEach(canal -> salidas.execute(() -> {
@@ -114,7 +119,7 @@ public class MensajeriaSocket extends TextWebSocketHandler {
                         return;
                     }
                 }
-                enviar(canal, new TextMessage(aviso));
+                enviar(canal, new TextMessage(aviso + ":" + version));
             } catch (RuntimeException ex) {
                 log.warn("No se pudo comprobar la sesión de mensajería", ex);
                 cerrar(canal, CloseStatus.SERVER_ERROR);

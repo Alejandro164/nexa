@@ -29,6 +29,7 @@ import com.chavescr.nexa.exception.DireccionNoSeleccionadaException;
 import com.chavescr.nexa.security.CustomUserDetails;
 import com.chavescr.nexa.service.ComunicadoService;
 import com.chavescr.nexa.service.MensajeriaService;
+import com.chavescr.nexa.service.VersionMensajeria;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -50,8 +51,11 @@ public class ComunicacionController {
 
     private final MensajeriaService mensajeriaService;
     private final ComunicadoService comunicadoService;
+    private final VersionMensajeria versiones;
 
-    public ComunicacionController(MensajeriaService mensajeriaService, ComunicadoService comunicadoService) {
+    public ComunicacionController(MensajeriaService mensajeriaService, ComunicadoService comunicadoService,
+            VersionMensajeria versiones) {
+        this.versiones = versiones;
         this.mensajeriaService = mensajeriaService;
         this.comunicadoService = comunicadoService;
     }
@@ -179,11 +183,23 @@ public class ComunicacionController {
         return VISTA + " :: hilo-respuesta";
     }
 
+    // En modo de respaldo se comprueba el cursor antes de consultar la base o renderizar HTML.
+    private boolean sinCambios(Long usuarioId, Long version, HttpServletResponse response) {
+        long actual = versiones.actual(usuarioId);
+        response.setHeader("X-Mensajeria-Version", Long.toString(actual));
+        if (version == null || version != actual) return false;
+        response.setStatus(HttpStatus.NO_CONTENT.value());
+        return true;
+    }
+
     /** Repinta la lista (contadores y vistas previas) sin tocar el hilo abierto. */
     @GetMapping("/mensajeria/lista")
     public String lista(@RequestParam(name = "c", required = false) Long conversacionId,
-            @AuthenticationPrincipal CustomUserDetails usuario, HttpSession session, Model model) {
-        model.addAttribute("conversaciones", mensajeriaService.listar(usuario.getId(), direccionId(session)));
+            @RequestParam(required = false) Long version, @AuthenticationPrincipal CustomUserDetails usuario,
+            HttpSession session, HttpServletResponse response, Model model) {
+        Long direccionId = direccionId(session);
+        if (sinCambios(usuario.getId(), version, response)) return FRAGMENTO_VACIO;
+        model.addAttribute("conversaciones", mensajeriaService.listar(usuario.getId(), direccionId));
         model.addAttribute("seleccionadaId", conversacionId);
         return VISTA + " :: lista(oob=false)";
     }
@@ -191,9 +207,11 @@ public class ComunicacionController {
     /** Al reconectar se recupera la ventana completa. En vivo solo se anexan mensajes posteriores al cursor. */
     @GetMapping("/mensajeria/{id}/mensajes")
     public String mensajes(@PathVariable Long id, @RequestParam(defaultValue = "0") long desde,
-            @RequestParam(required = false) String dia, @AuthenticationPrincipal CustomUserDetails usuario,
-            HttpSession session, HttpServletResponse response, Model model) {
+            @RequestParam(required = false) String dia, @RequestParam(required = false) Long version,
+            @AuthenticationPrincipal CustomUserDetails usuario, HttpSession session,
+            HttpServletResponse response, Model model) {
         Long direccionId = direccionId(session);
+        if (desde == 0 && sinCambios(usuario.getId(), version, response)) return FRAGMENTO_VACIO;
         try {
             MensajeriaVista.Hilo hilo = mensajeriaService.abrirDesde(id, usuario.getId(), direccionId, desde);
             if (desde > 0 && hilo.mensajes().isEmpty()) {
@@ -324,6 +342,7 @@ public class ComunicacionController {
     }
 
     private void cargarContenido(Model model, Long usuarioId, Long direccionId, Long conversacionId) {
+        model.addAttribute("versionMensajeria", versiones.actual(usuarioId));
         if (conversacionId != null) {
             try {
                 cargarHilo(model, conversacionId, usuarioId, direccionId);

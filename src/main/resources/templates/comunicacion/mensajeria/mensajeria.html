@@ -681,6 +681,7 @@
         // Un único canal por vista. Alpine lo desmonta al salir del módulo por HTMX.
         function msCanal() {
             let origen, raiz, socket, reintento, respaldo, turno, espera, activo = false;
+            let version, versionEnConsulta, conectado = false;
             let demora = 1000;
             let ocupado = false;
             let apertura = null;
@@ -689,11 +690,13 @@
             let nuevos = false;
             let hasta = 0n;
             const reacciones = new Set();
+            const duranteApertura = new Set();
             const eventos = new AbortController();
             const opciones = { signal: eventos.signal };
 
             function programar(ms = 45) {
                 if (!activo || document.hidden || ocupado || apertura || turno) return;
+                if (!completa && !nuevos && !lista && !reacciones.size) return;
                 turno = setTimeout(actualizar, ms);
             }
 
@@ -705,7 +708,7 @@
             function aviso(texto) {
                 if (!activo || document.hidden) return;
                 if (apertura) {
-                    completa = true;
+                    duranteApertura.add(texto);
                     return;
                 }
                 const [tipo, id, mensaje] = texto.split(':');
@@ -754,14 +757,17 @@
                 const todo = completa;
                 const hilo = (todo || nuevos) && msVivo();
                 const bandeja = lista || nuevos || todo;
-                completa = lista = nuevos = false;
+                // Una comprobación condicional no debe suprimir cambios ya en cola.
+                const condicion = todo && !lista && !nuevos && !reacciones.size && version ? { version } : {};
+                versionEnConsulta = todo ? version : undefined;
                 const cambios = [...reacciones];
+                completa = lista = nuevos = false;
                 reacciones.clear();
                 ocupado = true;
                 try {
                     if (hilo) {
                         const ultimo = contenido.querySelector('.ms-msg:last-child');
-                        const cursor = !todo && ultimo ? { desde: ultimo.dataset.id, dia: ultimo.dataset.dia } : {};
+                        const cursor = !todo && ultimo ? { desde: ultimo.dataset.id, dia: ultimo.dataset.dia } : condicion;
                         await htmx.ajax('GET', base + '/' + id + '/mensajes', {
                             source: origen, target: contenido, swap: 'innerHTML', values: cursor
                         });
@@ -782,10 +788,14 @@
                         }
                     } else if (bandeja) {
                         await htmx.ajax('GET', base + '/lista', {
-                            source: origen, target: raiz.querySelector('#ms-lista'), swap: 'outerHTML', values: { c: id }
+                            source: origen, target: raiz.querySelector('#ms-lista'), swap: 'outerHTML', values: { c: id, ...condicion }
                         });
                     }
-                    if (!activo || apertura || !contenido?.isConnected || !msVivo()) return;
+                    if (!activo || apertura || !contenido?.isConnected) return;
+                    if (!msVivo()) {
+                        if (!todo && cambios.length) version = null;
+                        return;
+                    }
                     lecturas();
                     if (!todo) {
                         for (const mensaje of cambios) {
@@ -799,12 +809,14 @@
                 } catch {
                     if (!apertura) recuperar();
                 } finally {
+                    versionEnConsulta = undefined;
                     ocupado = false;
-                    if (completa || nuevos || lista || reacciones.size) programar();
+                    programar();
                 }
             }
 
             function recuperar() {
+                version = null;
                 if (!activo || espera) return;
                 espera = setTimeout(() => {
                     espera = null;
@@ -813,6 +825,7 @@
             }
 
             function desconectar() {
+                conectado = false;
                 clearTimeout(reintento);
                 clearInterval(respaldo);
                 respaldo = null;
@@ -835,22 +848,30 @@
                     return;
                 }
                 socket.onmessage = evento => {
-                    if (evento.data === 'LISTO') {
+                    if (document.hidden) return;
+                    const [tipo, marca, , siguiente] = evento.data.split(':');
+                    if (tipo === 'LISTO') {
+                        conectado = true;
                         clearTimeout(reintento);
                         demora = 1000;
                         clearInterval(respaldo);
                         respaldo = null;
                         raiz.querySelector('.ms-conexion').hidden = true;
-                        sincronizar();
-                    } else {
-                        aviso(evento.data);
+                        if (marca !== version) sincronizar();
+                        else programar();
+                        return;
                     }
+                    // Conservar el cursor solo si la secuencia es continua. Un salto obliga a
+                    // reconciliar en la próxima conexión aunque los avisos lleguen desordenados.
+                    version = version && siguiente && BigInt(siguiente) === BigInt(version) + 1n ? siguiente : null;
+                    aviso(evento.data);
                 };
                 reintento = setTimeout(() => socket?.close(), 12000);
                 socket.onclose = reconectar;
             }
 
             function reconectar() {
+                conectado = false;
                 clearTimeout(reintento);
                 socket = null;
                 if (!activo || document.hidden) return;
@@ -873,6 +894,7 @@
                 init() {
                     activo = true;
                     origen = this.$el;
+                    version = origen.dataset.version;
                     raiz = origen.closest('.ms');
                     document.addEventListener('visibilitychange', visibilidad, opciones);
                     window.addEventListener('pagehide', desconectar, opciones);
@@ -880,23 +902,38 @@
                     window.addEventListener('online', conectar, opciones);
                     document.addEventListener('msCambio', e => {
                         if (e.detail.aviso.startsWith('MENSAJE:')) msAlFondo();
-                        aviso(e.detail.aviso);
+                        // HTTP cubre al emisor sin socket. Con el canal activo solo hace falta
+                        // procesar por HTTP la lectura incluida en el lote de mensajes.
+                        if (!conectado || e.detail.aviso.startsWith('LECTURA:')) aviso(e.detail.aviso);
                     }, opciones);
                     origen.addEventListener('htmx:afterRequest', e => {
                         if (!apertura && e.detail.failed && e.detail.xhr.status !== 404) recuperar();
+                        // Un fragmento parcial o una respuesta anterior a otro aviso no acredita
+                        // que toda la vista esté al día.
+                        if (e.detail.successful && versionEnConsulta !== undefined && versionEnConsulta === version) {
+                            const marca = e.detail.xhr.getResponseHeader('X-Mensajeria-Version');
+                            if (marca) version = marca;
+                        }
                     }, opciones);
                     // Una respuesta del hilo anterior no debe sustituir la lista del que se está abriendo.
                     raiz.addEventListener('htmx:beforeRequest', e => {
                         if (e.detail.target.id !== 'ms-stage') return;
                         apertura = e.detail.xhr;
                         if (ocupado) {
+                            version = null;
                             completa = true;
                             htmx.trigger(origen, 'htmx:abort');
                         }
                         apertura.addEventListener('loadend', evento => {
                             if (apertura !== evento.target) return;
                             apertura = null;
-                            if (completa || nuevos || lista || reacciones.size) programar();
+                            if (document.hidden && duranteApertura.size) {
+                                version = null;
+                            } else {
+                                for (const pendiente of duranteApertura) aviso(pendiente);
+                            }
+                            duranteApertura.clear();
+                            programar();
                         }, { once: true });
                     }, opciones);
                     raiz.addEventListener('htmx:afterSwap', e => {
@@ -1033,15 +1070,13 @@
                         raiz.querySelector(foco)?.focus({ preventScroll: true });
                     }
                 }
-                window.msFiltrar();
-            });
-            document.addEventListener('htmx:oobAfterSwap', function () {
-                window.msFiltrar();
+                // Las respuestas del hilo y del historial también incluyen la lista fuera de banda.
+                if (['ms-lista', 'ms-stage', 'ms-mensajes'].includes(destino.id)) msFiltrar();
             });
         }
     </script>
 
-    <div hidden x-data="msCanal()" th:data-ws="@{/comunicacion/ws}"
+    <div hidden x-data="msCanal()" th:data-ws="@{/comunicacion/ws}" th:data-version="${versionMensajeria}"
          th:data-base="@{/comunicacion/mensajeria}"></div>
     <aside class="ms-side" aria-label="Conversaciones">
         <header class="ms-side-head">
