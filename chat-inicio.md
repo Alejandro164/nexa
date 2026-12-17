@@ -390,8 +390,8 @@ Escrito antes de crear las herramientas nuevas. La fuente es `SecurityConfig` (e
 | Admin, director, docente | Conducta | `NotaConductaService` | `nota_de_conducta` |
 | Admin, director, docente | Gestión académica: carga, promedio, historial, subgrupos y asistencia | `GestionAcademicaService`, `PromedioService`, `HistorialCambioService`, `SubgrupoService`, `AsistenciaService`. Los tipos de componente se leen sin crear filas | `carga_academica`, `promedio_de_materia`, `historial_de_cambios`, `subgrupos`, `asistencia_de_estudiante` |
 | Admin, director, docente | Entregas académicas | `EntregaAcademicaService` | `entregas_academicas` |
-| Admin, director, docente, padre, estudiante | Comunicación: mensajes | `MensajeriaService` | `mensajes` |
-| Admin, director, docente, padre, estudiante | Comunicación: comunicados | `ComunicadoService` | `comunicados` |
+| Admin, director, docente, padre, estudiante | Chat | `MensajeriaService` | `mensajes` |
+| Admin, director, docente, padre, estudiante | Comunicados | `ComunicadoService` | `comunicados` |
 | Admin, director | Documentos oficiales | `OficioService.listar` | `oficios` |
 | Admin, director, docente | Contacto | `PersonalService.listarPorRol` | `contacto` |
 | Admin, director | Estudiantes, docentes y acción de personal | `PersonalService` | `personal` |

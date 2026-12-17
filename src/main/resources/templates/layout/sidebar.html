@@ -271,14 +271,14 @@
     </div>
 
     <div class="nav-section" th:unless="${sinDireccionAdmin}" x-show="ve('admin director docente estudiante padre')" sec:authorize="hasAnyAuthority('ROLE_ADMIN', 'ROLE_DIRECTOR', 'ROLE_DOCENTE', 'ROLE_ESTUDIANTE', 'ROLE_PADRE')">
-        <div class="nav-section-title">Comunicación y Enlaces</div>
+        <div class="nav-section-title">Chat y Agenda</div>
         <a href="/comunicacion" class="nav-item" x-show="ve('admin director docente estudiante padre')" hx-get="/comunicacion" hx-target=".content-area" hx-swap="innerHTML"
             hx-push-url="true" sec:authorize="hasAnyAuthority('ROLE_ADMIN', 'ROLE_DIRECTOR', 'ROLE_DOCENTE', 'ROLE_ESTUDIANTE', 'ROLE_PADRE')">
             <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
                 stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
             </svg>
-            <span class="nav-item-text">Comunicación</span>
+            <span class="nav-item-text">Chat</span>
         </a>
 
         <a href="/agenda" class="nav-item" x-show="ve('admin director docente estudiante padre')" hx-get="/agenda" hx-target=".content-area" hx-swap="innerHTML"

@@ -66,7 +66,7 @@ public class AsistentePermisoService {
     private static final String GRUPO_ESTUDIANTES = "Estudiantes y notas";
     private static final String GRUPO_HORARIO = "Horario y Classroom";
     private static final String GRUPO_GESTION = "Gestión académica";
-    private static final String GRUPO_AGENDA = "Agenda y comunicación";
+    private static final String GRUPO_AGENDA = "Agenda y Chat";
     private static final String GRUPO_DIRECCION = "Administración de la dirección";
     private static final String GRUPO_ARCHIVOS = "Archivos y avisos";
     private static final String GRUPO_PLATAFORMA = "Plataforma";
@@ -106,7 +106,7 @@ public class AsistentePermisoService {
         c.put("agenda", new Presentacion("Agenda y calendario", GRUPO_AGENDA, false));
         c.put("planes_de_trabajo", new Presentacion("Planes de trabajo", GRUPO_AGENDA, false));
         c.put("recordatorios", new Presentacion("Recordatorios", GRUPO_AGENDA, false));
-        c.put("mensajes", new Presentacion("Mensajes", GRUPO_AGENDA, true));
+        c.put("mensajes", new Presentacion("Chat", GRUPO_AGENDA, true));
         c.put("comunicados", new Presentacion("Comunicados", GRUPO_AGENDA, false));
         c.put("oficios", new Presentacion("Oficios", GRUPO_DIRECCION, false));
         c.put("personal", new Presentacion("Personal", GRUPO_DIRECCION, true));

@@ -26,7 +26,7 @@ public record ContextoAsistente(Long direccionId, String direccionNombre, Long u
         return esGestionEscolar() || esDocente();
     }
 
-    /** Quien puede abrir el horario, Classroom y la comunicación escolar. */
+    /** Quien puede abrir el horario, Classroom y el chat. */
     public boolean veEscolar() {
         return esGestionEscolar() || esDocente() || esPadre() || esEstudiante();
     }

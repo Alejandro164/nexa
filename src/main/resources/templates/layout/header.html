@@ -32,7 +32,7 @@
                 <polyline points="12 7 12 12 15.5 14" />
             </svg>
         </button>
-        <a id="ms-acceso" class="topbar-icon-btn" title="Mensajes"
+        <a id="ms-acceso" class="topbar-icon-btn" title="Chat"
            th:if="${session.SESSION_DIRECCION_ID != null}"
            sec:authorize="hasAnyAuthority('ROLE_ADMIN', 'ROLE_DIRECTOR', 'ROLE_DOCENTE', 'ROLE_PADRE', 'ROLE_ESTUDIANTE')"
            th:href="@{/comunicacion}" th:hx-get="@{/comunicacion}" hx-target=".content-area"
@@ -42,7 +42,7 @@
                 <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
                 <path d="M8 8h8M8 12h5"/>
             </svg>
-            <span class="mensajes-etiqueta">Mensajes</span>
+            <span class="mensajes-etiqueta">Chat</span>
             <span th:fragment="contador" id="ms-contador" class="mensajes-contador" role="status"
                   th:hx-get="@{/comunicacion/mensajeria/contador}" hx-trigger="msRespaldo"
                   hx-target="this" hx-swap="outerHTML" hx-push-url="false"

@@ -37,7 +37,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
 
 /**
- * Canal de comunicación. La mensajería se actualiza por fragmentos con htmx: abrir una conversación,
+ * Chat y comunicados. La mensajería se actualiza por fragmentos con htmx: abrir una conversación,
  * enviar, reaccionar y actualizar el hilo usan fragmentos de {@code mensajeria.html}
  * (no hay redirect porque el navegador no recarga la página).
  */

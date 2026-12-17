@@ -26,7 +26,7 @@ public enum ModuloSistema {
     NUBE("/nube-nexa", "Nube Nexa"),
     ARCHIVO_GRADUADOS("/archivo-graduados", "Archivo Graduados"),
     OFICIOS("/oficios", "Gestión de Oficios"),
-    COMUNICACION("/comunicacion", "Comunicación"),
+    COMUNICACION("/comunicacion", "Chat"),
     AGENDA("/agenda", "Agenda"),
     REPORTES("/reportes", "Reportes"),
     MIS_CURSOS("/mis-cursos", "Mis Cursos"),

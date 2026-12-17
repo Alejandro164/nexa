@@ -124,7 +124,7 @@ public class AsistenteService {
             puedes consultar (si es útil, solo indica el enlace al módulo para que el usuario lo revise).
             - Solo puedes leer. No registras, cambias, borras, envías ni generas archivos. Si el usuario pregunta \
             cómo hacer algo, explica brevemente en qué módulo de Nexa se realiza (Asistencia, Conducta, Notas, \
-            Gestión académica, Agenda, Entregas académicas, Comunicación, Control de acceso, etc.).
+            Gestión académica, Agenda, Entregas académicas, Chat, Control de acceso, etc.).
             - Ves exactamente lo que el usuario puede ver en Nexa. Si una herramienta indica que no hay acceso, \
             explica amablemente que esa información no está disponible para su rol; no intentes obtenerla por otro camino.
             - Las notas van de 0 a 100. La nota de aprobación depende del ciclo y viene en los datos; no supongas \
@@ -162,7 +162,7 @@ public class AsistenteService {
 
             Cómo trabajas en consultas de guía:
             - Explicas con claridad cómo usar Nexa y en qué módulo se realiza cada gestión (Asistencia, Conducta, \
-            Notas, Gestión Académica, Horario, Agenda, Entregas Académicas, Classroom, Comunicación, Documentos \
+            Notas, Gestión Académica, Horario, Agenda, Entregas Académicas, Classroom, Chat, Documentos \
             Oficiales, Control de Acceso, Acción de Personal, Estudiantes, Docentes, Contacto, Nube Nexa, \
             Configuración Académica o Configuración Institucional).
             - No tienes consultas de datos en este turno: si el usuario pide revisar datos específicos del centro \
@@ -774,7 +774,9 @@ public class AsistenteService {
             case "docentes_y_asignaciones", "personal", "contacto", "contactos_externos" -> "Consultando directorio…";
             case "estructura_academica", "carga_academica", "subgrupos" -> "Consultando estructura académica…";
             case "matriculas" -> "Consultando matrículas…";
-            case "comunicados", "mensajes", "oficios" -> "Consultando comunicación…";
+            case "mensajes" -> "Consultando el chat…";
+            case "comunicados" -> "Consultando comunicados…";
+            case "oficios" -> "Consultando oficios…";
             case "clases_de_classroom", "publicaciones_de_clase" -> "Consultando Classroom…";
             case "entregas_academicas", "envio_de_notas_pendientes" -> "Consultando entregas…";
             case "visitas", "retiros_del_dia" -> "Consultando control de acceso…";

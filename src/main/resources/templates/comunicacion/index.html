@@ -2,14 +2,14 @@
 <html lang="es" xmlns:th="http://www.thymeleaf.org" xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
       layout:decorate="~{index}">
 <head>
-    <title>Comunicación — Nexa</title>
+    <title>Chat — Nexa</title>
 </head>
 <body>
-    <h2 layout:fragment="page-title">Comunicación</h2>
+    <h2 layout:fragment="page-title">Chat</h2>
     <p layout:fragment="page-subtitle">Mensajes directos</p>
 
     <th:block th:fragment="htmx-content">
-        <h2 id="topbar-page-title" hx-swap-oob="true">Comunicación</h2>
+        <h2 id="topbar-page-title" hx-swap-oob="true">Chat</h2>
         <p id="topbar-page-subtitle" hx-swap-oob="true">Mensajes directos</p>
         <main layout:fragment="content" hx-history="false">
             <div th:replace="~{comunicacion/mensajeria/mensajeria :: content}"></div>

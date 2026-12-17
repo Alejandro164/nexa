@@ -190,7 +190,7 @@ public class SecurityConfig {
                         .requestMatchers("/horario-periferica/**")
                         .hasAnyAuthority(ADMIN, DIRECTOR, DOCENTE)
 
-                        // ── Comunicación: visible para todos los roles (declarado explícito) ──
+                        // ── Chat: visible para todos los roles (declarado explícito) ──
                         .requestMatchers(HttpMethod.GET, "/comunicacion/ws",
                                 "/comunicacion/mensajeria/contador",
                                 "/comunicacion/mensajeria/mensaje/*/reacciones")

@@ -80,7 +80,7 @@ Roles en `Rol.nombre` y en `DataInitializer`:
 | `ROLE_ADMIN` | Operación de la dirección y los módulos marcados solo para administración. Puede entrar sin dirección elegida. |
 | `ROLE_DIRECTOR` | Operación de su dirección, incluida la configuración académica e institucional. |
 | `ROLE_DOCENTE` | Aula: gestión académica de sus materias, conducta, notas, classroom, contacto. |
-| `ROLE_ESTUDIANTE` | Consulta: horario, classroom, rendimiento, comunicación, nube, comedor, impresiones. |
+| `ROLE_ESTUDIANTE` | Consulta: horario, classroom, rendimiento, chat, nube, comedor, impresiones. |
 | `ROLE_PADRE` | Lo mismo que el estudiante en consulta, más reuniones. |
 
 La matriz exacta está en `SecurityConfig.filterChain`. Reglas para tocarla:
@@ -303,11 +303,11 @@ Estas reglas aplican a todos los roles y a todos los modales de Classroom, inclu
 - El visor admite imágenes y PDF. Para entregas DOC, DOCX, PPT y PPTX, `ClassroomPdfService` prepara un PDF con LibreOffice tras confirmar la entrega. El visor solicita `?revision=true` y genera la copia si falta. La descarga normal conserva el original. La copia privada se guarda junto al original y se elimina con él. Las marcas y los puntos usan el ID del adjunto original.
 - Ofrece **Modificar entrega** en la tarjeta y en **Tu trabajo** solo para entregas propias en estado `ENTREGADA`. El estudiante puede editar la respuesta, agregar archivos y marcar adjuntos para quitar. Conserva la entrega original hasta que se guarden los cambios. Al guardar, actualiza la fecha de envío y avisa previamente si el plazo ya venció y la entrega quedará marcada como tardía. Las entregas revisadas (`DEVUELTA`) son de solo lectura para el estudiante.
 
-### Mensajería en tiempo real
+### Chat en tiempo real
 
-El encabezado mantiene un único WebSocket de mismo origen en `/comunicacion/ws` por pestaña visible con acceso a Comunicación y dirección activa. La identidad procede de la sesión autenticada de Spring Security. El contador de mensajes sin leer se recibe al conectar y tras los envíos y lecturas que pueden cambiarlo. Incluye todas las conversaciones del usuario, independientemente de la paginación. Si el canal falla, el encabezado consulta `/comunicacion/mensajeria/contador` mientras se recupera.
+El encabezado mantiene un único WebSocket de mismo origen en `/comunicacion/ws` por pestaña visible con acceso a Chat y dirección activa. La identidad procede de la sesión autenticada de Spring Security. El contador de mensajes sin leer se recibe al conectar y tras los envíos y lecturas que pueden cambiarlo. Incluye todas las conversaciones del usuario, independientemente de la paginación. Si el canal falla, el encabezado consulta `/comunicacion/mensajeria/contador` mientras se recupera.
 
-Comunicación se suscribe a esa misma conexión mientras está abierta. Solo el servidor envía avisos, dirigidos a los participantes del hilo después de confirmar la transacción. El canal transmite el tipo de cambio y los identificadores del hilo y del mensaje. Los textos, las fotos, los archivos y las mutaciones siguen en las rutas MVC protegidas de `/comunicacion/mensajeria`.
+El módulo Chat se suscribe a esa misma conexión mientras está abierto. Solo el servidor envía avisos, dirigidos a los participantes del hilo después de confirmar la transacción. El canal transmite el tipo de cambio y los identificadores del hilo y del mensaje. Los textos, las fotos, los archivos y las mutaciones siguen en las rutas MVC protegidas de `/comunicacion/mensajeria`.
 
 El cliente agrupa avisos y solicita fragmentos HTMX. En un hilo visible pide los mensajes posteriores al último ID mostrado, actualiza las reacciones por mensaje y aplica las confirmaciones de lectura sin volver a pedir el historial. La bandeja conserva sus filtros. Con el socket activo, el cliente evita procesar dos veces los avisos de envío y reacción que también devuelve el POST.
 
