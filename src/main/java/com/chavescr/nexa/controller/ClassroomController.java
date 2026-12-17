@@ -11,6 +11,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+import org.springframework.core.io.InputStreamResource;
 import org.springframework.core.io.Resource;
 import org.springframework.core.io.UrlResource;
 import org.springframework.format.annotation.DateTimeFormat;
@@ -393,11 +394,12 @@ public class ClassroomController {
             @RequestParam Long estudianteId,
             @RequestParam(required = false) String puntos,
             @RequestParam(required = false) String comentario,
+            @RequestParam(defaultValue = "[]") String marcas,
             @AuthenticationPrincipal CustomUserDetails usuario, HttpSession session, Model model,
             HttpServletResponse response) {
         ContextoClase ctx = contexto(claseId, usuario, session);
         try {
-            classroomService.calificar(ctx, tareaId, estudianteId, parseEntero(puntos), comentario);
+            classroomService.calificar(ctx, tareaId, estudianteId, parseEntero(puntos), comentario, marcas);
         } catch (IllegalArgumentException e) {
             return error(response, e.getMessage());
         }
@@ -411,6 +413,7 @@ public class ClassroomController {
 
     @GetMapping("/adjunto/{adjuntoId}")
     public ResponseEntity<Resource> descargar(@PathVariable Long adjuntoId,
+            @RequestParam(defaultValue = "false") boolean revision,
             @AuthenticationPrincipal CustomUserDetails usuario, HttpSession session) throws MalformedURLException {
         Long direccionId = requerirDireccion(session);
         ClassroomAdjunto adjunto;
@@ -427,6 +430,15 @@ public class ClassroomController {
                 .build();
         if (adjunto.getClaveR2() != null) {
             try {
+                // El visor necesita leer los bytes en el mismo origen, sin redirigir al bucket privado.
+                if (revision && adjunto.getEntrega() != null && adjunto.isAnotable()) {
+                    var contenido = classroomService.abrirParaRevision(adjunto);
+                    if (contenido.isEmpty()) return ResponseEntity.notFound().build();
+                    return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                            .contentType(MediaType.APPLICATION_OCTET_STREAM)
+                            .header("X-Content-Type-Options", "nosniff")
+                            .body(new InputStreamResource(contenido.get()));
+                }
                 return ResponseEntity.status(HttpStatus.FOUND).cacheControl(CacheControl.noStore())
                         .location(classroomService.firmarDescarga(adjunto, disposicion.toString())).build();
             } catch (IllegalStateException e) {

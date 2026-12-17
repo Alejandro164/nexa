@@ -59,6 +59,9 @@ public class ClassroomEntrega {
     @Column(name = "comentario_docente", length = 500)
     private String comentarioDocente;
 
+    @Column(name = "marcas_revision", columnDefinition = "text")
+    private String marcasRevision;
+
     @OneToMany(mappedBy = "entrega", cascade = CascadeType.ALL, orphanRemoval = true)
     @OrderBy("id ASC")
     private List<ClassroomAdjunto> adjuntos = new ArrayList<>();
@@ -126,6 +129,14 @@ public class ClassroomEntrega {
 
     public void setComentarioDocente(String comentarioDocente) {
         this.comentarioDocente = comentarioDocente;
+    }
+
+    public String getMarcasRevision() {
+        return marcasRevision;
+    }
+
+    public void setMarcasRevision(String marcasRevision) {
+        this.marcasRevision = marcasRevision;
     }
 
     public List<ClassroomAdjunto> getAdjuntos() {

@@ -1,6 +1,7 @@
 package com.chavescr.nexa.service;
 
 import java.io.IOException;
+import java.io.InputStream;
 import java.net.URI;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -15,6 +16,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.UUID;
@@ -62,6 +64,9 @@ import com.chavescr.nexa.repository.ClassroomPublicacionRepository.ResumenAnunci
 import com.chavescr.nexa.repository.ComponenteRepository;
 import com.chavescr.nexa.repository.HorarioLeccionRepository;
 import com.chavescr.nexa.repository.UsuarioRepository;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.DeserializationFeature;
+import com.fasterxml.jackson.databind.ObjectMapper;
 
 /**
  * Classroom: las clases salen del horario (docente + materia + sección) y sus miembros se derivan
@@ -76,6 +81,11 @@ public class ClassroomService {
     private static final Logger log = LoggerFactory.getLogger(ClassroomService.class);
     private static final Set<String> ROLES_SUPERVISION = Set.of("ROLE_ADMIN", "ROLE_DIRECTOR");
     private static final int MAX_ADJUNTOS = 10;
+    private static final ObjectMapper JSON_MARCAS = new ObjectMapper()
+            .disable(DeserializationFeature.ACCEPT_FLOAT_AS_INT)
+            .enable(DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES,
+                    DeserializationFeature.FAIL_ON_MISSING_CREATOR_PROPERTIES,
+                    DeserializationFeature.FAIL_ON_TRAILING_TOKENS);
     private static final PageRequest LOTE_TABLON = PageRequest.of(0, 10);
 
     private final ClassroomClaseRepository claseRepository;
@@ -719,11 +729,15 @@ public class ClassroomService {
      * en el componente vinculado, igual que si se calificara desde Gestión Académica.
      */
     @Transactional(rollbackFor = Exception.class)
-    public void calificar(ContextoClase ctx, Long tareaId, Long estudianteId, Integer puntos, String comentario) {
+    public void calificar(ContextoClase ctx, Long tareaId, Long estudianteId, Integer puntos, String comentario,
+            String marcas) {
         exigirDocente(ctx);
         ClassroomPublicacion tarea = tarea(ctx, tareaId);
         Usuario estudiante = estudianteDeClase(ctx, estudianteId);
         String observacion = texto(comentario, 500, "El comentario");
+        ClassroomEntrega entrega = entregaRepository.findForUpdateByPublicacionIdAndEstudianteId(tarea.getId(), estudiante.getId())
+                .orElseGet(() -> nuevaEntrega(tarea, estudiante));
+        puntos = aplicarMarcas(ctx, tarea, entrega, marcas, puntos);
 
         if (tarea.isCalificable()) {
             if (puntos == null) {
@@ -734,12 +748,54 @@ public class ClassroomService {
                     null, puntos, observacion != null ? observacion : "");
         }
 
-        ClassroomEntrega entrega = entregaRepository.findForUpdateByPublicacionIdAndEstudianteId(tarea.getId(), estudiante.getId())
-                .orElseGet(() -> nuevaEntrega(tarea, estudiante));
         entrega.setEstado(EstadoEntrega.DEVUELTA);
         entrega.setFechaDevolucion(LocalDateTime.now());
         entrega.setComentarioDocente(observacion);
         entregaRepository.save(entrega);
+    }
+
+    // Las coordenadas son fracciones del ancho y alto visibles de la página, con origen arriba a la izquierda.
+    private record Marca(String archivo, int pagina, double x, double y, String tipo, String comentario) {}
+
+    private Integer aplicarMarcas(ContextoClase ctx, ClassroomPublicacion tarea, ClassroomEntrega entrega,
+            String datos, Integer puntosManuales) {
+        try {
+            Marca[] marcas = JSON_MARCAS.readValue(datos, Marca[].class);
+            if (marcas == null) throw new IllegalArgumentException("Faltan las marcas de revisión.");
+            if (marcas.length == 0) {
+                entrega.setMarcasRevision(null);
+                return puntosManuales;
+            }
+            if (!tarea.isCalificable() || entrega.getFechaEntrega() == null) {
+                throw new IllegalArgumentException("Solo puedes marcar trabajos entregados de tareas con nota.");
+            }
+            Integer maximo = componenteRepository.findByIdAndDireccionId(tarea.getComponenteId(), ctx.getDireccionId())
+                    .map(Componente::getPuntosTotales).orElse(null);
+            if (maximo == null || marcas.length > maximo) {
+                throw new IllegalArgumentException("Las marcas superan los puntos disponibles de la tarea.");
+            }
+            Map<String, ClassroomAdjunto> archivos = entrega.getAdjuntos().stream()
+                    .filter(ClassroomAdjunto::isAnotable)
+                    .collect(Collectors.toMap(a -> a.getId().toString(), Function.identity()));
+            int aciertos = 0;
+            for (Marca marca : marcas) {
+                ClassroomAdjunto archivo = marca == null ? null : archivos.get(marca.archivo());
+                if (archivo == null || marca.pagina() < 1 || (marca.pagina() != 1 && !"PDF".equals(archivo.getExtension()))
+                        || !Double.isFinite(marca.x()) || marca.x() < 0 || marca.x() > 1
+                        || !Double.isFinite(marca.y()) || marca.y() < 0 || marca.y() > 1
+                        || !("/".equals(marca.tipo()) || "X".equals(marca.tipo()))) {
+                    throw new IllegalArgumentException("Revisa la posición y el archivo de cada marca.");
+                }
+                if (marca.comentario() == null || marca.comentario().length() > 500) {
+                    throw new IllegalArgumentException("Cada comentario de marca admite hasta 500 caracteres.");
+                }
+                if ("/".equals(marca.tipo())) aciertos++;
+            }
+            entrega.setMarcasRevision(JSON_MARCAS.writeValueAsString(marcas));
+            return aciertos;
+        } catch (JsonProcessingException e) {
+            throw new IllegalArgumentException("No se pudieron leer las marcas de revisión.", e);
+        }
     }
 
     // ── Adjuntos ──────────────────────────────────────────────────────────────
@@ -763,6 +819,11 @@ public class ClassroomService {
 
     public Path rutaFisica(ClassroomAdjunto adjunto) {
         return almacenamientoService.resolver(adjunto.getRuta());
+    }
+
+    @Transactional(readOnly = true, rollbackFor = Exception.class)
+    public Optional<InputStream> abrirParaRevision(ClassroomAdjunto adjunto) {
+        return almacen.abrir(adjunto.getClaveR2(), prefijoPublicacion(adjunto.getEntrega().getPublicacion()));
     }
 
     @Transactional(readOnly = true, rollbackFor = Exception.class)

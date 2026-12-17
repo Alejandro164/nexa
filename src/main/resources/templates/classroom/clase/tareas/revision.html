@@ -4,7 +4,7 @@
      th:with="enviada=${f.entrega != null and f.entrega.fechaEntrega != null},
               revisada=${f.estado.name() == 'DEVUELTA'},
               archivos=${enviada ? f.entrega.adjuntos.size() : 0}"
-     x-data="modalRevisionClassroom()" @mousedown.self.prevent
+     x-data="modalRevisionClassroom()" @marcas-cambiadas="actualizarMarcas($event.detail)" @mousedown.self.prevent
      @keydown.escape.window.capture.stop.prevent="escapar()" @keydown.tab="mantenerFoco($event)">
     <div class="modal-dialog cr-publicacion"
          th:style="${ctx.clase.materia.color != null and ctx.clase.materia.color.matches('^#[0-9a-fA-F]{6}$')} ? '--clase-color: ' + ${ctx.clase.materia.color} : null">
@@ -17,47 +17,13 @@
                 <span th:unless="${tarea.calificable}">Sin calificación</span>
             </div>
             <div class="cr-revision-contenido">
-                <section class="cr-trabajo-entregado">
+                <section class="cr-trabajo-entregado" :inert="guardando">
                     <h4>Trabajo del estudiante</h4>
                     <p th:unless="${enviada}" class="cr-meta">El estudiante aún no ha enviado su trabajo.</p>
                     <p th:if="${enviada and f.entrega.texto != null}" class="cr-texto" th:text="${f.entrega.texto}"></p>
-                    <div th:if="${archivos > 0}" class="cr-archivos-revision" x-data="{ vista: null }"
-                         x-init="vista = $el.querySelector('[data-formato]')?.dataset">
-                        <div class="cr-adjuntos" role="group" th:aria-label="|Archivos de ${f.estudiante.nombre}|">
-                            <th:block th:each="a : ${f.entrega.adjuntos}"
-                                      th:with="url=@{/classroom/adjunto/{id}(id=${a.id})},
-                                               pdf=${a.extension == 'PDF'},
-                                               imagen=${a.extension != null and #lists.contains({'JPG','JPEG','PNG','GIF','WEBP','AVIF','BMP'}, a.extension)}">
-                                <button th:if="${pdf or imagen}" type="button" class="cr-chip"
-                                        th:data-formato="${pdf ? 'pdf' : 'imagen'}" th:data-url="${url}" th:data-nombre="${a.nombre}"
-                                        th:title="|Ver ${a.nombre}|" :aria-pressed="vista?.url === $el.dataset.url"
-                                        @click="vista = $el.dataset">
-                                    <span class="cr-chip-ico" th:text="${a.extension}"></span>
-                                    <span th:text="${a.nombre}"></span>
-                                </button>
-                                <a th:unless="${pdf or imagen}" class="cr-chip" th:href="${url}" target="_blank"
-                                   rel="noopener noreferrer" th:title="${a.nombre}">
-                                    Descargar <span th:text="${a.nombre}"></span>
-                                </a>
-                            </th:block>
-                        </div>
-                        <template x-if="vista">
-                            <div class="cr-vista-entrega">
-                                <a :href="vista.url" target="_blank" rel="noopener noreferrer"
-                                   :aria-label="'Abrir ' + vista.nombre + ' en otra pestaña'">Abrir en otra pestaña</a>
-                                <template x-if="vista.formato === 'imagen'">
-                                    <img :src="vista.url" :alt="vista.nombre" referrerpolicy="no-referrer"
-                                         @error="$el.alt = 'No se pudo mostrar la imagen. Prueba a abrirla en otra pestaña.'">
-                                </template>
-                                <template x-if="vista.formato === 'pdf' && navigator.pdfViewerEnabled !== false">
-                                    <iframe :src="vista.url" :title="'Vista previa de ' + vista.nombre" referrerpolicy="no-referrer"></iframe>
-                                </template>
-                                <p class="cr-meta" x-show="vista.formato === 'pdf' && navigator.pdfViewerEnabled === false">
-                                    Abre el PDF en otra pestaña para consultarlo.
-                                </p>
-                            </div>
-                        </template>
-                    </div>
+                    <th:block th:if="${archivos > 0}">
+                        <div th:replace="~{classroom/clase/tareas/visor :: archivos(${f.entrega}, ${ctx.rol.docente and tarea.calificable})}"></div>
+                    </th:block>
                 </section>
 
                 <form th:if="${ctx.rol.docente}" id="cr-form-revision" class="cr-calificar"
@@ -67,10 +33,11 @@
                       @htmx:before-request="guardando = true"
                       @htmx:after-request="finalizar($event.detail)">
                     <input type="hidden" name="estudianteId" th:value="${f.estudiante.id}">
+                    <input type="hidden" name="marcas" :value="marcasJson">
                     <label th:if="${tarea.calificable}" class="cr-puntos">
                         <span>Puntos</span>
                         <span class="cr-puntos-campo" :class="{ 'cr-invalido': error }">
-                            <input type="number" name="puntos" min="0" step="1" inputmode="numeric"
+                            <input type="number" name="puntos" x-ref="puntos" :readonly="porMarcas" min="0" step="1" inputmode="numeric"
                                    th:max="${maximoPuntos}" th:value="${f.puntos}" placeholder="—" required
                                    th:aria-label="|Puntos de ${f.estudiante.nombre} sobre ${maximoPuntos}|"
                                    th:aria-describedby="|cr-error-${f.estudiante.id}|" :aria-invalid="!!error"
@@ -83,6 +50,10 @@
                         <span>Aporte final</span>
                         <output aria-live="polite" th:aria-label="|Aporte a la nota final de ${f.estudiante.nombre}|"
                                 x-text="aporte">—</output>
+                    </div>
+                    <div th:if="${tarea.calificable}" class="cr-resumen-marcas" x-show="porMarcas" x-cloak aria-live="polite">
+                        <strong x-text="resumen"></strong>
+                        <span>Los puntos se calculan con las marcas de todos los archivos.</span>
                     </div>
                     <label class="cr-comentario-nota">
                         <span>Comentario privado</span>

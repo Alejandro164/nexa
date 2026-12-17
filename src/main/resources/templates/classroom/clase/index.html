@@ -736,10 +736,6 @@
             .cr-archivos-revision .cr-chip { max-width: 100%; font-family: inherit; cursor: pointer; min-width: 0; }
             .cr-archivos-revision .cr-chip[aria-pressed="true"] { color: var(--primary); border-color: currentColor; }
             .cr-archivos-revision :is(a, button):focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
-            .cr-vista-entrega { display: grid; grid-template-columns: minmax(0, 1fr); gap: .65rem; margin-top: .65rem; }
-            .cr-vista-entrega a { justify-self: start; font-size: .8rem; color: var(--primary); font-weight: 600; }
-            .cr-vista-entrega img { max-width: 100%; max-height: 50dvh; object-fit: contain; justify-self: start; }
-            .cr-vista-entrega iframe { width: 100%; height: 55dvh; border: 1px solid var(--border); border-radius: 8px; }
             .cr-valor-nota, .cr-fecha-entrega { font-variant-numeric: tabular-nums; }
             .cr-valor-nota strong, .cr-porcentaje output { font-weight: 600; color: #0f172a; }
             .cr-sin-nota { color: var(--text-secondary); font-size: .8rem; }
@@ -1036,8 +1032,6 @@
             .cr-recurso small { color: var(--text-secondary); white-space: nowrap; }
             .cr-recurso button { cursor: pointer; border: 0; background: none; font: inherit; color: var(--primary); padding: .3rem 0; }
             .cr-recurso button:hover { text-decoration: underline; }
-            label.cr-recurso { cursor: pointer; }
-            .cr-recurso:has(input:checked) span { text-decoration: line-through; color: var(--text-secondary); }
             .cr-error-adjuntos { grid-column: 1 / -1; margin: 0; line-height: 1.45; color: #b91c1c; font-size: .82rem; }
 
             @container (width > 850px) {
@@ -1134,6 +1128,7 @@
             </div>
         </div>
 
+        <th:block th:replace="~{classroom/clase/tareas/visor :: recursosVisor}"></th:block>
         <script th:inline="none">
             function quitarDetalleDeUrl() {
                 const url = new URL(location.href);
@@ -1219,7 +1214,10 @@
                     },
                     escapar() {
                         if (this.$el.closest('[inert]')) return;
-                        if (!this.cerrarMenu()) this.cerrar();
+                        if (this.cerrarMenu()) return;
+                        const editor = this.$root.querySelector('.cr-con-editor .cr-editor');
+                        if (editor) editor.dispatchEvent(new CustomEvent('cerrar-marca'));
+                        else this.cerrar();
                     },
                     async copiarTexto(texto, mensaje) {
                         try {
@@ -1356,6 +1354,24 @@
                             const campo = this.$root.querySelector('[name="puntos"], [name="comentario"]');
                             (campo || this.$refs.cerrar).focus({ preventScroll: true });
                         });
+                    },
+                    marcasJson: '[]', porMarcas: false, manual: '', resumen: '',
+                    actualizarMarcas({marcas, aciertos}) {
+                        const campo = this.$refs.puntos;
+                        if (!campo) return;
+                        if (!this.porMarcas) this.manual = campo.value;
+                        this.marcasJson = JSON.stringify(marcas);
+                        this.porMarcas = marcas.length > 0;
+                        campo.value = this.porMarcas ? aciertos : this.manual;
+                        this.calcular(campo);
+                        const fallos = marcas.length - aciertos;
+                        this.resumen = 'Nota del ' + Math.round(100 * aciertos / Number(campo.max))
+                            + ' % · ' + aciertos + (aciertos === 1 ? ' correcta' : ' correctas')
+                            + ' · ' + fallos + (fallos === 1 ? ' incorrecta' : ' incorrectas');
+                        if (marcas.length > Number(campo.max)) {
+                            this.valida = false;
+                            this.error = 'Quita las marcas que superan el máximo de puntos.';
+                        }
                     },
                     finalizar({ successful, xhr }) {
                         // Espera a que HTMX actualice la fila y Alpine vuelva a observar el árbol.
@@ -1524,8 +1540,8 @@
                         this.error = '';
                         try {
                             const existentes = new Set(this.enlaces);
-                            this.$root.querySelectorAll('input[data-url]:not(:checked)').forEach(input => {
-                                existentes.add(new URL(input.dataset.url).href);
+                            this.$root.querySelectorAll('.cr-recurso[data-url]').forEach(({dataset}) => {
+                                if (!this.quitados.includes(dataset.id)) existentes.add(new URL(dataset.url).href);
                             });
                             const nuevos = new Set();
                             for (const linea of lineas) {

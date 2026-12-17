@@ -25,6 +25,11 @@
             </section>
             <div th:replace="~{classroom/clase/comunes :: chips(${tarea.adjuntos})}"></div>
 
+            <section th:if="${ctx.rol.estudiante and entrega != null and entrega.estado.name() == 'DEVUELTA' and entrega.marcasRevision != null}">
+                <h4>Correcciones del docente</h4>
+                <div th:replace="~{classroom/clase/tareas/visor :: archivos(${entrega}, false)}"></div>
+            </section>
+
             <section th:if="${ctx.rol.revision}" class="cr-revision"
                      th:classappend="${tarea.calificable ? 'con-nota' : 'sin-nota'}"
                      x-data="revisionClassroom()" @htmx:after-swap="filtrar()">

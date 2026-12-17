@@ -133,14 +133,19 @@
     </th:block>
 
     <th:block th:fragment="existentes(adjuntos, sonEnlaces)">
-        <label th:each="a : ${adjuntos}" th:if="${a.enlace == sonEnlaces}" class="cr-recurso">
+        <div th:each="a : ${adjuntos}" th:if="${a.enlace == sonEnlaces}" class="cr-recurso"
+             th:data-id="${a.id}" th:data-url="${a.url}" x-show="!quitados.includes($el.dataset.id)">
             <span th:text="${a.nombre}" th:title="${a.nombre}"></span>
-            <input type="checkbox" name="quitarAdjunto" th:value="${a.id}" th:data-url="${a.url}" x-model="quitados"> Quitar
-        </label>
+            <button type="button" th:value="${a.id}" @click="quitados.push($el.value); error = ''"
+                    th:aria-label="|Quitar ${a.nombre}|">Quitar</button>
+        </div>
     </th:block>
 
     <!-- El formulario mantiene una sola selección al combinar el explorador y el arrastre. -->
     <div th:fragment="recursos(permiteEnlaces, adjuntos)" class="cr-selector">
+        <template x-for="id in quitados" :key="id">
+            <input type="hidden" name="quitarAdjunto" :value="id">
+        </template>
         <div class="cr-recursos-grupo">
             <h4 th:if="${permiteEnlaces}">Archivos</h4>
             <input type="file" multiple hidden x-ref="selector"

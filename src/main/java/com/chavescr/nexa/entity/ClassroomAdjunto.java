@@ -65,6 +65,14 @@ public class ClassroomAdjunto {
         return url != null;
     }
 
+    public boolean isAnotable() {
+        if (isEnlace() || extension == null) return false;
+        return switch (extension) {
+            case "PDF", "JPG", "JPEG", "PNG", "GIF", "WEBP", "AVIF", "BMP" -> true;
+            default -> false;
+        };
+    }
+
     public Long getId() {
         return id;
     }
