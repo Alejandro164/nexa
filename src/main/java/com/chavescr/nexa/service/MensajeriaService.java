@@ -56,6 +56,9 @@ public class MensajeriaService {
     private static final int MAX_CONTACTOS = 30;
     private static final long MAX_ARCHIVO = 15L * 1024 * 1024;
 
+    private static final List<String> COLORES_AVATAR = List.of(
+            "azul", "verde", "violeta", "ambar", "turquesa", "rosa", "indigo", "naranja");
+
     private static final List<String> ROLES_PERSONAL = List.of("ROLE_ADMIN", "ROLE_DIRECTOR", "ROLE_DOCENTE");
 
     private static final Map<String, String> IMAGENES = Map.of(
@@ -90,6 +93,10 @@ public class MensajeriaService {
         this.almacenamientoService = almacenamientoService;
     }
 
+    private static String colorAvatar(Usuario contacto) {
+        return COLORES_AVATAR.get(Math.floorMod(contacto.getId(), COLORES_AVATAR.size()));
+    }
+
     public static String enlace(Long conversacionId) {
         return "/comunicacion?c=" + conversacionId;
     }
@@ -122,7 +129,7 @@ public class MensajeriaService {
             Usuario otro = c.getOtro(usuarioId);
             String rol = RolVista.principal(otro);
             resumenes.add(new MensajeriaVista.Resumen(c.getId(), otro.getNombre(), RolVista.iniciales(otro.getNombre()),
-                    RolVista.etiqueta(rol), RolVista.clase(rol), vistaPrevia(ultimo, usuarioId), horaLista(ultimo.getFecha(), ahora),
+                    RolVista.etiqueta(rol), colorAvatar(otro), vistaPrevia(ultimo, usuarioId), horaLista(ultimo.getFecha(), ahora),
                     noLeidos.getOrDefault(c.getId(), 0L), otraDireccion(c, direccionId)));
         }
         return resumenes;
@@ -187,7 +194,7 @@ public class MensajeriaService {
         }
         String rol = RolVista.principal(otro);
         return new MensajeriaVista.Hilo(conversacion.getId(), otro.getNombre(), RolVista.iniciales(otro.getNombre()),
-                RolVista.etiqueta(rol), RolVista.clase(rol), otraDireccion(conversacion, direccionActivaId), vista,
+                RolVista.etiqueta(rol), colorAvatar(otro), otraDireccion(conversacion, direccionActivaId), vista,
                 firma(conversacion, usuarioId));
     }
 
@@ -381,7 +388,7 @@ public class MensajeriaService {
                 .map(u -> {
                     String rol = RolVista.principal(u);
                     return new MensajeriaVista.Contacto(u.getId(), u.getNombre(), RolVista.iniciales(u.getNombre()),
-                            RolVista.etiqueta(rol), RolVista.clase(rol));
+                            RolVista.etiqueta(rol), colorAvatar(u));
                 })
                 .toList();
     }

@@ -26,12 +26,10 @@
             outline: 2px solid var(--primary);
             outline-offset: -2px;
         }
-        .ms .btn { min-height: 40px; font-weight: 600; }
+        .ms .btn { min-height: 40px; font-weight: 500; }
         .ms .btn:focus-visible { outline-offset: 2px; }
-        .ms.abierta .ms-nuevo { color: var(--primary); background: #fff; border: 1px solid var(--border); }
-        .ms.abierta .ms-nuevo:hover:not(:disabled) { background: var(--sidebar-bg-hover); }
         .ms .btn-primary:hover:not(:disabled) { background: var(--primary-hover); transform: none; }
-        .ms .btn:disabled { opacity: 0.55; cursor: not-allowed; transform: none; background: var(--primary); }
+        .ms .btn:disabled { color: var(--text-secondary); background: var(--input-bg); cursor: not-allowed; transform: none; }
         .ms .btn svg { width: 16px; height: 16px; }
         .ms :is(.ms-nombre, .ms-contacto-nombre, .ms-quien, .ms-msg, .ms-visor-nombre) {
             overflow-wrap: anywhere;
@@ -51,12 +49,18 @@
             justify-content: space-between;
             flex-wrap: wrap;
             gap: 8px;
-            padding: 14px 16px 12px;
-            background: var(--input-bg);
+            padding: 10px 16px 8px;
         }
-        .ms-side-head h3 { font-size: 1rem; font-weight: 600; }
-        .ms .ms-nuevo { padding: 8px 12px; }
-        .ms-buscar { position: relative; padding: 0 16px 12px; background: var(--input-bg); }
+        .ms-side-head h3 { font-size: 0.9375rem; font-weight: 600; }
+        .ms .ms-nuevo, .ms-selector-pie .btn {
+            padding: 6px 10px;
+            background: transparent;
+            color: var(--primary);
+            font-weight: 600;
+            transform: none;
+        }
+        .ms .ms-nuevo:hover, .ms-selector-pie .btn:hover { background: var(--input-bg); }
+        .ms-buscar { position: relative; padding: 0 16px 6px; }
         .ms-buscar svg {
             position: absolute;
             left: 28px;
@@ -66,13 +70,13 @@
             color: var(--text-secondary);
             pointer-events: none;
         }
-        .ms-buscar input { min-height: 40px; padding-left: 36px; }
+        .ms-buscar input { min-height: 40px; padding-left: 36px; background: var(--input-bg); border-color: transparent; }
+        .ms-buscar input:focus { background: #fff; border-color: var(--primary); }
         .ms-buscar input::placeholder { color: var(--text-secondary); }
         .ms-filtros {
             display: flex;
             gap: 1rem;
             padding: 0 16px;
-            background: var(--input-bg);
             border-bottom: 1px solid var(--border);
         }
         .ms-filtro, .ms-emoji-tabs button {
@@ -89,15 +93,15 @@
             border-color: var(--primary);
             font-weight: 600;
         }
-        .ms-lista-scroll, #ms-contactos { flex: 1; overflow-y: auto; min-height: 0; }
+        .ms-lista-scroll, #ms-contactos { overflow-y: auto; min-height: 0; }
+        .ms-lista-scroll { flex: 1; }
         .ms-item, .ms-contacto {
             width: 100%;
             display: flex;
             align-items: center;
             gap: 12px;
-            padding: 14px 16px;
+            padding: 12px 16px;
             border: none;
-            border-bottom: 1px solid var(--border);
             background: transparent;
             text-align: left;
             color: inherit;
@@ -107,24 +111,33 @@
         .ms-item.htmx-request .ms-preview, .ms-contacto.htmx-request .ms-rol { display: none; }
         .ms :is(.ms-item, .ms-contacto).htmx-request .ms-abriendo { display: inline; color: var(--primary); font-size: 0.8125rem; }
         .ms-item:hover, .ms-contacto:hover, .ms-item.htmx-request, .ms-contacto.htmx-request { background: var(--input-bg); }
-        .ms-item.activa { background: var(--sidebar-bg-active); box-shadow: inset 3px 0 var(--primary); }
+        .ms-item.activa { background: var(--sidebar-bg-active); }
+        .ms-item.activa .ms-nombre { color: var(--primary); }
         .ms-avatar {
-            width: 40px;
-            height: 40px;
+            width: 36px;
+            height: 36px;
             border-radius: 50%;
             display: inline-flex;
             align-items: center;
             justify-content: center;
             flex-shrink: 0;
             font-weight: 600;
-            font-size: 0.8125rem;
-            background: var(--sidebar-bg-hover);
-            color: var(--primary);
+            font-size: 0.75rem;
         }
+        .ms-avatar.azul     { background: #dbeafe; color: #1e40af; }
+        .ms-avatar.verde    { background: #dcfce7; color: #166534; }
+        .ms-avatar.violeta  { background: #ede9fe; color: #5b21b6; }
+        .ms-avatar.ambar    { background: #fef3c7; color: #92400e; }
+        .ms-avatar.turquesa { background: #ccfbf1; color: #115e59; }
+        .ms-avatar.rosa     { background: #fce7f3; color: #9d174d; }
+        .ms-avatar.indigo   { background: #e0e7ff; color: #3730a3; }
+        .ms-avatar.naranja  { background: #ffedd5; color: #9a3412; }
+        .ms-contacto .ms-avatar { width: 32px; height: 32px; }
         .ms-item-cuerpo { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
         .ms-linea { display: flex; align-items: baseline; gap: 8px; }
-        .ms-nombre, .ms-contacto-nombre { flex: 1; font-weight: 600; }
-        .ms-preview { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--text-secondary); }
+        .ms-nombre, .ms-contacto-nombre { flex: 1; font-weight: 500; }
+        .ms-item.nuevo .ms-nombre { font-weight: 600; }
+        .ms-preview { flex: 1; font-size: 0.8125rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--text-secondary); }
         .ms-item.nuevo .ms-preview { color: var(--text-primary); font-weight: 500; }
         .ms-contador {
             min-width: 20px;
@@ -163,7 +176,7 @@
             display: flex;
             align-items: center;
             gap: 12px;
-            padding: 14px 20px;
+            padding: 12px 20px;
             border-bottom: 1px solid var(--border);
         }
         .ms-volver, .ms-opciones-btn, .ms-icono-btn {
@@ -187,17 +200,8 @@
         .ms-quien { min-width: 0; }
         .ms-quien strong { display: block; font-size: 0.9375rem; font-weight: 600; }
         .ms-historial { flex: 1; overflow-y: auto; min-height: 0; padding: 0 20px 16px; }
-        .ms-dia {
-            display: flex;
-            align-items: center;
-            gap: 12px;
-            margin: 18px 0;
-            color: var(--text-secondary);
-            font-size: 0.75rem;
-            font-weight: 500;
-        }
-        .ms-dia::before, .ms-dia::after { content: ""; flex: 1; height: 1px; background: var(--border); }
-        .ms-msg { display: flex; align-items: flex-start; gap: 4px; margin-top: 10px; }
+        .ms-dia { margin: 18px 0 12px; text-align: center; color: var(--text-secondary); font-size: 0.75rem; }
+        .ms-msg { display: flex; align-items: center; gap: 4px; margin-top: 8px; }
         .ms-msg.yo { justify-content: flex-end; }
         .ms-msg-cuerpo {
             display: flex;
@@ -205,14 +209,13 @@
             gap: 4px;
             min-width: 0;
             max-width: min(82%, 42rem);
-            padding: 10px 14px;
-            border-radius: 2px 12px 12px;
+            padding: 8px 12px;
+            border-radius: 10px;
             background: var(--input-bg);
         }
-        .ms-msg.yo .ms-msg-cuerpo { border-radius: 12px 2px 12px 12px; background: var(--sidebar-bg-active); }
-        .ms-msg-cab { display: flex; align-items: baseline; gap: 4px 10px; flex-wrap: wrap; }
-        .ms-msg-cab strong { font-size: 0.8125rem; font-weight: 600; }
-        .ms-msg-cab time, .ms-leido, .ms-cita span { color: #475569; }
+        .ms-msg.yo .ms-msg-cuerpo { background: var(--sidebar-bg-active); }
+        .ms-msg-meta { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
+        .ms-msg-meta time, .ms-leido, .ms-cita span { color: #475569; }
         .ms-leido.si { color: var(--primary); }
         .ms-texto { white-space: pre-wrap; line-height: 1.55; }
         .ms-foto {
@@ -262,6 +265,9 @@
         .ms-opciones { position: relative; order: 1; }
         .ms-msg.yo .ms-opciones { order: -1; }
         .ms-opciones.abierto { z-index: 5; }
+        @media (hover: hover) and (pointer: fine) {
+            .ms-msg:not(:hover, :focus-within) .ms-opciones:not(.abierto) .ms-opciones-btn { opacity: 0; }
+        }
         .ms-menu {
             position: absolute;
             top: calc(100% + 6px);
@@ -332,9 +338,7 @@
             gap: 1px;
             margin-bottom: 4px;
             padding: 6px 10px;
-            border-left: 3px solid var(--primary);
-            border-radius: 0 8px 8px 0;
-            background: var(--sidebar-bg-active);
+            border-left: 2px solid var(--primary);
             font-size: 0.78rem;
             color: var(--text-secondary);
             max-width: 460px;
@@ -344,30 +348,31 @@
 
         /* ── Redactor ────────────────────────────────────────────── */
         .ms-composer { padding: 0 20px 16px; flex-shrink: 0; }
-        .ms-redactor { position: relative; border: 1px solid var(--border); border-radius: 12px; background: #fff; }
-        .ms-redactor:focus-within { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(45, 90, 135, 0.12); }
+        .ms-redactor { position: relative; border: 1px solid var(--border); border-radius: 10px; background: #fff; }
+        .ms-redactor:focus-within { border-color: var(--primary); }
+        .ms-barra { display: flex; align-items: flex-end; gap: 2px; padding: 6px; }
         .ms-redactor textarea {
-            display: block;
-            width: 100%;
-            border: none;
+            flex: 1;
+            min-width: 0;
+            min-height: 40px;
+            max-height: min(144px, 28dvh);
+            field-sizing: content;
+            padding: 10px 8px;
             resize: none;
-            height: 64px;
-            padding: 12px 14px 4px;
-            font: inherit;
-            font-size: 0.875rem;
-            color: var(--text-primary);
+            border: none;
             outline: none;
+            line-height: 20px;
+            color: var(--text-primary);
             background: transparent;
         }
+        .ms-redactor textarea::placeholder { color: var(--text-secondary); }
         .ms-responder {
             display: flex;
             align-items: center;
             gap: 10px;
             padding: 8px 10px 8px 14px;
             border-bottom: 1px solid var(--border);
-            border-left: 3px solid var(--primary);
-            background: var(--input-bg);
-            border-radius: 12px 12px 0 0;
+            border-left: 2px solid var(--primary);
         }
         .ms-responder > svg { width: 16px; height: 16px; color: var(--primary); flex-shrink: 0; }
         .ms-responder-texto { min-width: 0; flex: 1; display: flex; flex-direction: column; font-size: 0.8rem; }
@@ -390,52 +395,63 @@
         }
         .ms-responder-quitar:hover { background: #fff; color: var(--text-primary); }
         .ms-responder-quitar svg { width: 14px; height: 14px; }
-        .ms-barra { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 8px 10px; }
         .ms-adjuntar {
-            min-height: 36px;
             display: inline-flex;
             align-items: center;
-            gap: 6px;
-            padding: 6px 10px;
+            justify-content: center;
+            position: relative;
+            width: 36px;
+            height: 40px;
             border: none;
-            border-radius: 8px;
+            border-radius: 6px;
             background: transparent;
             color: var(--text-secondary);
-            font: inherit;
-            font-size: 0.8rem;
-            font-weight: 600;
             cursor: pointer;
         }
         .ms-adjuntar:hover, .ms-adjuntar.activo { background: var(--input-bg); color: var(--primary); }
-        .ms-adjuntar svg { width: 16px; height: 16px; }
+        .ms-adjuntar svg { width: 18px; height: 18px; }
+        .ms-adjuntar span {
+            display: none;
+            position: absolute;
+            bottom: calc(100% + 6px);
+            right: 0;
+            padding: 4px 8px;
+            border-radius: 5px;
+            background: var(--text-primary);
+            color: white;
+            font-size: 0.75rem;
+            white-space: nowrap;
+        }
+        .ms-adjuntar:not(.activo):focus-within span { display: block; }
+        @media (hover: hover) {
+            .ms-adjuntar:not(.activo):hover span { display: block; }
+        }
         .ms-adjuntar input { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); }
         .ms-adjuntos-resumen {
-            display: inline-flex;
+            display: flex;
             align-items: center;
-            gap: 4px;
-            padding: 3px 4px 3px 10px;
-            border-radius: 6px;
-            background: var(--input-bg);
-            color: var(--primary);
-            font-size: 0.76rem;
-            font-weight: 700;
+            gap: 6px;
+            padding: 6px 14px;
+            border-top: 1px solid var(--border);
+            color: var(--text-secondary);
+            font-size: 0.8125rem;
         }
         .ms-adjuntos-resumen button {
-            width: 20px;
-            height: 20px;
+            width: 28px;
+            height: 28px;
             border: none;
-            border-radius: 50%;
+            border-radius: 6px;
             background: transparent;
             color: inherit;
-            cursor: pointer;
-            line-height: 1;
+            font-size: 1.125rem;
         }
-        .ms-enviar { margin-left: auto; }
+        .ms-adjuntos-resumen button:hover { background: var(--input-bg); }
+        .ms-enviar { margin-left: 6px; }
         .ms-emoji-panel {
             position: absolute;
             bottom: calc(100% + 6px);
-            left: 0;
-            width: min(100%, 340px);
+            right: 0;
+            width: min(100%, 320px);
             background: #fff;
             border: 1px solid var(--border);
             border-radius: 10px;
@@ -465,21 +481,21 @@
         .ms-selector, .ms-visor {
             margin: auto;
             padding: 0;
-            width: min(960px, 95vw);
             max-width: 95vw;
             max-height: calc(100dvh - 2rem);
             border: 1px solid var(--border);
             border-radius: var(--radius);
             background: #fff;
             color: var(--text-primary);
-            box-shadow: 0 12px 32px rgba(15, 23, 42, 0.12);
+            box-shadow: var(--shadow);
         }
-        .ms-selector::backdrop, .ms-visor::backdrop { background: rgba(17, 24, 39, 0.4); backdrop-filter: blur(4px); }
-        .ms-selector { width: min(480px, calc(100vw - 2rem)); }
+        .ms-selector::backdrop, .ms-visor::backdrop { background: rgba(15, 23, 42, 0.32); }
+        .ms-selector { width: min(440px, calc(100vw - 2rem)); }
         .ms-selector-cuerpo {
             display: flex;
             flex-direction: column;
-            height: min(560px, calc(100dvh - 2rem - 2px));
+            /* El buscador conserva su posición al actualizar los resultados. */
+            height: min(460px, calc(100dvh - 2rem - 2px));
         }
         .ms-selector-cabecera, .ms-selector-pie {
             display: flex;
@@ -488,25 +504,26 @@
             padding: 12px 16px;
         }
         .ms-selector-cabecera { justify-content: space-between; }
-        .ms-selector-cabecera h3 { font-size: 1.05rem; font-weight: 600; }
-        .ms-selector .ms-buscar { background: #fff; border-bottom: 1px solid var(--border); padding-bottom: 16px; }
-        .ms-selector .ms-contacto { padding-block: 12px; }
-        .ms-selector .ms-contacto:last-child { border-bottom: 0; }
-        .ms-selector-pie { justify-content: flex-end; margin-top: auto; border-top: 1px solid var(--border); }
+        .ms-selector-cabecera h3 { font-size: 1rem; font-weight: 600; }
+        .ms-selector .ms-buscar { padding-bottom: 8px; }
+        #ms-contactos { flex: 1; padding: 0 8px 8px; }
+        .ms-selector .ms-contacto { min-height: 44px; padding: 10px; border-radius: 6px; }
+        .ms-selector-pie { justify-content: flex-end; margin-top: auto; padding-block: 6px; border-top: 1px solid var(--border); }
         .ms-selector-error { padding: 12px 16px; color: var(--error); }
         .ms-foto a { display: block; cursor: zoom-in; }
+        .ms-visor { width: fit-content; min-width: min(320px, 95vw); max-width: min(960px, 95vw); }
         .ms-visor-barra {
             display: flex;
             align-items: center;
-            gap: 8px;
-            padding: 12px 16px;
+            gap: 4px;
+            padding: 8px 12px 8px 16px;
             border-bottom: 1px solid var(--border);
         }
-        .ms-visor-nombre { flex: 1; font-weight: 600; max-height: 4.5em; overflow: auto; }
+        .ms-visor-nombre { flex: 1; font-weight: 500; max-height: 4.5em; overflow: auto; }
         .ms-visor img {
             display: block;
             margin: auto;
-            padding: 16px;
+            padding: 12px;
             max-width: 100%;
             max-height: calc(100dvh - 8rem);
             object-fit: contain;
@@ -527,14 +544,16 @@
             .ms-cabecera { gap: 8px; padding: 10px 12px; }
             .ms-historial { padding: 0 12px 12px; }
             .ms-composer { padding: 0 12px 12px; }
-            .ms-barra { gap: 2px; padding: 6px; }
-            .ms-adjuntar { width: 38px; height: 40px; justify-content: center; }
-            .ms-adjuntar span { display: none; }
             .ms-redactor textarea { font-size: 1rem; }
             .ms .ms-enviar { padding: 8px 12px; }
-            .ms-adjuntos-resumen { order: 1; width: 100%; justify-content: space-between; }
             .ms-msg-cuerpo { padding: 8px 10px; }
-            .ms-msg-cab { gap: 3px 6px; }
+        }
+        @container hilo (max-width: 440px) {
+            .ms-barra { flex-wrap: wrap; }
+            .ms-redactor textarea { flex: 0 0 100%; }
+            .ms-adjuntar { width: 40px; }
+            .ms-adjuntar span { left: 0; right: auto; }
+            .ms-enviar { margin-left: auto; }
         }
     </style>
 
@@ -566,7 +585,6 @@
                     });
                 },
                 responder: function () {
-                    const cab = this.$root.querySelector('.ms-msg-cab strong');
                     const texto = this.$root.querySelector('.ms-texto');
                     const archivo = this.$root.querySelector('.ms-archivo-texto strong, .ms-foto figcaption');
                     this.mas = false;
@@ -574,7 +592,7 @@
                         detail: {
                             hilo: this.$root.closest('.ms-hilo'),
                             id: this.$root.dataset.id,
-                            autor: cab ? cab.textContent : '',
+                            autor: this.$root.getAttribute('aria-label'),
                             texto: texto ? texto.textContent.trim() : (archivo ? archivo.textContent.trim() : 'Archivo adjunto')
                         }
                     }));
@@ -788,7 +806,7 @@
     <aside class="ms-side" aria-label="Conversaciones">
         <header class="ms-side-head">
             <h3>Conversaciones</h3>
-            <button type="button" class="btn btn-primary ms-nuevo" aria-label="Nuevo mensaje"
+            <button type="button" class="btn ms-nuevo" aria-label="Nuevo mensaje"
                     aria-haspopup="dialog" aria-controls="ms-selector" onclick="msAbrirContactos()">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
                     <path d="M12 5v14M5 12h14"></path>
@@ -851,7 +869,7 @@
                  @htmx:before-request="error = ''"
                  @htmx:after-request="if ($event.detail.failed && !error) error = 'No se pudo abrir la conversación. Intenta de nuevo.'"></div>
             <footer class="ms-selector-pie">
-                <button type="button" class="btn btn-secondary" @click="$root.close()">Cancelar</button>
+                <button type="button" class="btn" @click="$root.close()">Cancelar</button>
             </footer>
         </div>
     </dialog>
@@ -899,7 +917,7 @@
             th:attr="aria-current=${c.id() == seleccionadaId ? 'true' : null}"
             hx-sync="#ms-stage:replace" th:hx-get="@{/comunicacion/mensajeria/{id}(id=${c.id()})}" hx-target="#ms-stage" hx-swap="innerHTML"
             th:data-nuevo="${c.nueva()}" th:data-texto="${c.nombre() + ' ' + c.preview()}">
-        <span class="ms-avatar" aria-hidden="true" th:text="${c.iniciales()}">AB</span>
+        <span class="ms-avatar" th:classappend="${c.colorAvatar()}" aria-hidden="true" th:text="${c.iniciales()}">AB</span>
         <span class="ms-item-cuerpo">
             <span class="ms-linea">
                 <strong class="ms-nombre" th:text="${c.nombre()}">Nombre</strong>
@@ -919,7 +937,7 @@
 </div>
 
 <section th:fragment="vacio" class="ms-vacio" xmlns:th="http://www.thymeleaf.org">
-    <p>Selecciona una conversación para leer los mensajes.</p>
+    <p>Selecciona una conversación.</p>
 </section>
 
 <th:block th:fragment="hilo-respuesta" xmlns:th="http://www.thymeleaf.org">
@@ -939,7 +957,7 @@
                 <polyline points="15 18 9 12 15 6"></polyline>
             </svg>
         </button>
-        <span class="ms-avatar" aria-hidden="true" th:text="${hilo.iniciales()}">AB</span>
+        <span class="ms-avatar" th:classappend="${hilo.colorAvatar()}" aria-hidden="true" th:text="${hilo.iniciales()}">AB</span>
         <div class="ms-quien">
             <strong tabindex="-1" th:text="${hilo.nombre()}">Nombre</strong>
             <span class="ms-rol" th:if="${!hilo.rol().isEmpty()}" th:text="${hilo.rol()}">Rol</span>
@@ -980,11 +998,11 @@
                     </svg>
                 </button>
             </div>
-            <textarea x-ref="texto" x-model="texto" name="texto" rows="2" maxlength="4000" placeholder="Escribe un mensaje…"
-                      :readonly="enviando" aria-label="Escribe un mensaje" @keydown.enter="enter($event)"></textarea>
             <div class="ms-barra">
+                <textarea x-ref="texto" x-model="texto" name="texto" rows="1" maxlength="4000" placeholder="Escribe un mensaje…"
+                          :readonly="enviando" aria-label="Escribe un mensaje" @keydown.enter="enter($event)"></textarea>
                 <div class="ms-emoji" @click.outside="abierto = false">
-                    <button type="button" class="ms-adjuntar" :disabled="enviando" :class="{ 'activo': abierto }" title="Emojis" aria-label="Emojis" x-ref="botonEmojis"
+                    <button type="button" class="ms-adjuntar" :disabled="enviando" :class="{ 'activo': abierto }" aria-label="Emojis" x-ref="botonEmojis"
                             aria-controls="ms-emojis" :aria-expanded="abierto" @click="alternar()">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                             <circle cx="12" cy="12" r="10"></circle>
@@ -1007,34 +1025,30 @@
                         </div>
                     </div>
                 </div>
-                <label class="ms-adjuntar" title="Adjuntar documento">
+                <label class="ms-adjuntar">
                     <input type="file" name="archivos" :disabled="enviando" x-ref="documento" aria-label="Adjuntar documento" accept=".pdf,.txt,.doc,.docx,.xls,.xlsx,.ppt,.pptx" @change="contarAdjuntos()">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                         <path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"></path>
                     </svg>
-                    <span>Documento</span>
+                    <span>Adjuntar documento</span>
                 </label>
-                <label class="ms-adjuntar" title="Adjuntar fotos">
+                <label class="ms-adjuntar">
                     <input type="file" name="archivos" :disabled="enviando" x-ref="fotos" aria-label="Adjuntar fotos" accept="image/jpeg,image/png,image/gif,image/webp" multiple @change="contarAdjuntos()">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                         <rect x="3" y="3" width="18" height="18" rx="2"></rect>
                         <circle cx="8.5" cy="8.5" r="1.5"></circle>
                         <polyline points="21 15 16 10 5 21"></polyline>
                     </svg>
-                    <span>Fotos</span>
+                    <span>Adjuntar fotos</span>
                 </label>
-                <span class="ms-adjuntos-resumen" x-show="adjuntos > 0" x-cloak style="display: none;">
-                    <span x-text="adjuntos + (adjuntos === 1 ? ' archivo' : ' archivos')"></span>
-                    <button type="button" :disabled="enviando" title="Quitar archivos" aria-label="Quitar archivos" @click="quitarAdjuntos()">&times;</button>
-                </span>
                 <button type="submit" class="btn btn-primary ms-enviar" :disabled="!puedeEnviar()">
                     <span x-text="enviando ? 'Enviando…' : 'Enviar'">Enviar</span>
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                        <line x1="22" y1="2" x2="11" y2="13"></line>
-                        <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
-                    </svg>
                 </button>
             </div>
+            <span class="ms-adjuntos-resumen" x-show="adjuntos > 0" x-cloak style="display: none;">
+                <span x-text="adjuntos + (adjuntos === 1 ? ' archivo' : ' archivos')"></span>
+                <button type="button" :disabled="enviando" title="Quitar archivos" aria-label="Quitar archivos" @click="quitarAdjuntos()">&times;</button>
+            </span>
         </div>
     </form>
     <script>window.msAlFondo();</script>
@@ -1044,14 +1058,14 @@
 <th:block th:fragment="mensajes-contenido" xmlns:th="http://www.thymeleaf.org">
     <div id="ms-firma" th:data-firma="${hilo.firma()}" hidden></div>
     <div class="ms-sin-mensajes" th:if="${hilo.mensajes().empty}">
-        Aún no hay mensajes en esta conversación.
+        Aún no hay mensajes.
     </div>
 
     <th:block th:each="m, st : ${hilo.mensajes()}">
         <div class="ms-dia" th:if="${st.first or hilo.mensajes()[st.index - 1].dia() != m.dia()}" th:text="${m.dia()}">Hoy</div>
 
         <article class="ms-msg" th:classappend="${m.mio()} ? ' yo'" th:data-id="${m.id()}"
-                 x-data="msMensaje()" @keydown.escape="if (mas) { mas = false; $refs.opciones.focus() }">
+                 th:attr="aria-label=${m.autor()}" x-data="msMensaje()" @keydown.escape="if (mas) { mas = false; $refs.opciones.focus() }">
             <div class="ms-opciones" :class="{ 'abierto': mas }" @click.outside="mas = false">
                 <button type="button" class="ms-opciones-btn" title="Opciones del mensaje" aria-label="Opciones del mensaje"
                         x-ref="opciones" :aria-expanded="mas" @click="alternar()">
@@ -1081,12 +1095,6 @@
             </div>
 
             <div class="ms-msg-cuerpo">
-                <div class="ms-msg-cab">
-                    <strong th:text="${m.autor()}">Nombre</strong>
-                    <time th:text="${m.hora()}">10:12</time>
-                    <span class="ms-leido" th:if="${m.mio()}" th:classappend="${m.leido()} ? ' si'"
-                          th:text="${m.leido()} ? 'Leído' : 'Enviado'">Enviado</span>
-                </div>
                 <div class="ms-cita" th:if="${m.cita() != null}">
                     <strong th:text="${m.cita().autor()}">Autor</strong>
                     <span th:text="${m.cita().texto()}">Texto citado</span>
@@ -1121,6 +1129,11 @@
                     </svg>
                 </a>
 
+                <div class="ms-msg-meta">
+                    <time th:text="${m.hora()}">10:12</time>
+                    <span class="ms-leido" th:if="${m.mio()}" th:classappend="${m.leido()} ? ' si'"
+                          th:text="${m.leido()} ? 'Leído' : 'Enviado'">Enviado</span>
+                </div>
                 <div class="ms-reacciones" th:if="${!m.reacciones().empty}">
                     <button type="button" class="ms-chip" th:each="r : ${m.reacciones()}"
                             th:classappend="${r.yo()} ? ' yo'" th:title="${r.titulo()}" th:attr="aria-label=${r.titulo()},aria-pressed=${r.yo()}"
@@ -1142,7 +1155,7 @@
             hx-sync="#ms-contactos:drop" th:hx-post="@{/comunicacion/mensajeria/nueva}"
             hx-vals="js:{usuarioId: event.target.closest('[data-id]').dataset.id}"
             hx-target="#ms-stage" hx-swap="innerHTML">
-        <span class="ms-avatar" aria-hidden="true" th:text="${p.iniciales()}">AB</span>
+        <span class="ms-avatar" th:classappend="${p.colorAvatar()}" aria-hidden="true" th:text="${p.iniciales()}">AB</span>
         <span class="ms-contacto-nombre" th:text="${p.nombre()}">Nombre</span>
         <span class="ms-abriendo" role="status">Abriendo…</span>
         <span class="ms-rol" th:if="${!p.rol().isEmpty()}" th:text="${p.rol()}">Rol</span>
