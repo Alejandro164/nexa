@@ -114,13 +114,15 @@ public class MensajeriaService {
         LocalDateTime ahora = LocalDateTime.now();
         List<MensajeriaVista.Resumen> resumenes = new ArrayList<>(conversaciones.size());
         for (Conversacion c : conversaciones) {
-            Usuario otro = c.getOtro(usuarioId);
             Mensaje ultimo = ultimos.get(c.getId());
-            String preview = ultimo == null ? "Conversación nueva" : vistaPrevia(ultimo, usuarioId);
-            LocalDateTime cuando = ultimo == null ? c.getFechaCreacion() : ultimo.getFecha();
+            // Elegir un contacto abre el hilo, pero solo el primer envío lo incorpora a ambas listas.
+            if (ultimo == null) {
+                continue;
+            }
+            Usuario otro = c.getOtro(usuarioId);
             String rol = RolVista.principal(otro);
             resumenes.add(new MensajeriaVista.Resumen(c.getId(), otro.getNombre(), RolVista.iniciales(otro.getNombre()),
-                    RolVista.etiqueta(rol), RolVista.clase(rol), preview, horaLista(cuando, ahora),
+                    RolVista.etiqueta(rol), RolVista.clase(rol), vistaPrevia(ultimo, usuarioId), horaLista(ultimo.getFecha(), ahora),
                     noLeidos.getOrDefault(c.getId(), 0L), otraDireccion(c, direccionId)));
         }
         return resumenes;

@@ -65,13 +65,12 @@ public class ComunicacionController {
             @AuthenticationPrincipal CustomUserDetails usuario, HttpSession session, HttpServletRequest request,
             Model model) {
         Long direccionId = direccionId(session);
-        boolean comunicados = "comunicados".equals(pestana);
-        model.addAttribute("pestana", comunicados ? "comunicados" : "mensajeria");
-        if (comunicados) {
+        // Los avisos de oficios ya emitidos enlazan directamente a esta vista.
+        if ("comunicados".equals(pestana)) {
             cargarComunicados(model, usuario.getId(), direccionId, supervisa(request), null, oficioId);
-        } else {
-            cargarContenido(model, usuario.getId(), direccionId, conversacionId);
+            return htmxRequest ? "comunicacion/comunicados/index :: htmx-content" : "comunicacion/comunicados/index";
         }
+        cargarContenido(model, usuario.getId(), direccionId, conversacionId);
         return htmxRequest ? "comunicacion/index :: htmx-content" : "comunicacion/index";
     }
 
@@ -224,9 +223,9 @@ public class ComunicacionController {
         try {
             mensajeriaService.enviar(id, usuario.getId(), texto, respuestaId, archivos);
         } catch (IllegalArgumentException e) {
-            model.addAttribute("error", e.getMessage());
+            return errorMensaje(response, e.getMessage());
         } catch (IOException e) {
-            model.addAttribute("error", "No se pudo guardar el archivo. Intenta de nuevo.");
+            return errorMensaje(response, "No se pudo guardar el archivo. Intenta de nuevo.");
         }
         try {
             cargarHilo(model, id, usuario.getId(), direccionId);
@@ -279,26 +278,34 @@ public class ComunicacionController {
     @GetMapping("/mensajeria/contactos")
     public String contactos(@RequestParam(name = "q", required = false) String busqueda,
             @AuthenticationPrincipal CustomUserDetails usuario, HttpSession session, Model model) {
+        model.addAttribute("filtrando", busqueda != null && !busqueda.isBlank());
         model.addAttribute("contactos", mensajeriaService.contactos(usuario.getId(), direccionId(session), busqueda));
         return VISTA + " :: contactos";
     }
 
-    /** Empieza (o retoma) una conversación con la persona elegida y devuelve la vista completa con ella abierta. */
+    /** Abre el hilo elegido en el selector sin reemplazar la búsqueda ni los filtros de la bandeja. */
     @PostMapping("/mensajeria/nueva")
     public String nueva(@RequestParam Long usuarioId, @AuthenticationPrincipal CustomUserDetails usuario,
-            HttpSession session, Model model) {
+            HttpSession session, HttpServletResponse response, Model model) {
         Long direccionId = direccionId(session);
-        Long conversacionId = null;
         try {
-            conversacionId = mensajeriaService.abrirOCrear(usuario.getId(), usuarioId, direccionId);
+            Long conversacionId = mensajeriaService.abrirOCrear(usuario.getId(), usuarioId, direccionId);
+            cargarHilo(model, conversacionId, usuario.getId(), direccionId);
         } catch (IllegalArgumentException e) {
-            model.addAttribute("error", e.getMessage());
+            return errorMensaje(response, e.getMessage());
         }
-        cargarContenido(model, usuario.getId(), direccionId, conversacionId);
-        return VISTA + " :: content";
+        return VISTA + " :: hilo-respuesta";
     }
 
     // ── Apoyo ─────────────────────────────────────────────────────────────────
+
+    // Sin intercambio HTMX en caso de error, se conservan el borrador y los adjuntos.
+    private String errorMensaje(HttpServletResponse response, String mensaje) {
+        response.setStatus(422);
+        String texto = mensaje.replace("\\", "\\\\").replace("\"", "\\\"").replace('\r', ' ').replace('\n', ' ');
+        response.setHeader("HX-Trigger", "{\"notify\":{\"type\":\"error\",\"message\":\"" + texto + "\"}}");
+        return FRAGMENTO_VACIO;
+    }
 
     private void cargarContenido(Model model, Long usuarioId, Long direccionId, Long conversacionId) {
         model.addAttribute("conversaciones", mensajeriaService.listar(usuarioId, direccionId));

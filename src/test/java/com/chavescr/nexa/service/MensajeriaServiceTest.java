@@ -224,14 +224,31 @@ class MensajeriaServiceTest {
     }
 
     @Test
+    void abrirUnHiloSinEnviarMensajesNoLoAgregaALaLista() {
+        Conversacion vacia = conversacion(5L, docente, madre);
+        when(conversacionRepository.listarDeUsuario(madre.getId())).thenReturn(List.of(vacia));
+        when(conversacionRepository.listarDeUsuario(docente.getId())).thenReturn(List.of(vacia));
+
+        assertTrue(service.listar(madre.getId(), DIRECCION).isEmpty());
+        assertTrue(service.listar(docente.getId(), DIRECCION).isEmpty());
+    }
+
+    @Test
     void laListaIncluyeLasConversacionesDeTodasLasDireccionesDelUsuario() {
         direccion.setNombre("Liceo Alpha");
         Conversacion conversacion = conversacion(5L, docente, madre);
         when(conversacionRepository.listarDeUsuario(madre.getId())).thenReturn(List.of(conversacion));
+        Mensaje recibido = new Mensaje();
+        recibido.setConversacion(conversacion);
+        recibido.setAutor(docente);
+        recibido.setTexto("Buenos días");
+        ReflectionTestUtils.setField(recibido, "fecha", LocalDateTime.now());
+        when(mensajeRepository.ultimosPorConversacion(List.of(5L))).thenReturn(List.of(recibido));
 
         var lista = service.listar(madre.getId(), 99L);
 
         assertEquals(1, lista.size());
+        assertEquals("Buenos días", lista.get(0).preview());
         assertEquals("Liceo Alpha", lista.get(0).direccion());
     }
 

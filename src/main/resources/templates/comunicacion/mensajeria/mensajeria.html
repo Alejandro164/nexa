@@ -1,6 +1,6 @@
 <!--
     Mensajería directa. Fragmentos:
-      content            vista completa (lista + panel). Es el destino de la pestaña "Mensajes".
+      content            vista completa (lista + panel).
       lista(oob)         lista de conversaciones; se repinta sola cada 10 s y también como OOB junto a un hilo.
       hilo               conversación abierta (cabecera, mensajes y redactor).
       hilo-respuesta     hilo + lista OOB: respuesta al hacer clic en una conversación.
@@ -10,342 +10,211 @@
       vacio              panel sin conversación elegida (y cuerpo de las respuestas 204/404).
 -->
 
-<div th:fragment="content" id="comunicacion-content" class="ms" th:classappend="${hilo != null} ? ' abierta'"
+<div th:fragment="content" id="comunicacion-content" class="ms module-card" th:classappend="${hilo != null} ? ' abierta'"
      data-filtro="todos" xmlns:th="http://www.thymeleaf.org">
     <style>
         .ms {
             display: flex;
-            height: calc(100dvh - var(--topbar-height) - 6.9rem);
-            min-height: 28rem;
-            background: #fff;
-            border: 1px solid var(--border);
-            border-radius: 14px;
-            overflow: hidden;
-            box-shadow: var(--shadow-sm);
-            position: relative;
+            height: calc(100dvh - var(--topbar-height) - 30px);
+            min-height: 23rem;
+            container: chat / inline-size;
+            font-size: 0.875rem;
         }
-        .ms-aviso {
-            position: absolute;
-            top: 12px;
-            left: 50%;
-            transform: translateX(-50%);
-            z-index: 30;
-            max-width: 90%;
-            padding: 9px 16px;
-            border-radius: 10px;
-            background: #1e293b;
-            color: #fff;
-            font-size: 0.85rem;
-            box-shadow: var(--shadow-lg);
+        .ms :is(button, input, textarea) { font: inherit; }
+        .ms button { cursor: pointer; }
+        .ms :is(button, a, input):focus-visible, .ms-adjuntar:focus-within {
+            outline: 2px solid var(--primary);
+            outline-offset: -2px;
+        }
+        .ms .btn { min-height: 40px; font-weight: 600; }
+        .ms .btn:focus-visible { outline-offset: 2px; }
+        .ms.abierta .ms-nuevo { color: var(--primary); background: #fff; border: 1px solid var(--border); }
+        .ms.abierta .ms-nuevo:hover:not(:disabled) { background: var(--sidebar-bg-hover); }
+        .ms .btn-primary:hover:not(:disabled) { background: var(--primary-hover); transform: none; }
+        .ms .btn:disabled { opacity: 0.55; cursor: not-allowed; transform: none; background: var(--primary); }
+        .ms .btn svg { width: 16px; height: 16px; }
+        .ms :is(.ms-nombre, .ms-contacto-nombre, .ms-quien, .ms-msg, .ms-visor-nombre) {
+            overflow-wrap: anywhere;
         }
 
-        /* ── Panel de conversaciones ─────────────────────────────── */
+        /* Conversaciones y búsqueda de contactos */
         .ms-side {
-            width: 340px;
-            max-width: 40%;
-            min-width: 280px;
             display: flex;
             flex-direction: column;
+            width: clamp(19rem, 32%, 24rem);
+            flex-shrink: 0;
             border-right: 1px solid var(--border);
-            background: var(--input-bg);
-            min-height: 0;
         }
         .ms-side-head {
             display: flex;
             align-items: center;
             justify-content: space-between;
-            gap: 12px;
-            padding: 16px 16px 10px;
-            flex-shrink: 0;
+            flex-wrap: wrap;
+            gap: 8px;
+            padding: 14px 16px 12px;
+            background: var(--input-bg);
         }
-        .ms-side-head h3 { margin: 0; font-size: 1rem; font-weight: 700; color: var(--text-primary); }
-        .ms-nuevo-wrap { position: relative; }
-        .ms-nuevo {
-            display: inline-flex;
-            align-items: center;
-            gap: 6px;
-            padding: 7px 12px;
-            border: none;
-            border-radius: 8px;
-            background: var(--primary);
-            color: #fff;
-            font: inherit;
-            font-size: 0.8rem;
-            font-weight: 600;
-            cursor: pointer;
-        }
-        .ms-nuevo svg { width: 14px; height: 14px; }
-        .ms-nuevo-panel {
-            position: absolute;
-            top: calc(100% + 8px);
-            right: 0;
-            z-index: 25;
-            width: 300px;
-            max-width: calc(100vw - 40px);
-            background: #fff;
-            border: 1px solid var(--border);
-            border-radius: 12px;
-            box-shadow: var(--shadow-lg);
-            overflow: hidden;
-        }
-        .ms-nuevo-panel input {
-            width: 100%;
-            border: none;
-            border-bottom: 1px solid var(--border);
-            padding: 11px 14px;
-            font: inherit;
-            font-size: 0.86rem;
-            outline: none;
-        }
-        #ms-contactos { max-height: 280px; overflow-y: auto; padding: 6px; }
-        .ms-contacto {
-            width: 100%;
-            display: flex;
-            align-items: center;
-            gap: 10px;
-            padding: 8px;
-            border: none;
-            border-radius: 8px;
-            background: transparent;
-            text-align: left;
-            font: inherit;
-            cursor: pointer;
-        }
-        .ms-contacto:hover { background: var(--input-bg); }
-        .ms-contacto-nombre { flex: 1; min-width: 0; font-size: 0.86rem; font-weight: 600; color: var(--text-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-        .ms-vacio-lista { padding: 18px 14px; text-align: center; color: var(--text-secondary); font-size: 0.84rem; }
-
-        .ms-buscar { position: relative; padding: 0 16px 10px; flex-shrink: 0; }
+        .ms-side-head h3 { font-size: 1rem; font-weight: 600; }
+        .ms .ms-nuevo { padding: 8px 12px; }
+        .ms-buscar { position: relative; padding: 0 16px 12px; background: var(--input-bg); }
         .ms-buscar svg {
             position: absolute;
             left: 28px;
-            top: 50%;
-            width: 15px;
-            height: 15px;
-            transform: translateY(calc(-50% - 5px));
-            color: var(--text-light);
+            top: 12px;
+            width: 16px;
+            height: 16px;
+            color: var(--text-secondary);
+            pointer-events: none;
         }
-        .ms-buscar input {
-            width: 100%;
-            border: 1px solid var(--border);
-            background: #fff;
-            border-radius: 8px;
-            padding: 8px 12px 8px 34px;
-            font: inherit;
-            font-size: 0.86rem;
-            color: var(--text-primary);
-            outline: none;
-        }
-        .ms-buscar input:focus { border-color: var(--primary); }
+        .ms-buscar input { min-height: 40px; padding-left: 36px; }
+        .ms-buscar input::placeholder { color: var(--text-secondary); }
         .ms-filtros {
             display: flex;
-            gap: 6px;
-            padding: 0 16px 12px;
+            gap: 1rem;
+            padding: 0 16px;
+            background: var(--input-bg);
             border-bottom: 1px solid var(--border);
-            flex-shrink: 0;
         }
-        .ms-filtro {
-            padding: 5px 12px;
-            border: 1px solid var(--border);
-            border-radius: 999px;
-            background: #fff;
+        .ms-filtro, .ms-emoji-tabs button {
+            border: none;
+            border-bottom: 2px solid transparent;
+            background: transparent;
             color: var(--text-secondary);
-            font: inherit;
-            font-size: 0.78rem;
-            font-weight: 600;
-            cursor: pointer;
+            min-height: 40px;
+            padding: 0 4px;
         }
-        .ms-filtro.activo { background: var(--primary); border-color: var(--primary); color: #fff; }
-
-        .ms-lista { flex: 1; overflow-y: auto; min-height: 0; padding: 8px; }
-        .ms-item {
-            position: relative;
+        .ms-filtro:hover, .ms-emoji-tabs button:hover { color: var(--primary); }
+        .ms-filtro[aria-pressed="true"], .ms-emoji-tabs button[aria-pressed="true"] {
+            color: var(--primary);
+            border-color: var(--primary);
+            font-weight: 600;
+        }
+        .ms-lista-scroll, #ms-contactos { flex: 1; overflow-y: auto; min-height: 0; }
+        .ms-item, .ms-contacto {
             width: 100%;
             display: flex;
+            align-items: center;
             gap: 12px;
-            padding: 12px 12px 12px 14px;
-            margin-bottom: 4px;
-            border-radius: 10px;
-            border: 1px solid transparent;
+            padding: 14px 16px;
+            border: none;
+            border-bottom: 1px solid var(--border);
             background: transparent;
             text-align: left;
-            font: inherit;
-            cursor: pointer;
             color: inherit;
         }
         .ms-item[hidden] { display: none; }
-        .ms-item:hover { background: #fff; }
-        .ms-item.nuevo::before {
-            content: "";
-            position: absolute;
-            left: 4px;
-            top: 16px;
-            bottom: 16px;
-            width: 3px;
-            border-radius: 3px;
-            background: var(--primary);
-        }
-        .ms-item.activa { background: #fff; border-color: var(--border); box-shadow: var(--shadow-sm); }
-        .ms-item.activa::before { display: none; }
-
+        .ms-abriendo { display: none; }
+        .ms-item.htmx-request .ms-preview, .ms-contacto.htmx-request .ms-rol { display: none; }
+        .ms :is(.ms-item, .ms-contacto).htmx-request .ms-abriendo { display: inline; color: var(--primary); font-size: 0.8125rem; }
+        .ms-item:hover, .ms-contacto:hover, .ms-item.htmx-request, .ms-contacto.htmx-request { background: var(--input-bg); }
+        .ms-item.activa { background: var(--sidebar-bg-active); box-shadow: inset 3px 0 var(--primary); }
         .ms-avatar {
-            width: 42px;
-            height: 42px;
-            border-radius: 12px;
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
             display: inline-flex;
             align-items: center;
             justify-content: center;
-            font-weight: 700;
-            font-size: 0.85rem;
             flex-shrink: 0;
-            background: #e2e8f0;
-            color: #475569;
+            font-weight: 600;
+            font-size: 0.8125rem;
+            background: var(--sidebar-bg-hover);
+            color: var(--primary);
         }
-        .ms-avatar.sm { width: 38px; height: 38px; border-radius: 10px; font-size: 0.78rem; }
-        .ms-avatar.familia { background: #dbeafe; color: #1e4d73; }
-        .ms-avatar.docente { background: #dcfce7; color: #166534; }
-        .ms-avatar.institucion { background: #ede9fe; color: #5b21b6; }
-        .ms-avatar.estudiante { background: #fef3c7; color: #92400e; }
-        .ms-avatar.yo { background: var(--primary); color: #fff; }
-
         .ms-item-cuerpo { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
-        .ms-linea { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-        .ms-nombre { font-size: 0.92rem; font-weight: 600; color: var(--text-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-        .ms-item time { font-size: 0.72rem; color: var(--text-light); flex-shrink: 0; }
-        .ms-item.nuevo time { color: var(--primary); font-weight: 700; }
-        .ms-preview { font-size: 0.82rem; color: var(--text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .ms-linea { display: flex; align-items: baseline; gap: 8px; }
+        .ms-nombre, .ms-contacto-nombre { flex: 1; font-weight: 600; }
+        .ms-preview { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--text-secondary); }
         .ms-item.nuevo .ms-preview { color: var(--text-primary); font-weight: 500; }
         .ms-contador {
             min-width: 20px;
-            height: 20px;
             padding: 0 6px;
-            border-radius: 999px;
+            border-radius: 10px;
             background: var(--primary);
-            color: #fff;
-            font-size: 0.7rem;
-            font-weight: 700;
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            flex-shrink: 0;
-        }
-        .ms-rol {
-            display: inline-block;
-            padding: 1px 8px;
-            border-radius: 6px;
-            font-size: 0.68rem;
-            font-weight: 700;
-            letter-spacing: 0.02em;
-            background: #e2e8f0;
-            color: #475569;
-        }
-        .ms-rol.familia { background: #dbeafe; color: #1e4d73; }
-        .ms-rol.docente { background: #dcfce7; color: #166534; }
-        .ms-rol.institucion { background: #ede9fe; color: #5b21b6; }
-        .ms-rol.estudiante { background: #fef3c7; color: #92400e; }
-        .ms-dir {
-            display: inline-block;
-            max-width: 100%;
-            padding: 1px 8px;
-            border-radius: 6px;
-            border: 1px solid var(--border);
-            background: #fff;
-            color: var(--text-secondary);
-            font-size: 0.68rem;
+            color: white;
+            text-align: center;
+            font-size: 0.75rem;
+            line-height: 20px;
             font-weight: 600;
-            white-space: nowrap;
-            overflow: hidden;
-            text-overflow: ellipsis;
         }
+        .ms-rol, .ms-dir, .ms time, .ms-leido { font-size: 0.75rem; color: var(--text-secondary); }
+        .ms-dir { overflow-wrap: anywhere; }
+        .ms-rol + .ms-dir::before { content: " · "; }
+        .ms time { flex-shrink: 0; }
 
-        /* ── Escenario / hilo ───────────────────────────────────── */
-        .ms-stage {
-            flex: 1 1 auto;
-            min-width: 0;
-            min-height: 0;
-            display: flex;
-            flex-direction: column;
-            overflow: hidden;
-            background: #fff;
-        }
-        .ms-hilo { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; width: 100%; }
-        .ms-vacio {
+        /* Hilo */
+        .ms-stage, .ms-hilo {
             flex: 1;
             display: flex;
             flex-direction: column;
-            align-items: center;
-            justify-content: center;
+            min-width: 0;
+            min-height: 0;
+        }
+        .ms-stage { container: hilo / inline-size; }
+        .ms-vacio, .ms-vacio-lista, .ms-sin-mensajes {
+            padding: 1.5rem 1rem;
             text-align: center;
-            gap: 8px;
-            padding: 2rem;
+            color: var(--text-secondary);
         }
-        .ms-vacio-icono {
-            width: 64px;
-            height: 64px;
-            border-radius: 18px;
-            background: rgba(45, 90, 135, 0.1);
-            color: var(--primary);
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            margin-bottom: 6px;
-        }
-        .ms-vacio-icono svg { width: 30px; height: 30px; }
-        .ms-vacio h3 { margin: 0; color: var(--text-primary); font-size: 1.1rem; }
-        .ms-vacio p { margin: 0; max-width: 380px; color: var(--text-secondary); font-size: 0.88rem; }
-
+        .ms-vacio { margin: auto; }
+        .ms-limpiar { display: block; margin: 8px auto 0; border: none; background: none; color: var(--primary); text-decoration: underline; padding: 8px; }
+        #ms-cargando-contactos:not(.htmx-request), #ms-cargando-contactos.htmx-request ~ #ms-contactos { display: none; }
         .ms-cabecera {
             display: flex;
             align-items: center;
             gap: 12px;
             padding: 14px 20px;
             border-bottom: 1px solid var(--border);
-            flex-shrink: 0;
         }
-        .ms-volver {
-            display: none;
-            width: 34px;
-            height: 34px;
-            border: none;
-            border-radius: 8px;
-            background: transparent;
-            color: var(--text-secondary);
+        .ms-volver, .ms-opciones-btn, .ms-icono-btn {
+            display: inline-flex;
             align-items: center;
             justify-content: center;
-            cursor: pointer;
+            width: 36px;
+            height: 36px;
             flex-shrink: 0;
-            padding: 0;
+            border: none;
+            border-radius: 6px;
+            background: transparent;
+            color: var(--text-secondary);
         }
-        .ms-volver:hover { background: var(--input-bg); }
-        .ms-volver svg { width: 20px; height: 20px; }
-        .ms-quien { min-width: 0; flex: 1; display: flex; align-items: center; gap: 10px; }
-        .ms-quien strong { color: var(--text-primary); font-size: 0.98rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-
-        .ms-historial { flex: 1 1 auto; overflow-y: auto; min-height: 0; padding: 8px 20px 12px; }
-        .ms-sin-mensajes { padding: 2.5rem 1rem; text-align: center; color: var(--text-secondary); font-size: 0.88rem; }
+        .ms-volver { display: none; }
+        .ms-volver svg, .ms-opciones-btn svg, .ms-icono-btn svg { width: 19px; height: 19px; }
+        .ms-volver:hover, .ms-opciones-btn:hover, .ms-opciones.abierto .ms-opciones-btn, .ms-icono-btn:hover {
+            background: var(--sidebar-bg-hover);
+            color: var(--primary);
+        }
+        .ms-quien { min-width: 0; }
+        .ms-quien strong { display: block; font-size: 0.9375rem; font-weight: 600; }
+        .ms-historial { flex: 1; overflow-y: auto; min-height: 0; padding: 0 20px 16px; }
         .ms-dia {
             display: flex;
             align-items: center;
             gap: 12px;
-            margin: 14px 0 6px;
-            color: var(--text-light);
-            font-size: 0.72rem;
-            font-weight: 700;
-            text-transform: uppercase;
-            letter-spacing: 0.06em;
+            margin: 18px 0;
+            color: var(--text-secondary);
+            font-size: 0.75rem;
+            font-weight: 500;
         }
         .ms-dia::before, .ms-dia::after { content: ""; flex: 1; height: 1px; background: var(--border); }
-
-        .ms-msg { position: relative; display: flex; gap: 12px; padding: 10px 12px; margin: 2px -12px; border-radius: 10px; }
-        .ms-msg:hover { background: var(--input-bg); }
-        .ms-msg.yo { background: rgba(45, 90, 135, 0.06); }
-        .ms-msg-cuerpo { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 3px; }
-        .ms-msg-cab { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
-        .ms-msg-cab strong { font-size: 0.88rem; color: var(--text-primary); }
-        .ms-msg-cab time { font-size: 0.72rem; color: var(--text-light); }
-        .ms-leido { margin-left: auto; font-size: 0.7rem; font-weight: 600; color: var(--text-light); }
+        .ms-msg { display: flex; align-items: flex-start; gap: 4px; margin-top: 10px; }
+        .ms-msg.yo { justify-content: flex-end; }
+        .ms-msg-cuerpo {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            min-width: 0;
+            max-width: min(82%, 42rem);
+            padding: 10px 14px;
+            border-radius: 2px 12px 12px;
+            background: var(--input-bg);
+        }
+        .ms-msg.yo .ms-msg-cuerpo { border-radius: 12px 2px 12px 12px; background: var(--sidebar-bg-active); }
+        .ms-msg-cab { display: flex; align-items: baseline; gap: 4px 10px; flex-wrap: wrap; }
+        .ms-msg-cab strong { font-size: 0.8125rem; font-weight: 600; }
+        .ms-msg-cab time, .ms-leido, .ms-cita span { color: #475569; }
         .ms-leido.si { color: var(--primary); }
-        .ms-texto { white-space: pre-wrap; word-break: break-word; font-size: 0.92rem; line-height: 1.5; color: var(--text-primary); }
+        .ms-texto { white-space: pre-wrap; line-height: 1.55; }
         .ms-foto {
             display: block;
             width: 300px;
@@ -377,7 +246,7 @@
             width: 38px;
             height: 38px;
             border-radius: 10px;
-            background: rgba(45, 90, 135, 0.1);
+            background: var(--input-bg);
             color: var(--primary);
             display: inline-flex;
             align-items: center;
@@ -386,41 +255,23 @@
         }
         .ms-archivo-icono svg { width: 19px; height: 19px; }
         .ms-archivo-texto { min-width: 0; flex: 1; display: flex; flex-direction: column; }
-        .ms-archivo-texto strong { font-size: 0.84rem; color: var(--text-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .ms-archivo-texto strong { font-size: 0.875rem; color: var(--text-primary); font-weight: 600; }
         .ms-archivo-texto small { font-size: 0.72rem; color: var(--text-secondary); }
-        .ms-archivo-bajar { width: 18px; height: 18px; color: var(--text-light); flex-shrink: 0; }
+        .ms-archivo-bajar { width: 18px; height: 18px; color: var(--text-secondary); flex-shrink: 0; }
 
-        /* Botón de opciones de cada mensaje (estilo Teams): abre un menú con reacciones y "Responder" */
-        .ms-opciones { position: absolute; top: 6px; right: 12px; z-index: 5; }
-        .ms-opciones-btn {
-            width: 30px;
-            height: 30px;
-            border: 1px solid var(--border);
-            border-radius: 8px;
-            background: #fff;
-            color: var(--text-secondary);
-            box-shadow: var(--shadow-sm);
-            display: none;
-            align-items: center;
-            justify-content: center;
-            cursor: pointer;
-            padding: 0;
-        }
-        .ms-opciones-btn svg { width: 18px; height: 18px; }
-        .ms-opciones-btn:hover, .ms-opciones.abierto .ms-opciones-btn { color: var(--primary); border-color: var(--primary); }
-        /* Visible solo con el cursor sobre el mensaje o con el menú abierto; en táctil (sin hover) siempre, discreto. */
-        .ms-msg:hover .ms-opciones-btn, .ms-opciones.abierto .ms-opciones-btn { display: inline-flex; }
-        @media (hover: none) { .ms-opciones-btn { display: inline-flex; opacity: 0.75; } }
+        .ms-opciones { position: relative; order: 1; }
+        .ms-msg.yo .ms-opciones { order: -1; }
+        .ms-opciones.abierto { z-index: 5; }
         .ms-menu {
             position: absolute;
             top: calc(100% + 6px);
-            right: 0;
-            width: 232px;
+            overflow-y: auto;
+            width: min(232px, calc(100cqi - 32px));
             padding: 6px;
             background: #fff;
             border: 1px solid var(--border);
-            border-radius: 12px;
-            box-shadow: var(--shadow-lg);
+            border-radius: 8px;
+            box-shadow: var(--shadow);
         }
         .ms-menu.arriba { top: auto; bottom: calc(100% + 6px); }
         .ms-menu-reacciones { display: grid; grid-template-columns: repeat(5, 1fr); gap: 2px; }
@@ -433,7 +284,7 @@
             line-height: 1;
             cursor: pointer;
         }
-        .ms-menu-reacciones button:hover { background: var(--input-bg); transform: scale(1.15); }
+        .ms-menu-reacciones button:hover { background: var(--input-bg); }
         .ms-menu-sep { height: 1px; margin: 6px 2px; background: var(--border); }
         .ms-menu-item {
             width: 100%;
@@ -462,7 +313,7 @@
             gap: 5px;
             padding: 2px 9px;
             border: 1px solid var(--border);
-            border-radius: 999px;
+            border-radius: 6px;
             background: #fff;
             font: inherit;
             font-size: 0.82rem;
@@ -483,7 +334,7 @@
             padding: 6px 10px;
             border-left: 3px solid var(--primary);
             border-radius: 0 8px 8px 0;
-            background: rgba(45, 90, 135, 0.08);
+            background: var(--sidebar-bg-active);
             font-size: 0.78rem;
             color: var(--text-secondary);
             max-width: 460px;
@@ -493,7 +344,7 @@
 
         /* ── Redactor ────────────────────────────────────────────── */
         .ms-composer { padding: 0 20px 16px; flex-shrink: 0; }
-        .ms-redactor { border: 1px solid var(--border); border-radius: 12px; background: #fff; }
+        .ms-redactor { position: relative; border: 1px solid var(--border); border-radius: 12px; background: #fff; }
         .ms-redactor:focus-within { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(45, 90, 135, 0.12); }
         .ms-redactor textarea {
             display: block;
@@ -501,10 +352,9 @@
             border: none;
             resize: none;
             height: 64px;
-            max-height: 160px;
             padding: 12px 14px 4px;
             font: inherit;
-            font-size: 0.92rem;
+            font-size: 0.875rem;
             color: var(--text-primary);
             outline: none;
             background: transparent;
@@ -516,13 +366,13 @@
             padding: 8px 10px 8px 14px;
             border-bottom: 1px solid var(--border);
             border-left: 3px solid var(--primary);
-            background: rgba(45, 90, 135, 0.06);
+            background: var(--input-bg);
             border-radius: 12px 12px 0 0;
         }
         .ms-responder > svg { width: 16px; height: 16px; color: var(--primary); flex-shrink: 0; }
         .ms-responder-texto { min-width: 0; flex: 1; display: flex; flex-direction: column; font-size: 0.8rem; }
         .ms-responder-texto small { color: var(--text-secondary); font-size: 0.74rem; }
-        .ms-responder-texto small strong { color: var(--primary); }
+        .ms-responder-texto small strong { color: var(--primary); overflow-wrap: anywhere; }
         .ms-responder-texto span { color: var(--text-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
         .ms-responder-quitar {
             width: 26px;
@@ -540,8 +390,9 @@
         }
         .ms-responder-quitar:hover { background: #fff; color: var(--text-primary); }
         .ms-responder-quitar svg { width: 14px; height: 14px; }
-        .ms-barra { display: flex; align-items: center; gap: 6px; padding: 8px 10px; }
+        .ms-barra { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 8px 10px; }
         .ms-adjuntar {
+            min-height: 36px;
             display: inline-flex;
             align-items: center;
             gap: 6px;
@@ -563,8 +414,8 @@
             align-items: center;
             gap: 4px;
             padding: 3px 4px 3px 10px;
-            border-radius: 999px;
-            background: rgba(45, 90, 135, 0.1);
+            border-radius: 6px;
+            background: var(--input-bg);
             color: var(--primary);
             font-size: 0.76rem;
             font-weight: 700;
@@ -579,159 +430,116 @@
             cursor: pointer;
             line-height: 1;
         }
-        .ms-enviar {
-            margin-left: auto;
-            display: inline-flex;
-            align-items: center;
-            gap: 8px;
-            padding: 8px 16px;
-            border: none;
-            border-radius: 8px;
-            background: var(--primary);
-            color: #fff;
-            font: inherit;
-            font-size: 0.85rem;
-            font-weight: 600;
-            cursor: pointer;
-        }
-        .ms-enviar:disabled { opacity: 0.45; cursor: not-allowed; }
-        .ms-enviar svg { width: 15px; height: 15px; }
-
-        .ms-emoji { position: relative; }
+        .ms-enviar { margin-left: auto; }
         .ms-emoji-panel {
             position: absolute;
-            bottom: calc(100% + 10px);
+            bottom: calc(100% + 6px);
             left: 0;
-            width: 340px;
-            max-width: calc(100vw - 48px);
+            width: min(100%, 340px);
             background: #fff;
             border: 1px solid var(--border);
-            border-radius: 12px;
-            box-shadow: var(--shadow-lg);
-            z-index: 20;
-            overflow: hidden;
+            border-radius: 10px;
+            box-shadow: var(--shadow);
+            z-index: 10;
         }
-        .ms-emoji-tabs.config-tabs-container { margin: 8px 8px 0; width: auto; padding: 4px; border-radius: 10px; box-shadow: none; }
-        .ms-emoji-tabs .config-tabs { gap: 4px; }
-        .ms-emoji-tabs .config-tab-btn { padding: 7px 8px; font-size: 0.78rem; border-radius: 8px; }
-        .ms-emoji-tabs .config-tab-btn.active { box-shadow: 0 2px 8px rgba(45, 90, 135, 0.25); }
-        .ms-emoji-vistas { display: grid; }
-        .ms-emoji-vistas > .ms-emoji-grid { grid-area: 1 / 1; }
-        .ms-fx { transition: opacity 0.2s ease, transform 0.2s ease; }
-        .ms-fx-fuera { opacity: 0; transform: translateY(8px); }
-        .ms-fx-dentro { opacity: 1; transform: translateY(0); }
+        .ms-emoji-tabs { display: flex; border-bottom: 1px solid var(--border); }
+        .ms-emoji-tabs button { flex: 1; font-size: 0.8125rem; }
         .ms-emoji-grid {
             display: grid;
-            grid-template-columns: repeat(8, 1fr);
-            gap: 2px;
-            padding: 8px;
-            max-height: 180px;
+            grid-template-columns: repeat(auto-fit, minmax(32px, 1fr));
+            padding: 6px;
+            max-height: min(180px, 32dvh);
             overflow-y: auto;
         }
         .ms-emoji-grid button {
             aspect-ratio: 1;
             border: none;
-            border-radius: 8px;
+            border-radius: 6px;
             background: transparent;
-            font-size: 1.3rem;
+            font-size: 1.25rem;
             line-height: 1;
-            cursor: pointer;
         }
-        .ms-emoji-grid button:hover { background: var(--input-bg); transform: scale(1.15); }
+        .ms-emoji-grid button:hover { background: var(--input-bg); }
 
-        .ms-foto a { cursor: zoom-in; }
-        .ms-visor {
-            position: fixed;
-            inset: 0;
-            z-index: 2000;
+        /* Selector de contactos y visor de fotos */
+        .ms-selector, .ms-visor {
+            margin: auto;
+            padding: 0;
+            width: min(960px, 95vw);
+            max-width: 95vw;
+            max-height: calc(100dvh - 2rem);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            background: #fff;
+            color: var(--text-primary);
+            box-shadow: 0 12px 32px rgba(15, 23, 42, 0.12);
+        }
+        .ms-selector::backdrop, .ms-visor::backdrop { background: rgba(17, 24, 39, 0.4); backdrop-filter: blur(4px); }
+        .ms-selector { width: min(480px, calc(100vw - 2rem)); }
+        .ms-selector-cuerpo {
+            display: flex;
+            flex-direction: column;
+            height: min(560px, calc(100dvh - 2rem - 2px));
+        }
+        .ms-selector-cabecera, .ms-selector-pie {
             display: flex;
             align-items: center;
-            justify-content: center;
-            padding: 64px 24px 24px;
-            background: rgba(15, 23, 42, 0.88);
-            /* Cerrado: invisible y sin clics. "visibility" se retrasa para que el fundido de salida se vea completo. */
-            opacity: 0;
-            visibility: hidden;
-            pointer-events: none;
-            transition: opacity 0.22s ease, visibility 0s linear 0.22s;
+            gap: 12px;
+            padding: 12px 16px;
         }
-        .ms-visor.abierto {
-            opacity: 1;
-            visibility: visible;
-            pointer-events: auto;
-            transition: opacity 0.22s ease, visibility 0s;
-        }
-        .ms-visor img {
-            max-width: 100%;
-            max-height: 100%;
-            object-fit: contain;
-            border-radius: 8px;
-            background: #fff;
-            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
-            transform: scale(0.92) translateY(12px);
-            transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1);
-        }
-        .ms-visor.abierto img { transform: scale(1) translateY(0); }
+        .ms-selector-cabecera { justify-content: space-between; }
+        .ms-selector-cabecera h3 { font-size: 1.05rem; font-weight: 600; }
+        .ms-selector .ms-buscar { background: #fff; border-bottom: 1px solid var(--border); padding-bottom: 16px; }
+        .ms-selector .ms-contacto { padding-block: 12px; }
+        .ms-selector .ms-contacto:last-child { border-bottom: 0; }
+        .ms-selector-pie { justify-content: flex-end; margin-top: auto; border-top: 1px solid var(--border); }
+        .ms-selector-error { padding: 12px 16px; color: var(--error); }
+        .ms-foto a { display: block; cursor: zoom-in; }
         .ms-visor-barra {
-            transform: translateY(-8px);
-            opacity: 0;
-            transition: transform 0.26s ease, opacity 0.26s ease;
-        }
-        .ms-visor.abierto .ms-visor-barra { transform: translateY(0); opacity: 1; }
-        @media (prefers-reduced-motion: reduce) {
-            .ms-visor, .ms-visor.abierto, .ms-visor img, .ms-visor-barra { transition: none; }
-        }
-        .ms-visor-barra {
-            position: absolute;
-            top: 0;
-            left: 0;
-            right: 0;
             display: flex;
             align-items: center;
             gap: 8px;
             padding: 12px 16px;
+            border-bottom: 1px solid var(--border);
         }
-        .ms-visor-nombre {
-            flex: 1;
-            min-width: 0;
-            color: #fff;
-            font-size: 0.9rem;
-            font-weight: 600;
-            white-space: nowrap;
-            overflow: hidden;
-            text-overflow: ellipsis;
+        .ms-visor-nombre { flex: 1; font-weight: 600; max-height: 4.5em; overflow: auto; }
+        .ms-visor img {
+            display: block;
+            margin: auto;
+            padding: 16px;
+            max-width: 100%;
+            max-height: calc(100dvh - 8rem);
+            object-fit: contain;
         }
-        .ms-visor-btn {
-            width: 40px;
-            height: 40px;
-            border: none;
-            border-radius: 10px;
-            background: rgba(255, 255, 255, 0.14);
-            color: #fff;
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            cursor: pointer;
-            flex-shrink: 0;
-            padding: 0;
-        }
-        .ms-visor-btn:hover { background: rgba(255, 255, 255, 0.28); }
-        .ms-visor-btn svg { width: 20px; height: 20px; }
 
-        @media (max-width: 800px) {
-            .ms { height: calc(100dvh - var(--topbar-height) - 5.9rem); min-height: 24rem; }
-            .ms-side { width: 100%; max-width: none; border-right: none; }
-            .ms:not(.abierta) .ms-stage { display: none; }
-            .ms.abierta .ms-side { display: none; }
+        @container chat (max-width: 700px) {
+            .ms-side { width: 100%; border-right: none; }
+            .ms:not(.abierta) .ms-stage, .ms.abierta .ms-side { display: none; }
             .ms-volver { display: inline-flex; }
-            .ms-cabecera, .ms-historial { padding-left: 16px; padding-right: 16px; }
-            .ms-composer { padding: 0 16px 12px; }
+        }
+        @container chat (max-width: 640px) {
+            .ms-buscar input { font-size: 1rem; }
+        }
+        @container chat (max-width: 360px) {
+            .ms-side-head .btn { width: 100%; }
+        }
+        @container hilo (max-width: 560px) {
+            .ms-cabecera { gap: 8px; padding: 10px 12px; }
+            .ms-historial { padding: 0 12px 12px; }
+            .ms-composer { padding: 0 12px 12px; }
+            .ms-barra { gap: 2px; padding: 6px; }
+            .ms-adjuntar { width: 38px; height: 40px; justify-content: center; }
+            .ms-adjuntar span { display: none; }
+            .ms-redactor textarea { font-size: 1rem; }
+            .ms .ms-enviar { padding: 8px 12px; }
+            .ms-adjuntos-resumen { order: 1; width: 100%; justify-content: space-between; }
+            .ms-msg-cuerpo { padding: 8px 10px; }
+            .ms-msg-cab { gap: 3px 6px; }
         }
     </style>
 
     <script>
-        // Estas funciones se definen una sola vez; el contenido se vuelve a pedir al cambiar de pestaña.
-        window.msMensaje = window.msMensaje || function () {
+        function msMensaje() {
             return {
                 mas: false,
                 arriba: false,
@@ -740,27 +548,27 @@
                     if (!this.mas) {
                         return;
                     }
-                    // El menú abre hacia abajo; si no cabe en el historial y hay espacio arriba, abre hacia arriba.
-                    var self = this;
+                    // Mantener las opciones dentro del historial, incluso con mensajes cortos.
                     this.arriba = false;
-                    this.$nextTick(function () {
-                        var menu = self.$root.querySelector('.ms-menu');
-                        var historial = self.$root.closest('.ms-historial');
-                        if (!menu || !historial) {
-                            return;
-                        }
-                        var m = menu.getBoundingClientRect();
-                        var h = historial.getBoundingClientRect();
-                        var boton = self.$root.querySelector('.ms-opciones-btn').getBoundingClientRect();
-                        var faltaAbajo = m.bottom > h.bottom - 8;
-                        var cabeArriba = boton.top - h.top > m.height + 14;
-                        self.arriba = faltaAbajo && cabeArriba;
+                    this.$nextTick(() => {
+                        const menu = this.$root.querySelector('.ms-menu');
+                        const historial = this.$root.closest('.ms-historial');
+                        const limite = historial.getBoundingClientRect();
+                        const boton = this.$refs.opciones.getBoundingClientRect();
+                        menu.style.maxHeight = '';
+                        const ancho = menu.offsetWidth;
+                        const izquierda = Math.max(limite.left + 8, Math.min(boton.left, limite.right - ancho - 8));
+                        menu.style.left = (izquierda - boton.left) + 'px';
+                        const abajo = limite.bottom - boton.bottom;
+                        const arriba = boton.top - limite.top;
+                        this.arriba = abajo < menu.offsetHeight + 12 && arriba > abajo;
+                        menu.style.maxHeight = Math.max(60, Math.max(arriba, abajo) - 12) + 'px';
                     });
                 },
                 responder: function () {
-                    var cab = this.$root.querySelector('.ms-msg-cab strong');
-                    var texto = this.$root.querySelector('.ms-texto');
-                    var archivo = this.$root.querySelector('.ms-archivo-texto strong, .ms-foto figcaption');
+                    const cab = this.$root.querySelector('.ms-msg-cab strong');
+                    const texto = this.$root.querySelector('.ms-texto');
+                    const archivo = this.$root.querySelector('.ms-archivo-texto strong, .ms-foto figcaption');
                     this.mas = false;
                     window.dispatchEvent(new CustomEvent('ms-responder', {
                         detail: {
@@ -772,33 +580,34 @@
                     }));
                 }
             };
-        };
+        }
 
-        window.msEmojis = window.msEmojis || function () {
+        function msEmojis() {
             return {
                 abierto: false,
+                enviando: false,
                 categoria: 0,
                 texto: '',
                 adjuntos: 0,
                 respuesta: null,
                 hilo: null,
                 categorias: [
-                    { nombre: 'Caritas', icono: '😀', lista: ['😀', '😃', '😄', '😁', '😆', '😅', '😂', '🙂', '😉', '😊', '😍', '🥰', '😘', '😎', '🤗', '🤔', '😐', '😴', '😢', '😭', '😮', '😱', '😡', '🥳'] },
-                    { nombre: 'Gestos', icono: '👍', lista: ['👍', '👎', '👏', '🙌', '🙏', '💪', '👌', '✌️', '🤝', '👋', '🤞', '👀', '❤️', '💙', '💯', '🔥', '⭐', '✨', '🎉', '🎊', '✅', '❌', '⚠️', '❗'] },
-                    { nombre: 'Escuela', icono: '📚', lista: ['📚', '📖', '📝', '✏️', '📏', '🎒', '🏫', '🎓', '🧪', '🔬', '🎨', '🎵', '⚽', '🏆', '🥇', '📅', '⏰', '📌', '📎', '📢', '🔔', '💡', '🍎', '🚌'] }
+                    { nombre: 'Caritas', lista: ['😀', '😃', '😄', '😁', '😆', '😅', '😂', '🙂', '😉', '😊', '😍', '🥰', '😘', '😎', '🤗', '🤔', '😐', '😴', '😢', '😭', '😮', '😱', '😡', '🥳'] },
+                    { nombre: 'Gestos', lista: ['👍', '👎', '👏', '🙌', '🙏', '💪', '👌', '✌️', '🤝', '👋', '🤞', '👀', '❤️', '💙', '💯', '🔥', '⭐', '✨', '🎉', '🎊', '✅', '❌', '⚠️', '❗'] },
+                    { nombre: 'Escuela', lista: ['📚', '📖', '📝', '✏️', '📏', '🎒', '🏫', '🎓', '🧪', '🔬', '🎨', '🎵', '⚽', '🏆', '🥇', '📅', '⏰', '📌', '📎', '📢', '🔔', '💡', '🍎', '🚌'] }
                 ],
                 init: function () {
                     this.hilo = this.$root.closest('.ms-hilo');
                 },
                 alResponder: function (evento) {
-                    if (evento.detail.hilo !== this.hilo) {
+                    if (this.enviando || evento.detail.hilo !== this.hilo) {
                         return;
                     }
                     this.respuesta = { id: evento.detail.id, autor: evento.detail.autor, texto: evento.detail.texto };
                     this.$refs.texto.focus();
                 },
                 puedeEnviar: function () {
-                    return this.texto.trim().length > 0 || this.adjuntos > 0;
+                    return !this.enviando && (this.texto.trim().length > 0 || this.adjuntos > 0);
                 },
                 contarAdjuntos: function () {
                     this.adjuntos = this.$refs.documento.files.length + this.$refs.fotos.files.length;
@@ -818,7 +627,12 @@
                     }
                 },
                 alEnviado: function (evento) {
-                    if (evento.target !== this.$root || !evento.detail.successful) {
+                    if (evento.target !== this.$root) return;
+                    this.enviando = false;
+                    if (!evento.detail.successful && evento.detail.xhr.status !== 422) {
+                        this.$dispatch('notify', { type: 'error', message: 'No se pudo enviar el mensaje. Intenta de nuevo.' });
+                    }
+                    if (!evento.detail.successful || evento.detail.xhr.getResponseHeader('HX-Redirect')) {
                         return;
                     }
                     this.texto = '';
@@ -830,129 +644,137 @@
                     this.abierto = !this.abierto;
                 },
                 insertar: function (emoji) {
-                    var caja = this.$refs.texto;
-                    var inicio = caja.selectionStart;
-                    var fin = caja.selectionEnd;
+                    const caja = this.$refs.texto;
+                    const inicio = caja.selectionStart;
+                    const fin = caja.selectionEnd;
                     this.texto = this.texto.slice(0, inicio) + emoji + this.texto.slice(fin);
-                    var cursor = inicio + emoji.length;
+                    const cursor = inicio + emoji.length;
                     this.$nextTick(function () {
                         caja.focus();
                         caja.setSelectionRange(cursor, cursor);
                     });
                 }
             };
-        };
+        }
 
         // Sondeos y utilidades de la lista (JS plano: la lista se reemplaza sola y no lleva Alpine).
-        window.msVivo = function () {
-            var hilo = document.getElementById('ms-hilo');
+        function msVivo() {
+            const hilo = document.getElementById('ms-hilo');
             return document.visibilityState === 'visible' && !!hilo && hilo.offsetParent !== null;
-        };
-        window.msFirma = function () {
-            var firma = document.getElementById('ms-firma');
+        }
+        function msFirma() {
+            const firma = document.getElementById('ms-firma');
             return firma ? firma.dataset.firma : '';
-        };
-        window.msSeleccionada = function () {
-            var hilo = document.getElementById('ms-hilo');
+        }
+        function msSeleccionada() {
+            const hilo = document.getElementById('ms-hilo');
             return hilo ? hilo.dataset.id : '';
-        };
-        window.msAlFondo = function () {
-            var historial = document.getElementById('ms-historial');
+        }
+        function msAlFondo() {
+            const historial = document.getElementById('ms-historial');
             if (historial) {
                 historial.scrollTop = historial.scrollHeight;
             }
-        };
-        window.msNormalizar = function (texto) {
+        }
+        function msNormalizar(texto) {
             return (texto || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
-        };
-        window.msFiltrar = function () {
-            var raiz = document.querySelector('.ms');
+        }
+        function msFiltrar() {
+            const raiz = document.querySelector('.ms');
             if (!raiz) {
                 return;
             }
-            var entrada = raiz.querySelector('.ms-buscar input');
-            var busqueda = window.msNormalizar(entrada ? entrada.value.trim() : '');
-            var soloNuevas = raiz.dataset.filtro === 'nuevos';
-            raiz.querySelectorAll('.ms-item').forEach(function (item) {
-                var coincide = !busqueda || window.msNormalizar(item.dataset.texto).indexOf(busqueda) !== -1;
-                var visible = coincide && (!soloNuevas || item.dataset.nuevo === 'true');
-                item.hidden = !visible;
-            });
-        };
-        window.msFiltro = function (valor) {
-            var raiz = document.querySelector('.ms');
+            const entrada = raiz.querySelector('#ms-busqueda');
+            const busqueda = window.msNormalizar(entrada ? entrada.value.trim() : '');
+            const soloNuevas = raiz.dataset.filtro === 'nuevos';
+            const items = raiz.querySelectorAll('.ms-item');
+            let visibles = 0;
+            for (const item of items) {
+                const coincide = window.msNormalizar(item.dataset.texto).includes(busqueda);
+                item.hidden = !coincide || (soloNuevas && item.dataset.nuevo !== 'true');
+                if (!item.hidden) visibles++;
+            }
+            const vacio = raiz.querySelector('#ms-sin-resultados');
+            vacio.hidden = !items.length || visibles > 0;
+            if (!vacio.hidden) {
+                vacio.querySelector('span').textContent = busqueda
+                    ? 'No se encontraron conversaciones con esos filtros.'
+                    : 'No tienes mensajes sin leer.';
+            }
+        }
+        function msFiltro(valor) {
+            const raiz = document.querySelector('.ms');
             raiz.dataset.filtro = valor;
-            raiz.querySelectorAll('.ms-filtro').forEach(function (boton) {
-                boton.classList.toggle('activo', boton.dataset.filtro === valor);
-            });
-            window.msFiltrar();
-        };
-        window.msVolver = function () {
-            document.querySelector('.ms').classList.remove('abierta');
-        };
-        // Devuelve true si abrió el visor (el enlace usa ese valor para cancelar la navegación).
-        window.msAbrirVisor = function (enlace, evento) {
-            var visor = document.getElementById('ms-visor');
-            if (!visor || (evento && (evento.ctrlKey || evento.metaKey || evento.shiftKey || evento.button > 0))) {
-                return false;
+            for (const boton of raiz.querySelectorAll('.ms-filtro')) {
+                boton.setAttribute('aria-pressed', boton.dataset.filtro === valor);
             }
-            var nombre = enlace.closest('.ms-foto').querySelector('figcaption');
-            document.getElementById('ms-visor-img').src = enlace.href;
-            document.getElementById('ms-visor-nombre').textContent = nombre ? nombre.textContent : '';
-            var bajar = document.getElementById('ms-visor-bajar');
+            msFiltrar();
+        }
+        function msLimpiarFiltros() {
+            const entrada = document.getElementById('ms-busqueda');
+            entrada.value = '';
+            msFiltro('todos');
+            entrada.focus();
+        }
+        function msVolver() {
+            const raiz = document.querySelector('.ms');
+            raiz.classList.remove('abierta');
+            raiz.querySelector('#ms-busqueda').focus();
+        }
+        function msAbrirContactos() {
+            const modal = document.getElementById('ms-selector');
+            const buscar = modal.querySelector('input');
+            buscar.value = '';
+            modal.showModal();
+            htmx.trigger(buscar, 'buscar');
+        }
+        function msAbrirVisor(enlace, evento) {
+            const visor = document.getElementById('ms-visor');
+            if (!visor || evento.ctrlKey || evento.metaKey || evento.shiftKey || evento.button > 0) return;
+            evento.preventDefault();
+            const nombre = enlace.querySelector('img').alt;
+            const imagen = document.getElementById('ms-visor-img');
+            imagen.src = enlace.href;
+            imagen.alt = nombre;
+            document.getElementById('ms-visor-nombre').textContent = nombre;
+            const bajar = document.getElementById('ms-visor-bajar');
             bajar.href = enlace.href;
-            bajar.setAttribute('download', nombre ? nombre.textContent : '');
-            window.clearTimeout(window.msVisorTemporizador);
-            visor.setAttribute('aria-hidden', 'false');
-            // Leer offsetWidth fuerza al navegador a calcular el estado "cerrado" antes de añadir la clase;
-            // sin eso no hay transición. Es síncrono, así que no depende de que la pestaña esté pintando.
-            void visor.offsetWidth;
-            visor.classList.add('abierto');
-            document.getElementById('ms-visor-cerrar').focus({ preventScroll: true });
-            return true;
-        };
-        window.msCerrarVisor = function () {
-            var visor = document.getElementById('ms-visor');
-            if (visor && visor.classList.contains('abierto')) {
-                visor.classList.remove('abierto');
-                visor.setAttribute('aria-hidden', 'true');
-                // La foto se quita cuando termina el fundido de salida, no antes.
-                window.clearTimeout(window.msVisorTemporizador);
-                window.msVisorTemporizador = window.setTimeout(function () {
-                    if (!visor.classList.contains('abierto')) {
-                        document.getElementById('ms-visor-img').removeAttribute('src');
-                    }
-                }, 320);
-            }
-        };
+            bajar.download = nombre;
+            visor.showModal();
+        }
 
         if (!window.msEscuchando) {
             window.msEscuchando = true;
             document.addEventListener('htmx:beforeSwap', function (e) {
-                var destino = e.detail && e.detail.target;
+                const destino = e.detail && e.detail.target;
                 if (destino && destino.id === 'ms-mensajes') {
-                    var historial = document.getElementById('ms-historial');
+                    const historial = document.getElementById('ms-historial');
                     window.msPegado = !historial
                         || (historial.scrollHeight - historial.scrollTop - historial.clientHeight) < 80;
                 }
             });
             document.addEventListener('htmx:afterSwap', function (e) {
-                var destino = e.detail && e.detail.target;
+                const destino = e.detail && e.detail.target;
                 if (!destino) {
                     return;
                 }
                 if (destino.id === 'ms-mensajes') {
-                    var envio = e.detail.elt && e.detail.elt.tagName === 'FORM';
+                    const envio = e.detail.elt && e.detail.elt.tagName === 'FORM';
                     if (envio || window.msPegado) {
                         window.msAlFondo();
                     }
                 }
                 if (destino.id === 'ms-stage') {
                     window.msPegado = true;
-                    window.msAlFondo();
-                    var raiz = document.querySelector('.ms');
+                    const raiz = document.querySelector('.ms');
                     if (raiz) {
+                        const selector = raiz.querySelector('#ms-selector');
+                        const desdeContactos = selector.open;
+                        if (desdeContactos) selector.close();
                         raiz.classList.add('abierta');
+                        msAlFondo();
+                        const foco = desdeContactos ? '.ms-composer textarea' : '.ms-quien strong';
+                        raiz.querySelector(foco)?.focus({ preventScroll: true });
                     }
                 }
                 window.msFiltrar();
@@ -961,55 +783,78 @@
                 window.msFiltrar();
             });
         }
-
-        // Bandera propia: así el visor se activa aunque la página ya tuviera instalados los listeners de arriba
-        // con una versión anterior del script (volver a abrir Mensajes no recarga la página completa).
-        if (!window.msVisorListo) {
-            window.msVisorListo = true;
-            // El clic en la foto y en el fondo del visor van con onclick en el propio HTML (no dependen de este bloque).
-            document.addEventListener('keydown', function (e) {
-                if (e.key === 'Escape') {
-                    window.msCerrarVisor();
-                }
-            });
-        }
     </script>
 
-    <div class="ms-aviso" th:if="${error != null}" th:text="${error}" x-data x-init="setTimeout(function () { $el.remove(); }, 6000)">Aviso</div>
-
-    <aside class="ms-side">
+    <aside class="ms-side" aria-label="Conversaciones">
         <header class="ms-side-head">
             <h3>Conversaciones</h3>
-            <div class="ms-nuevo-wrap" x-data="{ abierto: false }" @click.outside="abierto = false" @keydown.escape="abierto = false">
-                <button type="button" class="ms-nuevo"
-                        @click="abierto = !abierto; if (abierto) $nextTick(function () { $refs.buscar.focus(); })">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true">
-                        <line x1="12" y1="5" x2="12" y2="19"></line>
-                        <line x1="5" y1="12" x2="19" y2="12"></line>
-                    </svg>
-                    Nuevo
-                </button>
-                <div class="ms-nuevo-panel" x-show="abierto" x-cloak style="display: none;">
-                    <input type="search" name="q" x-ref="buscar" placeholder="Buscar persona…" aria-label="Buscar persona" autocomplete="off"
-                           th:hx-get="@{/comunicacion/mensajeria/contactos}" hx-trigger="focus once, keyup changed delay:250ms, search"
-                           hx-target="#ms-contactos" hx-swap="innerHTML">
-                    <div id="ms-contactos"></div>
-                </div>
-            </div>
+            <button type="button" class="btn btn-primary ms-nuevo" aria-label="Nuevo mensaje"
+                    aria-haspopup="dialog" aria-controls="ms-selector" onclick="msAbrirContactos()">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+                    <path d="M12 5v14M5 12h14"></path>
+                </svg>
+                Nuevo
+            </button>
         </header>
         <div class="ms-buscar">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
                 <circle cx="11" cy="11" r="8"></circle>
                 <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
             </svg>
-            <input type="search" placeholder="Buscar por nombre o mensaje" aria-label="Buscar conversación" oninput="msFiltrar()">
+            <input type="search" class="form-input" id="ms-busqueda" placeholder="Buscar por nombre o mensaje"
+                   aria-label="Buscar por nombre o último mensaje" oninput="msFiltrar()">
         </div>
-        <div class="ms-filtros">
-            <button type="button" class="ms-filtro activo" data-filtro="todos" onclick="msFiltro('todos')">Todos</button>
-            <button type="button" class="ms-filtro" data-filtro="nuevos" onclick="msFiltro('nuevos')">No leídos</button>
+        <div class="ms-filtros" role="group" aria-label="Filtrar conversaciones">
+            <button type="button" class="ms-filtro" aria-pressed="true" data-filtro="todos" onclick="msFiltro('todos')">Todas</button>
+            <button type="button" class="ms-filtro" aria-pressed="false" data-filtro="nuevos" onclick="msFiltro('nuevos')">Sin leer</button>
         </div>
-        <div th:replace="~{:: lista(false)}"></div>
+        <div id="ms-sin-resultados" class="ms-vacio-lista" role="status" hidden>
+            <span></span>
+            <button class="ms-limpiar" type="button" onclick="msLimpiarFiltros()">Limpiar filtros</button>
+        </div>
+        <div class="ms-lista-scroll">
+            <div th:replace="~{:: lista(false)}"></div>
+        </div>
     </aside>
+
+    <dialog id="ms-selector" class="ms-selector" aria-labelledby="ms-selector-titulo"
+            x-data="{ fallo: false, error: '' }"
+            @click.self="$el.close()" @notify.stop="error = $event.detail.message"
+            @close="htmx.trigger($refs.buscar, 'htmx:abort'); htmx.trigger($refs.contactos, 'htmx:abort'); error = ''; fallo = false">
+        <div class="ms-selector-cuerpo">
+            <header class="ms-selector-cabecera">
+                <h3 id="ms-selector-titulo">Nuevo mensaje</h3>
+                <button type="button" class="ms-icono-btn" aria-label="Cerrar" title="Cerrar" @click="$root.close()">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+                        <path d="M6 6l12 12M18 6L6 18"></path>
+                    </svg>
+                </button>
+            </header>
+            <div class="ms-buscar">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                    <circle cx="11" cy="11" r="8"></circle>
+                    <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                </svg>
+                <input type="search" class="form-input" name="q" x-ref="buscar" autofocus placeholder="Buscar por nombre o correo"
+                       aria-label="Buscar persona por nombre o correo" autocomplete="off" th:hx-get="@{/comunicacion/mensajeria/contactos}"
+                       hx-trigger="buscar, input delay:320ms, keydown[key=='Enter']"
+                       hx-indicator="#ms-cargando-contactos" hx-sync="this:replace" hx-target="#ms-contactos" hx-swap="innerHTML"
+                       @htmx:before-request="if (!$root.open) $event.preventDefault(); fallo = false; error = ''" @htmx:after-request="fallo = $event.detail.failed">
+            </div>
+            <div id="ms-cargando-contactos" class="ms-vacio-lista" role="status">Buscando personas…</div>
+            <div x-cloak x-show="fallo" role="alert" class="ms-vacio-lista">
+                No se pudo cargar la lista de personas.
+                <button type="button" class="ms-limpiar" @click="htmx.trigger($refs.buscar, 'buscar')">Reintentar</button>
+            </div>
+            <p class="ms-selector-error" role="alert" x-show="error" x-text="error" x-cloak></p>
+            <div id="ms-contactos" x-ref="contactos" x-show="!fallo" aria-live="polite"
+                 @htmx:before-request="error = ''"
+                 @htmx:after-request="if ($event.detail.failed && !error) error = 'No se pudo abrir la conversación. Intenta de nuevo.'"></div>
+            <footer class="ms-selector-pie">
+                <button type="button" class="btn btn-secondary" @click="$root.close()">Cancelar</button>
+            </footer>
+        </div>
+    </dialog>
 
     <div class="ms-stage" id="ms-stage">
         <th:block th:if="${hilo != null}"><section th:replace="~{:: hilo}"></section></th:block>
@@ -1017,26 +862,28 @@
     </div>
 
     <!-- Visor de fotos: vive fuera del hilo para que el sondeo no lo cierre al repintar los mensajes. -->
-    <div id="ms-visor" class="ms-visor" role="dialog" aria-modal="true" aria-label="Vista previa de la foto" aria-hidden="true"
-         onclick="if (event.target === this) { msCerrarVisor(); }">
-        <div class="ms-visor-barra">
-            <span class="ms-visor-nombre" id="ms-visor-nombre"></span>
-            <a class="ms-visor-btn" id="ms-visor-bajar" download title="Descargar" aria-label="Descargar foto">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-                    <polyline points="7 10 12 15 17 10"></polyline>
-                    <line x1="12" y1="15" x2="12" y2="3"></line>
-                </svg>
-            </a>
-            <button type="button" class="ms-visor-btn" id="ms-visor-cerrar" title="Cerrar (Esc)" aria-label="Cerrar vista previa" onclick="msCerrarVisor()">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
-                    <line x1="18" y1="6" x2="6" y2="18"></line>
-                    <line x1="6" y1="6" x2="18" y2="18"></line>
-                </svg>
-            </button>
+    <dialog id="ms-visor" class="ms-visor" aria-labelledby="ms-visor-nombre"
+            onclick="if (event.target === this) this.close()" onclose="this.querySelector('img').removeAttribute('src')">
+        <div>
+            <div class="ms-visor-barra">
+                <span class="ms-visor-nombre" id="ms-visor-nombre"></span>
+                <a class="ms-icono-btn" id="ms-visor-bajar" download title="Descargar" aria-label="Descargar foto">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                        <polyline points="7 10 12 15 17 10"></polyline>
+                        <line x1="12" y1="15" x2="12" y2="3"></line>
+                    </svg>
+                </a>
+                <button type="button" class="ms-icono-btn" id="ms-visor-cerrar" title="Cerrar (Esc)" aria-label="Cerrar vista previa" autofocus onclick="this.closest('dialog').close()">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+                        <line x1="18" y1="6" x2="6" y2="18"></line>
+                        <line x1="6" y1="6" x2="18" y2="18"></line>
+                    </svg>
+                </button>
+            </div>
+            <img id="ms-visor-img" alt="">
         </div>
-        <img id="ms-visor-img" alt="">
-    </div>
+    </dialog>
 </div>
 
 <!-- Lista de conversaciones. Con oob=true viaja junto a la respuesta de un hilo para actualizar contadores. -->
@@ -1045,40 +892,34 @@
      th:hx-get="@{/comunicacion/mensajeria/lista}" hx-trigger="every 10s [document.visibilityState === 'visible']"
      hx-vals="js:{c: msSeleccionada()}" hx-swap="outerHTML">
     <div class="ms-vacio-lista" th:if="${conversaciones == null or conversaciones.empty}">
-        Aún no tienes conversaciones. Usa <strong>Nuevo</strong> para escribirle a alguien.
+        Aún no tienes conversaciones.
     </div>
-    <button type="button" class="ms-item" th:each="c : ${conversaciones}"
+    <button type="button" class="ms-item" th:each="c : ${conversaciones}" th:id="|ms-conversacion-${c.id()}|"
             th:classappend="${c.nueva() ? ' nuevo' : ''} + ${c.id() == seleccionadaId ? ' activa' : ''}"
-            th:hx-get="@{/comunicacion/mensajeria/{id}(id=${c.id()})}" hx-target="#ms-stage" hx-swap="innerHTML"
+            th:attr="aria-current=${c.id() == seleccionadaId ? 'true' : null}"
+            hx-sync="#ms-stage:replace" th:hx-get="@{/comunicacion/mensajeria/{id}(id=${c.id()})}" hx-target="#ms-stage" hx-swap="innerHTML"
             th:data-nuevo="${c.nueva()}" th:data-texto="${c.nombre() + ' ' + c.preview()}">
-        <span class="ms-avatar" th:classappend="${c.claseRol()}" th:text="${c.iniciales()}">AB</span>
+        <span class="ms-avatar" aria-hidden="true" th:text="${c.iniciales()}">AB</span>
         <span class="ms-item-cuerpo">
             <span class="ms-linea">
                 <strong class="ms-nombre" th:text="${c.nombre()}">Nombre</strong>
                 <time th:text="${c.hora()}">10:41</time>
             </span>
-            <span class="ms-linea" th:if="${!c.rol().isEmpty()}">
-                <span class="ms-rol" th:classappend="${c.claseRol()}" th:text="${c.rol()}">Rol</span>
-            </span>
-            <span class="ms-linea" th:if="${c.direccion() != null}">
-                <span class="ms-dir" th:text="${c.direccion()}">Otra dirección</span>
+            <span th:if="${!c.rol().isEmpty() or c.direccion() != null}">
+                <span class="ms-rol" th:if="${!c.rol().isEmpty()}" th:text="${c.rol()}">Rol</span>
+                <span class="ms-dir" th:if="${c.direccion() != null}" th:text="${c.direccion()}">Otra dirección</span>
             </span>
             <span class="ms-linea">
+                <span class="ms-abriendo" role="status">Abriendo…</span>
                 <span class="ms-preview" th:text="${c.preview()}">Vista previa</span>
-                <span class="ms-contador" th:if="${c.nueva()}" th:text="${c.noLeidos()}">2</span>
+                <span class="ms-contador" th:if="${c.nueva()}" th:attr="aria-label=|Sin leer: ${c.noLeidos()}|" th:text="${c.noLeidos()}">2</span>
             </span>
         </span>
     </button>
 </div>
 
 <section th:fragment="vacio" class="ms-vacio" xmlns:th="http://www.thymeleaf.org">
-    <div class="ms-vacio-icono" aria-hidden="true">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
-        </svg>
-    </div>
-    <h3>Selecciona una conversación</h3>
-    <p>Envía y recibe mensajes, fotos y documentos con familias, docentes y la dirección.</p>
+    <p>Selecciona una conversación para leer los mensajes.</p>
 </section>
 
 <th:block th:fragment="hilo-respuesta" xmlns:th="http://www.thymeleaf.org">
@@ -1098,10 +939,10 @@
                 <polyline points="15 18 9 12 15 6"></polyline>
             </svg>
         </button>
-        <span class="ms-avatar sm" th:classappend="${hilo.claseRol()}" th:text="${hilo.iniciales()}">AB</span>
+        <span class="ms-avatar" aria-hidden="true" th:text="${hilo.iniciales()}">AB</span>
         <div class="ms-quien">
-            <strong th:text="${hilo.nombre()}">Nombre</strong>
-            <span class="ms-rol" th:if="${!hilo.rol().isEmpty()}" th:classappend="${hilo.claseRol()}" th:text="${hilo.rol()}">Rol</span>
+            <strong tabindex="-1" th:text="${hilo.nombre()}">Nombre</strong>
+            <span class="ms-rol" th:if="${!hilo.rol().isEmpty()}" th:text="${hilo.rol()}">Rol</span>
             <span class="ms-dir" th:if="${hilo.direccion() != null}" th:text="${hilo.direccion()}">Otra dirección</span>
         </div>
     </header>
@@ -1118,8 +959,8 @@
     <form class="ms-composer" x-data="msEmojis()" enctype="multipart/form-data"
           th:hx-post="@{/comunicacion/mensajeria/{id}/enviar(id=${hilo.id()})}"
           hx-target="#ms-mensajes" hx-swap="innerHTML" hx-encoding="multipart/form-data"
-          @keydown.escape="abierto = false" @ms-responder.window="alResponder($event)"
-          @htmx:before-request="if (!puedeEnviar()) $event.preventDefault()"
+          @keydown.escape="if (abierto) { abierto = false; $refs.botonEmojis.focus() }" @ms-responder.window="alResponder($event)"
+          @htmx:before-request="if (!puedeEnviar()) $event.preventDefault(); else { enviando = true; abierto = false }"
           @htmx:after-request="alEnviado($event)">
         <div class="ms-redactor">
             <input type="hidden" name="respuestaA" :value="respuesta ? respuesta.id : ''">
@@ -1132,7 +973,7 @@
                     <small>Respondiendo a <strong x-text="respuesta && respuesta.autor"></strong></small>
                     <span x-text="respuesta && respuesta.texto"></span>
                 </div>
-                <button type="button" class="ms-responder-quitar" title="Cancelar respuesta" aria-label="Cancelar respuesta" @click="respuesta = null">
+                <button type="button" class="ms-responder-quitar" :disabled="enviando" title="Cancelar respuesta" aria-label="Cancelar respuesta" @click="respuesta = null">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
                         <line x1="18" y1="6" x2="6" y2="18"></line>
                         <line x1="6" y1="6" x2="18" y2="18"></line>
@@ -1140,65 +981,54 @@
                 </button>
             </div>
             <textarea x-ref="texto" x-model="texto" name="texto" rows="2" maxlength="4000" placeholder="Escribe un mensaje…"
-                      aria-label="Escribe un mensaje" @keydown.enter="enter($event)"></textarea>
+                      :readonly="enviando" aria-label="Escribe un mensaje" @keydown.enter="enter($event)"></textarea>
             <div class="ms-barra">
                 <div class="ms-emoji" @click.outside="abierto = false">
-                    <button type="button" class="ms-adjuntar" :class="{ 'activo': abierto }" title="Emojis"
-                            aria-haspopup="true" :aria-expanded="abierto" @click="alternar()">
+                    <button type="button" class="ms-adjuntar" :disabled="enviando" :class="{ 'activo': abierto }" title="Emojis" aria-label="Emojis" x-ref="botonEmojis"
+                            aria-controls="ms-emojis" :aria-expanded="abierto" @click="alternar()">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                             <circle cx="12" cy="12" r="10"></circle>
                             <path d="M8 14s1.5 2 4 2 4-2 4-2"></path>
                             <line x1="9" y1="9" x2="9.01" y2="9"></line>
                             <line x1="15" y1="9" x2="15.01" y2="9"></line>
                         </svg>
-                        Emojis
+                        <span>Emojis</span>
                     </button>
-                    <div class="ms-emoji-panel" x-show="abierto" x-cloak style="display: none;" x-transition.opacity.duration.120ms>
-                        <div class="config-tabs-container ms-emoji-tabs">
-                            <div class="config-tabs" role="tablist">
-                                <template x-for="(cat, i) in categorias" :key="cat.nombre">
-                                    <button type="button" role="tab" class="config-tab-btn"
-                                            :class="{ 'active': categoria === i }" :aria-selected="categoria === i"
-                                            @click="categoria = i" x-text="cat.icono + ' ' + cat.nombre"></button>
-                                </template>
-                            </div>
-                        </div>
-                        <div class="ms-emoji-vistas">
+                    <div class="ms-emoji-panel" id="ms-emojis" x-show="abierto" x-cloak>
+                        <div class="ms-emoji-tabs" role="group" aria-label="Categorías de emojis">
                             <template x-for="(cat, i) in categorias" :key="cat.nombre">
-                                <div class="ms-emoji-grid" role="tabpanel" x-show="categoria === i"
-                                     x-transition:enter="ms-fx" x-transition:enter-start="ms-fx-fuera"
-                                     x-transition:enter-end="ms-fx-dentro" x-transition:leave="ms-fx"
-                                     x-transition:leave-start="ms-fx-dentro" x-transition:leave-end="ms-fx-fuera">
-                                    <template x-for="emoji in cat.lista" :key="emoji">
-                                        <button type="button" @click="insertar(emoji)" x-text="emoji"></button>
-                                    </template>
-                                </div>
+                                <button type="button" :aria-pressed="categoria === i" @click="categoria = i" x-text="cat.nombre"></button>
+                            </template>
+                        </div>
+                        <div class="ms-emoji-grid">
+                            <template x-for="emoji in categorias[categoria].lista" :key="emoji">
+                                <button type="button" @click="insertar(emoji)" x-text="emoji"></button>
                             </template>
                         </div>
                     </div>
                 </div>
                 <label class="ms-adjuntar" title="Adjuntar documento">
-                    <input type="file" name="archivos" x-ref="documento" accept=".pdf,.txt,.doc,.docx,.xls,.xlsx,.ppt,.pptx" @change="contarAdjuntos()">
+                    <input type="file" name="archivos" :disabled="enviando" x-ref="documento" aria-label="Adjuntar documento" accept=".pdf,.txt,.doc,.docx,.xls,.xlsx,.ppt,.pptx" @change="contarAdjuntos()">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                         <path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"></path>
                     </svg>
-                    Documento
+                    <span>Documento</span>
                 </label>
                 <label class="ms-adjuntar" title="Adjuntar fotos">
-                    <input type="file" name="archivos" x-ref="fotos" accept="image/jpeg,image/png,image/gif,image/webp" multiple @change="contarAdjuntos()">
+                    <input type="file" name="archivos" :disabled="enviando" x-ref="fotos" aria-label="Adjuntar fotos" accept="image/jpeg,image/png,image/gif,image/webp" multiple @change="contarAdjuntos()">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                         <rect x="3" y="3" width="18" height="18" rx="2"></rect>
                         <circle cx="8.5" cy="8.5" r="1.5"></circle>
                         <polyline points="21 15 16 10 5 21"></polyline>
                     </svg>
-                    Fotos
+                    <span>Fotos</span>
                 </label>
                 <span class="ms-adjuntos-resumen" x-show="adjuntos > 0" x-cloak style="display: none;">
                     <span x-text="adjuntos + (adjuntos === 1 ? ' archivo' : ' archivos')"></span>
-                    <button type="button" title="Quitar archivos" aria-label="Quitar archivos" @click="quitarAdjuntos()">&times;</button>
+                    <button type="button" :disabled="enviando" title="Quitar archivos" aria-label="Quitar archivos" @click="quitarAdjuntos()">&times;</button>
                 </span>
-                <button type="submit" class="ms-enviar" :disabled="!puedeEnviar()">
-                    Enviar
+                <button type="submit" class="btn btn-primary ms-enviar" :disabled="!puedeEnviar()">
+                    <span x-text="enviando ? 'Enviando…' : 'Enviar'">Enviar</span>
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                         <line x1="22" y1="2" x2="11" y2="13"></line>
                         <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
@@ -1214,33 +1044,33 @@
 <th:block th:fragment="mensajes-contenido" xmlns:th="http://www.thymeleaf.org">
     <div id="ms-firma" th:data-firma="${hilo.firma()}" hidden></div>
     <div class="ms-sin-mensajes" th:if="${hilo.mensajes().empty}">
-        Aún no hay mensajes. Escribe el primero para empezar la conversación.
+        Aún no hay mensajes en esta conversación.
     </div>
 
     <th:block th:each="m, st : ${hilo.mensajes()}">
         <div class="ms-dia" th:if="${st.first or hilo.mensajes()[st.index - 1].dia() != m.dia()}" th:text="${m.dia()}">Hoy</div>
 
         <article class="ms-msg" th:classappend="${m.mio()} ? ' yo'" th:data-id="${m.id()}"
-                 x-data="msMensaje()" @keydown.escape="mas = false">
+                 x-data="msMensaje()" @keydown.escape="if (mas) { mas = false; $refs.opciones.focus() }">
             <div class="ms-opciones" :class="{ 'abierto': mas }" @click.outside="mas = false">
                 <button type="button" class="ms-opciones-btn" title="Opciones del mensaje" aria-label="Opciones del mensaje"
-                        aria-haspopup="menu" :aria-expanded="mas" @click="alternar()">
+                        x-ref="opciones" :aria-expanded="mas" @click="alternar()">
                     <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
                         <circle cx="5" cy="12" r="1.8"></circle>
                         <circle cx="12" cy="12" r="1.8"></circle>
                         <circle cx="19" cy="12" r="1.8"></circle>
                     </svg>
                 </button>
-                <div class="ms-menu" role="menu" :class="{ 'arriba': arriba }" x-show="mas" x-cloak style="display: none;"
+                <div class="ms-menu" role="group" aria-label="Opciones del mensaje" :class="{ 'arriba': arriba }" x-show="mas" x-cloak style="display: none;"
                      x-transition.opacity.duration.120ms>
                     <div class="ms-menu-reacciones">
                         <button type="button" th:each="e : ${reaccionesRapidas}" th:text="${e}" th:data-emoji="${e}"
-                                th:title="'Reaccionar con ' + ${e}" @click="mas = false"
+                                th:title="|Reaccionar con ${e}|" th:attr="aria-label=|Reaccionar con ${e}|" @click="mas = false"
                                 th:hx-post="@{/comunicacion/mensajeria/mensaje/{id}/reaccion(id=${m.id()})}"
                                 hx-vals="js:{emoji: event.target.closest('[data-emoji]').dataset.emoji}"></button>
                     </div>
                     <div class="ms-menu-sep" aria-hidden="true"></div>
-                    <button type="button" class="ms-menu-item" role="menuitem" @click="responder()">
+                    <button type="button" class="ms-menu-item" @click="responder()">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                             <polyline points="9 14 4 9 9 4"></polyline>
                             <path d="M20 20v-7a4 4 0 0 0-4-4H4"></path>
@@ -1250,7 +1080,6 @@
                 </div>
             </div>
 
-            <span class="ms-avatar sm" th:classappend="${m.claseRol()}" th:text="${m.iniciales()}">AB</span>
             <div class="ms-msg-cuerpo">
                 <div class="ms-msg-cab">
                     <strong th:text="${m.autor()}">Nombre</strong>
@@ -1266,7 +1095,7 @@
 
                 <figure class="ms-foto" th:if="${m.archivo() != null and m.archivo().imagen()}">
                     <a th:href="@{/comunicacion/mensajeria/archivo/{id}(id=${m.archivo().mensajeId()})}" target="_blank" rel="noopener"
-                       onclick="return window.msAbrirVisor ? !msAbrirVisor(this, event) : true">
+                       aria-haspopup="dialog" onclick="msAbrirVisor(this, event)">
                         <img th:src="@{/comunicacion/mensajeria/archivo/{id}(id=${m.archivo().mensajeId()})}"
                              th:alt="${m.archivo().nombre()}"
                              onload="if (window.msPegado !== false) { msAlFondo(); }">
@@ -1294,7 +1123,7 @@
 
                 <div class="ms-reacciones" th:if="${!m.reacciones().empty}">
                     <button type="button" class="ms-chip" th:each="r : ${m.reacciones()}"
-                            th:classappend="${r.yo()} ? ' yo'" th:title="${r.titulo()}" th:attr="aria-label=${r.titulo()}"
+                            th:classappend="${r.yo()} ? ' yo'" th:title="${r.titulo()}" th:attr="aria-label=${r.titulo()},aria-pressed=${r.yo()}"
                             th:data-emoji="${r.emoji()}"
                             th:hx-post="@{/comunicacion/mensajeria/mensaje/{id}/reaccion(id=${m.id()})}"
                             hx-vals="js:{emoji: event.target.closest('[data-emoji]').dataset.emoji}">
@@ -1304,18 +1133,18 @@
             </div>
         </article>
     </th:block>
-
-    <div class="ms-aviso" th:if="${error != null}" th:text="${error}" x-data x-init="setTimeout(function () { $el.remove(); }, 6000)">Aviso</div>
 </th:block>
 
 <div th:fragment="contactos" xmlns:th="http://www.thymeleaf.org">
-    <div class="ms-vacio-lista" th:if="${contactos.empty}">No hay personas que coincidan.</div>
+    <div class="ms-vacio-lista" th:if="${contactos.empty}"
+         th:text="${filtrando} ? 'No hay personas que coincidan con la búsqueda.' : 'No hay contactos disponibles.'"></div>
     <button type="button" class="ms-contacto" th:each="p : ${contactos}" th:data-id="${p.id()}"
-            th:hx-post="@{/comunicacion/mensajeria/nueva}"
+            hx-sync="#ms-contactos:drop" th:hx-post="@{/comunicacion/mensajeria/nueva}"
             hx-vals="js:{usuarioId: event.target.closest('[data-id]').dataset.id}"
-            hx-target="#comunicacion-content" hx-swap="outerHTML">
-        <span class="ms-avatar sm" th:classappend="${p.claseRol()}" th:text="${p.iniciales()}">AB</span>
+            hx-target="#ms-stage" hx-swap="innerHTML">
+        <span class="ms-avatar" aria-hidden="true" th:text="${p.iniciales()}">AB</span>
         <span class="ms-contacto-nombre" th:text="${p.nombre()}">Nombre</span>
-        <span class="ms-rol" th:if="${!p.rol().isEmpty()}" th:classappend="${p.claseRol()}" th:text="${p.rol()}">Rol</span>
+        <span class="ms-abriendo" role="status">Abriendo…</span>
+        <span class="ms-rol" th:if="${!p.rol().isEmpty()}" th:text="${p.rol()}">Rol</span>
     </button>
 </div>

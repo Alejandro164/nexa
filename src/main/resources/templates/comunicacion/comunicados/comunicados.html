@@ -1,7 +1,7 @@
 <!--
     Comunicados: los oficios emitidos vistos por sus destinatarios internos (personas y grupos).
     Fragmentos:
-      content         vista completa (panel de destinatarios + oficios). Destino de la pestaña "Comunicados".
+      content         vista completa (panel de destinatarios + oficios).
       lista           panel de destinatarios (solo administración y dirección).
       panel           destinatario elegido: cabecera, filtros y oficios.
       oficios-lista   solo los oficios (se vuelve a pedir al cambiar búsqueda, tipo o año).
@@ -15,7 +15,7 @@
     <style>
         .cm {
             display: flex;
-            height: calc(100dvh - var(--topbar-height) - 6.9rem);
+            height: calc(100dvh - var(--topbar-height) - 30px);
             min-height: 28rem;
             background: #fff;
             border: 1px solid var(--border);
@@ -343,7 +343,7 @@
         .cm-lectura .pendiente { color: #b45309; font-weight: 600; }
 
         @media (max-width: 800px) {
-            .cm { height: calc(100dvh - var(--topbar-height) - 5.9rem); min-height: 24rem; }
+            .cm { min-height: 24rem; }
             .cm-side { width: 100%; max-width: none; border-right: none; }
             .cm:not(.abierta) .cm-stage { display: none; }
             .cm.abierta .cm-side { display: none; }
