@@ -667,6 +667,9 @@
             }
             .cr-detalle-info strong { color: #0f172a; }
             .cr-trabajo { padding: 1.2rem; position: sticky; top: 1rem; }
+            .cr-acciones-entrega { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .85rem; }
+            .cr-acciones-entrega button { flex: 1 0 auto; padding-inline: .65rem; }
+            .cr-aviso-entrega { margin: .6rem 0; line-height: 1.5; }
             .cr-trabajo-head { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; justify-content: space-between; margin-bottom: 0.85rem; }
             .cr-trabajo-head h5 { margin: 0; font-size: 1rem; font-weight: 700; color: #0f172a; }
             .cr-nota-grande { font-size: 1.6rem; font-weight: 700; color: #166534; }
@@ -1288,7 +1291,7 @@
                         }
                         abrirModalAcademico();
                         this.$nextTick(() => {
-                            const campo = this.$el.querySelector('#cr-titulo, #cr-contenido');
+                            const campo = this.$el.querySelector('#cr-titulo, #cr-contenido, [data-editar="true"] #cr-respuesta-estudiante');
                             (campo || this.$refs.cerrar).focus({ preventScroll: true });
                         });
                     },

@@ -314,11 +314,13 @@ public class ClassroomController {
     @GetMapping("/clase/{claseId}/tarea/{tareaId}")
     public String detalleTarea(@PathVariable Long claseId, @PathVariable Long tareaId,
             @RequestParam(required = false) String origen,
+            @RequestParam(defaultValue = "false") boolean modificarEntrega,
             @AuthenticationPrincipal CustomUserDetails usuario, HttpSession session, Model model,
             HttpServletResponse response) {
         ContextoClase ctx = contexto(claseId, usuario, session);
         try {
             cargarDetalle(ctx, tareaId, model);
+            model.addAttribute("modificarEntrega", modificarEntrega);
             model.addAttribute("desdeTablon", "tablon".equals(origen));
             return MODAL_DETALLE;
         } catch (IllegalArgumentException e) {
@@ -344,15 +346,17 @@ public class ClassroomController {
     public String entregar(@PathVariable Long claseId, @PathVariable Long tareaId,
             @RequestParam(required = false) String texto,
             @RequestParam(required = false) List<MultipartFile> archivos,
+            @RequestParam(required = false) Long entregaId,
+            @RequestParam(required = false) List<Long> quitarAdjunto,
             @AuthenticationPrincipal CustomUserDetails usuario, HttpSession session, Model model,
             HttpServletResponse response) {
         ContextoClase ctx = contexto(claseId, usuario, session);
         try {
-            classroomService.entregar(ctx, tareaId, texto, archivos);
+            classroomService.entregar(ctx, tareaId, texto, archivos, entregaId, quitarAdjunto);
         } catch (IllegalArgumentException | IOException e) {
             return error(response, e instanceof IOException ? "No se pudo guardar el archivo." : e.getMessage());
         }
-        notificar(response, "Tarea entregada");
+        notificar(response, entregaId == null ? "Tarea entregada" : "Entrega actualizada");
         return cargarDetalle(ctx, tareaId, model);
     }
 

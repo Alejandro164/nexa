@@ -14,6 +14,7 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.UUID;
@@ -637,27 +638,39 @@ public class ClassroomService {
     }
 
     @Transactional(rollbackFor = Exception.class)
-    public void entregar(ContextoClase ctx, Long tareaId, String texto, List<MultipartFile> archivos)
-            throws IOException {
+    public void entregar(ContextoClase ctx, Long tareaId, String texto, List<MultipartFile> archivos,
+            Long entregaId, List<Long> quitarAdjuntos) throws IOException {
         exigirEstudiante(ctx);
         ClassroomPublicacion tarea = tarea(ctx, tareaId);
         ClassroomEntrega entrega = entregaRepository
-                .findByPublicacionIdAndEstudianteId(tarea.getId(), ctx.getUsuario().getId())
+                .findForUpdateByPublicacionIdAndEstudianteId(tarea.getId(), ctx.getUsuario().getId())
                 .orElseGet(() -> nuevaEntrega(tarea, ctx.getUsuario()));
         if (entrega.getEstado() == EstadoEntrega.DEVUELTA) {
             throw new IllegalArgumentException("El docente ya revisó esta tarea");
         }
-        if (entrega.getEstado() == EstadoEntrega.ENTREGADA) {
-            throw new IllegalArgumentException("Ya entregaste esta tarea. Anula la entrega para modificarla.");
+        if (entregaId != null) {
+            if (!entregaId.equals(entrega.getId()) || entrega.getEstado() != EstadoEntrega.ENTREGADA) {
+                throw new IllegalArgumentException("La entrega cambió. Vuelve a abrir la tarea.");
+            }
+        } else if (entrega.getEstado() == EstadoEntrega.ENTREGADA) {
+            throw new IllegalArgumentException("Ya entregaste esta tarea. Usa «Modificar entrega» para cambiarla.");
         }
         String respuesta = texto(texto, 5000, "La respuesta");
         List<MultipartFile> nuevos = archivosValidos(archivos);
-        if (entrega.getAdjuntos().size() + nuevos.size() > MAX_ADJUNTOS) {
+        List<ClassroomAdjunto> quitados = entregaId == null || quitarAdjuntos == null ? List.of()
+                : entrega.getAdjuntos().stream().filter(a -> quitarAdjuntos.contains(a.getId())).toList();
+        int cantidad = entrega.getAdjuntos().size() - quitados.size() + nuevos.size();
+        if (cantidad > MAX_ADJUNTOS) {
             throw new IllegalArgumentException("Máximo " + MAX_ADJUNTOS + " archivos por entrega");
         }
-        if (respuesta == null && entrega.getAdjuntos().isEmpty() && nuevos.isEmpty()) {
+        if (respuesta == null && cantidad == 0) {
             throw new IllegalArgumentException("Adjunta un archivo o escribe tu respuesta antes de entregar");
         }
+        if (entregaId != null && nuevos.isEmpty() && quitados.isEmpty() && Objects.equals(respuesta, entrega.getTexto())) {
+            throw new IllegalArgumentException("No hay cambios en tu entrega.");
+        }
+        entrega.getAdjuntos().removeAll(quitados);
+        eliminarArchivosAlConfirmar(tarea, quitados);
         entrega.setTexto(respuesta);
         entrega.setEstado(EstadoEntrega.ENTREGADA);
         entrega.setFechaEntrega(LocalDateTime.now());
@@ -669,7 +682,7 @@ public class ClassroomService {
     @Transactional(rollbackFor = Exception.class)
     public void anularEntrega(ContextoClase ctx, Long tareaId) {
         exigirEstudiante(ctx);
-        ClassroomEntrega entrega = entregaRepository.findByPublicacionIdAndEstudianteId(tareaId, ctx.getUsuario().getId())
+        ClassroomEntrega entrega = entregaRepository.findForUpdateByPublicacionIdAndEstudianteId(tareaId, ctx.getUsuario().getId())
                 .filter(e -> e.getPublicacion().getClase().getId().equals(ctx.getClase().getId()))
                 .orElseThrow(() -> new IllegalArgumentException("No hay entrega que anular"));
         if (entrega.getEstado() != EstadoEntrega.ENTREGADA) {
@@ -721,7 +734,7 @@ public class ClassroomService {
                     null, puntos, observacion != null ? observacion : "");
         }
 
-        ClassroomEntrega entrega = entregaRepository.findByPublicacionIdAndEstudianteId(tarea.getId(), estudiante.getId())
+        ClassroomEntrega entrega = entregaRepository.findForUpdateByPublicacionIdAndEstudianteId(tarea.getId(), estudiante.getId())
                 .orElseGet(() -> nuevaEntrega(tarea, estudiante));
         entrega.setEstado(EstadoEntrega.DEVUELTA);
         entrega.setFechaDevolucion(LocalDateTime.now());

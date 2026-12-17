@@ -92,7 +92,9 @@
 
         <!-- ════════ Tu trabajo (estudiante) ════════ -->
         <aside th:if="${ctx.rol.estudiante}" class="cr-panel cr-trabajo"
-               th:with="estado=${entrega != null ? entrega.estado.name() : 'ASIGNADA'}">
+               th:with="estado=${entrega != null ? entrega.estado.name() : 'ASIGNADA'}"
+               th:data-editar="${estado == 'ENTREGADA' and modificarEntrega == true}"
+               x-data="{ editando: $el.dataset.editar === 'true' }">
             <div class="cr-trabajo-head">
                 <h5>Tu trabajo</h5>
                 <span th:if="${estado == 'DEVUELTA'}" class="cr-badge devuelta">Revisada</span>
@@ -117,7 +119,7 @@
             </div>
 
             <!-- Lo ya adjuntado -->
-            <th:block th:if="${entrega != null}">
+            <div th:if="${entrega != null}" x-show="!editando" x-cloak>
                 <div th:if="${entrega.texto != null and estado != 'ASIGNADA'}" class="cr-respuesta cr-texto"
                      style="margin-bottom: 0.6rem;" th:text="${entrega.texto}">Respuesta</div>
                 <div th:each="a : ${entrega.adjuntos}" class="cr-archivo-fila">
@@ -129,31 +131,43 @@
                             th:hx-post="@{/classroom/clase/{id}/entrega/archivo/{aid}/quitar(id=${ctx.clase.id}, aid=${a.id})}"
                             hx-target="#cr-detalle-tarea" hx-swap="innerHTML">×</button>
                 </div>
-            </th:block>
+            </div>
 
-            <!-- Entregar -->
-            <form th:if="${estado == 'ASIGNADA'}" x-data="adjuntosClassroom()" @submit.capture="prepararEnvio($event)"
+            <!-- La entrega original sigue vigente mientras se edita. -->
+            <form th:unless="${estado == 'DEVUELTA'}" x-data="adjuntosClassroom()" @submit.capture="prepararEnvio($event)"
+                  th:data-estado="${estado}" x-show="editando || $el.dataset.estado === 'ASIGNADA'" x-cloak
                   th:data-actuales="${entrega != null ? entrega.adjuntos.size() : 0}"
-                  hx-disabled-elt="find button[type='submit']"
+                  hx-disabled-elt="find button[type='submit']" hx-sync="this:drop"
                   th:hx-post="@{/classroom/clase/{id}/tarea/{tid}/entregar(id=${ctx.clase.id}, tid=${tarea.id})}"
                   hx-encoding="multipart/form-data" hx-target="#cr-detalle-tarea" hx-swap="innerHTML">
+                <input th:if="${estado == 'ENTREGADA'}" type="hidden" name="entregaId" th:value="${entrega.id}">
                 <div class="cr-field">
-                    <textarea name="texto" maxlength="5000" style="min-height: 90px;"
+                    <label for="cr-respuesta-estudiante">Tu respuesta</label>
+                    <textarea id="cr-respuesta-estudiante" name="texto" maxlength="5000" style="min-height: 90px;"
+                              x-effect="if (editando) $nextTick(() => $el.focus())"
                               placeholder="Escribe tu respuesta (opcional)"
                               th:text="${entrega != null ? entrega.texto : null}"></textarea>
                 </div>
-                <div th:replace="~{classroom/clase/comunes :: recursos(false, null)}"></div>
+                <div th:replace="~{classroom/clase/comunes :: recursos(false, ${estado == 'ENTREGADA' ? entrega.adjuntos : null})}"></div>
+                <p th:if="${estado == 'ENTREGADA'}" class="cr-meta cr-aviso-entrega"
+                   th:text="${tarea.vencida ? 'El plazo venció. Si guardas cambios, la entrega quedará marcada como tardía.' : 'Al guardar, se actualizará la fecha de entrega.'}"></p>
                 <p class="cr-meta" role="status" x-show="enviando" x-cloak x-text="mensajeEnvio"></p>
-                <button type="submit" class="cr-btn cr-btn-primary" style="width: 100%;"
-                        th:text="${tarea.vencida ? 'Entregar (tarde)' : 'Entregar'}">Entregar</button>
+                <div class="cr-acciones-entrega">
+                    <button th:if="${estado == 'ENTREGADA'}" type="button" class="btn-secondary" :disabled="enviando"
+                            @click="$el.form.reset(); archivos = []; quitados = []; error = ''; editando = false; $nextTick(() => $refs.modificar.focus())">Cancelar</button>
+                    <button type="submit" class="btn-primary"
+                            th:text="${estado == 'ENTREGADA' ? 'Guardar cambios' : (tarea.vencida ? 'Entregar (tarde)' : 'Entregar')}">Entregar</button>
+                </div>
             </form>
 
-            <!-- Anular -->
-            <button th:if="${estado == 'ENTREGADA'}" type="button" class="cr-btn cr-btn-secondary" style="width: 100%; margin-top: 0.5rem;"
-                    th:hx-post="@{/classroom/clase/{id}/tarea/{tid}/anular(id=${ctx.clase.id}, tid=${tarea.id})}"
-                    hx-target="#cr-detalle-tarea" hx-swap="innerHTML"
-                    hx-trigger="crConfirmado" aria-haspopup="dialog" hx-disabled-elt="this"
-                    data-cr-confirmar="Anular entrega" data-cr-mensaje="¿Anular la entrega? Podrás modificarla y volver a entregar.">Anular entrega</button>
+            <div th:if="${estado == 'ENTREGADA'}" x-show="!editando" x-cloak class="cr-acciones-entrega">
+                <button type="button" class="btn-primary" x-ref="modificar" @click="editando = true">Modificar entrega</button>
+                <button type="button" class="btn-secondary"
+                        th:hx-post="@{/classroom/clase/{id}/tarea/{tid}/anular(id=${ctx.clase.id}, tid=${tarea.id})}"
+                        hx-target="#cr-detalle-tarea" hx-swap="innerHTML"
+                        hx-trigger="crConfirmado" aria-haspopup="dialog" hx-disabled-elt="this"
+                        data-cr-confirmar="Anular entrega" data-cr-mensaje="¿Anular la entrega? La tarea quedará pendiente hasta que vuelvas a entregarla.">Anular entrega</button>
+            </div>
 
             <p th:if="${estado == 'DEVUELTA'}" class="cr-meta" style="margin: 0.6rem 0 0;">
                 El docente ya revisó tu trabajo.</p>
