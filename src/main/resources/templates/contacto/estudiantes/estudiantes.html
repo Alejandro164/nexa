@@ -2,12 +2,12 @@
     <div class="contact-avatar" th:classappend="${directorio.colorAvatar(u.id)}" aria-hidden="true" th:text="${#strings.toUpperCase(#strings.substring(u.nombre,0,1))}">?</div>
     <div class="contact-info">
         <div class="contact-name" th:text="${u.nombre}">Nombre</div>
-        <div class="contact-detail" th:if="${!#strings.isEmpty(u.email)}">📧 <span th:text="${u.email}">correo</span></div>
-        <div class="contact-detail" th:if="${!#strings.isEmpty(u.telefono)}">📱 <span th:text="${u.telefono}">teléfono</span></div>
-        <div class="contact-detail" th:if="${u.nivelAcademico != null and u.nivelAcademico.direccion.id == session.SESSION_DIRECCION_ID}">📚 <span th:text="${u.nivelAcademico.nombreCompleto}">Sección</span></div>
+        <div class="contact-detail" th:if="${!#strings.isEmpty(u.email)}"><span th:text="${u.email}">correo</span></div>
+        <div class="contact-detail contact-meta">
+            <span th:if="${!#strings.isEmpty(u.telefono)}" th:text="${u.telefono}">Teléfono</span>
+            <span th:if="${u.nivelAcademico != null and u.nivelAcademico.direccion.id == session.SESSION_DIRECCION_ID}"
+                  th:text="|Sección ${u.nivelAcademico.nombreCompleto}|">Sección</span>
+        </div>
     </div>
-    <div class="contact-actions">
-        <a class="btn btn-sm btn-secondary" th:if="${!#strings.isEmpty(u.email)}" th:href="'mailto:' + ${u.email}" title="Enviar correo" th:aria-label="|Enviar correo a ${u.nombre}|">✉️</a>
-        <a class="btn btn-sm btn-secondary" th:if="${!#strings.isEmpty(u.telefono)}" th:href="'tel:' + ${u.telefono}" title="Llamar" th:aria-label="|Llamar a ${u.nombre}|">📞</a>
-    </div>
+    <th:block th:replace="~{contacto/directorio :: acciones(${u.nombre}, ${u.email}, ${u.telefono})}"></th:block>
 </div>

@@ -4,13 +4,10 @@
     <div class="contact-info">
         <div class="contact-name" th:text="${p.nombre}">Nombre</div>
         <div class="contact-detail" th:if="${hijos != null and !hijos.empty}">
-            👪 Encargado/a de <span th:text="${#strings.listJoin(hijos, ', ')}">estudiantes</span>
+            A cargo de <span th:text="${#strings.listJoin(hijos, ', ')}">estudiantes</span>
         </div>
-        <div class="contact-detail" th:if="${!#strings.isEmpty(p.email)}">📧 <span th:text="${p.email}">correo</span></div>
-        <div class="contact-detail" th:if="${!#strings.isEmpty(p.telefono)}">📱 <span th:text="${p.telefono}">teléfono</span></div>
+        <div class="contact-detail" th:if="${!#strings.isEmpty(p.email)}"><span th:text="${p.email}">correo</span></div>
+        <div class="contact-detail" th:if="${!#strings.isEmpty(p.telefono)}"><span th:text="${p.telefono}">teléfono</span></div>
     </div>
-    <div class="contact-actions">
-        <a class="btn btn-sm btn-secondary" th:if="${!#strings.isEmpty(p.email)}" th:href="'mailto:' + ${p.email}" title="Enviar correo" th:aria-label="|Enviar correo a ${p.nombre}|">✉️</a>
-        <a class="btn btn-sm btn-secondary" th:if="${!#strings.isEmpty(p.telefono)}" th:href="'tel:' + ${p.telefono}" title="Llamar" th:aria-label="|Llamar a ${p.nombre}|">📞</a>
-    </div>
+    <th:block th:replace="~{contacto/directorio :: acciones(${p.nombre}, ${p.email}, ${p.telefono})}"></th:block>
 </div>

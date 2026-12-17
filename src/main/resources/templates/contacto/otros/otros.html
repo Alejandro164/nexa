@@ -1,4 +1,4 @@
-<div th:fragment="content" xmlns:th="http://www.thymeleaf.org" class="card contact-directory"
+<div th:fragment="content" xmlns:th="http://www.thymeleaf.org" class="contact-directory"
      x-data="{
          q: '', medio: '', pagina: 1, tamano: 10, total: 0,
          get inicio() { return (this.pagina - 1) * this.tamano },
@@ -21,20 +21,20 @@
              this.total = cantidad;
          }
      }">
-    <div class="card-header">
-        <h3 class="card-title">Otros contactos</h3>
-        <span class="badge badge-primary" x-text="total + (total === 1 ? ' contacto' : ' contactos')"></span>
-    </div>
+    <span class="contact-total" x-text="total + (total === 1 ? ' contacto' : ' contactos')"></span>
     <div class="contact-search">
-        <input type="search" class="form-input" placeholder="Buscar otro contacto" aria-label="Buscar otro contacto"
-               x-model="q" @input="$nextTick(() => filtrar())">
+        <div class="contact-query">
+            <svg th:replace="~{contacto/directorio :: lupa}"></svg>
+            <input type="search" placeholder="Buscar otro contacto" aria-label="Buscar otro contacto"
+                   x-model="q" @input="$nextTick(() => filtrar())">
+        </div>
         <select x-model="medio" @change="$nextTick(() => filtrar())" aria-label="Medio de contacto">
-            <option value="">Todos los medios</option>
+            <option value="">Medio de contacto</option>
             <option value="correo">Con correo</option>
             <option value="telefono">Con teléfono</option>
             <option value="sinTelefono">Sin teléfono</option>
         </select>
-        <button type="button" class="btn btn-secondary btn-sm" @click="q = ''; medio = ''; filtrar()">Limpiar filtros</button>
+        <button type="button" class="contact-clear" aria-label="Limpiar filtros" @click="q = ''; medio = ''; filtrar()">Limpiar</button>
     </div>
     <div class="contact-results">
         <div class="contact-grid">
@@ -43,46 +43,37 @@
                 <div class="contact-info">
                     <div class="contact-name">Junta de Educación</div>
                     <div class="contact-detail">Comisión de comedor y tesorería</div>
-                    <div class="contact-detail">📧 junta@institucion.ed.cr</div>
-                    <div class="contact-detail">📱 2222-1000</div>
+                    <div class="contact-detail">junta@institucion.ed.cr</div>
+                    <div class="contact-detail">2222-1000</div>
                 </div>
-                <div class="contact-actions">
-                    <a class="btn btn-sm btn-secondary" href="mailto:junta@institucion.ed.cr" title="Enviar correo">✉️</a>
-                    <a class="btn btn-sm btn-secondary" href="tel:22221000" title="Llamar">📞</a>
-                </div>
+                <th:block th:replace="~{contacto/directorio :: acciones('Junta de Educación', 'junta@institucion.ed.cr', '22221000')}"></th:block>
             </div>
             <div class="contact-card">
                 <div class="contact-avatar ambar" aria-hidden="true">T</div>
                 <div class="contact-info">
                     <div class="contact-name">Transporte escolar</div>
                     <div class="contact-detail">Ruta norte, salida 6:15 a. m.</div>
-                    <div class="contact-detail">📱 8888-2211</div>
+                    <div class="contact-detail">8888-2211</div>
                 </div>
-                <div class="contact-actions">
-                    <a class="btn btn-sm btn-secondary" href="tel:88882211" title="Llamar">📞</a>
-                </div>
+                <th:block th:replace="~{contacto/directorio :: acciones('Transporte escolar', null, '88882211')}"></th:block>
             </div>
             <div class="contact-card">
                 <div class="contact-avatar turquesa" aria-hidden="true">C</div>
                 <div class="contact-info">
                     <div class="contact-name">Consultorio</div>
                     <div class="contact-detail">Enfermería, horario de lecciones</div>
-                    <div class="contact-detail">📱 2222-3344</div>
+                    <div class="contact-detail">2222-3344</div>
                 </div>
-                <div class="contact-actions">
-                    <a class="btn btn-sm btn-secondary" href="tel:22223344" title="Llamar">📞</a>
-                </div>
+                <th:block th:replace="~{contacto/directorio :: acciones('Consultorio', null, '22223344')}"></th:block>
             </div>
             <div class="contact-card">
                 <div class="contact-avatar indigo" aria-hidden="true">M</div>
                 <div class="contact-info">
                     <div class="contact-name">Circuito escolar MEP</div>
                     <div class="contact-detail">Supervisión del circuito</div>
-                    <div class="contact-detail">📧 circuito@mep.go.cr</div>
+                    <div class="contact-detail">circuito@mep.go.cr</div>
                 </div>
-                <div class="contact-actions">
-                    <a class="btn btn-sm btn-secondary" href="mailto:circuito@mep.go.cr" title="Enviar correo">✉️</a>
-                </div>
+                <th:block th:replace="~{contacto/directorio :: acciones('Circuito escolar MEP', 'circuito@mep.go.cr', null)}"></th:block>
             </div>
         </div>
         <p class="table-empty" role="status" x-show="!total" x-cloak>No se encontraron coincidencias con los filtros aplicados.</p>
