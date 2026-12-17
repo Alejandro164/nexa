@@ -63,9 +63,6 @@ public class MensajeriaService {
     private static final int MAX_CONTACTOS = 30;
     private static final long MAX_ARCHIVO = 15L * 1024 * 1024;
 
-    private static final List<String> COLORES_AVATAR = List.of(
-            "azul", "verde", "violeta", "ambar", "turquesa", "rosa", "indigo", "naranja");
-
     private static final List<String> ROLES_PERSONAL = List.of("ROLE_ADMIN", "ROLE_DIRECTOR", "ROLE_DOCENTE");
 
     private static final Map<String, String> IMAGENES = Map.of(
@@ -103,7 +100,7 @@ public class MensajeriaService {
     }
 
     private static String colorAvatar(Usuario contacto) {
-        return COLORES_AVATAR.get(Math.floorMod(contacto.getId(), COLORES_AVATAR.size()));
+        return FormatoVista.colorAvatar(contacto.getId());
     }
 
     public static String enlace(Long conversacionId) {

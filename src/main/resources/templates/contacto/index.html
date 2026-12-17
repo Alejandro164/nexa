@@ -16,7 +16,7 @@
          (fuera de ese contenedor) se sincroniza aparte para que no se quede con el de la página anterior. -->
     <h2 id="topbar-page-title" hx-swap-oob="true">Contacto</h2>
     <p id="topbar-page-subtitle" hx-swap-oob="true">Directorio de estudiantes, personal, padres de familia y encargados, otros contactos y grupos</p>
-    <main layout:fragment="content">
+    <main layout:fragment="content" hx-history="false">
         <style>
             .config-tabs-container {
                 margin-bottom: 2rem;
@@ -75,6 +75,7 @@
                 gap: 1rem;
                 transition: box-shadow 0.2s;
             }
+            .contact-card[hidden] { display: none; }
             .contact-card:hover {
                 box-shadow: 0 4px 12px rgba(0,0,0,0.06);
             }
@@ -98,17 +99,15 @@
             .contact-name {
                 font-weight: 600;
                 font-size: 0.95rem;
-                overflow: hidden;
-                text-overflow: ellipsis;
-                white-space: nowrap;
+                overflow-wrap: anywhere;
+                line-height: 1.45;
             }
             .contact-detail {
                 font-size: 0.82rem;
                 color: var(--text-secondary);
                 margin-top: 2px;
-                overflow: hidden;
-                text-overflow: ellipsis;
-                white-space: nowrap;
+                overflow-wrap: anywhere;
+                line-height: 1.45;
             }
             .contact-actions {
                 display: flex;
@@ -117,21 +116,79 @@
             }
             .contact-grid {
                 display: grid;
-                grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+                grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr));
                 gap: 0.75rem;
             }
-            @media (max-width: 768px) {
-                .contact-grid { grid-template-columns: 1fr; }
-            }
-            .contact-search {
+            .contact-directory { scroll-margin-top: calc(var(--topbar-height) + 12px); }
+            .contact-directory .card-header { flex-wrap: wrap; gap: .75rem; }
+            .contact-search, .contact-page {
                 display: flex;
-                gap: 0.75rem;
-                margin-bottom: 1.25rem;
+                gap: .75rem;
                 flex-wrap: wrap;
+                align-items: center;
+                padding: 1rem 1.5rem;
+                background: #f8fafc;
             }
-            .contact-search input {
-                flex: 1;
-                min-width: 220px;
+            .contact-search { border-bottom: 1px solid var(--border); }
+            .contact-search input[type="search"] { flex: 1 1 16rem; min-width: 0; padding-left: .85rem; }
+            .contact-search select, .contact-page select {
+                -webkit-appearance: none;
+                appearance: none;
+                width: auto;
+                max-width: 100%;
+                padding: .5rem 2.25rem .5rem .75rem;
+                border: 1px solid var(--border);
+                border-radius: 8px;
+                background-color: #fff;
+                background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2364748b' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+                background-repeat: no-repeat;
+                background-position: right 10px center;
+                background-size: 16px 16px;
+                color: var(--text-primary);
+                font: inherit;
+                font-size: .875rem;
+                cursor: pointer;
+            }
+            @media (forced-colors: active) {
+                .contact-search select, .contact-page select {
+                    appearance: auto;
+                    background-image: none;
+                    padding-right: .75rem;
+                }
+            }
+            .contact-search :is(input, select, button), .contact-page select { min-height: 40px; }
+            .contact-directory :is(input, select, button, a):focus-visible {
+                outline: 2px solid var(--primary);
+                outline-offset: 2px;
+            }
+            .contact-results { padding: 1.5rem; container-type: inline-size; }
+            .contact-page {
+                border-top: 1px solid var(--border);
+                color: var(--text-secondary);
+                font-size: .875rem;
+            }
+            .contact-page [role="status"] { margin-right: auto; }
+            .contact-page label { display: flex; align-items: center; gap: .5rem; }
+            .contact-page .pagination { margin: 0; flex-wrap: wrap; }
+            .contact-page .pagination-item:disabled { cursor: default; }
+            .contact-loading { display: none; }
+            .htmx-request > .contact-loading, .contact-tab.htmx-request:empty::before {
+                display: block;
+                padding: 1.5rem;
+                color: var(--text-secondary);
+            }
+            .contact-tab.htmx-request:empty::before { content: 'Cargando…'; }
+            .htmx-request > .contact-loading ~ * { opacity: .55; }
+            @container (max-width: 420px) {
+                .contact-card { padding: 1rem; gap: .75rem; }
+                .contact-actions { flex-direction: column; }
+                .contact-avatar { width: 40px; height: 40px; }
+            }
+            @media (max-width: 640px) {
+                .contact-search, .contact-page, .contact-results { padding: 1rem; }
+                .contact-search input[type="search"] { flex-basis: 100%; }
+                .contact-search select { flex: 1 1 auto; }
+                .contact-page .pagination { width: 100%; }
             }
         </style>
 
@@ -143,11 +200,13 @@
                         👨‍🎓 Estudiantes
                     </button>
                     <button class="config-tab-btn" :class="{ 'active': activeTab === 'personal' }"
-                            @click="activeTab = 'personal'">
+                            @click="activeTab = 'personal'" th:hx-get="@{/contacto/personal}"
+                            hx-trigger="click once" hx-target="#contacto-personal" hx-indicator="#contacto-personal">
                         👩‍🏫 Personal
                     </button>
                     <button type="button" class="config-tab-btn" :class="{ 'active': activeTab === 'padres' }"
-                            @click="activeTab = 'padres'">
+                            @click="activeTab = 'padres'" th:hx-get="@{/contacto/padres}"
+                            hx-trigger="click once" hx-target="#contacto-padres" hx-indicator="#contacto-padres">
                         👨‍👩‍👧 Padres de familia y encargados
                     </button>
                     <button type="button" class="config-tab-btn" :class="{ 'active': activeTab === 'otros' }"
@@ -155,31 +214,26 @@
                         📒 Otros
                     </button>
                     <button type="button" class="config-tab-btn" :class="{ 'active': activeTab === 'grupos' }"
-                            @click="activeTab = 'grupos'">
+                            @click="activeTab = 'grupos'" th:hx-get="@{/contacto/grupos}"
+                            hx-trigger="click once" hx-target="#contacto-grupos" hx-indicator="#contacto-grupos">
                         👥 Grupos
                     </button>
                 </div>
             </div>
 
             <div x-show="activeTab === 'estudiantes'" class="tab-pane">
-                <div th:replace="~{contacto/estudiantes/estudiantes :: content}"></div>
+                <div th:replace="~{contacto/directorio :: content}"></div>
             </div>
 
-            <div x-show="activeTab === 'personal'" class="tab-pane" x-cloak>
-                <div th:replace="~{contacto/personal/personal :: content}"></div>
-            </div>
+            <div x-show="activeTab === 'personal'" class="tab-pane contact-tab" id="contacto-personal" x-cloak></div>
 
-            <div x-show="activeTab === 'padres'" class="tab-pane" x-cloak>
-                <div th:replace="~{contacto/padres/padres :: content}"></div>
-            </div>
+            <div x-show="activeTab === 'padres'" class="tab-pane contact-tab" id="contacto-padres" x-cloak></div>
 
             <div x-show="activeTab === 'otros'" class="tab-pane" x-cloak>
                 <div th:replace="~{contacto/otros/otros :: content}"></div>
             </div>
 
-            <div x-show="activeTab === 'grupos'" class="tab-pane" x-cloak>
-                <div th:replace="~{contacto/grupos/grupos :: content}"></div>
-            </div>
+            <div x-show="activeTab === 'grupos'" class="tab-pane contact-tab" id="contacto-grupos" x-cloak></div>
 
         </div>
     </main>

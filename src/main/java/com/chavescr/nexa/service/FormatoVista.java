@@ -1,14 +1,21 @@
 package com.chavescr.nexa.service;
 
 import java.text.Normalizer;
+import java.util.List;
 import java.util.Locale;
 
-/** Formatos de texto que comparten la mensajería y Comunicados. */
+/** Formatos compartidos por Chat, Contacto y Comunicados. */
 final class FormatoVista {
 
     private static final Locale ES = Locale.forLanguageTag("es-CR");
+    private static final List<String> COLORES_AVATAR = List.of(
+            "azul", "verde", "violeta", "ambar", "turquesa", "rosa", "indigo", "naranja");
 
     private FormatoVista() {
+    }
+
+    static String colorAvatar(long id) {
+        return COLORES_AVATAR.get(Math.floorMod(id, COLORES_AVATAR.size()));
     }
 
     /** "186 KB", "1,4 MB"; vacío si no se conoce el tamaño. */
