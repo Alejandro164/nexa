@@ -23,8 +23,12 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.test.util.ReflectionTestUtils;
 
+import com.chavescr.nexa.dto.CambioMensajeria;
+import com.chavescr.nexa.dto.CambioMensajeria.Tipo;
 import com.chavescr.nexa.entity.Conversacion;
 import com.chavescr.nexa.entity.Direccion;
 import com.chavescr.nexa.entity.Mensaje;
@@ -57,6 +61,9 @@ class MensajeriaServiceTest {
     @Mock
     private AlmacenamientoService almacenamientoService;
 
+    @Mock
+    private ApplicationEventPublisher eventos;
+
     private MensajeriaService service;
     private Direccion direccion;
     private Usuario docente;
@@ -68,7 +75,7 @@ class MensajeriaServiceTest {
     @BeforeEach
     void setUp() {
         service = new MensajeriaService(conversacionRepository, mensajeRepository, reaccionRepository,
-                usuarioRepository, direccionRepository, notificacionService, almacenamientoService);
+                usuarioRepository, direccionRepository, notificacionService, almacenamientoService, eventos);
 
         direccion = new Direccion();
         direccion.setId(DIRECCION);
@@ -157,7 +164,7 @@ class MensajeriaServiceTest {
     @Test
     void alEnviarSeNotificaAlDestinatarioConElTextoDelMensaje() throws IOException {
         Conversacion conversacion = conversacion(5L, docente, madre);
-        when(conversacionRepository.findByIdConUsuarios(5L)).thenReturn(Optional.of(conversacion));
+        when(conversacionRepository.paraEnviar(5L, docente.getId())).thenReturn(Optional.of(conversacion));
         conocer(docente);
         when(mensajeRepository.save(any(Mensaje.class))).thenAnswer(inv -> {
             Mensaje m = inv.getArgument(0);
@@ -172,12 +179,13 @@ class MensajeriaServiceTest {
                 eq("/comunicacion?c=5"));
         assertEquals(30L, conversacion.getUltimoLeido(docente.getId()));
         assertEquals(0L, conversacion.getUltimoLeido(madre.getId()));
+        verify(eventos).publishEvent(new CambioMensajeria(Tipo.MENSAJE, 5L, docente.getId(), madre.getId(), 30L));
     }
 
     @Test
     void conVariosPendientesLaNotificacionDiceCuantosSon() throws IOException {
         Conversacion conversacion = conversacion(5L, docente, madre);
-        when(conversacionRepository.findByIdConUsuarios(5L)).thenReturn(Optional.of(conversacion));
+        when(conversacionRepository.paraEnviar(5L, docente.getId())).thenReturn(Optional.of(conversacion));
         conocer(docente);
         when(mensajeRepository.save(any(Mensaje.class))).thenAnswer(inv -> {
             Mensaje m = inv.getArgument(0);
@@ -195,12 +203,13 @@ class MensajeriaServiceTest {
     @Test
     void noSePuedeEnviarUnMensajeVacio() {
         Conversacion conversacion = conversacion(5L, docente, madre);
-        when(conversacionRepository.findByIdConUsuarios(5L)).thenReturn(Optional.of(conversacion));
+        when(conversacionRepository.paraEnviar(5L, docente.getId())).thenReturn(Optional.of(conversacion));
         conocer(docente);
 
         assertThrows(IllegalArgumentException.class,
                 () -> service.enviar(5L, docente.getId(), "   ", null, List.of()));
         verify(notificacionService, never()).reemplazarPorEnlace(any(), any(), any());
+        verify(eventos, never()).publishEvent(any(CambioMensajeria.class));
     }
 
     @Test
@@ -253,6 +262,37 @@ class MensajeriaServiceTest {
     }
 
     @Test
+    void soloConfirmaLecturaSiElCursorAvanzaAunqueDosPestanasRecibanElAviso() {
+        Conversacion c = conversacion(5L, docente, madre);
+        Mensaje mensaje = new Mensaje();
+        mensaje.setId(32L);
+        mensaje.setConversacion(c);
+        mensaje.setAutor(docente);
+        mensaje.setTexto("Buenos días");
+        ReflectionTestUtils.setField(mensaje, "fecha", LocalDateTime.now());
+        when(conversacionRepository.findByIdConUsuarios(5L)).thenReturn(Optional.of(c));
+        when(mensajeRepository.recientes(5L, 30L, PageRequest.of(0, 300))).thenReturn(List.of(mensaje));
+        when(conversacionRepository.avanzarLectura(5L, madre.getId(), 32L)).thenReturn(1, 0);
+
+        var hilo = service.abrirDesde(5L, madre.getId(), DIRECCION, 30L);
+        service.abrirDesde(5L, madre.getId(), DIRECCION, 30L);
+
+        assertEquals(32L, hilo.mensajes().get(0).id());
+        verify(eventos).publishEvent(new CambioMensajeria(Tipo.LECTURA, 5L, madre.getId(), docente.getId(), 32L));
+        verify(notificacionService).marcarLeidasPorEnlace(madre.getId(), "/comunicacion?c=5");
+    }
+
+    @Test
+    void soloLosParticipantesPuedenActualizarLasReaccionesDeUnMensaje() {
+        Mensaje mensaje = new Mensaje();
+        mensaje.setConversacion(conversacion(5L, docente, madre));
+        when(mensajeRepository.findByIdConConversacion(30L)).thenReturn(Optional.of(mensaje));
+
+        assertThrows(IllegalArgumentException.class, () -> service.reacciones(30L, otraMadre.getId()));
+        verify(reaccionRepository, never()).findByMensajeIds(any());
+    }
+
+    @Test
     void reaccionarAlternaLaReaccionDelUsuario() {
         Conversacion conversacion = conversacion(5L, docente, madre);
         Mensaje mensaje = new Mensaje();
@@ -264,6 +304,7 @@ class MensajeriaServiceTest {
 
         assertEquals(5L, service.reaccionar(30L, "👍", madre.getId()));
         verify(reaccionRepository).save(any(MensajeReaccion.class));
+        verify(eventos).publishEvent(new CambioMensajeria(Tipo.REACCION, 5L, madre.getId(), docente.getId(), 30L));
 
         MensajeReaccion existente = new MensajeReaccion();
         when(reaccionRepository.buscar(30L, madre.getId(), "👍")).thenReturn(Optional.of(existente));

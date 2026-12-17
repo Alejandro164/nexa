@@ -1,11 +1,12 @@
 <!--
     Mensajería directa. Fragmentos:
       content            vista completa (lista + panel).
-      lista(oob)         lista de conversaciones; se repinta sola cada 10 s y también como OOB junto a un hilo.
+      lista(oob)         lista de conversaciones, también como OOB junto a un hilo.
       hilo               conversación abierta (cabecera, mensajes y redactor).
       hilo-respuesta     hilo + lista OOB: respuesta al hacer clic en una conversación.
       mensajes-contenido los mensajes (lo que vive dentro de #ms-mensajes).
-      mensajes           mensajes + lista OOB: respuesta de enviar, reaccionar y del sondeo.
+      mensajes           mensajes nuevos y lista OOB, o ventana completa al reconectar.
+      reacciones         solo las reacciones de un mensaje.
       contactos          resultados del selector "Nuevo".
       vacio              panel sin conversación elegida (y cuerpo de las respuestas 204/404).
 -->
@@ -312,7 +313,9 @@
         .ms-menu-item svg { width: 16px; height: 16px; color: var(--text-secondary); }
         .ms-menu-item:hover svg { color: var(--primary); }
 
-        .ms-reacciones { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+        .ms-reacciones { display: flex; flex-wrap: wrap; gap: 6px; }
+        .ms-reacciones:not(:has(.ms-chip)) { display: none; }
+        .ms-conexion { font-size: 0.8125rem; color: var(--text-secondary); padding: 6px 16px; }
         .ms-chip {
             display: inline-flex;
             align-items: center;
@@ -675,14 +678,250 @@
             };
         }
 
-        // Sondeos y utilidades de la lista (JS plano: la lista se reemplaza sola y no lleva Alpine).
+        // Un único canal por vista. Alpine lo desmonta al salir del módulo por HTMX.
+        function msCanal() {
+            let origen, raiz, socket, reintento, respaldo, turno, espera, activo = false;
+            let demora = 1000;
+            let ocupado = false;
+            let apertura = null;
+            let completa = false;
+            let lista = false;
+            let nuevos = false;
+            let hasta = 0n;
+            const reacciones = new Set();
+            const eventos = new AbortController();
+            const opciones = { signal: eventos.signal };
+
+            function programar(ms = 45) {
+                if (!activo || document.hidden || ocupado || apertura || turno) return;
+                turno = setTimeout(actualizar, ms);
+            }
+
+            function sincronizar() {
+                completa = true;
+                programar();
+            }
+
+            function aviso(texto) {
+                if (!activo || document.hidden) return;
+                if (apertura) {
+                    completa = true;
+                    return;
+                }
+                const [tipo, id, mensaje] = texto.split(':');
+                if (!/^\d+$/.test(id) || !/^\d+$/.test(mensaje)) return;
+                const visible = msVivo() && id === msSeleccionada();
+                if (tipo === 'MENSAJE') {
+                    if (visible) {
+                        const ultimo = raiz.querySelector('#ms-mensajes .ms-msg:last-child');
+                        if (BigInt(mensaje) <= BigInt(ultimo?.dataset.id || 0)) return;
+                        nuevos = true;
+                    } else {
+                        lista = true;
+                    }
+                } else if (tipo === 'LISTA' && !visible) {
+                    lista = true;
+                } else if (tipo === 'REACCION' && visible) {
+                    reacciones.add(mensaje);
+                } else if (tipo === 'LECTURA' && visible) {
+                    if (BigInt(mensaje) > hasta) hasta = BigInt(mensaje);
+                    lecturas();
+                    return;
+                } else {
+                    return;
+                }
+                programar();
+            }
+
+            function lecturas() {
+                if (!hasta) return;
+                for (const estado of raiz.querySelectorAll('.ms-leido:not(.si)')) {
+                    if (BigInt(estado.closest('.ms-msg').dataset.id) <= hasta) {
+                        estado.textContent = 'Leído';
+                        estado.classList.add('si');
+                    }
+                }
+            }
+
+            // Serializar los GET evita anexar dos veces un mismo lote. Los avisos recibidos
+            // durante una petición quedan pendientes para el siguiente turno.
+            async function actualizar() {
+                turno = null;
+                if (!activo || document.hidden || apertura || !origen.isConnected) return;
+                const id = msSeleccionada();
+                const base = origen.dataset.base;
+                const contenido = raiz.querySelector('#ms-mensajes');
+                const todo = completa;
+                const hilo = (todo || nuevos) && msVivo();
+                const bandeja = lista || nuevos || todo;
+                completa = lista = nuevos = false;
+                const cambios = [...reacciones];
+                reacciones.clear();
+                ocupado = true;
+                try {
+                    if (hilo) {
+                        const ultimo = contenido.querySelector('.ms-msg:last-child');
+                        const cursor = !todo && ultimo ? { desde: ultimo.dataset.id, dia: ultimo.dataset.dia } : {};
+                        await htmx.ajax('GET', base + '/' + id + '/mensajes', {
+                            source: origen, target: contenido, swap: 'innerHTML', values: cursor
+                        });
+                        if (!contenido.isConnected) return;
+                        // Mantener la misma ventana máxima que al abrir el historial.
+                        const filas = contenido.querySelectorAll('.ms-msg');
+                        if (filas.length > 300) {
+                            const primera = filas[filas.length - 300];
+                            const dia = document.createElement('div');
+                            dia.className = 'ms-dia';
+                            dia.textContent = primera.dataset.dia;
+                            while (contenido.firstChild && contenido.firstChild !== primera) {
+                                const nodo = contenido.firstChild;
+                                if (nodo.nodeType === Node.ELEMENT_NODE) htmx.remove(nodo);
+                                else nodo.remove();
+                            }
+                            contenido.prepend(dia);
+                        }
+                    } else if (bandeja) {
+                        await htmx.ajax('GET', base + '/lista', {
+                            source: origen, target: raiz.querySelector('#ms-lista'), swap: 'outerHTML', values: { c: id }
+                        });
+                    }
+                    if (!activo || apertura || !contenido?.isConnected || !msVivo()) return;
+                    lecturas();
+                    if (!todo) {
+                        for (const mensaje of cambios) {
+                            const destino = contenido.querySelector('#ms-reacciones-' + mensaje);
+                            if (!activo || apertura || !destino?.isConnected) continue;
+                            await htmx.ajax('GET', base + '/mensaje/' + mensaje + '/reacciones', {
+                                source: origen, target: destino, swap: 'innerHTML'
+                            });
+                        }
+                    }
+                } catch {
+                    if (!apertura) recuperar();
+                } finally {
+                    ocupado = false;
+                    if (completa || nuevos || lista || reacciones.size) programar();
+                }
+            }
+
+            function recuperar() {
+                if (!activo || espera) return;
+                espera = setTimeout(() => {
+                    espera = null;
+                    sincronizar();
+                }, 5000);
+            }
+
+            function desconectar() {
+                clearTimeout(reintento);
+                clearInterval(respaldo);
+                respaldo = null;
+                if (socket) {
+                    socket.onmessage = socket.onclose = null;
+                    socket.close();
+                    socket = null;
+                }
+            }
+
+            function conectar() {
+                if (!activo || document.hidden || socket || !origen.isConnected) return;
+                clearTimeout(reintento);
+                const url = new URL(origen.dataset.ws, location.href);
+                url.protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
+                try {
+                    socket = new WebSocket(url);
+                } catch {
+                    reconectar();
+                    return;
+                }
+                socket.onmessage = evento => {
+                    if (evento.data === 'LISTO') {
+                        clearTimeout(reintento);
+                        demora = 1000;
+                        clearInterval(respaldo);
+                        respaldo = null;
+                        raiz.querySelector('.ms-conexion').hidden = true;
+                        sincronizar();
+                    } else {
+                        aviso(evento.data);
+                    }
+                };
+                reintento = setTimeout(() => socket?.close(), 12000);
+                socket.onclose = reconectar;
+            }
+
+            function reconectar() {
+                clearTimeout(reintento);
+                socket = null;
+                if (!activo || document.hidden) return;
+                raiz.querySelector('.ms-conexion').hidden = false;
+                // Solo si la red o el proxy no permiten WebSocket.
+                if (!respaldo) {
+                    sincronizar();
+                    respaldo = setInterval(sincronizar, 30000);
+                }
+                reintento = setTimeout(conectar, demora + Math.random() * 500);
+                demora = Math.min(30000, demora * 2);
+            }
+
+            function visibilidad() {
+                if (document.hidden) desconectar();
+                else conectar();
+            }
+
+            return {
+                init() {
+                    activo = true;
+                    origen = this.$el;
+                    raiz = origen.closest('.ms');
+                    document.addEventListener('visibilitychange', visibilidad, opciones);
+                    window.addEventListener('pagehide', desconectar, opciones);
+                    window.addEventListener('pageshow', conectar, opciones);
+                    window.addEventListener('online', conectar, opciones);
+                    document.addEventListener('msCambio', e => {
+                        if (e.detail.aviso.startsWith('MENSAJE:')) msAlFondo();
+                        aviso(e.detail.aviso);
+                    }, opciones);
+                    origen.addEventListener('htmx:afterRequest', e => {
+                        if (!apertura && e.detail.failed && e.detail.xhr.status !== 404) recuperar();
+                    }, opciones);
+                    // Una respuesta del hilo anterior no debe sustituir la lista del que se está abriendo.
+                    raiz.addEventListener('htmx:beforeRequest', e => {
+                        if (e.detail.target.id !== 'ms-stage') return;
+                        apertura = e.detail.xhr;
+                        if (ocupado) {
+                            completa = true;
+                            htmx.trigger(origen, 'htmx:abort');
+                        }
+                        apertura.addEventListener('loadend', evento => {
+                            if (apertura !== evento.target) return;
+                            apertura = null;
+                            if (completa || nuevos || lista || reacciones.size) programar();
+                        }, { once: true });
+                    }, opciones);
+                    raiz.addEventListener('htmx:afterSwap', e => {
+                        if (e.detail.target.id === 'ms-stage') {
+                            hasta = 0n;
+                            reacciones.clear();
+                        }
+                    }, opciones);
+                    this.$nextTick(conectar);
+                },
+                destroy() {
+                    activo = false;
+                    eventos.abort();
+                    clearTimeout(turno);
+                    clearTimeout(espera);
+                    desconectar();
+                    htmx.trigger(origen, 'htmx:abort');
+                }
+            };
+        }
+
+        // Solo se confirma la lectura si el hilo está a la vista.
         function msVivo() {
             const hilo = document.getElementById('ms-hilo');
             return document.visibilityState === 'visible' && !!hilo && hilo.offsetParent !== null;
-        }
-        function msFirma() {
-            const firma = document.getElementById('ms-firma');
-            return firma ? firma.dataset.firma : '';
         }
         function msSeleccionada() {
             const hilo = document.getElementById('ms-hilo');
@@ -777,8 +1016,7 @@
                     return;
                 }
                 if (destino.id === 'ms-mensajes') {
-                    const envio = e.detail.elt && e.detail.elt.tagName === 'FORM';
-                    if (envio || window.msPegado) {
+                    if (window.msPegado) {
                         window.msAlFondo();
                     }
                 }
@@ -803,6 +1041,8 @@
         }
     </script>
 
+    <div hidden x-data="msCanal()" th:data-ws="@{/comunicacion/ws}"
+         th:data-base="@{/comunicacion/mensajeria}"></div>
     <aside class="ms-side" aria-label="Conversaciones">
         <header class="ms-side-head">
             <h3>Conversaciones</h3>
@@ -830,6 +1070,7 @@
             <span></span>
             <button class="ms-limpiar" type="button" onclick="msLimpiarFiltros()">Limpiar filtros</button>
         </div>
+        <p class="ms-conexion" role="status" hidden>Reconectando…</p>
         <div class="ms-lista-scroll">
             <div th:replace="~{:: lista(false)}"></div>
         </div>
@@ -906,9 +1147,7 @@
 
 <!-- Lista de conversaciones. Con oob=true viaja junto a la respuesta de un hilo para actualizar contadores. -->
 <div th:fragment="lista(oob)" id="ms-lista" class="ms-lista" xmlns:th="http://www.thymeleaf.org"
-     th:attr="hx-swap-oob=${oob} ? 'true' : null"
-     th:hx-get="@{/comunicacion/mensajeria/lista}" hx-trigger="every 10s [document.visibilityState === 'visible']"
-     hx-vals="js:{c: msSeleccionada()}" hx-swap="outerHTML">
+     th:attr="hx-swap-oob=${oob} ? 'true' : null">
     <div class="ms-vacio-lista" th:if="${conversaciones == null or conversaciones.empty}">
         Aún no tienes conversaciones.
     </div>
@@ -966,17 +1205,14 @@
     </header>
 
     <div class="ms-historial" id="ms-historial">
-        <!-- Sondeo cada 4 s: el servidor responde 204 mientras no haya cambios (ver "firma"). -->
-        <div id="ms-mensajes" hx-target="this" hx-swap="innerHTML"
-             th:hx-get="@{/comunicacion/mensajeria/{id}/mensajes(id=${hilo.id()})}"
-             hx-trigger="every 4s [msVivo()]" hx-vals="js:{firma: msFirma()}">
+        <div id="ms-mensajes">
             <th:block th:replace="~{:: mensajes-contenido}"></th:block>
         </div>
     </div>
 
     <form class="ms-composer" x-data="msEmojis()" enctype="multipart/form-data"
           th:hx-post="@{/comunicacion/mensajeria/{id}/enviar(id=${hilo.id()})}"
-          hx-target="#ms-mensajes" hx-swap="innerHTML" hx-encoding="multipart/form-data"
+          hx-swap="none" hx-encoding="multipart/form-data"
           @keydown.escape="if (abierto) { abierto = false; $refs.botonEmojis.focus() }" @ms-responder.window="alResponder($event)"
           @htmx:before-request="if (!puedeEnviar()) $event.preventDefault(); else { enviando = true; abierto = false }"
           @htmx:after-request="alEnviado($event)">
@@ -1054,17 +1290,16 @@
     <script>window.msAlFondo();</script>
 </section>
 
-<!-- Mensajes del hilo. Lo que está dentro de #ms-mensajes; "ms-firma" le dice al sondeo si algo cambió. -->
+<!-- El primer bloque también sirve para abrir el hilo y reconciliarlo después de un corte. -->
 <th:block th:fragment="mensajes-contenido" xmlns:th="http://www.thymeleaf.org">
-    <div id="ms-firma" th:data-firma="${hilo.firma()}" hidden></div>
     <div class="ms-sin-mensajes" th:if="${hilo.mensajes().empty}">
         Aún no hay mensajes.
     </div>
 
     <th:block th:each="m, st : ${hilo.mensajes()}">
-        <div class="ms-dia" th:if="${st.first or hilo.mensajes()[st.index - 1].dia() != m.dia()}" th:text="${m.dia()}">Hoy</div>
+        <div class="ms-dia" th:if="${st.first ? diaAnterior != m.dia() : hilo.mensajes()[st.index - 1].dia() != m.dia()}" th:text="${m.dia()}">Hoy</div>
 
-        <article class="ms-msg" th:classappend="${m.mio()} ? ' yo'" th:data-id="${m.id()}"
+        <article class="ms-msg" th:classappend="${m.mio()} ? ' yo'" th:data-id="${m.id()}" th:data-dia="${m.dia()}"
                  th:attr="aria-label=${m.autor()}" x-data="msMensaje()" @keydown.escape="if (mas) { mas = false; $refs.opciones.focus() }">
             <div class="ms-opciones" :class="{ 'abierto': mas }" @click.outside="mas = false">
                 <button type="button" class="ms-opciones-btn" title="Opciones del mensaje" aria-label="Opciones del mensaje"
@@ -1080,7 +1315,7 @@
                     <div class="ms-menu-reacciones">
                         <button type="button" th:each="e : ${reaccionesRapidas}" th:text="${e}" th:data-emoji="${e}"
                                 th:title="|Reaccionar con ${e}|" th:attr="aria-label=|Reaccionar con ${e}|" @click="mas = false"
-                                th:hx-post="@{/comunicacion/mensajeria/mensaje/{id}/reaccion(id=${m.id()})}"
+                                hx-swap="none" th:hx-post="@{/comunicacion/mensajeria/mensaje/{id}/reaccion(id=${m.id()})}"
                                 hx-vals="js:{emoji: event.target.closest('[data-emoji]').dataset.emoji}"></button>
                     </div>
                     <div class="ms-menu-sep" aria-hidden="true"></div>
@@ -1134,18 +1369,22 @@
                     <span class="ms-leido" th:if="${m.mio()}" th:classappend="${m.leido()} ? ' si'"
                           th:text="${m.leido()} ? 'Leído' : 'Enviado'">Enviado</span>
                 </div>
-                <div class="ms-reacciones" th:if="${!m.reacciones().empty}">
-                    <button type="button" class="ms-chip" th:each="r : ${m.reacciones()}"
-                            th:classappend="${r.yo()} ? ' yo'" th:title="${r.titulo()}" th:attr="aria-label=${r.titulo()},aria-pressed=${r.yo()}"
-                            th:data-emoji="${r.emoji()}"
-                            th:hx-post="@{/comunicacion/mensajeria/mensaje/{id}/reaccion(id=${m.id()})}"
-                            hx-vals="js:{emoji: event.target.closest('[data-emoji]').dataset.emoji}">
-                        <span th:text="${r.emoji()}">👍</span><b th:text="${r.cantidad()}">1</b>
-                    </button>
+                <div class="ms-reacciones" th:id="|ms-reacciones-${m.id()}|">
+                    <th:block th:replace="~{:: reacciones(mensajeId=${m.id()}, reacciones=${m.reacciones()})}"></th:block>
                 </div>
             </div>
         </article>
     </th:block>
+</th:block>
+
+<th:block th:fragment="reacciones" xmlns:th="http://www.thymeleaf.org">
+    <button type="button" class="ms-chip" th:each="r : ${reacciones}"
+            th:classappend="${r.yo()} ? ' yo'" th:title="${r.titulo()}" th:attr="aria-label=${r.titulo()},aria-pressed=${r.yo()}"
+            th:data-emoji="${r.emoji()}"
+            hx-swap="none" th:hx-post="@{/comunicacion/mensajeria/mensaje/{id}/reaccion(id=${mensajeId})}"
+            hx-vals="js:{emoji: event.target.closest('[data-emoji]').dataset.emoji}">
+        <span th:text="${r.emoji()}">👍</span><b th:text="${r.cantidad()}">1</b>
+    </button>
 </th:block>
 
 <div th:fragment="contactos" xmlns:th="http://www.thymeleaf.org">

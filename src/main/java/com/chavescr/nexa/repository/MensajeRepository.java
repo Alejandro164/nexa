@@ -17,11 +17,8 @@ public interface MensajeRepository extends JpaRepository<Mensaje, Long> {
 
     /** Los más recientes primero; el servicio los invierte para mostrarlos en orden cronológico. */
     @Query("SELECT m FROM Mensaje m JOIN FETCH m.autor LEFT JOIN FETCH m.respuestaA "
-            + "WHERE m.conversacion.id = :conversacionId ORDER BY m.id DESC")
-    List<Mensaje> recientes(@Param("conversacionId") Long conversacionId, Pageable limite);
-
-    @Query("SELECT COALESCE(MAX(m.id), 0) FROM Mensaje m WHERE m.conversacion.id = :conversacionId")
-    long ultimoId(@Param("conversacionId") Long conversacionId);
+            + "WHERE m.conversacion.id = :conversacionId AND m.id > :desde ORDER BY m.id DESC")
+    List<Mensaje> recientes(@Param("conversacionId") Long conversacionId, @Param("desde") long desde, Pageable limite);
 
     @Query("SELECT m FROM Mensaje m JOIN FETCH m.autor JOIN FETCH m.conversacion WHERE m.id IN "
             + "(SELECT MAX(m2.id) FROM Mensaje m2 WHERE m2.conversacion.id IN :ids GROUP BY m2.conversacion.id)")

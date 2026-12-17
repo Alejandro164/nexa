@@ -4,7 +4,6 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.List;
-import java.util.Optional;
 
 import org.springframework.core.io.FileSystemResource;
 import org.springframework.core.io.Resource;
@@ -37,7 +36,7 @@ import jakarta.servlet.http.HttpSession;
 
 /**
  * Canal de comunicación. La mensajería se actualiza por fragmentos con htmx: abrir una conversación,
- * enviar, reaccionar y el sondeo del hilo devuelven fragmentos de {@code mensajeria.html}
+ * enviar, reaccionar y actualizar el hilo usan fragmentos de {@code mensajeria.html}
  * (no hay redirect porque el navegador no recarga la página).
  */
 @Controller
@@ -189,66 +188,83 @@ public class ComunicacionController {
         return VISTA + " :: lista(oob=false)";
     }
 
-    /** Sondeo: 204 (sin cuerpo, htmx no repinta) mientras no haya mensajes, reacciones o lecturas nuevas. */
+    /** Al reconectar se recupera la ventana completa. En vivo solo se anexan mensajes posteriores al cursor. */
     @GetMapping("/mensajeria/{id}/mensajes")
-    public String sondear(@PathVariable Long id, @RequestParam(required = false) String firma,
-            @AuthenticationPrincipal CustomUserDetails usuario, HttpSession session,
-            HttpServletResponse response, Model model) {
+    public String mensajes(@PathVariable Long id, @RequestParam(defaultValue = "0") long desde,
+            @RequestParam(required = false) String dia, @AuthenticationPrincipal CustomUserDetails usuario,
+            HttpSession session, HttpServletResponse response, Model model) {
         Long direccionId = direccionId(session);
         try {
-            Optional<MensajeriaVista.Hilo> hilo = mensajeriaService.refrescar(id, usuario.getId(), direccionId,
-                    firma);
-            if (hilo.isEmpty()) {
+            MensajeriaVista.Hilo hilo = mensajeriaService.abrirDesde(id, usuario.getId(), direccionId, desde);
+            if (desde > 0 && hilo.mensajes().isEmpty()) {
                 response.setStatus(HttpStatus.NO_CONTENT.value());
                 return FRAGMENTO_VACIO;
             }
-            model.addAttribute("hilo", hilo.get());
-            model.addAttribute("conversaciones", mensajeriaService.listar(usuario.getId(), direccionId));
-            model.addAttribute("seleccionadaId", id);
-            model.addAttribute("reaccionesRapidas", MensajeriaService.REACCIONES_RAPIDAS);
+            if (desde > 0) {
+                response.setHeader("HX-Reswap", "beforeend");
+                model.addAttribute("diaAnterior", dia);
+                // Un envío simultáneo del otro participante también avanza su lectura.
+                avisarCambio(response, "LECTURA", id, hilo.leidoHasta());
+            }
+            ponerHilo(model, hilo, usuario.getId(), direccionId);
+            return VISTA + " :: mensajes";
         } catch (IllegalArgumentException e) {
             response.setStatus(HttpStatus.NOT_FOUND.value());
             return FRAGMENTO_VACIO;
         }
-        return VISTA + " :: mensajes";
+    }
+
+    @GetMapping("/mensajeria/mensaje/{mensajeId}/reacciones")
+    public String reacciones(@PathVariable Long mensajeId, @AuthenticationPrincipal CustomUserDetails usuario,
+            HttpSession session, HttpServletResponse response, Model model) {
+        direccionId(session);
+        try {
+            model.addAttribute("mensajeId", mensajeId);
+            model.addAttribute("reacciones", mensajeriaService.reacciones(mensajeId, usuario.getId()));
+            return VISTA + " :: reacciones";
+        } catch (IllegalArgumentException e) {
+            response.setStatus(HttpStatus.NOT_FOUND.value());
+            return FRAGMENTO_VACIO;
+        }
     }
 
     @PostMapping("/mensajeria/{id}/enviar")
     public String enviar(@PathVariable Long id, @RequestParam(required = false) String texto,
             @RequestParam(name = "respuestaA", required = false) Long respuestaId,
             @RequestParam(name = "archivos", required = false) List<MultipartFile> archivos,
-            @AuthenticationPrincipal CustomUserDetails usuario, HttpSession session,
-            HttpServletResponse response, Model model) {
-        Long direccionId = direccionId(session);
+            @AuthenticationPrincipal CustomUserDetails usuario, HttpSession session, HttpServletResponse response) {
+        direccionId(session);
         try {
-            mensajeriaService.enviar(id, usuario.getId(), texto, respuestaId, archivos);
+            Long ultimo = mensajeriaService.enviar(id, usuario.getId(), texto, respuestaId, archivos);
+            return confirmar(response, "MENSAJE", id, ultimo);
         } catch (IllegalArgumentException e) {
             return errorMensaje(response, e.getMessage());
         } catch (IOException e) {
             return errorMensaje(response, "No se pudo guardar el archivo. Intenta de nuevo.");
         }
-        try {
-            cargarHilo(model, id, usuario.getId(), direccionId);
-        } catch (IllegalArgumentException e) {
-            response.setStatus(HttpStatus.NOT_FOUND.value());
-            return FRAGMENTO_VACIO;
-        }
-        return VISTA + " :: mensajes";
     }
 
     @PostMapping("/mensajeria/mensaje/{mensajeId}/reaccion")
     public String reaccionar(@PathVariable Long mensajeId, @RequestParam String emoji,
-            @AuthenticationPrincipal CustomUserDetails usuario, HttpSession session,
-            HttpServletResponse response, Model model) {
-        Long direccionId = direccionId(session);
+            @AuthenticationPrincipal CustomUserDetails usuario, HttpSession session, HttpServletResponse response) {
+        direccionId(session);
         try {
-            Long conversacionId = mensajeriaService.reaccionar(mensajeId, emoji, usuario.getId());
-            cargarHilo(model, conversacionId, usuario.getId(), direccionId);
+            Long id = mensajeriaService.reaccionar(mensajeId, emoji, usuario.getId());
+            return confirmar(response, "REACCION", id, mensajeId);
         } catch (IllegalArgumentException e) {
-            response.setStatus(HttpStatus.NOT_FOUND.value());
-            return FRAGMENTO_VACIO;
+            return errorMensaje(response, e.getMessage());
         }
-        return VISTA + " :: mensajes";
+    }
+
+    // El emisor también recibe el aviso por HTTP, incluso si el socket se está reconectando.
+    private String confirmar(HttpServletResponse response, String tipo, Long id, Long mensaje) {
+        avisarCambio(response, tipo, id, mensaje);
+        response.setStatus(HttpStatus.NO_CONTENT.value());
+        return FRAGMENTO_VACIO;
+    }
+
+    private void avisarCambio(HttpServletResponse response, String tipo, Long id, Long mensaje) {
+        response.setHeader("HX-Trigger", "{\"msCambio\":{\"aviso\":\"" + tipo + ":" + id + ":" + mensaje + "\"}}");
     }
 
     @GetMapping("/mensajeria/archivo/{mensajeId}")
@@ -308,21 +324,22 @@ public class ComunicacionController {
     }
 
     private void cargarContenido(Model model, Long usuarioId, Long direccionId, Long conversacionId) {
-        model.addAttribute("conversaciones", mensajeriaService.listar(usuarioId, direccionId));
-        model.addAttribute("reaccionesRapidas", MensajeriaService.REACCIONES_RAPIDAS);
-        model.addAttribute("hilo", null);
-        model.addAttribute("seleccionadaId", null);
         if (conversacionId != null) {
             try {
                 cargarHilo(model, conversacionId, usuarioId, direccionId);
+                return;
             } catch (IllegalArgumentException e) {
                 // Enlace viejo o conversación ajena: se muestra la lista sin nada abierto.
             }
         }
+        model.addAttribute("conversaciones", mensajeriaService.listar(usuarioId, direccionId));
     }
 
     private void cargarHilo(Model model, Long conversacionId, Long usuarioId, Long direccionId) {
-        MensajeriaVista.Hilo hilo = mensajeriaService.abrir(conversacionId, usuarioId, direccionId);
+        ponerHilo(model, mensajeriaService.abrir(conversacionId, usuarioId, direccionId), usuarioId, direccionId);
+    }
+
+    private void ponerHilo(Model model, MensajeriaVista.Hilo hilo, Long usuarioId, Long direccionId) {
         model.addAttribute("hilo", hilo);
         model.addAttribute("seleccionadaId", hilo.id());
         model.addAttribute("conversaciones", mensajeriaService.listar(usuarioId, direccionId));

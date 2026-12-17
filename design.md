@@ -303,6 +303,14 @@ Estas reglas aplican a todos los roles y a todos los modales de Classroom, inclu
 - El visor admite imágenes y PDF. Para entregas DOC, DOCX, PPT y PPTX, `ClassroomPdfService` prepara un PDF con LibreOffice tras confirmar la entrega. El visor solicita `?revision=true` y genera la copia si falta. La descarga normal conserva el original. La copia privada se guarda junto al original y se elimina con él. Las marcas y los puntos usan el ID del adjunto original.
 - Ofrece **Modificar entrega** en la tarjeta y en **Tu trabajo** solo para entregas propias en estado `ENTREGADA`. El estudiante puede editar la respuesta, agregar archivos y marcar adjuntos para quitar. Conserva la entrega original hasta que se guarden los cambios. Al guardar, actualiza la fecha de envío y avisa previamente si el plazo ya venció y la entrega quedará marcada como tardía. Las entregas revisadas (`DEVUELTA`) son de solo lectura para el estudiante.
 
+### Mensajería en tiempo real
+
+En Comunicación, cada pestaña visible abre un WebSocket de mismo origen en `/comunicacion/ws`. La identidad procede de la sesión autenticada de Spring Security. Solo el servidor envía avisos, dirigidos a los participantes del hilo después de confirmar la transacción. El canal transmite el tipo de cambio y los identificadores del hilo y del mensaje. Los textos, las fotos, los archivos y las mutaciones siguen en las rutas MVC protegidas de `/comunicacion/mensajeria`.
+
+El cliente agrupa avisos y solicita fragmentos HTMX. En un hilo visible pide los mensajes posteriores al último ID mostrado, actualiza las reacciones por mensaje y aplica las confirmaciones de lectura sin volver a pedir el historial. La bandeja conserva sus filtros. Al volver a la pestaña o recuperar la conexión, sincroniza la lista y hasta 300 mensajes del hilo visible. Si el socket falla, reintenta con espera progresiva y actualiza por HTTP cada 30 segundos hasta recuperarlo.
+
+El despliegue actual usa una instancia de la aplicación. El registro de conexiones reside en esa instancia. Para desplegar varias réplicas hay que distribuir los eventos entre ellas. El proxy de producción debe permitir el cambio de protocolo a WebSocket en `/comunicacion/ws` y conservar el host y el protocolo de origen.
+
 ### Avisos
 
 `layout/toast.html` escucha `@notify.window` y se oculta a los 3 segundos. Para usarlo, el `HX-Trigger` dispara `notify` con `{type, message}`.

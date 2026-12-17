@@ -13,15 +13,17 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
+import com.chavescr.nexa.dto.CambioMensajeria;
+import com.chavescr.nexa.dto.CambioMensajeria.Tipo;
 import com.chavescr.nexa.dto.MensajeriaVista;
 import com.chavescr.nexa.entity.Conversacion;
 import com.chavescr.nexa.entity.Direccion;
@@ -79,11 +81,12 @@ public class MensajeriaService {
     private final DireccionRepository direccionRepository;
     private final NotificacionService notificacionService;
     private final AlmacenamientoService almacenamientoService;
+    private final ApplicationEventPublisher eventos;
 
     public MensajeriaService(ConversacionRepository conversacionRepository, MensajeRepository mensajeRepository,
             MensajeReaccionRepository reaccionRepository, UsuarioRepository usuarioRepository,
             DireccionRepository direccionRepository, NotificacionService notificacionService,
-            AlmacenamientoService almacenamientoService) {
+            AlmacenamientoService almacenamientoService, ApplicationEventPublisher eventos) {
         this.conversacionRepository = conversacionRepository;
         this.mensajeRepository = mensajeRepository;
         this.reaccionRepository = reaccionRepository;
@@ -91,6 +94,7 @@ public class MensajeriaService {
         this.direccionRepository = direccionRepository;
         this.notificacionService = notificacionService;
         this.almacenamientoService = almacenamientoService;
+        this.eventos = eventos;
     }
 
     private static String colorAvatar(Usuario contacto) {
@@ -145,42 +149,26 @@ public class MensajeriaService {
     /** Abre la conversación: la marca como leída para quien la abre y apaga su notificación. */
     @Transactional(rollbackFor = Exception.class)
     public MensajeriaVista.Hilo abrir(Long conversacionId, Long usuarioId, Long direccionId) {
-        Conversacion conversacion = requerir(conversacionId, usuarioId);
-        marcarLeida(conversacion, usuarioId);
-        return construirHilo(conversacion, usuarioId, direccionId);
+        return abrirDesde(conversacionId, usuarioId, direccionId, 0);
     }
 
-    /**
-     * Sondeo del hilo abierto: devuelve vacío si nada cambió desde la {@code firma} que ya tiene el
-     * navegador, para no repintar (ni perder el scroll) cada pocos segundos sin necesidad.
-     */
+    /** El cursor es el último id mostrado. Solo se confirma la lectura de mensajes que se van a entregar. */
     @Transactional(rollbackFor = Exception.class)
-    public Optional<MensajeriaVista.Hilo> refrescar(Long conversacionId, Long usuarioId,
-            Long direccionId, String firmaConocida) {
+    public MensajeriaVista.Hilo abrirDesde(Long conversacionId, Long usuarioId, Long direccionActivaId, long desde) {
         Conversacion conversacion = requerir(conversacionId, usuarioId);
-        marcarLeida(conversacion, usuarioId);
-        String firma = firma(conversacion, usuarioId);
-        if (firma.equals(firmaConocida)) {
-            return Optional.empty();
-        }
-        return Optional.of(construirHilo(conversacion, usuarioId, direccionId));
-    }
-
-    private void marcarLeida(Conversacion conversacion, Long usuarioId) {
-        long ultimo = mensajeRepository.ultimoId(conversacion.getId());
-        if (ultimo > conversacion.getUltimoLeido(usuarioId)) {
-            conversacion.marcarLeidoHasta(usuarioId, ultimo);
-            conversacionRepository.save(conversacion);
-        }
-        notificacionService.marcarLeidasPorEnlace(usuarioId, enlace(conversacion.getId()));
-    }
-
-    private MensajeriaVista.Hilo construirHilo(Conversacion conversacion, Long usuarioId, Long direccionActivaId) {
         Usuario otro = conversacion.getOtro(usuarioId);
         Long otroLeido = conversacion.getUltimoLeido(otro.getId());
 
         List<Mensaje> mensajes = new ArrayList<>(
-                mensajeRepository.recientes(conversacion.getId(), PageRequest.of(0, MAX_MENSAJES)));
+                mensajeRepository.recientes(conversacionId, desde, PageRequest.of(0, MAX_MENSAJES)));
+        if (!mensajes.isEmpty()) {
+            Long hasta = mensajes.get(0).getId();
+            if (hasta > conversacion.getUltimoLeido(usuarioId)
+                    && conversacionRepository.avanzarLectura(conversacionId, usuarioId, hasta) > 0) {
+                notificacionService.marcarLeidasPorEnlace(usuarioId, enlace(conversacionId));
+                avisar(Tipo.LECTURA, conversacion, usuarioId, hasta);
+            }
+        }
         Collections.reverse(mensajes);
 
         Map<Long, List<MensajeReaccion>> reacciones = mensajes.isEmpty() ? Map.of()
@@ -195,7 +183,7 @@ public class MensajeriaService {
         String rol = RolVista.principal(otro);
         return new MensajeriaVista.Hilo(conversacion.getId(), otro.getNombre(), RolVista.iniciales(otro.getNombre()),
                 RolVista.etiqueta(rol), colorAvatar(otro), otraDireccion(conversacion, direccionActivaId), vista,
-                firma(conversacion, usuarioId));
+                otroLeido);
     }
 
     private MensajeriaVista.Mensaje vistaMensaje(Mensaje m, Long usuarioId, Long otroLeido,
@@ -216,6 +204,21 @@ public class MensajeriaService {
                         Boolean.TRUE.equals(m.getArchivoImagen()))
                 : null;
 
+        return new MensajeriaVista.Mensaje(m.getId(), mio, mio ? "Tú" : m.getAutor().getNombre(),
+                RolVista.iniciales(m.getAutor().getNombre()), mio ? "yo" : RolVista.clase(rol), etiquetaDia(m.getFecha(), ahora),
+                m.getFecha().format(DateTimeFormatter.ofPattern("HH:mm")), m.getTexto(), cita, archivo, agruparReacciones(reacciones, usuarioId),
+                mio && m.getId() <= otroLeido);
+    }
+
+    @Transactional(readOnly = true, rollbackFor = Exception.class)
+    public List<MensajeriaVista.Reaccion> reacciones(Long mensajeId, Long usuarioId) {
+        Mensaje mensaje = mensajeRepository.findByIdConConversacion(mensajeId)
+                .orElseThrow(() -> new IllegalArgumentException("Mensaje no encontrado"));
+        validarAcceso(mensaje.getConversacion(), usuarioId);
+        return agruparReacciones(reaccionRepository.findByMensajeIds(List.of(mensajeId)), usuarioId);
+    }
+
+    private List<MensajeriaVista.Reaccion> agruparReacciones(List<MensajeReaccion> reacciones, Long usuarioId) {
         Map<String, List<MensajeReaccion>> porEmoji = new LinkedHashMap<>();
         for (MensajeReaccion r : reacciones) {
             porEmoji.computeIfAbsent(r.getEmoji(), e -> new ArrayList<>()).add(r);
@@ -226,17 +229,12 @@ public class MensajeriaService {
             chips.add(new MensajeriaVista.Reaccion(emoji, lista.size(), yo, tituloReaccion(emoji, lista.size(), yo)));
         });
 
-        return new MensajeriaVista.Mensaje(m.getId(), mio, mio ? "Tú" : m.getAutor().getNombre(),
-                RolVista.iniciales(m.getAutor().getNombre()), mio ? "yo" : RolVista.clase(rol), etiquetaDia(m.getFecha(), ahora),
-                m.getFecha().format(DateTimeFormatter.ofPattern("HH:mm")), m.getTexto(), cita, archivo, chips,
-                mio && m.getId() <= otroLeido);
+        return chips;
     }
 
-    private String firma(Conversacion conversacion, Long usuarioId) {
-        Long id = conversacion.getId();
-        Long otroLeido = conversacion.getUltimoLeido(conversacion.getOtro(usuarioId).getId());
-        return mensajeRepository.ultimoId(id) + ":" + reaccionRepository.contarDeConversacion(id) + ":"
-                + reaccionRepository.ultimoIdDeConversacion(id) + ":" + otroLeido;
+    private void avisar(Tipo tipo, Conversacion conversacion, Long actor, Long mensaje) {
+        eventos.publishEvent(new CambioMensajeria(tipo, conversacion.getId(), actor,
+                conversacion.getOtro(actor).getId(), mensaje));
     }
 
     // ── Envío ─────────────────────────────────────────────────────────────────
@@ -246,9 +244,10 @@ public class MensajeriaService {
      * solo el primero de ellos lleva la cita.
      */
     @Transactional(rollbackFor = Exception.class)
-    public void enviar(Long conversacionId, Long usuarioId, String texto, Long respuestaId,
+    public Long enviar(Long conversacionId, Long usuarioId, String texto, Long respuestaId,
             List<MultipartFile> archivos) throws IOException {
-        Conversacion conversacion = requerir(conversacionId, usuarioId);
+        Conversacion conversacion = conversacionRepository.paraEnviar(conversacionId, usuarioId)
+                .orElseThrow(() -> new IllegalArgumentException("Conversación no encontrada"));
         Usuario autor = usuarioRepository.findById(usuarioId)
                 .orElseThrow(() -> new IllegalArgumentException("Usuario no encontrado"));
         verificarVigente(conversacion, autor);
@@ -295,6 +294,8 @@ public class MensajeriaService {
         conversacion.marcarLeidoHasta(usuarioId, ultimo.getId());
         conversacionRepository.save(conversacion);
         notificar(conversacion, autor, ultimo);
+        avisar(Tipo.MENSAJE, conversacion, usuarioId, ultimo.getId());
+        return ultimo.getId();
     }
 
     private Mensaje guardarMensaje(Conversacion conversacion, Usuario autor, String texto, Mensaje citado) {
@@ -356,6 +357,7 @@ public class MensajeriaService {
             reaccion.setEmoji(limpio);
             reaccionRepository.save(reaccion);
         }
+        avisar(Tipo.REACCION, conversacion, usuarioId, mensajeId);
         return conversacion.getId();
     }
 

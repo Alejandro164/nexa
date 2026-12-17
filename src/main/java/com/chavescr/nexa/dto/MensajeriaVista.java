@@ -45,9 +45,9 @@ public final class MensajeriaVista {
         }
     }
 
-    /** Conversación abierta: cabecera, mensajes y la "firma" que usa el sondeo para saber si hay cambios. */
+    /** Conversación abierta: cabecera, mensajes y última lectura del interlocutor para saber si hay cambios. */
     public record Hilo(Long id, String nombre, String iniciales, String rol, String colorAvatar, String direccion,
-            List<Mensaje> mensajes, String firma) {
+            List<Mensaje> mensajes, long leidoHasta) {
     }
 
     /** Persona a la que se puede escribir (selector de "Nuevo"). */

@@ -49,14 +49,21 @@ public class GlobalModelAttributesAdvice {
         return asistenteConfiguracionService.estaDisponible();
     }
 
+    // Los fragmentos de mensajería no incluyen la campana ni las opciones del menú.
+    private boolean esFragmentoMensajeria(HttpServletRequest request) {
+        return "true".equalsIgnoreCase(request.getHeader("HX-Request"))
+                && request.getServletPath().startsWith("/comunicacion/mensajeria/");
+    }
+
     @ModelAttribute("notificacionesNoLeidas")
-    public long notificacionesNoLeidas(@AuthenticationPrincipal CustomUserDetails usuario) {
-        return usuario == null ? 0 : notificacionService.contarNoLeidas(usuario.getId());
+    public long notificacionesNoLeidas(@AuthenticationPrincipal CustomUserDetails usuario, HttpServletRequest request) {
+        return usuario == null || esFragmentoMensajeria(request) ? 0 : notificacionService.contarNoLeidas(usuario.getId());
     }
 
     @ModelAttribute("puedeVerNube")
-    public boolean puedeVerNube(@AuthenticationPrincipal CustomUserDetails usuario, HttpSession session) {
-        if (usuario == null) {
+    public boolean puedeVerNube(@AuthenticationPrincipal CustomUserDetails usuario, HttpSession session,
+            HttpServletRequest request) {
+        if (usuario == null || esFragmentoMensajeria(request)) {
             return false;
         }
         Object actual = session.getAttribute("SESSION_DIRECCION_ID");
