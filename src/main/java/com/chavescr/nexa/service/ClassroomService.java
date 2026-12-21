@@ -65,6 +65,7 @@ import com.chavescr.nexa.repository.ClassroomPublicacionRepository.ResumenAnunci
 import com.chavescr.nexa.repository.ComponenteRepository;
 import com.chavescr.nexa.repository.HorarioLeccionRepository;
 import com.chavescr.nexa.repository.UsuarioRepository;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.DeserializationFeature;
@@ -86,7 +87,6 @@ public class ClassroomService {
     private static final ObjectMapper JSON_MARCAS = new ObjectMapper()
             .disable(DeserializationFeature.ACCEPT_FLOAT_AS_INT)
             .enable(DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES,
-                    DeserializationFeature.FAIL_ON_MISSING_CREATOR_PROPERTIES,
                     DeserializationFeature.FAIL_ON_TRAILING_TOKENS);
     private static final PageRequest LOTE_TABLON = PageRequest.of(0, 10);
 
@@ -760,11 +760,23 @@ public class ClassroomService {
     }
 
     // Las coordenadas son fracciones del ancho y alto visibles de la página, con origen arriba a la izquierda.
-    private record Marca(String archivo, int pagina, double x, double y, String tipo, String comentario) {
+    private record Marca(String archivo, @JsonProperty(required = true) int pagina,
+            @JsonProperty(required = true) double x, @JsonProperty(required = true) double y,
+            String tipo, String comentario, Integer valor, Integer otorgados) {
         Marca {
-            // Conserva el resultado de las revisiones anteriores.
+            // Las revisiones anteriores valían un punto por marca.
             if ("/".equals(tipo)) tipo = "✓";
             if ("X".equals(tipo)) tipo = "✗";
+            if (valor == null && otorgados == null) {
+                valor = 1;
+                otorgados = "✓".equals(tipo) ? 1 : 0;
+            }
+        }
+
+        boolean puntajeValido() {
+            if (valor == null || valor < 1 || otorgados == null || otorgados < 0 || otorgados > valor) return false;
+            String resultado = otorgados == 0 ? "✗" : otorgados.equals(valor) ? "✓" : "◐";
+            return resultado.equals(tipo);
         }
     }
 
@@ -800,27 +812,35 @@ public class ClassroomService {
                     throw new IllegalArgumentException("Distribuye los " + maximo + " puntos entre los archivos usando enteros desde cero.");
                 }
             }
-            Map<String, Integer> usadas = new HashMap<>();
-            int aciertos = 0;
+            Map<String, Integer> asignadosPorArchivo = new HashMap<>();
+            int disponibles = maximo;
+            int otorgados = 0;
             for (Marca marca : marcas) {
                 ClassroomAdjunto archivo = marca == null ? null : archivos.get(marca.archivo());
                 if (archivo == null || marca.pagina() < 1 || (marca.pagina() != 1 && !archivo.isPdfRevision())
                         || !Double.isFinite(marca.x()) || marca.x() < 0 || marca.x() > 1
-                        || !Double.isFinite(marca.y()) || marca.y() < 0 || marca.y() > 1
-                        || !("✓".equals(marca.tipo()) || "✗".equals(marca.tipo()))) {
+                        || !Double.isFinite(marca.y()) || marca.y() < 0 || marca.y() > 1) {
                     throw new IllegalArgumentException("Revisa la posición y el archivo de cada marca.");
                 }
                 if (marca.comentario() == null || marca.comentario().length() > 500) {
                     throw new IllegalArgumentException("Cada comentario de marca admite hasta 500 caracteres.");
                 }
-                if (!reparto.isEmpty() && usadas.merge(marca.archivo(), 1, Integer::sum) > reparto.get(marca.archivo())) {
-                    throw new IllegalArgumentException("Hay más marcas que puntos asignados a un archivo.");
+                if (!marca.puntajeValido()) {
+                    throw new IllegalArgumentException("Revisa el valor y los puntos otorgados en cada marca.");
                 }
-                if ("✓".equals(marca.tipo())) aciertos++;
+                if (marca.valor() > disponibles) {
+                    throw new IllegalArgumentException("Las marcas superan los puntos disponibles de la tarea.");
+                }
+                disponibles -= marca.valor();
+                if (!reparto.isEmpty() && asignadosPorArchivo.merge(marca.archivo(), marca.valor(), Integer::sum)
+                        > reparto.get(marca.archivo())) {
+                    throw new IllegalArgumentException("Las marcas superan los puntos asignados a un archivo.");
+                }
+                otorgados += marca.otorgados();
             }
             archivos.forEach((id, archivo) -> archivo.setPuntosAsignados(reparto.get(id)));
             entrega.setMarcasRevision(marcas.length == 0 ? null : JSON_MARCAS.writeValueAsString(marcas));
-            return marcas.length == 0 ? puntosManuales : aciertos;
+            return marcas.length == 0 ? puntosManuales : otorgados;
         } catch (JsonProcessingException e) {
             throw new IllegalArgumentException("No se pudieron leer las marcas de revisión.", e);
         }

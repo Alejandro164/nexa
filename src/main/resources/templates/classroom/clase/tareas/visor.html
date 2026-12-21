@@ -11,7 +11,7 @@
                         :aria-pressed="vista?.archivo === $el.dataset.archivo" @click="abrir($el.dataset)">
                     <span class="cr-chip-ico" th:text="${a.extension}"></span>
                     <span th:text="${a.nombre}"></span>
-                    <small th:data-id="${a.id}" x-show="distribuir || cantidad($el.dataset.id)"
+                    <small th:data-id="${a.id}" x-show="distribuir || asignados($el.dataset.id)"
                            x-text="resumenArchivo($el.dataset.id)"></small>
                 </button>
                 <a th:unless="${a.anotable}" class="cr-chip" th:href="${url}" target="_blank"
@@ -31,8 +31,8 @@
                 <template x-for="f in archivos" :key="f.archivo">
                     <label class="cr-reparto-fila">
                         <span :title="f.nombre" x-text="f.nombre"></span>
-                        <small x-text="cantidad(f.archivo) + (cantidad(f.archivo) === 1 ? ' marca' : ' marcas')"></small>
-                        <input type="number" step="1" inputmode="numeric" :min="cantidad(f.archivo)" :max="maximo"
+                        <small x-text="asignados(f.archivo) + ' pts. evaluados'"></small>
+                        <input type="number" step="1" inputmode="numeric" :min="asignados(f.archivo)" :max="maximo"
                                :aria-label="'Puntos para ' + f.nombre" :value="reparto[f.archivo] ?? ''"
                                :aria-invalid="distribuir && !cuotaValida(f.archivo)"
                                @input="asignar(f.archivo, $el.valueAsNumber)">
@@ -43,7 +43,19 @@
                    x-text="errorReparto || maximo + ' de ' + maximo + ' puntos asignados a esta entrega.'"></p>
             </div>
         </div>
-        <div class="cr-visor" th:if="${!entrega.adjuntos.?[anotable].empty}">
+        <div class="cr-visor" th:if="${!entrega.adjuntos.?[anotable].empty}" x-ref="visor"
+             :class="{'cr-ampliado': completa}" @salir-visor="salirPantalla()"
+             @fullscreenchange="sincronizarPantalla()">
+            <div class="cr-cabecera-visor" x-show="completa" x-cloak>
+                <strong x-show="archivos.length === 1" x-text="vista?.nombre"></strong>
+                <select x-show="archivos.length > 1" aria-label="Archivo de la entrega"
+                        @change="abrir(archivos.find(f => f.archivo === $el.value))">
+                    <template x-for="f in archivos" :key="f.archivo">
+                        <option :value="f.archivo" :selected="vista?.archivo === f.archivo" x-text="f.nombre"></option>
+                    </template>
+                </select>
+                <button type="button" @click="salirPantalla()" x-ref="salir">Salir de pantalla completa</button>
+            </div>
             <div class="cr-visor-opciones" th:attr="x-show=${ctx.rol.revision ? 'delArchivo.length' : null}" x-cloak>
                 <a th:if="${ctx.rol.estudiante}" :href="vista?.url" target="_blank" rel="noopener noreferrer">Abrir original</a>
                 <button type="button" x-show="delArchivo.length" @click="descargar()" :disabled="exportando || !listo"
@@ -58,8 +70,13 @@
                     <button type="button" :aria-pressed="tipo === '✗'" @click="elegir('✗')">
                         <b class="cr-fallo">✗</b> Incorrecta
                     </button>
-                    <strong role="status" x-text="contador"></strong>
                     <button type="button" x-show="retirada" x-cloak @click="restaurar()" :disabled="!puedeRestaurar">Deshacer eliminación</button>
+                </div>
+                <div class="cr-balance" role="status" aria-atomic="true">
+                    <strong x-text="'Otorgados ' + otorgados() + ' de ' + maximo"></strong>
+                    <span x-text="'Evaluados ' + asignados() + ' de ' + maximo"></span>
+                    <strong :class="{'cr-error-nota': restantes < 0}" x-text="saldo(restantes)"></strong>
+                    <span x-show="distribuir" x-text="contadorArchivo"></span>
                 </div>
             </div>
             <div class="cr-marco" x-ref="marco" :class="{'cr-con-editor': activa}">
@@ -89,7 +106,7 @@
                         <span x-show="cursor" class="cr-cursor" :style="posicion(cursor)" aria-hidden="true">+</span>
                         <template x-for="m in visibles" :key="m.numero">
                             <button class="cr-marca" type="button" :style="posicion(m)"
-                                    :class="m.tipo === '✓' ? 'cr-acierto' : 'cr-fallo'"
+                                    :class="claseMarca(m)"
                                     :aria-label="descripcion(m)" :title="descripcion(m)"
                                     :aria-pressed="seleccion === m.numero" @click="seleccionar(m.numero)">
                                 <span x-text="m.tipo"></span><small x-text="m.numero"></small>
@@ -114,6 +131,15 @@
                         <button type="button" @click="ampliar(zoom - 25)" :disabled="zoom <= 50" aria-label="Reducir" title="Reducir">−</button>
                         <button type="button" class="cr-escala" @click="ampliar(100)" aria-label="Ajustar al ancho" title="Ajustar al ancho" x-text="zoom + ' %'"></button>
                         <button type="button" @click="ampliar(zoom + 25)" :disabled="zoom >= 300" aria-label="Ampliar" title="Ampliar">+</button>
+                        <button type="button" @click="alternarPantalla()" x-ref="pantalla"
+                                :aria-label="completa ? 'Salir de pantalla completa' : 'Pantalla completa'"
+                                :title="completa ? 'Salir de pantalla completa' : 'Pantalla completa'">
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                 stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path x-show="!completa" d="M9 3H3v6m12-6h6v6M3 15v6h6m12-6v6h-6"/>
+                                <path x-show="completa" d="M3 9h6V3m12 6h-6V3M3 15h6v6m12-6h-6v6"/>
+                            </svg>
+                        </button>
                         <button type="button" @click="barraArriba = !barraArriba"
                                 :aria-label="barraArriba ? 'Mover controles abajo' : 'Mover controles arriba'"
                                 :title="barraArriba ? 'Mover controles abajo' : 'Mover controles arriba'"
@@ -132,6 +158,21 @@
                         </th:block>
                         <button type="button" class="cr-listo" @click="cerrarEditor()" x-ref="listo">Listo</button>
                     </div>
+                    <div th:if="${editable}" class="cr-puntaje-marca">
+                        <label>Valor
+                            <input type="number" min="1" :max="maximoMarca" step="1" inputmode="numeric" x-ref="valorMarca"
+                                   :value="activa?.valor" @input="puntuar($el, 'valor')" @focus="iniciarPuntaje($el)"
+                                   @blur="$el.value = activa?.valor ?? ''" @keydown.enter.prevent="$el.blur()">
+                        </label>
+                        <label>Otorgados
+                            <input type="number" min="0" :max="activa?.valor" step="1" inputmode="numeric"
+                                   :value="activa?.otorgados" @input="puntuar($el, 'otorgados')" @focus="iniciarPuntaje($el)"
+                                   @blur="$el.value = activa?.otorgados ?? ''" @keydown.enter.prevent="$el.blur()">
+                        </label>
+                        <small :class="{'cr-error-nota': avisoPuntos}" role="status"
+                               x-text="avisoPuntos || 'Valor máximo para esta marca: ' + maximoMarca + ' pts.'"></small>
+                    </div>
+                    <p th:unless="${editable}" x-text="activa && puntajeMarca(activa)"></p>
                     <textarea th:if="${editable}" x-ref="comentarioMarca" rows="2" maxlength="500" aria-label="Comentario de la marca"
                               placeholder="Comentario para el estudiante (opcional)" :value="activa?.comentario || ''"
                               @input="comentar($el.value)" @keydown.ctrl.enter.prevent="cerrarEditor()"></textarea>
@@ -144,7 +185,7 @@
                 <summary x-text="'Marcas y comentarios (' + delArchivo.length + ')'"></summary>
                 <template x-for="m in delArchivo" :key="m.numero">
                     <button type="button" @click="buscar(m)">
-                        <strong :class="m.tipo === '✓' ? 'cr-acierto' : 'cr-fallo'" x-text="m.numero + ' · ' + m.tipo"></strong>
+                        <strong :class="claseMarca(m)" x-text="m.numero + ' · ' + m.tipo + ' ' + puntajeMarca(m)"></strong>
                         <span x-show="vista?.formato === 'pdf'" x-text="'Pág. ' + m.pagina"></span>
                         <span x-text="m.comentario || 'Sin comentario'"></span>
                     </button>
@@ -196,6 +237,21 @@
             .cr-controles button[aria-pressed="true"] { box-shadow: inset 0 0 0 1px var(--primary); }
             .cr-controles > strong { margin-inline: .35rem; }
             .cr-controles .cr-listo { margin-left: auto; color: var(--primary); }
+            .cr-balance {
+                display: flex; flex-wrap: wrap; gap: .3rem 1rem; font-variant-numeric: tabular-nums;
+                font-size: .8rem; color: #475569;
+            }
+            .cr-balance strong:first-child { color: var(--primary); }
+            .cr-balance span:last-child { flex-basis: 100%; }
+            .cr-puntaje-marca {
+                display: grid; grid-template-columns: 1fr 1fr; gap: .4rem .65rem; margin-top: .5rem;
+            }
+            .cr-puntaje-marca label { display: grid; gap: .2rem; font-weight: 600; }
+            .cr-puntaje-marca input {
+                box-sizing: border-box; min-width: 0; width: 100%; border: 1px solid var(--border);
+                border-radius: 7px; padding: .4rem .5rem; background: white;
+            }
+            .cr-puntaje-marca small { grid-column: 1 / -1; font-size: .76rem; }
             /* El tamaño del visor no depende de la carga ni de las proporciones del archivo. */
             .cr-marco {
                 position: relative; height: max(14rem, 55svh); box-sizing: border-box;
@@ -238,6 +294,7 @@
                 color: inherit; background: transparent; font-size: 1.12rem;
             }
             .cr-barra-visor .cr-escala { font-size: inherit; min-width: 3.5rem; }
+            .cr-barra-visor svg { display: block; margin: auto; }
             .cr-barra-visor button:enabled:hover { background: #ffffff26; }
             .cr-barra-visor label { margin: 0; color: inherit; font: inherit; }
             .cr-barra-visor input {
@@ -265,6 +322,7 @@
             .cr-cursor { pointer-events: none; color: var(--primary); }
             .cr-visor .cr-acierto { color: #08734c; }
             .cr-visor .cr-fallo { color: #be2437; }
+            .cr-visor .cr-parcial { color: #975c0a; }
             .cr-visor .cr-marca small {
                 position: absolute; top: -5px; left: 76%; font-size: .64rem; padding: 2px;
                 border-radius: 4px; color: #1e293b; background: #fff;
@@ -273,7 +331,7 @@
             .cr-editor {
                 position: absolute; z-index: 2; box-sizing: border-box; background: white; padding: .65rem;
                 border-radius: 10px; border: 1px solid var(--border); box-shadow: 0 3px 18px #0f172a20;
-                width: min(18rem, 100%); max-height: 45dvh; overflow: auto;
+                width: min(18rem, 100%); max-height: min(100%, 75dvh); overflow: auto;
             }
             .cr-editor textarea { display: block; width: 100%; resize: vertical; margin-block: .5rem; }
             .cr-editor p, .cr-lista-marcas button span:last-child { white-space: pre-wrap; overflow-wrap: anywhere; }
@@ -321,11 +379,39 @@
             @container (max-width: 510px) {
                 .cr-herramientas > .cr-controles { gap: .45rem; }
             }
+            /* Si el navegador no admite pantalla completa, ampliar dentro del diálogo. */
+            .cr-modal:has(.cr-ampliado:not(:fullscreen)) { padding: 0; }
+            .cr-modal .cr-publicacion:has(.cr-ampliado:not(:fullscreen)) {
+                width: 100%; max-width: none; height: 100%; max-height: none; border: 0; border-radius: 0;
+            }
+            .cr-archivos-revision .cr-visor.cr-ampliado {
+                position: fixed; inset: 0; z-index: 10; display: flex; flex-direction: column;
+                box-sizing: border-box; background: white; margin: 0; padding: .65rem 1rem;
+                border: 0; overflow: auto; overscroll-behavior: contain;
+            }
+            .cr-cabecera-visor { display: flex; align-items: center; justify-content: space-between; gap: .75rem; }
+            .cr-cabecera-visor strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+            .cr-cabecera-visor select {
+                min-width: 0; max-width: 65%; font: inherit; padding: .35rem; color: inherit;
+                border-radius: 7px; border: 1px solid var(--border); background: white;
+            }
+            .cr-cabecera-visor button { color: var(--primary); font-weight: 600; flex-shrink: 0; min-height: 2rem; }
+            .cr-ampliado > .cr-visor-opciones, .cr-ampliado .cr-herramientas > .cr-meta { display: none; }
+            .cr-ampliado .cr-herramientas {
+                display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; border: 0; padding: .5rem 0;
+            }
+            .cr-ampliado .cr-marco { flex: 1 0 12rem; height: auto; }
+            .cr-ampliado .cr-lista-marcas { max-height: 25dvh; overflow: auto; flex-shrink: 0; }
+            @media (max-width: 540px) {
+                .cr-archivos-revision .cr-visor.cr-ampliado { padding: .4rem; }
+                .cr-balance { gap: .25rem .6rem; }
+                .cr-lista-marcas button { flex-wrap: wrap; gap: .3rem .6rem; }
+            }
         </style>
         <script th:inline="none">
             function visorRevisionClassroom() {
                 // PDF.js usa campos privados. Mantener sus objetos fuera de los proxies reactivos de Alpine.
-                let carga, pdf, imagen, peticion, render;
+                let carga, pdf, imagen, peticion, render, puntajeInicial;
                 let version = 0;
                 function liberar() {
                     version++;
@@ -339,7 +425,7 @@
                 return {
                     vista: null, pagina: 1, paginas: 1, zoom: 100, barraArriba: false, listo: false, fallo: '',
                     marcas: [], maximo: 0, seleccion: null, tipo: '✓', cursor: null, retirada: null,
-                    archivos: [], distribuir: false, reparto: {},
+                    archivos: [], distribuir: false, reparto: {}, avisoPuntos: '', completa: false,
                     ubicacion: {}, exportando: false, errorCopia: '',
                     init() {
                         this.maximo = Number(this.$root.dataset.maximo || 0);
@@ -347,6 +433,8 @@
                         for (const marca of this.marcas) {
                             if (marca.tipo === '/') marca.tipo = '✓';
                             if (marca.tipo === 'X') marca.tipo = '✗';
+                            marca.valor ??= 1;
+                            marca.otorgados ??= marca.tipo === '✓' ? marca.valor : 0;
                         }
                         this.archivos = Array.from(this.$root.querySelectorAll('[data-archivo]'), b => ({...b.dataset}));
                         this.distribuir = this.archivos.some(f => f.puntos != null);
@@ -377,7 +465,7 @@
                     },
                     equilibrar() {
                         // Reservar primero las marcas ya colocadas y dividir el resto de forma uniforme.
-                        const filas = this.archivos.map(f => ({id: f.archivo, usadas: this.cantidad(f.archivo)}))
+                        const filas = this.archivos.map(f => ({id: f.archivo, usadas: this.asignados(f.archivo)}))
                             .sort((a, b) => b.usadas - a.usadas);
                         let libres = this.maximo;
                         const reparto = {};
@@ -394,7 +482,7 @@
                     },
                     cuotaValida(id) {
                         const valor = this.reparto[id];
-                        return Number.isInteger(valor) && valor >= this.cantidad(id) && valor <= this.maximo;
+                        return Number.isInteger(valor) && valor >= this.asignados(id) && valor <= this.maximo;
                     },
                     get errorReparto() {
                         if (!this.distribuir || !this.maximo) return '';
@@ -403,7 +491,7 @@
                             if (!Number.isInteger(valor) || valor < 0 || valor > this.maximo) {
                                 return 'Asigna a cada archivo un número entero entre 0 y ' + this.maximo + '.';
                             }
-                            if (valor < this.cantidad(archivo)) return 'Cada archivo necesita al menos un punto por marca.';
+                            if (valor < this.asignados(archivo)) return 'El reparto debe cubrir los puntos ya evaluados en cada archivo.';
                         }
                         const diferencia = this.maximo - Object.values(this.reparto).reduce((suma, n) => suma + n, 0);
                         if (!diferencia) return '';
@@ -411,40 +499,63 @@
                         return (diferencia > 0 ? 'Asigna ' : 'Quita ') + puntos + (puntos === 1 ? ' punto' : ' puntos')
                             + ' para completar el total de ' + this.maximo + '.';
                     },
-                    admiteMarca(id) {
-                        return this.marcas.length < this.maximo && (!this.distribuir ||
-                            (this.cuotaValida(id) && this.cantidad(id) < this.reparto[id]));
+                    asignados(id) {
+                        return this.marcas.reduce((s, m) => !id || m.archivo === id ? s + m.valor : s, 0);
                     },
-                    get lleno() { return !this.admiteMarca(this.vista?.archivo); },
-                    get puedeRestaurar() { return this.retirada && this.admiteMarca(this.retirada.marca.archivo); },
-                    get contador() {
-                        if (!this.distribuir) return this.marcas.length + ' de ' + this.maximo + ' marcas · ' + this.aciertos + ' pts.';
-                        return this.delArchivo.length + ' de ' + (this.reparto[this.vista?.archivo] ?? '—')
-                            + ' marcas en este archivo · ' + this.aciertos + ' pts. en total';
+                    otorgados(id) {
+                        return this.marcas.reduce((s, m) => !id || m.archivo === id ? s + m.otorgados : s, 0);
+                    },
+                    get restantes() { return this.maximo - this.asignados(); },
+                    disponibles(id) {
+                        if (!this.distribuir) return this.restantes;
+                        if (!this.cuotaValida(id)) return 0;
+                        return Math.min(this.restantes, this.reparto[id] - this.asignados(id));
+                    },
+                    get maximoMarca() {
+                        if (!this.activa) return 0;
+                        return Math.max(1, this.activa.valor + this.disponibles(this.activa.archivo));
+                    },
+                    get lleno() { return this.disponibles(this.vista?.archivo) < 1; },
+                    get puedeRestaurar() {
+                        const m = this.retirada?.marca;
+                        return m && m.valor <= this.disponibles(m.archivo);
+                    },
+                    saldo(puntos) {
+                        if (puntos < 0) return 'Exceso de ' + -puntos + ' pts.';
+                        return 'Por evaluar ' + puntos + (puntos === 1 ? ' punto' : ' puntos');
+                    },
+                    get contadorArchivo() {
+                        const id = this.vista?.archivo;
+                        if (!this.distribuir || !id) return '';
+                        if (!this.cuotaValida(id)) return 'Revisa el reparto de este archivo.';
+                        return 'En este archivo: ' + this.asignados(id) + ' de ' + this.reparto[id]
+                            + ' pts. evaluados · ' + this.saldo(this.reparto[id] - this.asignados(id));
                     },
                     get indicacion() {
-                        if (!this.lleno) return 'Elige ✓ (+1) o ✗ (0) y toca cualquier punto para marcar y comentar.';
-                        if (this.distribuir && this.marcas.length < this.maximo) {
+                        if (!this.lleno) return 'Elige ✓ o ✗ y toca el trabajo. Ajusta el valor y los puntos otorgados en cada marca.';
+                        if (this.distribuir && this.restantes > 0) {
                             return 'Este archivo no tiene puntos disponibles. Selecciona otro o ajusta el reparto.';
                         }
                         return 'Límite alcanzado. Toca una marca para cambiarla o quitarla.';
                     },
                     resumenArchivo(id) {
-                        if (!this.distribuir) return this.cantidad(id);
-                        const obtenidos = this.marcas.filter(m => m.archivo === id && m.tipo === '✓').length;
-                        return (this.marcas.length ? obtenidos + '/' : '') + (this.reparto[id] ?? '—') + ' pts.';
+                        const total = this.distribuir ? this.reparto[id] : this.asignados(id);
+                        return (this.marcas.length ? this.otorgados(id) + '/' : '') + (total ?? '—') + ' pts.';
                     },
-                    get aciertos() { return this.marcas.filter(m => m.tipo === '✓').length; },
+                    claseMarca(m) {
+                        return m.tipo === '✓' ? 'cr-acierto' : m.tipo === '✗' ? 'cr-fallo' : 'cr-parcial';
+                    },
+                    puntajeMarca(m) { return m.otorgados + '/' + m.valor + ' pts.'; },
                     get activa() { return this.marcas[this.seleccion - 1]; },
                     get delArchivo() {
                         return this.marcas.map((m, i) => ({...m, numero: i + 1}))
                             .filter(m => m.archivo === this.vista?.archivo);
                     },
                     get visibles() { return this.delArchivo.filter(m => m.pagina === this.pagina); },
-                    cantidad(id) { return this.marcas.filter(m => m.archivo === id).length; },
                     posicion(m) { return m ? {left: m.x * 100 + '%', top: m.y * 100 + '%'} : {}; },
                     descripcion(m) {
-                        return 'Marca ' + m.numero + (m.tipo === '✓' ? ', correcta' : ', incorrecta')
+                        const resultado = m.tipo === '✓' ? 'correcta' : m.tipo === '✗' ? 'incorrecta' : 'parcial';
+                        return 'Marca ' + m.numero + ', ' + resultado + ', ' + this.puntajeMarca(m)
                             + (m.comentario ? ': ' + m.comentario : '');
                     },
                     async abrir(datos, inicio = 1) {
@@ -526,6 +637,36 @@
                             if (actual === version) this.fallo = 'No se pudo mostrar esta página. Vuelve a seleccionar el archivo.';
                         }
                     },
+                    async alternarPantalla() {
+                        if (this.completa) return this.salirPantalla();
+                        const visor = this.$refs.visor;
+                        if (document.fullscreenEnabled && visor.requestFullscreen) {
+                            try {
+                                await visor.requestFullscreen();
+                                return;
+                            } catch {
+                                // Si el dispositivo deniega la solicitud, usar toda la ventana.
+                            }
+                        }
+                        this.mostrarPantalla(true);
+                    },
+                    salirPantalla() {
+                        if (document.fullscreenElement === this.$refs.visor) {
+                            document.exitFullscreen().catch(() => this.sincronizarPantalla());
+                        } else {
+                            this.mostrarPantalla(false);
+                        }
+                    },
+                    sincronizarPantalla() {
+                        this.mostrarPantalla(document.fullscreenElement === this.$refs.visor);
+                    },
+                    mostrarPantalla(completa) {
+                        this.completa = completa;
+                        this.$nextTick(() => {
+                            this.colocarEditor();
+                            (completa ? this.$refs.salir : this.$refs.pantalla)?.focus({preventScroll: true});
+                        });
+                    },
                     ampliar(valor) {
                         this.seleccion = null;
                         const area = this.$refs.area;
@@ -564,19 +705,49 @@
                         if (this.lleno || !this.listo) return;
                         const fraccion = n => Math.max(0, Math.min(1, Number(n.toFixed(6))));
                         this.marcas.push({archivo: this.vista.archivo, pagina: this.pagina, x: fraccion(x), y: fraccion(y),
-                            tipo: this.tipo, comentario: ''});
+                            tipo: this.tipo, comentario: '', valor: 1, otorgados: this.tipo === '✓' ? 1 : 0});
                         this.retirada = null;
                         this.notificar();
                         this.seleccionar(this.marcas.length);
                     },
                     notificar() {
                         if (this.maximo) this.$dispatch('marcas-cambiadas', {
-                            marcas: this.marcas, aciertos: this.aciertos,
+                            marcas: this.marcas, otorgados: this.otorgados(), asignados: this.asignados(),
                             reparto: this.distribuir ? this.reparto : {}, repartoValido: !this.errorReparto
                         });
                     },
                     cambiar(tipo) {
+                        this.avisoPuntos = '';
                         this.activa.tipo = tipo;
+                        this.activa.otorgados = tipo === '✓' ? this.activa.valor : 0;
+                        this.notificar();
+                    },
+                    iniciarPuntaje(campo) {
+                        const {valor, otorgados, tipo} = this.activa;
+                        puntajeInicial = {valor, otorgados, tipo};
+                        campo.select();
+                    },
+                    puntuar(campo, propiedad) {
+                        const marca = this.activa;
+                        const puntos = campo.valueAsNumber;
+                        const inicial = puntajeInicial || marca;
+                        this.avisoPuntos = '';
+                        if (!campo.value && !campo.validity.badInput) return;
+                        if (!Number.isInteger(puntos) || puntos < Number(campo.min) || puntos > Number(campo.max)) {
+                            Object.assign(marca, inicial);
+                            campo.value = marca[propiedad];
+                            this.avisoPuntos = 'Usa puntos enteros entre ' + campo.min + ' y ' + campo.max + '.';
+                            this.notificar();
+                            return;
+                        }
+                        if (propiedad === 'valor') {
+                            // Conservar el crédito parcial aunque se escriba el valor en varios dígitos.
+                            marca.valor = puntos;
+                            marca.otorgados = inicial.tipo === '✓' ? puntos : Math.min(inicial.otorgados, puntos);
+                        } else {
+                            marca.otorgados = puntos;
+                        }
+                        marca.tipo = marca.otorgados === 0 ? '✗' : marca.otorgados === marca.valor ? '✓' : '◐';
                         this.notificar();
                     },
                     comentar(texto) {
@@ -606,11 +777,12 @@
                         this.seleccionar(marca.numero);
                     },
                     seleccionar(numero) {
+                        this.avisoPuntos = '';
                         this.seleccion = numero;
                         this.$nextTick(() => {
                             if (!this.activa) return;
                             this.colocarEditor();
-                            (this.$refs.comentarioMarca || this.$refs.listo).focus({preventScroll: true});
+                            (this.$refs.valorMarca || this.$refs.listo).focus({preventScroll: true});
                             this.$refs.editor.scrollIntoView({block: 'nearest'});
                         });
                     },
@@ -667,7 +839,7 @@
                 ctx.fillStyle = '#fff';
                 ctx.fill();
                 ctx.lineWidth = 4;
-                ctx.strokeStyle = marca.tipo === '✓' ? '#08734c' : '#be2437';
+                ctx.strokeStyle = marca.tipo === '✓' ? '#08734c' : marca.tipo === '✗' ? '#be2437' : '#975c0a';
                 ctx.stroke();
                 ctx.fillStyle = ctx.strokeStyle;
                 ctx.font = 'bold 56px sans-serif';
@@ -687,9 +859,8 @@
                 ctx.font = '24px sans-serif';
                 const lineas = [];
                 for (const marca of marcas) {
-                    if (!marca.comentario.trim()) continue;
                     const pagina = conPagina ? ' (pág. ' + marca.pagina + ')' : '';
-                    let linea = marca.numero + '.  ' + marca.tipo + pagina + '    ';
+                    let linea = marca.numero + '.  ' + marca.tipo + '  ' + marca.otorgados + '/' + marca.valor + ' pts.' + pagina + '    ';
                     for (const parte of marca.comentario.trim().split(/(\s+)/)) {
                         if (ctx.measureText(linea + parte).width > 1120 || parte.includes('\n')) {
                             lineas.push(linea);
@@ -715,7 +886,7 @@
             function dibujarComentariosClassroom(ctx, lineas, y = 0) {
                 ctx.fillStyle = '#0f172a';
                 ctx.font = 'bold 30px sans-serif';
-                ctx.fillText('Comentarios de la revisión', 56, y + 70);
+                ctx.fillText('Puntos y comentarios de la revisión', 56, y + 70);
                 ctx.font = '24px sans-serif';
                 lineas.forEach((texto, i) => ctx.fillText(texto, 56, y + 125 + i * 34));
             }

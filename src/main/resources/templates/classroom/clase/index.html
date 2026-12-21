@@ -1252,6 +1252,11 @@
                     },
                     escapar() {
                         if (this.$el.closest('[inert]')) return;
+                        const visor = this.$root.querySelector('.cr-visor.cr-ampliado');
+                        if (visor) {
+                            visor.dispatchEvent(new CustomEvent('salir-visor'));
+                            return;
+                        }
                         if (this.cerrarMenu()) return;
                         const editor = this.$root.querySelector('.cr-con-editor .cr-editor');
                         if (editor) editor.dispatchEvent(new CustomEvent('cerrar-marca'));
@@ -1266,7 +1271,8 @@
                         }
                     },
                     mantenerFoco(evento) {
-                        const controles = Array.from(this.$el.querySelectorAll('button, a[href], input, textarea, select, summary, [tabindex]'))
+                        const panel = this.$el.querySelector('.cr-visor.cr-ampliado') || this.$el;
+                        const controles = Array.from(panel.querySelectorAll('button, a[href], input, textarea, select, summary, [tabindex]'))
                             .filter(el => el.tabIndex >= 0 && !el.disabled && el.getClientRects().length);
                         const primero = controles[0];
                         const ultimo = controles[controles.length - 1];
@@ -1394,7 +1400,7 @@
                         });
                     },
                     marcasJson: '[]', repartoJson: '{}', repartoValido: true, porMarcas: false, manual: '', resumen: '',
-                    actualizarMarcas({marcas, aciertos, reparto, repartoValido}) {
+                    actualizarMarcas({marcas, otorgados, asignados, reparto, repartoValido}) {
                         const campo = this.$refs.puntos;
                         if (!campo) return;
                         this.repartoJson = JSON.stringify(reparto);
@@ -1402,15 +1408,18 @@
                         if (!this.porMarcas) this.manual = campo.value;
                         this.marcasJson = JSON.stringify(marcas);
                         this.porMarcas = marcas.length > 0;
-                        campo.value = this.porMarcas ? aciertos : this.manual;
+                        campo.value = this.porMarcas ? otorgados : this.manual;
                         this.calcular(campo);
-                        const fallos = marcas.length - aciertos;
-                        this.resumen = 'Nota del ' + Math.round(100 * aciertos / Number(campo.max))
+                        const aciertos = marcas.filter(m => m.tipo === '✓').length;
+                        const parciales = marcas.filter(m => m.tipo === '◐').length;
+                        const fallos = marcas.length - aciertos - parciales;
+                        this.resumen = 'Nota del ' + Math.round(100 * otorgados / Number(campo.max))
                             + ' % · ' + aciertos + (aciertos === 1 ? ' correcta' : ' correctas')
+                            + (parciales ? ' · ' + parciales + (parciales === 1 ? ' parcial' : ' parciales') : '')
                             + ' · ' + fallos + (fallos === 1 ? ' incorrecta' : ' incorrectas');
-                        if (marcas.length > Number(campo.max)) {
+                        if (asignados > Number(campo.max)) {
                             this.valida = false;
-                            this.error = 'Quita las marcas que superan el máximo de puntos.';
+                            this.error = 'Reduce el valor de las marcas para respetar el máximo de puntos.';
                         }
                     },
                     finalizar({ successful, xhr }) {
