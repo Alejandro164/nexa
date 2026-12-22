@@ -1,39 +1,41 @@
 <div th:fragment="contenido">
-    <div style="margin-bottom:1rem;padding:1rem 1.5rem;background:#fff;border:1px solid var(--border);border-radius:12px;">
-        <h3 style="margin:0 0 6px 0;font-size:1.1rem;" th:text="${dashboard.planTrabajoNombre}">Plan de trabajo</h3>
-        <p style="margin:0;font-size:0.85rem;color:#64748b;" th:text="${dashboard.objetivo}">Objetivo</p>
-        <div style="display:flex;flex-wrap:wrap;gap:20px;margin-top:8px;font-size:0.8rem;color:#94a3b8;">
-            <span th:text="${#temporals.format(dashboard.fechaInicio, 'dd/MM/yyyy')} + ' → ' + ${#temporals.format(dashboard.fechaFin, 'dd/MM/yyyy')}">Fechas</span>
-            <span th:text="${dashboard.estado}">Estado</span>
+    <div class="module-card" data-ag-lista="tareas" style="margin-bottom:16px">
+        <div class="module-card-header">
+            <h3 class="module-card-title" th:text="${planTrabajo.nombre}"></h3>
+            <span th:text="${planTrabajo.estado.etiqueta}"></span>
+            <span th:text="|${#temporals.format(planTrabajo.fechaInicio, 'dd/MM/yyyy')} – ${#temporals.format(planTrabajo.fechaFin, 'dd/MM/yyyy')}|"></span>
+            <p class="ag-meta ag-tarea-texto" style="flex-basis:100%" th:if="${!#strings.isEmpty(planTrabajo.descripcion)}"
+               th:text="${planTrabajo.descripcion}"></p>
+        </div>
+        <div class="ag-bar">
+            <button class="btn-primary" th:hx-get="|/agenda/plan-trabajo/form/${planTrabajoId}|" hx-target="#ag-modal">
+                Editar plan y tareas
+            </button>
+        </div>
+        <div class="table-container">
+            <table class="table" aria-label="Tareas del plan">
+                <thead>
+                    <tr>
+                        <th scope="col">Título</th>
+                        <th scope="col">Descripción</th>
+                        <th scope="col">Responsable</th>
+                        <th scope="col">Estado</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr th:if="${tareas.empty}">
+                        <td class="table-empty" colspan="4">Aún no hay tareas en este plan.</td>
+                    </tr>
+                    <tr th:each="t : ${tareas}">
+                        <td th:text="${t.titulo}"></td>
+                        <td class="ag-tarea-texto" th:text="${#strings.isEmpty(t.descripcion) ? '—' : t.descripcion}"></td>
+                        <td th:text="${t.responsable?.nombre ?: 'Sin responsable'}"></td>
+                        <td th:text="${t.estado.etiqueta}"></td>
+                    </tr>
+                </tbody>
+            </table>
         </div>
     </div>
-
-    <div class="stat-grid">
-        <div class="stat-card">
-            <div class="stat-value" th:text="${dashboard.totalTareas}">0</div>
-            <div class="stat-label">Tareas Totales</div>
-        </div>
-        <div class="stat-card">
-            <div class="stat-value" style="color:#16a34a;" th:text="${dashboard.tasaCumplimientoGlobal + '%'}">0%</div>
-            <div class="stat-label">Cumplimiento</div>
-            <div class="progress-bar-bg"><div class="progress-bar-fill" style="background:#16a34a;" th:attr="style='width:'+${dashboard.tasaCumplimientoGlobal}+'%;background:#16a34a;'"></div></div>
-        </div>
-        <div class="stat-card">
-            <div class="stat-value" style="color:#2563eb;" th:text="${dashboard.tasaEficiencia + '%'}">0%</div>
-            <div class="stat-label">Eficiencia (a tiempo)</div>
-            <div class="progress-bar-bg"><div class="progress-bar-fill" style="background:#2563eb;" th:attr="style='width:'+${dashboard.tasaEficiencia}+'%;background:#2563eb;'"></div></div>
-        </div>
-        <div class="stat-card">
-            <div class="stat-value" style="color:#7c3aed;" th:text="${dashboard.promedioGeneral != null ? dashboard.promedioGeneral : '—'}">—</div>
-            <div class="stat-label">Promedio General</div>
-        </div>
-    </div>
-
-    <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:1.5rem;">
-        <div class="stat-card" ><div class="stat-value" style="color:#16a34a;" th:text="${dashboard.tareasATiempo}">0</div><div class="stat-label">A Tiempo</div></div>
-        <div class="stat-card" ><div class="stat-value" style="color:#ef4444;" th:text="${dashboard.tareasTarde}">0</div><div class="stat-label">Tarde / Vencidas</div></div>
-    </div>
-
     <div th:replace="~{agenda/plan-trabajo/miembros :: contenido}"></div>
     <th:block th:if="${planesTrabajo != null}">
         <div id="tabla-planes-trabajo-container" hx-swap-oob="innerHTML"

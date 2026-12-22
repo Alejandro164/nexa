@@ -5,6 +5,8 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 
+import org.hibernate.annotations.BatchSize;
+
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -34,9 +36,6 @@ public class PlanTrabajo {
     @Column(length = 800)
     private String descripcion;
 
-    @Column(nullable = false, length = 500)
-    private String objetivo;
-
     @Column(nullable = false)
     private LocalDate fechaInicio;
 
@@ -57,9 +56,11 @@ public class PlanTrabajo {
     @Column(nullable = false, updatable = false)
     private LocalDateTime fechaCreacion;
 
+    @BatchSize(size = 32)
     @OneToMany(mappedBy = "planTrabajo", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<MiembroPlanTrabajo> miembros = new ArrayList<>();
 
+    @BatchSize(size = 32)
     @OneToMany(mappedBy = "planTrabajo")
     private List<TareaPlanTrabajo> tareas = new ArrayList<>();
 
@@ -83,8 +84,6 @@ public class PlanTrabajo {
     public void setNombre(String nombre) { this.nombre = nombre; }
     public String getDescripcion() { return descripcion; }
     public void setDescripcion(String descripcion) { this.descripcion = descripcion; }
-    public String getObjetivo() { return objetivo; }
-    public void setObjetivo(String objetivo) { this.objetivo = objetivo; }
     public LocalDate getFechaInicio() { return fechaInicio; }
     public void setFechaInicio(LocalDate fechaInicio) { this.fechaInicio = fechaInicio; }
     public LocalDate getFechaFin() { return fechaFin; }

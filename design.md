@@ -399,7 +399,7 @@ La columna “quién” resume `SecurityConfig`. El matcher exacto manda sobre e
 | `/horario` | `horario/` | `HorarioController` | Admin, director, docente, estudiante, padre |
 | `/horario-periferica` | `horario-periferica/` | `HorarioPerifericaController` | Admin, director, docente |
 | `/entregas-academicas` | `entregas-academicas/` | `EntregasAcademicasController` | Staff. Mantenimiento: admin, director |
-| `/agenda` | `agenda/` | `MenuController` + `AgendaController` + `TareaController` | Calendario: todos. Reuniones: staff y padre. Actividad: admin, director. Resto: staff |
+| `/agenda` | `agenda/` | `MenuController` + `AgendaController` | Calendario: todos. Reuniones: staff y padre. Actividad: admin, director. Resto: staff |
 | `/comunicacion` | `comunicacion/` | `ComunicacionController` | Todos los roles |
 | `/comedor` | `comedor/` | `MenuController` | Todos los roles de la comunidad |
 | `/impresiones` | `impresiones/` | `ImpresionesController` | Comunidad. La cola de imprimir: admin, director |

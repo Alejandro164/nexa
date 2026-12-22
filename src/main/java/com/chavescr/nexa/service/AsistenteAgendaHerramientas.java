@@ -81,7 +81,7 @@ public class AsistenteAgendaHerramientas implements ProveedorHerramientasAsisten
 
     private HerramientaAsistente planes() {
         return AsistenteApoyo.lectura("planes_de_trabajo",
-                "Planes de trabajo de la dirección y sus tareas: nombre, fechas y estado. Solo el personal.",
+                "Planes de trabajo de la dirección y tareas asignadas al usuario. Solo el personal.",
                 Map.of(), List.of(),
                 ContextoAsistente::esStaffEscolar,
                 (entrada, ctx) -> {
@@ -94,15 +94,12 @@ public class AsistenteAgendaHerramientas implements ProveedorHerramientasAsisten
                                 "fin", plan.getFechaFin(), "estado", String.valueOf(plan.getEstado())));
                     }
                     List<Map<String, Object>> tareas = new ArrayList<>();
-                    for (TareaPlanTrabajo tarea : planTrabajoService.listarTareasDireccion(ctx.direccionId())) {
+                    for (TareaPlanTrabajo tarea : planTrabajoService.misTareas(ctx.direccionId(), ctx.usuarioId())) {
                         if (tareas.size() >= MAX_FILAS) {
                             break;
                         }
-                        String responsable = tarea.getResponsable() != null
-                                ? tarea.getResponsable().getNombre() : "";
-                        tareas.add(AsistenteApoyo.mapa("titulo", tarea.getTitulo(), "estado",
-                                String.valueOf(tarea.getEstado()), "inicio", tarea.getFechaInicio(), "limite",
-                                tarea.getFechaLimite(), "responsable", responsable,
+                        tareas.add(AsistenteApoyo.mapa("titulo", tarea.getTitulo(), "descripcion",
+                                tarea.getDescripcion(), "estado", tarea.getEstado().getEtiqueta(),
                                 "plan", tarea.getPlanTrabajo() == null ? "" : tarea.getPlanTrabajo().getNombre()));
                     }
                     return AsistenteApoyo.mapa("planes", planes, "tareas", tareas);

@@ -580,7 +580,6 @@ function listadoAgenda(contenedor, memoria) {
     const remoto = barra.matches('form[hx-get]');
     const parametros = new URLSearchParams(location.search);
     const plan = barra.querySelector('select[data-plan]');
-    const miembro = barra.querySelector('[data-miembro]');
     const estado = barra.querySelector('[data-estado]');
     let pagina = 1;
     let tabla, filas, vacia, sinCoincidencias;
@@ -590,7 +589,7 @@ function listadoAgenda(contenedor, memoria) {
     const nombre = contenedor.dataset.agLista;
     // Conservar los filtros del equipo al agregar o quitar miembros.
     const clave = contenedor.closest('#dashboard-container')?.id;
-    const contexto = clave && clave + ':' + parametros.get('plan');
+    const contexto = clave && clave + ':' + nombre + ':' + parametros.get('plan');
     const anterior = memoria.get(contexto);
     pie.querySelector('nav').setAttribute('aria-label', 'Páginas de ' + nombre);
     if (!remoto) barra.prepend(document.querySelector('#ag-busqueda').content.cloneNode(true));
@@ -605,20 +604,7 @@ function listadoAgenda(contenedor, memoria) {
     function seleccionar(select, valor) {
         if (select && [...select.options].some(o => o.value === valor)) select.value = valor;
     }
-    function miembros() {
-        if (!miembro) return;
-        for (const opcion of miembro.querySelectorAll('[data-de-plan]')) {
-            opcion.hidden = opcion.dataset.dePlan !== plan.value;
-        }
-        miembro.hidden = !plan.value || plan.value === 'sin';
-        miembro.value = '';
-    }
-    if (plan) {
-        seleccionar(plan, parametros.get('plan'));
-        miembros();
-        seleccionar(miembro, parametros.get('miembro'));
-        if (miembro.hidden || miembro.selectedOptions[0]?.hidden) miembro.value = '';
-    }
+    if (plan) seleccionar(plan, parametros.get('plan'));
 
     const normalizar = valor => valor.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
     function render() {
@@ -627,7 +613,7 @@ function listadoAgenda(contenedor, memoria) {
         limpiar.hidden = !filtros && !campo?.value;
         const visibles = filas.filter(f => {
             const d = f.elemento.dataset;
-            return (!plan?.value || d.plan === plan.value) && (!miembro?.value || d.miembro === miembro.value)
+            return (!plan?.value || d.plan === plan.value)
                 && (!estado?.value || d.estado === estado.value) &&
                 (remoto || !texto || (campo.value ? f.celdas[Number(campo.value)] : f.todo).includes(texto));
         });
@@ -680,10 +666,9 @@ function listadoAgenda(contenedor, memoria) {
         pagina = 1;
         if (plan) {
             const url = new URL(location.href);
-            for (const [clave, valor] of [['plan', plan.value], ['miembro', miembro.value]]) {
-                if (valor) url.searchParams.set(clave, valor);
-                else url.searchParams.delete(clave);
-            }
+            if (plan.value) url.searchParams.set('plan', plan.value);
+            else url.searchParams.delete('plan');
+            url.searchParams.delete('miembro');
             history.replaceState(history.state, '', url);
         }
         render();
@@ -693,7 +678,6 @@ function listadoAgenda(contenedor, memoria) {
         if (e.target === busqueda && !remoto) filtrar();
     });
     barra.addEventListener('change', e => {
-        if (e.target === plan) miembros();
         if (e.target === campo) busqueda.placeholder = campo.value
             ? 'Buscar por ' + campo.selectedOptions[0].text.toLowerCase() : 'Buscar en todas las columnas';
         if (remoto) pagina = 1;
@@ -702,7 +686,6 @@ function listadoAgenda(contenedor, memoria) {
     if (remoto) barra.addEventListener('input', () => { pagina = 1; limpiar.hidden = false; });
     limpiar.onclick = () => {
         barra.querySelectorAll('select, input[type=search]').forEach(el => { el.value = ''; });
-        miembros();
         if (remoto) barra.requestSubmit();
         else {
             busqueda.placeholder = 'Buscar en todas las columnas';
@@ -728,7 +711,7 @@ function listadoAgenda(contenedor, memoria) {
         const cuerpo = tabla.tBodies[0];
         vacia = cuerpo.querySelector('td.table-empty')?.parentElement;
         filas = [...cuerpo.rows].filter(tr => tr !== vacia).map(elemento => {
-            const celdas = [...elemento.cells].map(td => normalizar(td.textContent));
+            const celdas = [...elemento.cells].map(td => normalizar(td.dataset.texto ?? td.textContent));
             return {elemento, celdas, todo: celdas.join(' ')};
         });
         sinCoincidencias = cuerpo.insertRow();
@@ -766,16 +749,13 @@ function agendaModulo() {
                     if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) dialogo.close();
                 });
             }
-            modal.addEventListener('close', () => {
-                const actualizar = modal.querySelector('#tarea-detalle-cuerpo') && raiz.querySelector('#tareas-tabla-container');
-                modal.replaceChildren();
-                if (actualizar) htmx.ajax('GET', '/agenda/tareas/lista', {target:actualizar, swap:'innerHTML'});
-            });
+            modal.addEventListener('close', () => modal.replaceChildren());
             escuchar('htmx:confirm', e => {
                 const origen = e.detail.elt;
                 const bajas = origen.matches('form[hx-post="/agenda/plan-trabajo"]')
                     ? [...origen.querySelectorAll('input[name=miembroIds]')].filter(c => c.defaultChecked && !c.checked) : [];
-                if (!origen.hasAttribute('hx-delete') && !bajas.length) return;
+                const eliminadas = [...origen.querySelectorAll('input[name=eliminarIds]')];
+                if (!origen.hasAttribute('hx-delete') && !bajas.length && !eliminadas.length) return;
                 e.preventDefault();
                 if (confirmar.open) return;
                 const datos = origen.dataset;
@@ -786,10 +766,16 @@ function agendaModulo() {
                 confirmar.querySelector('p').textContent = datos.deleteMessage ||
                     ('¿Deseas quitar «' + registro + '» del calendario institucional? El evento seguirá en el calendario del MEP.');
                 confirmar.querySelector('.btn-primary').textContent = verbo;
-                if (bajas.length) {
-                    confirmar.querySelector('h3').textContent = 'Quitar miembros del plan';
-                    confirmar.querySelector('p').textContent = 'Se quitará a ' + bajas.map(c => c.closest('label').textContent.trim()).join(', ') +
-                        '. Sus tareas seguirán en el plan sin responsable individual.';
+                if (bajas.length || eliminadas.length) {
+                    const efectos = [];
+                    if (bajas.length) efectos.push('Se quitará del plan a ' +
+                        bajas.map(c => c.closest('label').textContent.trim()).join(', ') +
+                        '. Las tareas que no reasignes quedarán sin responsable.');
+                    if (eliminadas.length) efectos.push('Se eliminarán del plan ' +
+                        eliminadas.map(t => '«' + t.dataset.titulo + '»').join(', ') + '. Esta acción no se puede deshacer.');
+                    confirmar.querySelector('h3').textContent = 'Guardar cambios en el plan';
+                    confirmar.querySelector('p').textContent = efectos.join(' ');
+                    confirmar.querySelector('.btn-primary').textContent = 'Guardar cambios';
                 }
                 confirmar.returnValue = '';
                 confirmar.addEventListener('close', () => {
@@ -806,11 +792,6 @@ function agendaModulo() {
                         e.detail.parameters.textoFiltro = filtros.elements.filtro.value;
                     }
                 }
-                if (e.detail.elt.id !== 'ag-nueva-tarea') return;
-                for (const [selector,clave] of [['[data-plan]','planTrabajoId'],['[data-miembro]','miembroId']]) {
-                    const valor = raiz.querySelector('select' + selector)?.value;
-                    if (/^\d+$/.test(valor)) e.detail.parameters[clave] = valor;
-                }
             });
             escuchar('htmx:beforeRequest', e => {
                 const {target, elt, xhr} = e.detail;
@@ -818,8 +799,8 @@ function agendaModulo() {
                     const tab = elt.getAttribute('hx-get').split('?')[0].split('/').pop();
                     this.activeTab = tab;
                 }
-                if (['calendario-content','dashboard-container','actividad-subcontent','part-tabla-container',
-                     'actividad-institucion-tabla','actividad-mep-tabla','ag-responsables'].includes(target.id)) {
+                if (['calendario-content','dashboard-container','actividad-subcontent',
+                     'actividad-institucion-tabla','actividad-mep-tabla'].includes(target.id)) {
                     target.dataset.agBusy = '';
                     target.setAttribute('aria-busy', 'true');
                     xhr.addEventListener('loadend', () => {
@@ -852,6 +833,9 @@ function agendaModulo() {
                     raiz.querySelector('[role=tab][href="/agenda?tab=' + this.activeTab + '"]')?.scrollIntoView({block:'nearest', inline:'nearest'});
                 }
                 if (modal.open && e.detail.requestConfig?.verb === 'delete' && e.target.id === 'actividad-institucion-tabla') modal.close();
+                if (e.target.id === 'tabla-planes-trabajo-container' && e.detail.requestConfig?.verb === 'post') {
+                    raiz.querySelector('#dashboard-container')?.dispatchEvent(new CustomEvent('plan-guardado'));
+                }
                 prepararTablas();
                 ayuda.hidden = true;
             });
@@ -882,20 +866,49 @@ function personalPlanTrabajo() {
     let opciones;
     return {
         abierto: false, arriba: false, alto: 300, resumen: '', sinResultados: false,
+        tareas: [], quitadas: [], elegidos: [], secuencia: 0,
         init() {
             opciones = [...this.$el.querySelectorAll('.ag-personal-opcion')].map(fila => ({
                 fila, casilla: fila.querySelector('input'), nombre: fila.textContent.trim(),
                 clave: normalizar(fila.textContent)
             }));
+            this.tareas = [...this.$el.querySelectorAll('[data-tarea]')].map(({dataset: t}) => ({
+                clave: ++this.secuencia, id: t.tarea, titulo: t.titulo, tituloOriginal: t.titulo, descripcion: t.descripcion || '',
+                estado: t.estado, estadoInicial: t.estado, responsable: t.responsable || ''
+            }));
             this.actualizar();
         },
         actualizar() {
-            const elegidos = opciones.filter(o => o.casilla.checked);
-            this.resumen = elegidos.length > 1 ? elegidos.length + ' personas seleccionadas' : elegidos[0]?.nombre || '';
+            this.elegidos = opciones.filter(o => o.casilla.checked).map(o => ({id: o.casilla.value, nombre: o.nombre}));
+            this.resumen = this.elegidos.length > 1 ? this.elegidos.length + ' personas seleccionadas' : this.elegidos[0]?.nombre || '';
+            for (const tarea of this.tareas) {
+                if (!this.elegidos.some(p => p.id === tarea.responsable)) tarea.responsable = '';
+            }
+        },
+        agregarTarea() {
+            this.tareas.push({
+                clave: ++this.secuencia, id: '', titulo: '', descripcion: '', estado: 'PENDIENTE', estadoInicial: '',
+                responsable: this.elegidos.length === 1 ? this.elegidos[0].id : ''
+            });
+            this.$nextTick(() => {
+                const filas = this.$root.querySelectorAll('.ag-plan-tarea');
+                filas[filas.length - 1]?.querySelector('input[type=text]').focus();
+            });
+        },
+        quitarTarea(indice) {
+            const [tarea] = this.tareas.splice(indice, 1);
+            if (tarea.id) this.quitadas.push(tarea);
+            this.$nextTick(() => this.$root.querySelector('.ag-plan-tareas > button').focus());
+        },
+        restaurarTarea(tarea) {
+            this.quitadas = this.quitadas.filter(t => t.id !== tarea.id);
+            this.tareas.push(tarea);
+            this.tareas.sort((a, b) => a.clave - b.clave);
+            this.actualizar();
         },
         posicionar() {
             const boton = this.$refs.boton.getBoundingClientRect();
-            const modal = this.$refs.boton.closest('dialog').getBoundingClientRect();
+            const modal = this.$refs.boton.closest('.modal-body').getBoundingClientRect();
             const encima = boton.top - modal.top;
             const debajo = modal.bottom - boton.bottom;
             this.arriba = debajo < 316 && encima > debajo;

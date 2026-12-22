@@ -1,7 +1,7 @@
-<div th:fragment="contenido" class="module-card" data-ag-lista="resultados">
+<div th:fragment="contenido" class="module-card" data-ag-lista="miembros">
     <div class="module-card-header">
         <h3 class="module-card-title">Miembros y avance
-            <span class="personal-badge" th:text="${dashboard.totalMiembros == 1 ? '1 miembro' : dashboard.totalMiembros + ' miembros'}"></span>
+            <span class="personal-badge" th:text="${avance.size() == 1 ? '1 miembro' : avance.size() + ' miembros'}"></span>
         </h3>
         <form th:if="${!usuariosDisponibles.empty}" th:hx-post="|/agenda/plan-trabajo/${planTrabajoId}/miembros|"
               hx-target="#dashboard-container" hx-sync="#dashboard-container:drop" style="display:flex;flex-wrap:wrap;gap:10px;max-width:100%">
@@ -14,55 +14,33 @@
     </div>
     <div class="ag-bar"></div>
     <div class="table-container">
-        <table class="table ag-avance" aria-label="Miembros y avance del plan">
+        <table class="table" aria-label="Miembros y avance del plan">
             <thead>
                 <tr>
                     <th scope="col">Miembro</th>
-                    <th scope="col">Rol institucional</th>
                     <th scope="col">Rol en el plan</th>
                     <th scope="col">Tareas</th>
                     <th scope="col">Finalizadas</th>
-                    <th scope="col">En curso</th>
-                    <th scope="col">Pendientes</th>
-                    <th scope="col">Vencidas</th>
-                    <th scope="col">Cumplimiento</th>
-                    <th scope="col">Promedio</th>
                     <th scope="col" data-acciones>Acciones</th>
                 </tr>
             </thead>
             <tbody>
-                <tr th:if="${dashboard.miembros.empty}">
-                    <td colspan="11" class="table-empty">Aún no hay miembros en este plan.</td>
+                <tr th:if="${avance.empty}">
+                    <td colspan="5" class="table-empty">Aún no hay miembros en este plan.</td>
                 </tr>
-                <tr th:each="m : ${dashboard.miembros}">
+                <tr th:each="fila : ${avance}" th:with="m=${fila.miembro}">
                     <td>
-                        <span th:text="${m.nombre}"></span>
-                        <span class="ag-meta" th:if="${m.email}" th:text="${m.email}"></span>
+                        <span th:text="${m.usuario.nombre}"></span>
+                        <span class="ag-meta" th:if="${m.usuario.email}" th:text="${m.usuario.email}"></span>
                     </td>
-                    <td><span th:class="${m.miembroId != null ? 'badge-xs badge-docente' : ''}" th:text="${m.rolUsuario}"></span></td>
-                    <td th:text="${m.miembroId == null ? '—' : (m.rol == 'LIDER' ? 'Líder' : 'Miembro')}"></td>
-                    <td th:text="${m.totalTareas}"></td>
-                    <td style="color:#15803d" th:text="${m.completadas}"></td>
-                    <td style="color:#2563eb" th:text="${m.enProgreso}"></td>
-                    <td style="color:#b45309" th:text="${m.pendientes}"></td>
-                    <td style="color:#dc2626" th:text="${m.vencidas}"></td>
-                    <td>
-                        <div class="ag-cumplimiento">
-                            <span th:text="${m.tasaCumplimiento + '%'}"></span>
-                            <div class="progress-bar-bg" aria-hidden="true">
-                                <div class="progress-bar-fill"
-                                     th:style="|width:${m.tasaCumplimiento}%;background:${m.tasaCumplimiento >= 70 ? '#16a34a' : (m.tasaCumplimiento >= 40 ? '#d97706' : '#ef4444')}|"></div>
-                            </div>
-                        </div>
-                    </td>
-                    <td th:text="${m.promedioCalificacion ?: '—'}"></td>
+                    <td th:text="${m.rol.name() == 'LIDER' ? 'Líder' : 'Miembro'}"></td>
+                    <td th:text="${fila.total}"></td>
+                    <td th:text="${fila.finalizadas}"></td>
                     <td><div class="table-actions">
-                        <a class="ag-icon" aria-label="Ver tareas" data-ayuda="Ver tareas" th:href="|/agenda?tab=tareas&amp;plan=${planTrabajoId}&amp;miembro=${m.miembroId ?: 'sin'}|"
-                           th:hx-push-url="|/agenda?tab=tareas&amp;plan=${planTrabajoId}&amp;miembro=${m.miembroId ?: 'sin'}|"
-                           hx-get="/agenda/tareas" hx-target="#agenda-content" hx-indicator="#agenda-loading" hx-sync="#agenda-content:replace"><svg aria-hidden="true"><use href="#ag-ico-tareas"/></svg></a>
-                        <button th:if="${m.miembroId != null}" class="ag-icon" aria-label="Quitar miembro" data-ayuda="Quitar miembro" type="button" th:hx-delete="|/agenda/plan-trabajo/${planTrabajoId}/miembros/${m.miembroId}|"
+                        <button class="ag-icon" aria-label="Quitar miembro" data-ayuda="Quitar miembro" type="button"
+                                th:hx-delete="|/agenda/plan-trabajo/${planTrabajoId}/miembros/${m.id}|"
                                 hx-target="#dashboard-container" hx-sync="#dashboard-container:drop" data-delete-title="Quitar miembro"
-                                th:data-delete-message="|¿Quitar a ${m.nombre} del plan? Sus tareas seguirán en el plan sin responsable individual.|"><svg aria-hidden="true"><use href="#ag-ico-eliminar"/></svg></button>
+                                th:data-delete-message="|¿Quitar a ${m.usuario.nombre} del plan? Sus tareas seguirán en el plan sin responsable individual.|"><svg aria-hidden="true"><use href="#ag-ico-eliminar"/></svg></button>
                     </div></td>
                 </tr>
             </tbody>

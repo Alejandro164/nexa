@@ -5,7 +5,7 @@
 <div th:fragment="content" x-data="planTrabajoComponente()">
     <div class="ag-subtabs">
         <button type="button" :class="{active:panel === 'planes'}" @click="panel = 'planes'; plan = ''; actualizarUrl()">Planes de trabajo</button>
-        <button type="button" :class="{active:panel === 'detalle'}" @click="panel = 'detalle'">Miembros y avance</button>
+        <button type="button" :class="{active:panel === 'detalle'}" @click="panel = 'detalle'">Tareas y avance</button>
     </div>
     <div x-show="panel === 'planes'" class="module-card" data-ag-lista="planes">
         <div class="ag-bar">
@@ -15,14 +15,11 @@
     </div>
     <div x-show="panel === 'detalle'" x-cloak>
         <div class="ag-bar">
-            <select id="planes-trabajo-select-group" class="ag-selector" aria-label="Plan de trabajo"
+            <select id="planes-trabajo-select-group" x-ref="selectorPlan" class="ag-selector" aria-label="Plan de trabajo"
                     x-model="plan" @change="verPlan($event.target.value)"
                     th:insert="~{agenda/plan-trabajo/contenido :: selector}"></select>
-            <a class="btn-primary" x-show="plan" :href="'/agenda?tab=tareas&amp;plan=' + plan"
-               :hx-push-url="'/agenda?tab=tareas&amp;plan=' + plan" hx-get="/agenda/tareas"
-               hx-target="#agenda-content" hx-indicator="#agenda-loading" hx-sync="#agenda-content:replace">Ver tareas del plan</a>
         </div>
-        <div id="dashboard-container" x-show="plan" style="margin-top:16px"></div>
+        <div id="dashboard-container" x-show="plan" @plan-guardado="if (plan) { $refs.selectorPlan.value = plan; verPlan(plan) }" style="margin-top:16px"></div>
     </div>
 </div>
 
@@ -36,7 +33,7 @@
         <thead>
             <tr>
                 <th scope="col">Nombre</th>
-                <th scope="col">Objetivo</th>
+                <th scope="col">Tareas</th>
                 <th scope="col">Fecha Inicio</th>
                 <th scope="col">Fecha Fin</th>
                 <th scope="col">Personal Asignado</th>
@@ -50,9 +47,7 @@
             </tr>
             <tr th:each="p : ${planesTrabajo}">
                 <td><strong th:text="${p.nombre}" style="color:#0f172a;">Nombre</strong></td>
-                <td style="max-width:200px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">
-                    <span th:text="${p.objetivo}" style="color:#64748b;">Objetivo</span>
-                </td>
+                <td th:text="${p.tareas.size()}"></td>
                 <td th:text="${#temporals.format(p.fechaInicio, 'dd/MM/yyyy')}" style="font-size:0.85rem; color:#64748b; white-space:nowrap;">01/01/2026</td>
                 <td th:text="${#temporals.format(p.fechaFin, 'dd/MM/yyyy')}" style="font-size:0.85rem; color:#64748b; white-space:nowrap;">31/12/2026</td>
                 <td>
@@ -69,13 +64,10 @@
                 </td>
                 <td>
                     <div class="table-actions">
-                        <button class="ag-icon" aria-label="Ver miembros y avance" data-ayuda="Ver miembros y avance"
+                        <button class="ag-icon" aria-label="Ver tareas y avance" data-ayuda="Ver tareas y avance"
                                 th:attr="data-id=${p.id}"
                                 @click="verPlan($el.dataset.id)"><svg aria-hidden="true"><use href="#ag-ico-ver"/></svg></button>
-                        <a class="ag-icon" aria-label="Ver tareas" data-ayuda="Ver tareas" th:href="|/agenda?tab=tareas&amp;plan=${p.id}|"
-                           th:hx-push-url="|/agenda?tab=tareas&amp;plan=${p.id}|" hx-get="/agenda/tareas"
-                           hx-target="#agenda-content" hx-indicator="#agenda-loading" hx-sync="#agenda-content:replace"><svg aria-hidden="true"><use href="#ag-ico-tareas"/></svg></a>
-                        <button class="ag-icon" aria-label="Editar" data-ayuda="Editar"
+                        <button class="ag-icon" aria-label="Editar plan y tareas" data-ayuda="Editar plan y tareas"
                                 th:attr="hx-get='/agenda/plan-trabajo/form/' + ${p.id}"
                                 hx-target="#ag-modal" hx-sync="#ag-modal:replace" hx-swap="innerHTML"><svg aria-hidden="true"><use href="#ag-ico-editar"/></svg></button>
                         <button class="ag-icon" aria-label="Eliminar" data-ayuda="Eliminar"

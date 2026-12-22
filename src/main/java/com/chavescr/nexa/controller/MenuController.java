@@ -198,7 +198,7 @@ public class MenuController {
         boolean permitida = switch (tab) {
             case "actividad" -> gestion;
             case "reuniones" -> personal || request.isUserInRole("ROLE_PADRE");
-            case "tareas", "recordatorios", "plan-trabajo", "participacion" -> personal;
+            case "tareas", "recordatorios", "plan-trabajo" -> personal;
             default -> false;
         };
         model.addAttribute("tabInicial", permitida ? tab : "calendario");

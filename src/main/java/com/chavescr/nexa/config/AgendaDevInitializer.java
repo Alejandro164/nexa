@@ -8,10 +8,11 @@ import org.springframework.context.annotation.Profile;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.init.ResourceDatabasePopulator;
+import org.springframework.jdbc.datasource.init.ScriptUtils;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
-/** En dev Hibernate agrega las columnas, pero no rellena la dirección ni quita el NOT NULL del plan. */
+/** Completa las migraciones de Agenda que Hibernate no puede aplicar en desarrollo. */
 @Component
 @Profile("dev")
 public class AgendaDevInitializer implements ApplicationRunner {
@@ -24,7 +25,8 @@ public class AgendaDevInitializer implements ApplicationRunner {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void run(ApplicationArguments args) {
-        boolean pendiente = new JdbcTemplate(dataSource).queryForObject("""
+        JdbcTemplate jdbc = new JdbcTemplate(dataSource);
+        boolean pendiente = jdbc.queryForObject("""
                 select exists (select 1 from information_schema.columns
                     where table_schema = current_schema() and table_name = 'tareas_plan_trabajo'
                       and ((column_name = 'direccion_id' and is_nullable = 'YES')
@@ -34,5 +36,10 @@ public class AgendaDevInitializer implements ApplicationRunner {
             new ResourceDatabasePopulator(new ClassPathResource(
                     "db/migration/V2026122101__agenda_tareas_independientes.sql")).execute(dataSource);
         }
+        // En bases nuevas las columnas antiguas no existen. El bloque SQL comprueba cada una.
+        ResourceDatabasePopulator simplificar = new ResourceDatabasePopulator(new ClassPathResource(
+                "db/migration/V2026122201__agenda_tareas_simples.sql"));
+        simplificar.setSeparator(ScriptUtils.EOF_STATEMENT_SEPARATOR);
+        simplificar.execute(dataSource);
     }
 }

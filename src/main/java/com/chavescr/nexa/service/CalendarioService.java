@@ -134,9 +134,9 @@ public class CalendarioService {
             LocalDate desde, LocalDate hasta, boolean conTareas) {
         Map<LocalDate, List<EventoCalendarioDTO>> mapa = new LinkedHashMap<>();
 
-        for (TareaPlanTrabajo t : conTareas ? planTrabajoService.listarTareasDireccion(direccionId)
+        for (TareaPlanTrabajo t : conTareas ? planTrabajoService.misTareas(direccionId, usuarioId)
                 : List.<TareaPlanTrabajo>of()) {
-            LocalDate f = t.getFechaLimite();
+            LocalDate f = t.getFechaCalendario();
             if (f != null && !f.isBefore(desde) && !f.isAfter(hasta)) {
                 mapa.computeIfAbsent(f, k -> new ArrayList<>())
                         .add(EventoCalendarioDTO.deTarea(t.getTitulo(), t.getDescripcion(), f));

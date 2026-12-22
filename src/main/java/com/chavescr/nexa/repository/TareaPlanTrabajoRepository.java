@@ -11,33 +11,18 @@ import com.chavescr.nexa.entity.TareaPlanTrabajo;
 
 public interface TareaPlanTrabajoRepository extends JpaRepository<TareaPlanTrabajo, Long> {
 
-    List<TareaPlanTrabajo> findByMiembroIdOrderByFechaLimiteAsc(Long miembroId);
-
-    List<TareaPlanTrabajo> findByPlanTrabajoIdOrderByFechaLimiteAsc(Long planTrabajoId);
-
-    Optional<TareaPlanTrabajo> findByIdAndPlanTrabajoId(Long id, Long planTrabajoId);
-
-    List<TareaPlanTrabajo> findByDireccionIdOrderByFechaLimiteAscIdAsc(Long direccionId);
+    List<TareaPlanTrabajo> findByDireccionIdAndPlanTrabajoIdOrderById(Long direccionId, Long planTrabajoId);
 
     @Query("""
             select t from TareaPlanTrabajo t
-            left join fetch t.miembro m
-            left join fetch m.usuario
-            left join fetch t.responsableIndependiente
+            left join fetch t.planTrabajo p
+            left join t.miembro m
             where t.direccion.id = :direccionId
-              and (m.usuario.id in :usuarios or t.responsableIndependiente.id in :usuarios)
-            order by t.fechaLimite, t.id
+              and ((p.direccion.id = :direccionId and m.planTrabajo = p and m.usuario.id = :usuarioId)
+                or (p is null and t.responsableIndependiente.id = :usuarioId))
+            order by t.id desc
             """)
-    List<TareaPlanTrabajo> asignadas(@Param("direccionId") Long direccionId, @Param("usuarios") List<Long> usuarios);
+    List<TareaPlanTrabajo> asignadas(@Param("direccionId") Long direccionId, @Param("usuarioId") Long usuarioId);
 
-    Optional<TareaPlanTrabajo> findByIdAndDireccion_Id(Long id, Long direccionId);
-
-    List<TareaPlanTrabajo> findByEtiquetas_Id(Long etiquetaId);
-
-    /** Tareas abiertas con un recordatorio configurado que todavía no se ha enviado. */
-    @Query("SELECT t FROM TareaPlanTrabajo t WHERE t.recordatorio <> :ninguno AND t.recordatorioEnviado = false "
-            + "AND t.estado <> :finalizado")
-    List<TareaPlanTrabajo> findConRecordatorioPendiente(
-            @Param("ninguno") TareaPlanTrabajo.RecordatorioTarea ninguno,
-            @Param("finalizado") TareaPlanTrabajo.EstadoTarea finalizado);
+    Optional<TareaPlanTrabajo> findByIdAndDireccionId(Long id, Long direccionId);
 }

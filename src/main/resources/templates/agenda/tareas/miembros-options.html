@@ -1,8 +1,0 @@
-<th:block th:fragment="options" xmlns:th="http://www.thymeleaf.org">
-    <label for="ag-responsable" class="form-label">Responsable</label>
-    <select data-academic-select="native" id="ag-responsable" class="form-input" name="usuarioId">
-        <option value="" th:text="${planId == null ? 'Sin responsable' : 'Todo el plan'}"></option>
-        <option th:each="u : ${personal}" th:value="${u.id}" th:selected="${u.id == responsableId}" th:text="${u.nombre}"></option>
-    </select>
-    <small th:if="${planId != null and personal.empty}">Agrega miembros al plan para asignar un responsable individual.</small>
-</th:block>
