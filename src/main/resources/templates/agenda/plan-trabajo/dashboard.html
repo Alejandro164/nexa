@@ -34,30 +34,9 @@
         <div class="stat-card" ><div class="stat-value" style="color:#ef4444;" th:text="${dashboard.tareasTarde}">0</div><div class="stat-label">Tarde / Vencidas</div></div>
     </div>
 
-    <div class="module-card" data-ag-lista="resultados">
-        <div class="plan-trabajo-card-header"><h3 class="plan-trabajo-card-title">Avance por responsable</h3></div>
-        <div class="ag-bar"></div>
-        <div class="table-container"><table class="table">
-            <thead><tr><th scope="col">Miembro</th><th scope="col">Rol</th><th scope="col">Tareas</th><th scope="col">Finalizadas</th><th scope="col">En curso</th><th scope="col">Pendientes</th><th scope="col">Vencidas</th><th scope="col">Cumplimiento</th><th scope="col">Promedio</th></tr></thead>
-            <tbody>
-                <tr th:if="${dashboard.miembros == null or dashboard.miembros.empty}"><td colspan="9" class="table-empty">Sin datos.</td></tr>
-                <tr th:each="m : ${dashboard.miembros}">
-                    <td><div class="miembro-nombre" th:text="${m.nombre}">Nombre</div><div class="miembro-email" th:text="${m.email}">email</div></td>
-                    <td><span class="badge-xs badge-docente" th:text="${m.rolUsuario}">Rol</span></td>
-                    <td th:text="${m.totalTareas}">0</td>
-                    <td style="color:#16a34a;" th:text="${m.completadas}">0</td>
-                    <td style="color:#2563eb;" th:text="${m.enProgreso}">0</td>
-                    <td style="color:#d97706;" th:text="${m.pendientes}">0</td>
-                    <td style="color:#ef4444;" th:text="${m.vencidas}">0</td>
-                    <td>
-                        <div style="display:flex;align-items:center;gap:6px;">
-                            <span th:text="${m.tasaCumplimiento + '%'}">0%</span>
-                            <div class="progress-bar-bg" style="flex:1;min-width:50px;"><div class="progress-bar-fill" th:attr="style='width:'+${m.tasaCumplimiento}+'%;' + (${m.tasaCumplimiento} >= 70 ? 'background:#16a34a;' : (${m.tasaCumplimiento} >= 40 ? 'background:#d97706;' : 'background:#ef4444;'))"></div></div>
-                        </div>
-                    </td>
-                    <td th:text="${m.promedioCalificacion != null ? m.promedioCalificacion : '—'}">—</td>
-                </tr>
-            </tbody>
-        </table></div>
-    </div>
+    <div th:replace="~{agenda/plan-trabajo/miembros :: contenido}"></div>
+    <th:block th:if="${planesTrabajo != null}">
+        <div id="tabla-planes-trabajo-container" hx-swap-oob="innerHTML"
+             th:insert="~{agenda/plan-trabajo/contenido :: filas}"></div>
+    </th:block>
 </div>

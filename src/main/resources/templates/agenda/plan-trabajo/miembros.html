@@ -1,8 +1,10 @@
-<div th:fragment="contenido" class="module-card" data-ag-lista="miembros">
+<div th:fragment="contenido" class="module-card" data-ag-lista="resultados">
     <div class="module-card-header">
-        <h3 class="module-card-title">Miembros del plan</h3>
-        <form th:if="${!usuariosDisponibles.empty}" th:hx-post="|/agenda/plan-trabajo/${planTrabajo.id}/miembros|"
-              hx-target="#miembros-container" style="display:flex;flex-wrap:wrap;gap:10px;max-width:100%">
+        <h3 class="module-card-title">Miembros y avance
+            <span class="personal-badge" th:text="${dashboard.totalMiembros == 1 ? '1 miembro' : dashboard.totalMiembros + ' miembros'}"></span>
+        </h3>
+        <form th:if="${!usuariosDisponibles.empty}" th:hx-post="|/agenda/plan-trabajo/${planTrabajoId}/miembros|"
+              hx-target="#dashboard-container" hx-sync="#dashboard-container:drop" style="display:flex;flex-wrap:wrap;gap:10px;max-width:100%">
             <select name="usuarioId" class="ag-selector" required aria-label="Persona para agregar">
                 <option value="">Selecciona una persona</option>
                 <option th:each="u : ${usuariosDisponibles}" th:value="${u.id}" th:text="${u.nombre}"></option>
@@ -12,21 +14,55 @@
     </div>
     <div class="ag-bar"></div>
     <div class="table-container">
-        <table class="table">
-            <thead><tr><th scope="col">Nombre</th><th scope="col">Correo</th><th scope="col">Rol</th><th scope="col" data-acciones>Acciones</th></tr></thead>
+        <table class="table ag-avance" aria-label="Miembros y avance del plan">
+            <thead>
+                <tr>
+                    <th scope="col">Miembro</th>
+                    <th scope="col">Rol institucional</th>
+                    <th scope="col">Rol en el plan</th>
+                    <th scope="col">Tareas</th>
+                    <th scope="col">Finalizadas</th>
+                    <th scope="col">En curso</th>
+                    <th scope="col">Pendientes</th>
+                    <th scope="col">Vencidas</th>
+                    <th scope="col">Cumplimiento</th>
+                    <th scope="col">Promedio</th>
+                    <th scope="col" data-acciones>Acciones</th>
+                </tr>
+            </thead>
             <tbody>
-                <tr th:if="${miembros.empty}"><td colspan="4" class="table-empty">Aún no hay miembros en este plan.</td></tr>
-                <tr th:each="m : ${miembros}">
-                    <td th:text="${m.usuario.nombre}"></td>
-                    <td th:text="${m.usuario.email ?: '—'}"></td>
-                    <td th:text="${m.rol.name() == 'LIDER' ? 'Líder' : 'Miembro'}"></td>
+                <tr th:if="${dashboard.miembros.empty}">
+                    <td colspan="11" class="table-empty">Aún no hay miembros en este plan.</td>
+                </tr>
+                <tr th:each="m : ${dashboard.miembros}">
+                    <td>
+                        <span th:text="${m.nombre}"></span>
+                        <span class="ag-meta" th:if="${m.email}" th:text="${m.email}"></span>
+                    </td>
+                    <td><span th:class="${m.miembroId != null ? 'badge-xs badge-docente' : ''}" th:text="${m.rolUsuario}"></span></td>
+                    <td th:text="${m.miembroId == null ? '—' : (m.rol == 'LIDER' ? 'Líder' : 'Miembro')}"></td>
+                    <td th:text="${m.totalTareas}"></td>
+                    <td style="color:#15803d" th:text="${m.completadas}"></td>
+                    <td style="color:#2563eb" th:text="${m.enProgreso}"></td>
+                    <td style="color:#b45309" th:text="${m.pendientes}"></td>
+                    <td style="color:#dc2626" th:text="${m.vencidas}"></td>
+                    <td>
+                        <div class="ag-cumplimiento">
+                            <span th:text="${m.tasaCumplimiento + '%'}"></span>
+                            <div class="progress-bar-bg" aria-hidden="true">
+                                <div class="progress-bar-fill"
+                                     th:style="|width:${m.tasaCumplimiento}%;background:${m.tasaCumplimiento >= 70 ? '#16a34a' : (m.tasaCumplimiento >= 40 ? '#d97706' : '#ef4444')}|"></div>
+                            </div>
+                        </div>
+                    </td>
+                    <td th:text="${m.promedioCalificacion ?: '—'}"></td>
                     <td><div class="table-actions">
-                        <a class="ag-icon" aria-label="Ver tareas" data-ayuda="Ver tareas" th:href="|/agenda?tab=tareas&amp;plan=${planTrabajo.id}&amp;miembro=${m.id}|"
-                           th:hx-push-url="|/agenda?tab=tareas&amp;plan=${planTrabajo.id}&amp;miembro=${m.id}|"
+                        <a class="ag-icon" aria-label="Ver tareas" data-ayuda="Ver tareas" th:href="|/agenda?tab=tareas&amp;plan=${planTrabajoId}&amp;miembro=${m.miembroId ?: 'sin'}|"
+                           th:hx-push-url="|/agenda?tab=tareas&amp;plan=${planTrabajoId}&amp;miembro=${m.miembroId ?: 'sin'}|"
                            hx-get="/agenda/tareas" hx-target="#agenda-content" hx-indicator="#agenda-loading" hx-sync="#agenda-content:replace"><svg aria-hidden="true"><use href="#ag-ico-tareas"/></svg></a>
-                        <button class="ag-icon" aria-label="Quitar miembro" data-ayuda="Quitar miembro" type="button" th:hx-delete="|/agenda/plan-trabajo/${planTrabajo.id}/miembros/${m.id}|"
-                                hx-target="#miembros-container" data-delete-title="Quitar miembro"
-                                th:data-delete-message="|¿Quitar a ${m.usuario.nombre} del plan? Sus tareas seguirán en el plan sin responsable individual.|"><svg aria-hidden="true"><use href="#ag-ico-quitar"/></svg></button>
+                        <button th:if="${m.miembroId != null}" class="ag-icon" aria-label="Quitar miembro" data-ayuda="Quitar miembro" type="button" th:hx-delete="|/agenda/plan-trabajo/${planTrabajoId}/miembros/${m.miembroId}|"
+                                hx-target="#dashboard-container" hx-sync="#dashboard-container:drop" data-delete-title="Quitar miembro"
+                                th:data-delete-message="|¿Quitar a ${m.nombre} del plan? Sus tareas seguirán en el plan sin responsable individual.|"><svg aria-hidden="true"><use href="#ag-ico-eliminar"/></svg></button>
                     </div></td>
                 </tr>
             </tbody>

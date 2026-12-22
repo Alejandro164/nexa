@@ -22,11 +22,7 @@
                :hx-push-url="'/agenda?tab=tareas&amp;plan=' + plan" hx-get="/agenda/tareas"
                hx-target="#agenda-content" hx-indicator="#agenda-loading" hx-sync="#agenda-content:replace">Ver tareas del plan</a>
         </div>
-        <div x-show="plan" style="margin-top:16px">
-            <div id="dashboard-container"></div>
-            <div id="miembros-container" style="margin-top:16px"
-                 @htmx:after-swap.self="if ($event.detail.requestConfig.verb !== 'get') refrescar()"></div>
-        </div>
+        <div id="dashboard-container" x-show="plan" style="margin-top:16px"></div>
     </div>
 </div>
 

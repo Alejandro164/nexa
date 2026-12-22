@@ -588,8 +588,8 @@ function listadoAgenda(contenedor, memoria) {
     const tamano = pie.querySelector('select');
     const nav = pie.querySelector('.ag-paginas');
     const nombre = contenedor.dataset.agLista;
-    // Los paneles de miembros y avance se reemplazan completos al cambiar el equipo.
-    const clave = contenedor.closest('#miembros-container, #dashboard-container')?.id;
+    // Conservar los filtros del equipo al agregar o quitar miembros.
+    const clave = contenedor.closest('#dashboard-container')?.id;
     const contexto = clave && clave + ':' + parametros.get('plan');
     const anterior = memoria.get(contexto);
     pie.querySelector('nav').setAttribute('aria-label', 'Páginas de ' + nombre);
@@ -818,7 +818,7 @@ function agendaModulo() {
                     const tab = elt.getAttribute('hx-get').split('?')[0].split('/').pop();
                     this.activeTab = tab;
                 }
-                if (['calendario-content','dashboard-container','miembros-container','actividad-subcontent','part-tabla-container',
+                if (['calendario-content','dashboard-container','actividad-subcontent','part-tabla-container',
                      'actividad-institucion-tabla','actividad-mep-tabla','ag-responsables'].includes(target.id)) {
                     target.dataset.agBusy = '';
                     target.setAttribute('aria-busy', 'true');
@@ -937,11 +937,12 @@ function planTrabajoComponente() {
             this.actualizarUrl();
             if (!this.plan) return;
             this.$nextTick(() => {
-                for (const parte of ['dashboard','miembros']) {
-                    const destino = document.getElementById(parte + '-container');
-                    htmx.trigger(destino, 'htmx:abort');
-                    htmx.ajax('GET', '/agenda/plan-trabajo/' + this.plan + '/' + parte, {target:destino, source:destino, swap:'innerHTML'});
-                }
+                const destino = document.getElementById('dashboard-container');
+                if (!destino || !this.plan) return;
+                htmx.trigger(destino, 'htmx:abort');
+                htmx.ajax('GET', '/agenda/plan-trabajo/' + this.plan + '/dashboard', {
+                    target: destino, source: destino, swap: 'innerHTML'
+                });
             });
         },
         actualizarUrl() {
@@ -949,11 +950,6 @@ function planTrabajoComponente() {
             if (this.panel === 'detalle' && this.plan) url.searchParams.set('plan', this.plan);
             else url.searchParams.delete('plan');
             history.replaceState(history.state, '', url);
-        },
-        refrescar() {
-            if (this.panel !== 'detalle' || !this.plan) return;
-            htmx.ajax('GET', '/agenda/plan-trabajo/' + this.plan + '/dashboard', {target:'#dashboard-container',swap:'innerHTML'});
-            htmx.ajax('GET', '/agenda/plan-trabajo/buscar?filtro=', {target:'#tabla-planes-trabajo-container',swap:'innerHTML'});
         }
     };
 }

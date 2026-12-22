@@ -561,9 +561,7 @@ public class AgendaController {
     @GetMapping("/plan-trabajo/{id}/miembros")
     public String planTrabajoMiembros(@PathVariable Long id, Model model, HttpSession session) {
         Long direccionId = requerirDireccion(session);
-        model.addAttribute("planTrabajo", planTrabajoService.obtenerPlanTrabajo(direccionId, id));
-        model.addAttribute("miembros", planTrabajoService.listarMiembros(id));
-        model.addAttribute("usuariosDisponibles", planTrabajoService.listarUsuariosDisponibles(direccionId, id));
+        cargarAvancePlan(direccionId, id, model);
         return "agenda/plan-trabajo/miembros :: contenido";
     }
 
@@ -574,10 +572,7 @@ public class AgendaController {
                                          Model model, HttpSession session) {
         Long direccionId = requerirDireccion(session);
         planTrabajoService.agregarMiembro(direccionId, id, usuarioId, rol);
-        model.addAttribute("planTrabajo", planTrabajoService.obtenerPlanTrabajo(direccionId, id));
-        model.addAttribute("miembros", planTrabajoService.listarMiembros(id));
-        model.addAttribute("usuariosDisponibles", planTrabajoService.listarUsuariosDisponibles(direccionId, id));
-        return "agenda/plan-trabajo/miembros :: contenido";
+        return actualizarMiembrosPlan(direccionId, id, model);
     }
 
     @DeleteMapping("/plan-trabajo/{id}/miembros/{miembroId}")
@@ -585,18 +580,25 @@ public class AgendaController {
                                           Model model, HttpSession session) {
         Long direccionId = requerirDireccion(session);
         planTrabajoService.eliminarMiembro(direccionId, id, miembroId);
-        model.addAttribute("planTrabajo", planTrabajoService.obtenerPlanTrabajo(direccionId, id));
-        model.addAttribute("miembros", planTrabajoService.listarMiembros(id));
-        model.addAttribute("usuariosDisponibles", planTrabajoService.listarUsuariosDisponibles(direccionId, id));
-        return "agenda/plan-trabajo/miembros :: contenido";
+        return actualizarMiembrosPlan(direccionId, id, model);
     }
 
     @GetMapping("/plan-trabajo/{id}/dashboard")
     public String planTrabajoDashboard(@PathVariable Long id, Model model, HttpSession session) {
-        Long direccionId = requerirDireccion(session);
+        cargarAvancePlan(requerirDireccion(session), id, model);
+        return "agenda/plan-trabajo/dashboard :: contenido";
+    }
+
+    private String actualizarMiembrosPlan(Long direccionId, Long id, Model model) {
+        cargarAvancePlan(direccionId, id, model);
+        model.addAttribute("planesTrabajo", planTrabajoService.listarPlanesTrabajo(direccionId));
+        return "agenda/plan-trabajo/dashboard :: contenido";
+    }
+
+    private void cargarAvancePlan(Long direccionId, Long id, Model model) {
         model.addAttribute("dashboard", planTrabajoService.obtenerDashboard(direccionId, id));
         model.addAttribute("planTrabajoId", id);
-        return "agenda/plan-trabajo/dashboard :: contenido";
+        model.addAttribute("usuariosDisponibles", planTrabajoService.listarUsuariosDisponibles(direccionId, id));
     }
 
     private void validarMiembro(Long direccionId, Long planTrabajoId, Long miembroId) {
