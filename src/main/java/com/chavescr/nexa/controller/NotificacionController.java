@@ -27,11 +27,10 @@ public class NotificacionController {
         return "layout/notificaciones-dropdown :: dropdown-content";
     }
 
-    /** Solo el punto de la campanita; el topbar lo sondea para enterarse de mensajes nuevos sin recargar. */
+    /** Actualiza el indicador de la campana sin recargar la página. */
     @GetMapping("/contador")
-    public String contador(@AuthenticationPrincipal CustomUserDetails usuario, Model model) {
-        model.addAttribute("hayNuevas", notificacionService.contarNoLeidas(usuario.getId()) > 0);
-        return "layout/notificaciones-dropdown :: punto(hayNuevas=${hayNuevas}, oob=false)";
+    public String contador() {
+        return "layout/notificaciones-dropdown :: punto(hayNuevas=${ultimoAvisoNoLeido > 0}, oob=false)";
     }
 
     @PostMapping("/{id}/leer")

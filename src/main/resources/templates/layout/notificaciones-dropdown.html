@@ -3,8 +3,10 @@
 
 <body>
     <!-- Indicador de la campanita. Se vuelve a pedir solo cada 20 s (mientras la pestaña esté visible) para que
-         los mensajes nuevos aparezcan sin recargar; "oob" lo usa el desplegable para sincronizarlo al abrirse. -->
+         los avisos nuevos aparezcan sin recargar. El desplegable usa "oob" para sincronizarlo al abrirse. -->
     <span th:fragment="punto(hayNuevas, oob)" id="notification-dot" class="notification-dot"
+          th:data-ultimo-aviso="${ultimoAvisoNoLeido}"
+          x-init="registrarAviso($el.dataset.ultimoAviso)"
           th:classappend="${hayNuevas} ? '' : ' notification-dot-hidden'"
           th:attr="hx-swap-oob=${oob} ? 'true' : null"
           hx-get="/notificaciones/contador" hx-trigger="every 20s [document.visibilityState === 'visible']"

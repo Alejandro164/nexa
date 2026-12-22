@@ -193,6 +193,7 @@ public class SecurityConfig {
                         // ── Chat: visible para todos los roles (declarado explícito) ──
                         .requestMatchers(HttpMethod.GET, "/comunicacion/ws",
                                 "/comunicacion/mensajeria/contador",
+                                "/comunicacion/mensajeria/recientes",
                                 "/comunicacion/mensajeria/mensaje/*/reacciones")
                         .hasAnyAuthority(ADMIN, DIRECTOR, DOCENTE, PADRE, ESTUDIANTE)
                         .requestMatchers("/comunicacion/**")

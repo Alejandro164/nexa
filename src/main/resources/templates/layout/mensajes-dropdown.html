@@ -1,0 +1,18 @@
+<th:block th:fragment="content" xmlns:th="http://www.thymeleaf.org">
+    <div class="ms-burbuja-estado" th:if="${conversaciones.empty}">Aún no tienes conversaciones.</div>
+    <a th:each="c : ${conversaciones}" class="ms-burbuja-fila" th:classappend="${c.nueva()} ? 'nueva'"
+       th:href="@{/comunicacion(c=${c.id()})}" th:hx-get="@{/comunicacion(c=${c.id()})}"
+       hx-target=".content-area" hx-swap="innerHTML" hx-push-url="true" @click="abierta = false">
+        <span class="ms-avatar" th:classappend="${c.colorAvatar()}" aria-hidden="true" th:text="${c.iniciales()}"></span>
+        <span class="ms-burbuja-texto">
+            <strong th:text="${c.nombre()}"></strong>
+            <span th:if="${c.direccion() != null}" th:text="${c.direccion()}"></span>
+            <span th:text="${c.preview()}"></span>
+        </span>
+        <span class="ms-burbuja-datos">
+            <time th:text="${c.hora()}"></time>
+            <span th:if="${c.nueva()}" th:attr="aria-label=|${c.noLeidos()} sin leer|"
+                  th:text="${c.noLeidos() > 99 ? '99+' : c.noLeidos()}"></span>
+        </span>
+    </a>
+</th:block>

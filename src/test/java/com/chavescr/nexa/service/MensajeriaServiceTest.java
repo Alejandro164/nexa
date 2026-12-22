@@ -5,7 +5,6 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
-import static org.mockito.ArgumentMatchers.contains;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -57,8 +56,6 @@ class MensajeriaServiceTest {
     @Mock
     private DireccionRepository direccionRepository;
     @Mock
-    private NotificacionService notificacionService;
-    @Mock
     private AlmacenamientoService almacenamientoService;
 
     @Mock
@@ -75,7 +72,7 @@ class MensajeriaServiceTest {
     @BeforeEach
     void setUp() {
         service = new MensajeriaService(conversacionRepository, mensajeRepository, reaccionRepository,
-                usuarioRepository, direccionRepository, notificacionService, almacenamientoService, eventos);
+                usuarioRepository, direccionRepository, almacenamientoService, eventos);
 
         direccion = new Direccion();
         direccion.setId(DIRECCION);
@@ -162,42 +159,29 @@ class MensajeriaServiceTest {
     }
 
     @Test
-    void alEnviarSeNotificaAlDestinatarioConElTextoDelMensaje() throws IOException {
+    void alEnviarSePublicaElEventoDelChatYSeActualizaSoloLaLecturaDelAutor() throws IOException {
         Conversacion conversacion = conversacion(5L, docente, madre);
         when(conversacionRepository.paraEnviar(5L, docente.getId())).thenReturn(Optional.of(conversacion));
         conocer(docente);
         when(mensajeRepository.save(any(Mensaje.class))).thenAnswer(inv -> {
             Mensaje m = inv.getArgument(0);
+            assertEquals("Hola Rosa", m.getTexto());
             m.setId(30L);
             return m;
         });
-        when(mensajeRepository.contarPendientes(5L, madre.getId(), 0L)).thenReturn(1L);
 
         service.enviar(5L, docente.getId(), "  Hola Rosa  ", null, null);
 
-        verify(notificacionService).reemplazarPorEnlace(eq(madre), contains("María González: Hola Rosa"),
-                eq("/comunicacion?c=5"));
         assertEquals(30L, conversacion.getUltimoLeido(docente.getId()));
         assertEquals(0L, conversacion.getUltimoLeido(madre.getId()));
         verify(eventos).publishEvent(new CambioMensajeria(Tipo.MENSAJE, 5L, docente.getId(), madre.getId(), 30L));
     }
 
     @Test
-    void conVariosPendientesLaNotificacionDiceCuantosSon() throws IOException {
-        Conversacion conversacion = conversacion(5L, docente, madre);
-        when(conversacionRepository.paraEnviar(5L, docente.getId())).thenReturn(Optional.of(conversacion));
-        conocer(docente);
-        when(mensajeRepository.save(any(Mensaje.class))).thenAnswer(inv -> {
-            Mensaje m = inv.getArgument(0);
-            m.setId(31L);
-            return m;
-        });
-        when(mensajeRepository.contarPendientes(5L, madre.getId(), 0L)).thenReturn(3L);
+    void elContadorDelChatIncluyeTodosLosMensajesPendientesDelDestinatario() {
+        when(mensajeRepository.contarNoLeidos(madre.getId())).thenReturn(3L);
 
-        service.enviar(5L, docente.getId(), "Otro más", null, null);
-
-        verify(notificacionService).reemplazarPorEnlace(eq(madre), contains("te envió 3 mensajes nuevos"),
-                eq("/comunicacion?c=5"));
+        assertEquals(3L, service.contarNoLeidos(madre.getId()));
     }
 
     @Test
@@ -208,7 +192,6 @@ class MensajeriaServiceTest {
 
         assertThrows(IllegalArgumentException.class,
                 () -> service.enviar(5L, docente.getId(), "   ", null, List.of()));
-        verify(notificacionService, never()).reemplazarPorEnlace(any(), any(), any());
         verify(eventos, never()).publishEvent(any(CambioMensajeria.class));
     }
 
@@ -279,7 +262,6 @@ class MensajeriaServiceTest {
 
         assertEquals(32L, hilo.mensajes().get(0).id());
         verify(eventos).publishEvent(new CambioMensajeria(Tipo.LECTURA, 5L, madre.getId(), docente.getId(), 32L));
-        verify(notificacionService).marcarLeidasPorEnlace(madre.getId(), "/comunicacion?c=5");
     }
 
     @Test

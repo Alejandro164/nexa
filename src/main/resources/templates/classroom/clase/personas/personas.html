@@ -27,14 +27,21 @@
         </header>
         <div th:each="e : ${estudiantes}" class="cr-persona" th:data-nombre="${e.nombre}">
             <span th:replace="~{classroom/clase/comunes :: avatar(${e}, 'sm')}"></span>
-            <div class="cr-persona-estudiante">
-                <strong th:text="${e.nombre}">Estudiante</strong>
-                <button th:if="${ctx.rol.docente}" type="button" class="cr-gestionar"
+            <strong th:text="${e.nombre}">Estudiante</strong>
+            <div class="cr-persona-acciones">
+                <button th:if="${ctx.rol.docente}" type="button" class="cr-persona-accion"
                         th:aria-label="|Ver detalles de ${e.nombre}|" aria-haspopup="dialog"
                         th:hx-get="@{/classroom/clase/{id}/personas/{eid}(id=${ctx.clase.id},eid=${e.id})}"
-                        hx-target="#modal-container" hx-swap="innerHTML" hx-sync="closest .cr-clase:replace">Ver detalles</button>
+                        hx-target="#modal-container" hx-swap="innerHTML" hx-sync="closest .cr-clase:replace">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                         stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/>
+                        <circle cx="12" cy="12" r="3"/>
+                    </svg>
+                    <span aria-hidden="true">Ver detalles</span>
+                </button>
+                <th:block th:replace="~{:: mensaje(${e})}"></th:block>
             </div>
-            <th:block th:replace="~{:: mensaje(${e})}"></th:block>
         </div>
         <p th:if="${estudiantes.empty}" class="cr-meta">La sección no tiene estudiantes activos.</p>
         <p th:unless="${estudiantes.empty}" x-show="total === 0" x-cloak role="status" class="cr-meta">
@@ -66,7 +73,7 @@
 </div>
 
 <button th:fragment="mensaje(persona)" xmlns:th="http://www.thymeleaf.org"
-        th:if="${destinatarios.contains(persona.id)}" type="button" class="cr-persona-mensaje"
+        th:if="${destinatarios.contains(persona.id)}" type="button" class="cr-persona-accion"
         th:title="|Escribir a ${persona.nombre}|" th:aria-label="|Escribir un mensaje a ${persona.nombre}|"
         th:hx-post="@{/comunicacion/mensajeria/nueva(usuarioId=${persona.id},abrirPagina=true)}"
         hx-target=".content-area" hx-swap="innerHTML" hx-sync="closest .cr-personas:drop" hx-disabled-elt="this">

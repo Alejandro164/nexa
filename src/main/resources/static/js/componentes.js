@@ -4,11 +4,58 @@
  * Compatible con navegación HTMX: se inicializa en DOMContentLoaded y htmx:afterSettle.
  */
 
+// El navegador necesita un gesto del usuario para habilitar el audio de esta página.
+const sonidoAvisos = (() => {
+    let audio;
+    function activar() {
+        const Contexto = window.AudioContext || window.webkitAudioContext;
+        if (!Contexto || audio?.state === 'running') return;
+        try {
+            audio ??= new Contexto();
+            if (audio.state !== 'running') audio.resume().catch(() => {});
+        } catch {
+            // El contador y la campana siguen disponibles si el navegador bloquea el audio.
+        }
+    }
+
+    function sonar() {
+        if (document.hidden || audio?.state !== 'running') return;
+        const inicio = audio.currentTime;
+        const tono = audio.createOscillator();
+        const volumen = audio.createGain();
+        tono.frequency.setValueAtTime(660, inicio);
+        tono.frequency.setValueAtTime(880, inicio + 0.11);
+        volumen.gain.setValueAtTime(0, inicio);
+        volumen.gain.linearRampToValueAtTime(0.07, inicio + 0.015);
+        volumen.gain.exponentialRampToValueAtTime(0.001, inicio + 0.11);
+        volumen.gain.linearRampToValueAtTime(0.055, inicio + 0.125);
+        volumen.gain.exponentialRampToValueAtTime(0.0001, inicio + 0.42);
+        tono.connect(volumen).connect(audio.destination);
+        tono.start(inicio);
+        tono.stop(inicio + 0.43);
+    }
+    return { activar, sonar };
+})();
+
+function campanaCabecera() {
+    let ultimo;
+    return {
+        open: false,
+        registrarAviso(valor) {
+            // La primera carga fija la referencia. Leer o quitar avisos no debe bajarla.
+            const id = BigInt(valor);
+            if (ultimo !== undefined && id <= ultimo) return;
+            if (ultimo !== undefined) sonidoAvisos.sonar();
+            ultimo = id;
+        }
+    };
+}
+
 // El encabezado persiste entre navegaciones HTMX. El chat se suscribe solo mientras está montado.
 const canalMensajeria = { estado: 'esperando', version: null };
 
 function mensajesCabecera() {
-    let enlace, socket, reintento, respaldo, versionTotal, versionRespaldo;
+    let enlace, socket, reintento, respaldo, versionTotal, versionRespaldo, totalAnterior;
     let demora = 1000;
     const eventos = new AbortController();
     const opciones = { signal: eventos.signal };
@@ -17,11 +64,19 @@ function mensajesCabecera() {
         document.dispatchEvent(new CustomEvent('msSocket', { detail: aviso }));
     }
 
-    function mostrarTotal(version, total) {
+    function registrarTotal(total, avisar) {
+        const actual = Number(total);
+        if (avisar && totalAnterior !== undefined && actual > totalAnterior) sonidoAvisos.sonar();
+        totalAnterior = actual;
+    }
+
+    function mostrarTotal(version, total, avisar = false) {
         // Los envíos de dos transacciones pueden llegar en orden inverso.
         if (total == null || (versionTotal && BigInt(version) < BigInt(versionTotal))) return;
         versionTotal = version;
+        registrarTotal(total, avisar);
         const contador = enlace.querySelector('#ms-contador');
+        contador.dataset.total = total;
         const etiqueta = total + ' sin leer';
         if (contador.getAttribute('aria-label') === etiqueta) return;
         contador.textContent = Number(total) > 99 ? '99+' : total;
@@ -49,7 +104,8 @@ function mensajesCabecera() {
         if (!canalMensajeria.version || BigInt(version) > BigInt(canalMensajeria.version)) {
             canalMensajeria.version = version;
         }
-        mostrarTotal(version, total);
+        // El servidor avisa también al remitente. Solo suena si aumentan los pendientes.
+        mostrarTotal(version, total, tipo === 'MENSAJE');
         publicar(evento.data);
     }
 
@@ -104,8 +160,34 @@ function mensajesCabecera() {
     }
 
     return {
+        abierta: false,
+        cargando: false,
+        errorCarga: false,
+        cargarRecientes() {
+            this.cargando = true;
+            this.errorCarga = false;
+            htmx.trigger(this.$refs.recientes, 'msRecientes');
+        },
+        actualizarRecientes() {
+            if (!this.abierta || document.hidden || this.$refs.recientes.contains(document.activeElement)) return;
+            htmx.trigger(this.$refs.recientes, 'msRecientes');
+        },
         init() {
             enlace = this.$el;
+            // El historial HTMX guarda también el encabezado, incluso con la burbuja oculta.
+            document.addEventListener('htmx:beforeHistorySave', () => {
+                this.abierta = false;
+                this.$refs.recientes.replaceChildren();
+            }, opciones);
+            document.addEventListener('msSocket', e => {
+                if (e.detail?.startsWith('REACCION:') || canalMensajeria.estado !== 'conectado') return;
+                this.actualizarRecientes();
+            }, opciones);
+            enlace.addEventListener('htmx:afterSwap', e => {
+                if (e.target.id !== 'ms-contador') return;
+                registrarTotal(e.target.dataset.total, true);
+                this.actualizarRecientes();
+            }, opciones);
             document.addEventListener('visibilitychange', () => document.hidden ? desconectar() : conectar(), opciones);
             window.addEventListener('pagehide', desconectar, opciones);
             window.addEventListener('pageshow', conectar, opciones);

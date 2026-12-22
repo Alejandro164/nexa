@@ -81,20 +81,18 @@ public class MensajeriaService {
     private final MensajeReaccionRepository reaccionRepository;
     private final UsuarioRepository usuarioRepository;
     private final DireccionRepository direccionRepository;
-    private final NotificacionService notificacionService;
     private final AlmacenamientoService almacenamientoService;
     private final ApplicationEventPublisher eventos;
 
     public MensajeriaService(ConversacionRepository conversacionRepository, MensajeRepository mensajeRepository,
             MensajeReaccionRepository reaccionRepository, UsuarioRepository usuarioRepository,
-            DireccionRepository direccionRepository, NotificacionService notificacionService,
-            AlmacenamientoService almacenamientoService, ApplicationEventPublisher eventos) {
+            DireccionRepository direccionRepository, AlmacenamientoService almacenamientoService,
+            ApplicationEventPublisher eventos) {
         this.conversacionRepository = conversacionRepository;
         this.mensajeRepository = mensajeRepository;
         this.reaccionRepository = reaccionRepository;
         this.usuarioRepository = usuarioRepository;
         this.direccionRepository = direccionRepository;
-        this.notificacionService = notificacionService;
         this.almacenamientoService = almacenamientoService;
         this.eventos = eventos;
     }
@@ -116,6 +114,12 @@ public class MensajeriaService {
     }
 
     @Transactional(readOnly = true, rollbackFor = Exception.class)
+    public List<MensajeriaVista.Resumen> recientes(Long usuarioId, Long direccionId) {
+        var ids = conversacionRepository.idsBandeja(usuarioId, "", false, PageRequest.of(0, 6));
+        return resumirIds(ids.getContent(), usuarioId, direccionId);
+    }
+
+    @Transactional(readOnly = true, rollbackFor = Exception.class)
     public MensajeriaVista.Bandeja bandeja(Long usuarioId, Long direccionId, String buscar, boolean sinLeer,
             int paginas, boolean mas) {
         String texto = Normalizer.normalize(buscar.strip().toLowerCase(ES), Normalizer.Form.NFD)
@@ -125,9 +129,12 @@ public class MensajeriaService {
         PageRequest pagina = mas ? PageRequest.of(paginas, TAMANO_BANDEJA)
                 : PageRequest.of(0, TAMANO_BANDEJA * Math.min(MAX_PAGINAS_SINCRONIZADAS, paginas));
         var ids = conversacionRepository.idsBandeja(usuarioId, texto, sinLeer, pagina);
-        var filas = ids.isEmpty() ? List.<Conversacion>of() : conversacionRepository.porIds(usuarioId, ids.getContent());
         int cargadas = mas ? paginas + 1 : pagina.getPageSize() / TAMANO_BANDEJA;
-        return new MensajeriaVista.Bandeja(resumir(filas, usuarioId, direccionId), ids.hasNext(), cargadas);
+        return new MensajeriaVista.Bandeja(resumirIds(ids.getContent(), usuarioId, direccionId), ids.hasNext(), cargadas);
+    }
+
+    private List<MensajeriaVista.Resumen> resumirIds(List<Long> ids, Long usuarioId, Long direccionId) {
+        return ids.isEmpty() ? List.of() : resumir(conversacionRepository.porIds(usuarioId, ids), usuarioId, direccionId);
     }
 
     private List<MensajeriaVista.Resumen> resumir(List<Conversacion> conversaciones, Long usuarioId, Long direccionId) {
@@ -166,7 +173,7 @@ public class MensajeriaService {
 
     // ── Hilo ──────────────────────────────────────────────────────────────────
 
-    /** Abre la conversación: la marca como leída para quien la abre y apaga su notificación. */
+    /** Marca la conversación como leída solo para quien la abre. */
     @Transactional(rollbackFor = Exception.class)
     public MensajeriaVista.Hilo abrir(Long conversacionId, Long usuarioId, Long direccionId) {
         return abrirDesde(conversacionId, usuarioId, direccionId, 0);
@@ -191,7 +198,6 @@ public class MensajeriaService {
             Long hasta = mensajes.get(0).getId();
             if (hasta > conversacion.getUltimoLeido(usuarioId)
                     && conversacionRepository.avanzarLectura(conversacionId, usuarioId, hasta) > 0) {
-                notificacionService.marcarLeidasPorEnlace(usuarioId, enlace(conversacionId));
                 avisar(Tipo.LECTURA, conversacion, usuarioId, hasta);
             }
         }
@@ -337,7 +343,6 @@ public class MensajeriaService {
         conversacion.setFechaUltimoMensaje(ultimo.getFecha());
         conversacion.marcarLeidoHasta(usuarioId, ultimo.getId());
         conversacionRepository.save(conversacion);
-        notificar(conversacion, autor, ultimo);
         avisar(Tipo.MENSAJE, conversacion, usuarioId, ultimo.getId());
         return ultimo.getId();
     }
@@ -364,17 +369,6 @@ public class MensajeriaService {
         if (archivo.getSize() > MAX_ARCHIVO) {
             throw new IllegalArgumentException("Cada archivo puede pesar como máximo 15 MB.");
         }
-    }
-
-    /** Una notificación sin leer por conversación, con el conteo de lo que el destinatario no ha visto. */
-    private void notificar(Conversacion conversacion, Usuario autor, Mensaje ultimo) {
-        Usuario destino = conversacion.getOtro(autor.getId());
-        long pendientes = mensajeRepository.contarPendientes(conversacion.getId(), destino.getId(),
-                conversacion.getUltimoLeido(destino.getId()));
-        String texto = pendientes <= 1
-                ? autor.getNombre() + ": " + vistaPrevia(ultimo, destino.getId())
-                : autor.getNombre() + " te envió " + pendientes + " mensajes nuevos";
-        notificacionService.reemplazarPorEnlace(destino, recortar(texto, 290), enlace(conversacion.getId()));
     }
 
     // ── Reacciones ────────────────────────────────────────────────────────────

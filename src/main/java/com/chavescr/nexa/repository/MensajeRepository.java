@@ -44,11 +44,6 @@ public interface MensajeRepository extends JpaRepository<Mensaje, Long> {
             """)
     long contarNoLeidos(@Param("yo") Long usuarioId);
 
-    @Query("SELECT COUNT(m) FROM Mensaje m WHERE m.conversacion.id = :conversacionId "
-            + "AND m.autor.id <> :destinatarioId AND m.id > :desde")
-    long contarPendientes(@Param("conversacionId") Long conversacionId,
-            @Param("destinatarioId") Long destinatarioId, @Param("desde") Long desde);
-
     @Query("SELECT m FROM Mensaje m JOIN FETCH m.conversacion c JOIN FETCH c.usuarioA JOIN FETCH c.usuarioB "
             + "JOIN FETCH c.direccion WHERE m.id = :id")
     Optional<Mensaje> findByIdConConversacion(@Param("id") Long id);

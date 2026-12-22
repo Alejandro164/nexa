@@ -55,9 +55,14 @@ public class GlobalModelAttributesAdvice {
                 && request.getServletPath().startsWith("/comunicacion/mensajeria/");
     }
 
-    @ModelAttribute("notificacionesNoLeidas")
-    public long notificacionesNoLeidas(@AuthenticationPrincipal CustomUserDetails usuario, HttpServletRequest request) {
-        return usuario == null || esFragmentoMensajeria(request) ? 0 : notificacionService.contarNoLeidas(usuario.getId());
+    @ModelAttribute("ultimoAvisoNoLeido")
+    public long ultimoAvisoNoLeido(@AuthenticationPrincipal CustomUserDetails usuario,
+            HttpServletRequest request) {
+        if (usuario == null || ("true".equalsIgnoreCase(request.getHeader("HX-Request"))
+                && !request.getServletPath().startsWith("/notificaciones"))) {
+            return 0;
+        }
+        return notificacionService.ultimoAvisoNoLeido(usuario.getId());
     }
 
     @ModelAttribute("puedeVerNube")

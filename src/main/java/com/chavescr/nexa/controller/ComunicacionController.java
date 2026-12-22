@@ -213,6 +213,12 @@ public class ComunicacionController {
         return "layout/header :: contador";
     }
 
+    @GetMapping("/mensajeria/recientes")
+    public String recientes(@AuthenticationPrincipal CustomUserDetails usuario, HttpSession session, Model model) {
+        model.addAttribute("conversaciones", mensajeriaService.recientes(usuario.getId(), direccionId(session)));
+        return "layout/mensajes-dropdown :: content";
+    }
+
     /** Repinta la lista (contadores y vistas previas) sin tocar el hilo abierto. */
     @GetMapping("/mensajeria/lista")
     public String lista(@RequestParam(name = "c", required = false) Long conversacionId,

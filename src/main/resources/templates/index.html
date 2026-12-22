@@ -853,7 +853,7 @@
             height: 20px;
         }
 
-        #ms-acceso { text-decoration: none; }
+        .ms-cabecera { position: relative; }
         .mensajes-etiqueta {
             position: absolute;
             width: 1px;
@@ -983,6 +983,108 @@
             flex-direction: column;
             gap: 2px;
             z-index: 100;
+        }
+
+        .profile-dropdown.ms-burbuja {
+            width: 360px;
+            top: calc(100% + 12px);
+            max-height: min(520px, calc(100dvh - var(--topbar-height) - 20px));
+            gap: 0;
+            padding: 0;
+        }
+        .ms-burbuja::before {
+            content: "";
+            position: absolute;
+            top: -7px;
+            right: 13px;
+            width: 12px;
+            height: 12px;
+            transform: rotate(45deg);
+            background: var(--surface-solid);
+            border-top: 1px solid var(--border);
+            border-left: 1px solid var(--border);
+        }
+        .ms-burbuja .dropdown-header {
+            padding: 14px 16px;
+            border-bottom: 1px solid var(--border);
+            font-size: 1rem;
+        }
+        .ms-burbuja-lista {
+            overflow-y: auto;
+            overscroll-behavior: contain;
+            padding: 4px;
+        }
+        .ms-burbuja-fila, .ms-burbuja-todos {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 11px 12px;
+            border-radius: 8px;
+            color: var(--text-secondary);
+            text-decoration: none;
+            font-size: 0.8125rem;
+        }
+        .ms-burbuja a:is(:hover, :focus-visible) { background: var(--input-bg); }
+        .ms-burbuja .ms-avatar {
+            display: grid;
+            place-items: center;
+            width: 36px;
+            height: 36px;
+            flex-shrink: 0;
+            border-radius: 50%;
+            font-size: 0.75rem;
+            font-weight: 600;
+        }
+        .ms-burbuja-texto { display: grid; gap: 3px; flex: 1; min-width: 0; }
+        .ms-burbuja-texto > * { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .ms-burbuja-texto strong { font-size: 0.875rem; color: var(--text-primary); font-weight: 500; }
+        .ms-burbuja-fila.nueva strong { font-weight: 700; }
+        .ms-burbuja-fila.nueva time { color: var(--primary); }
+        .ms-burbuja-datos {
+            display: grid;
+            justify-items: end;
+            align-self: flex-start;
+            gap: 4px;
+            font-size: 0.75rem;
+        }
+        .ms-burbuja-datos span {
+            background: var(--primary);
+            color: #fff;
+            font-weight: 600;
+            min-width: 19px;
+            text-align: center;
+            padding: 2px 5px;
+            border-radius: 999px;
+        }
+        .ms-burbuja-estado {
+            padding: 24px 12px;
+            text-align: center;
+            font-size: 0.875rem;
+            color: var(--text-secondary);
+        }
+        .ms-burbuja-estado button {
+            background: transparent;
+            color: var(--primary);
+            border: 0;
+            cursor: pointer;
+            font-weight: 600;
+        }
+        .ms-burbuja-todos {
+            border-top: 1px solid var(--border);
+            border-radius: 0 0 var(--radius) var(--radius);
+            color: var(--primary);
+            justify-content: center;
+            font-weight: 600;
+            padding: 13px;
+        }
+        @media (max-width: 820px) {
+            .profile-dropdown.ms-burbuja {
+                position: fixed;
+                top: calc(var(--topbar-height) + 4px);
+                right: 12px;
+                width: min(360px, calc(100vw - 24px));
+            }
+            .ms-burbuja::before { display: none; }
         }
 
         .dropdown-header {
