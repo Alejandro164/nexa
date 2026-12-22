@@ -218,17 +218,6 @@ public class PlanTrabajoService {
         altas.forEach(usuario -> guardarMiembro(plan, usuario));
     }
 
-    public void eliminarMiembro(Long direccionId, Long planId, Long miembroId) {
-        PlanTrabajo plan = obtenerPlanTrabajo(direccionId, planId);
-        MiembroPlanTrabajo miembro = plan.getMiembros().stream().filter(m -> miembroId.equals(m.getId()))
-                .findFirst().orElseThrow(() -> new IllegalArgumentException("Miembro no encontrado"));
-        for (TareaPlanTrabajo tarea : tareasDelPlan(direccionId, planId)) {
-            if (tarea.getMiembro() != null && miembroId.equals(tarea.getMiembro().getId())) tarea.setMiembro(null);
-        }
-        tareaRepository.flush();
-        plan.getMiembros().remove(miembro);
-    }
-
     public void toggleActivoPlanTrabajo(Long direccionId, Long id) {
         PlanTrabajo plan = obtenerPlanTrabajo(direccionId, id);
         plan.setActivo(!plan.getActivo());
@@ -238,18 +227,5 @@ public class PlanTrabajoService {
     public List<PlanTrabajo> buscarPlanesTrabajo(Long direccionId, String filtro) {
         return listarPlanesTrabajo(direccionId).stream()
                 .filter(p -> p.getNombre().toLowerCase().contains(filtro.toLowerCase())).toList();
-    }
-
-    public record AvanceMiembro(MiembroPlanTrabajo miembro, int total, long finalizadas) {}
-
-    @Transactional(readOnly = true, rollbackFor = Exception.class)
-    public List<AvanceMiembro> avance(PlanTrabajo plan, List<TareaPlanTrabajo> tareas) {
-        var porMiembro = tareas.stream().filter(t -> t.getMiembro() != null)
-                .collect(Collectors.groupingBy(t -> t.getMiembro().getId()));
-        return plan.getMiembros().stream().map(m -> {
-            var asignadas = porMiembro.getOrDefault(m.getId(), List.of());
-            long finalizadas = asignadas.stream().filter(t -> t.getEstado() == EstadoTarea.FINALIZADO).count();
-            return new AvanceMiembro(m, asignadas.size(), finalizadas);
-        }).toList();
     }
 }

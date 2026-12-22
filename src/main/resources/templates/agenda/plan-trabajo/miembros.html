@@ -1,51 +1,6 @@
-<div th:fragment="contenido" class="module-card" data-ag-lista="miembros">
-    <div class="module-card-header">
-        <h3 class="module-card-title">Miembros y avance
-            <span class="personal-badge" th:text="${avance.size() == 1 ? '1 miembro' : avance.size() + ' miembros'}"></span>
-        </h3>
-        <button type="button" class="btn-primary" aria-haspopup="dialog"
-                th:hx-get="|/agenda/plan-trabajo/${planTrabajoId}/miembros|"
-                hx-target="#ag-modal" hx-sync="#ag-modal:replace">Agregar miembros</button>
-    </div>
-    <div class="ag-bar"></div>
-    <div class="table-container">
-        <table class="table" aria-label="Miembros y avance del plan">
-            <thead>
-                <tr>
-                    <th scope="col">Miembro</th>
-                    <th scope="col">Rol en el plan</th>
-                    <th scope="col">Tareas</th>
-                    <th scope="col">Finalizadas</th>
-                    <th scope="col" data-acciones>Acciones</th>
-                </tr>
-            </thead>
-            <tbody>
-                <tr th:if="${avance.empty}">
-                    <td colspan="5" class="table-empty">Aún no hay miembros en este plan.</td>
-                </tr>
-                <tr th:each="fila : ${avance}" th:with="m=${fila.miembro}">
-                    <td>
-                        <span th:text="${m.usuario.nombre}"></span>
-                        <span class="ag-meta" th:if="${m.usuario.email}" th:text="${m.usuario.email}"></span>
-                    </td>
-                    <td th:text="${m.rol.name() == 'LIDER' ? 'Líder' : 'Miembro'}"></td>
-                    <td th:text="${fila.total}"></td>
-                    <td th:text="${fila.finalizadas}"></td>
-                    <td><div class="table-actions">
-                        <button class="ag-icon" aria-label="Quitar miembro" data-ayuda="Quitar miembro" type="button"
-                                th:hx-delete="|/agenda/plan-trabajo/${planTrabajoId}/miembros/${m.id}|"
-                                hx-target="#dashboard-container" hx-sync="#dashboard-container:drop" data-delete-title="Quitar miembro"
-                                th:data-delete-message="|¿Quitar a ${m.usuario.nombre} del plan? Sus tareas seguirán en el plan sin responsable individual.|"><svg aria-hidden="true"><use href="#ag-ico-eliminar"/></svg></button>
-                    </div></td>
-                </tr>
-            </tbody>
-        </table>
-    </div>
-</div>
-
 <form th:fragment="form-content" class="modal-dialog ag-miembros-form" x-data="personalPlanTrabajo(true)"
       th:hx-post="|/agenda/plan-trabajo/${planTrabajo.id}/miembros|"
-      hx-target="#dashboard-container" hx-swap="innerHTML" hx-sync="#dashboard-container:drop"
+      hx-target="#tabla-planes-trabajo-container" hx-swap="innerHTML" hx-sync="this:drop"
       hx-on:htmx:after-request="if (event.detail.successful && !event.detail.xhr.getResponseHeader('HX-Retarget')) this.closest('dialog').close()">
     <div class="modal-header">
         <h3 class="modal-title">Agregar miembros</h3>

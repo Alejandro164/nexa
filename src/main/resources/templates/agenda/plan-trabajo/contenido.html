@@ -2,33 +2,15 @@
 <html lang="es" xmlns:th="http://www.thymeleaf.org">
 <body>
 
-<div th:fragment="content" x-data="planTrabajoComponente()">
-    <div class="ag-subtabs">
-        <button type="button" :class="{active:panel === 'planes'}" @click="panel = 'planes'; plan = ''; actualizarUrl()">Planes de trabajo</button>
-        <button type="button" :class="{active:panel === 'detalle'}" @click="panel = 'detalle'">Tareas y avance</button>
+<div th:fragment="content" class="module-card" data-ag-lista="planes">
+    <div class="ag-bar">
+        <button class="btn-primary" hx-get="/agenda/plan-trabajo/form" hx-target="#ag-modal">Nuevo plan de trabajo</button>
     </div>
-    <div x-show="panel === 'planes'" class="module-card" data-ag-lista="planes">
-        <div class="ag-bar">
-            <button class="btn-primary" hx-get="/agenda/plan-trabajo/form" hx-target="#ag-modal">Nuevo plan de trabajo</button>
-        </div>
-        <div id="tabla-planes-trabajo-container" class="table-container" th:insert="~{agenda/plan-trabajo/contenido :: filas}"></div>
-    </div>
-    <div x-show="panel === 'detalle'" x-cloak>
-        <div class="ag-bar">
-            <select id="planes-trabajo-select-group" x-ref="selectorPlan" class="ag-selector" aria-label="Plan de trabajo"
-                    x-model="plan" @change="verPlan($event.target.value)"
-                    th:insert="~{agenda/plan-trabajo/contenido :: selector}"></select>
-        </div>
-        <div id="dashboard-container" x-show="plan" @plan-guardado="if (plan) { $refs.selectorPlan.value = plan; verPlan(plan) }" style="margin-top:16px"></div>
-    </div>
+    <div id="tabla-planes-trabajo-container" class="table-container"
+         th:insert="~{agenda/plan-trabajo/contenido :: tabla-planes-trabajo}"></div>
 </div>
 
-<th:block th:fragment="selector">
-    <option value="">Selecciona un plan de trabajo</option>
-    <option th:each="p : ${planesTrabajo}" th:value="${p.id}" th:text="${p.nombre}"></option>
-</th:block>
-
-<th:block th:fragment="filas">
+<th:block th:fragment="tabla-planes-trabajo">
     <table class="table">
         <thead>
             <tr>
@@ -45,7 +27,7 @@
             <tr th:if="${planesTrabajo == null or planesTrabajo.empty}">
                 <td colspan="7" class="table-empty">No hay planes de trabajo. Crea el primero.</td>
             </tr>
-            <tr th:each="p : ${planesTrabajo}">
+            <tr th:each="p : ${planesTrabajo}" th:data-plan-id="${p.id}">
                 <td><strong th:text="${p.nombre}" style="color:#0f172a;">Nombre</strong></td>
                 <td th:text="${p.tareas.size()}"></td>
                 <td th:text="${#temporals.format(p.fechaInicio, 'dd/MM/yyyy')}" style="font-size:0.85rem; color:#64748b; white-space:nowrap;">01/01/2026</td>
@@ -64,9 +46,11 @@
                 </td>
                 <td>
                     <div class="table-actions">
-                        <button class="ag-icon" aria-label="Ver tareas y avance" data-ayuda="Ver tareas y avance"
-                                th:attr="data-id=${p.id}"
-                                @click="verPlan($el.dataset.id)"><svg aria-hidden="true"><use href="#ag-ico-ver"/></svg></button>
+                        <button type="button" class="ag-icon" aria-label="Agregar miembros" data-ayuda="Agregar miembros"
+                                aria-haspopup="dialog" th:hx-get="|/agenda/plan-trabajo/${p.id}/miembros|"
+                                hx-target="#ag-modal" hx-sync="#ag-modal:replace">
+                            <svg aria-hidden="true"><use href="#ag-ico-miembros"/></svg>
+                        </button>
                         <button class="ag-icon" aria-label="Editar plan y tareas" data-ayuda="Editar plan y tareas"
                                 th:attr="hx-get='/agenda/plan-trabajo/form/' + ${p.id}"
                                 hx-target="#ag-modal" hx-sync="#ag-modal:replace" hx-swap="innerHTML"><svg aria-hidden="true"><use href="#ag-ico-editar"/></svg></button>
@@ -80,12 +64,6 @@
             </tr>
         </tbody>
     </table>
-
-</th:block>
-
-<th:block th:fragment="tabla-planes-trabajo">
-    <th:block th:replace="~{agenda/plan-trabajo/contenido :: filas}"></th:block>
-    <select id="planes-trabajo-select-group" hx-swap-oob="innerHTML" th:insert="~{agenda/plan-trabajo/contenido :: selector}"></select>
 </th:block>
 </body>
 </html>

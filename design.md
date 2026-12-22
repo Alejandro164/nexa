@@ -330,7 +330,7 @@ La mayoría de los módulos disparan un evento propio (`academicoGuardado`, `usu
 - No se agrega un CSS por página en `static/css/`.
 - JS de un tab: dentro del fragmento, en `<script>` o en el `x-data`.
 - JS del módulo decorado que Alpine necesita en la carga completa: `layout:fragment="head-extra"`.
-- `static/js/componentes.js` se carga con `defer` antes de Alpine. Ahí viven funciones globales que el primer pintado ya referencia (`nubeNexaComponente`, `planTrabajoComponente`). Solo se añade algo ahí cuando el shell lo necesita antes de Alpine.
+- `static/js/componentes.js` se carga con `defer` antes de Alpine. Ahí viven funciones globales que el primer pintado ya referencia (`nubeNexaComponente`, `agendaModulo`). Solo se añade algo ahí cuando el shell lo necesita antes de Alpine.
 - `static/js/configuracion/**` es legado de esas pantallas. Se edita el archivo existente; no se crea otro.
 - `const` por defecto, `let` si la variable se reasigna. Las funciones que sobreviven a un swap se declaran `function nombre() {}`.
 

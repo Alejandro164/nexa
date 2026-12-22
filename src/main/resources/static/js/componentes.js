@@ -575,7 +575,7 @@ if (document.readyState === 'loading') {
 document.addEventListener('htmx:afterSettle', initComponentes);
 
 // Agenda mantiene la barra y la página cuando HTMX sustituye las filas.
-function listadoAgenda(contenedor, memoria) {
+function listadoAgenda(contenedor) {
     const barra = contenedor.querySelector('.ag-bar, .filters-bar');
     const remoto = barra.matches('form[hx-get]');
     const parametros = new URLSearchParams(location.search);
@@ -587,10 +587,7 @@ function listadoAgenda(contenedor, memoria) {
     const tamano = pie.querySelector('select');
     const nav = pie.querySelector('.ag-paginas');
     const nombre = contenedor.dataset.agLista;
-    // Conservar los filtros del equipo al agregar o quitar miembros.
-    const clave = contenedor.closest('#dashboard-container')?.id;
-    const contexto = clave && clave + ':' + nombre + ':' + parametros.get('plan');
-    const anterior = memoria.get(contexto);
+    let planEnlazado = nombre === 'planes' ? parametros.get('plan') : null;
     pie.querySelector('nav').setAttribute('aria-label', 'Páginas de ' + nombre);
     if (!remoto) barra.prepend(document.querySelector('#ag-busqueda').content.cloneNode(true));
     const campo = barra.querySelector('[data-campo]');
@@ -613,7 +610,8 @@ function listadoAgenda(contenedor, memoria) {
         limpiar.hidden = !filtros && !campo?.value;
         const visibles = filas.filter(f => {
             const d = f.elemento.dataset;
-            return (!plan?.value || d.plan === plan.value)
+            return (!planEnlazado || d.planId === planEnlazado)
+                && (!plan?.value || d.plan === plan.value)
                 && (!estado?.value || d.estado === estado.value) &&
                 (remoto || !texto || (campo.value ? f.celdas[Number(campo.value)] : f.todo).includes(texto));
         });
@@ -622,7 +620,6 @@ function listadoAgenda(contenedor, memoria) {
         const paginas = Math.ceil(total / limite);
         pagina = Math.max(1, Math.min(pagina, paginas));
         const inicio = (pagina - 1) * limite;
-        if (contexto) memoria.set(contexto, {pagina, limite, texto:busqueda.value, campo:campo.value});
         const mostrar = new Set(visibles.slice(inicio, inicio + limite));
         for (const fila of filas) fila.elemento.hidden = !mostrar.has(fila);
         if (vacia) vacia.hidden = !!total || !!filtros;
@@ -664,9 +661,10 @@ function listadoAgenda(contenedor, memoria) {
 
     function filtrar() {
         pagina = 1;
-        if (plan) {
+        if (plan || planEnlazado) {
+            planEnlazado = null;
             const url = new URL(location.href);
-            if (plan.value) url.searchParams.set('plan', plan.value);
+            if (plan?.value) url.searchParams.set('plan', plan.value);
             else url.searchParams.delete('plan');
             url.searchParams.delete('miembro');
             history.replaceState(history.state, '', url);
@@ -696,24 +694,27 @@ function listadoAgenda(contenedor, memoria) {
     return () => {
         const nueva = contenedor.querySelector('table');
         if (!nueva || nueva === tabla) return;
-        const restaurar = !tabla && anterior;
         tabla = nueva;
         const columnas = [...tabla.tHead.rows[0].cells];
         if (campo && campo.options.length === 1) columnas.forEach((th, i) => {
             if (!th.hasAttribute('data-acciones')) campo.add(new Option(th.textContent.trim(), String(i)));
         });
-        if (restaurar) {
-            pagina = anterior.pagina;
-            tamano.value = String(anterior.limite);
-            busqueda.value = anterior.texto;
-            campo.value = anterior.campo;
-        }
         const cuerpo = tabla.tBodies[0];
         vacia = cuerpo.querySelector('td.table-empty')?.parentElement;
         filas = [...cuerpo.rows].filter(tr => tr !== vacia).map(elemento => {
             const celdas = [...elemento.cells].map(td => normalizar(td.dataset.texto ?? td.textContent));
             return {elemento, celdas, todo: celdas.join(' ')};
         });
+        if (planEnlazado) {
+            const fila = filas.find(f => f.elemento.dataset.planId === planEnlazado);
+            if (fila) {
+                campo.value = '0';
+                busqueda.value = fila.elemento.cells[0].textContent.trim();
+            } else {
+                planEnlazado = null;
+                campo.value = busqueda.value = '';
+            }
+        }
         sinCoincidencias = cuerpo.insertRow();
         const celda = sinCoincidencias.insertCell();
         celda.colSpan = columnas.length;
@@ -727,7 +728,6 @@ function listadoAgenda(contenedor, memoria) {
 function agendaModulo() {
     const eventos = new AbortController();
     const tablas = new WeakMap();
-    const memoria = new Map();
     return {
         activeTab: '',
         init() {
@@ -799,7 +799,7 @@ function agendaModulo() {
                     const tab = elt.getAttribute('hx-get').split('?')[0].split('/').pop();
                     this.activeTab = tab;
                 }
-                if (['calendario-content','dashboard-container','actividad-subcontent',
+                if (['calendario-content','actividad-subcontent',
                      'actividad-institucion-tabla','actividad-mep-tabla'].includes(target.id)) {
                     target.dataset.agBusy = '';
                     target.setAttribute('aria-busy', 'true');
@@ -811,7 +811,7 @@ function agendaModulo() {
             });
             const prepararTablas = () => {
                 for (const bloque of raiz.querySelectorAll('[data-ag-lista]')) {
-                    if (!tablas.has(bloque)) tablas.set(bloque, listadoAgenda(bloque, memoria));
+                    if (!tablas.has(bloque)) tablas.set(bloque, listadoAgenda(bloque));
                     tablas.get(bloque)();
                 }
             };
@@ -833,9 +833,6 @@ function agendaModulo() {
                     raiz.querySelector('[role=tab][href="/agenda?tab=' + this.activeTab + '"]')?.scrollIntoView({block:'nearest', inline:'nearest'});
                 }
                 if (modal.open && e.detail.requestConfig?.verb === 'delete' && e.target.id === 'actividad-institucion-tabla') modal.close();
-                if (e.target.id === 'tabla-planes-trabajo-container' && e.detail.requestConfig?.verb === 'post') {
-                    raiz.querySelector('#dashboard-container')?.dispatchEvent(new CustomEvent('plan-guardado'));
-                }
                 prepararTablas();
                 ayuda.hidden = true;
             });
@@ -935,39 +932,6 @@ function personalPlanTrabajo(soloMiembros = false) {
             for (const opcion of opciones) opcion.fila.hidden = !opcion.clave.includes(texto);
             this.sinResultados = opciones.every(o => o.fila.hidden);
             this.$refs.lista.scrollTop = 0;
-        }
-    };
-}
-
-function planTrabajoComponente() {
-    return {
-        panel: 'planes',
-        plan: '',
-        init() {
-            const id = new URLSearchParams(location.search).get('plan');
-            if (id && [...this.$el.querySelectorAll('#planes-trabajo-select-group option')].some(o => o.value === id)) {
-                this.$nextTick(() => this.verPlan(id));
-            }
-        },
-        verPlan(id) {
-            this.panel = 'detalle';
-            this.plan = String(id || '');
-            this.actualizarUrl();
-            if (!this.plan) return;
-            this.$nextTick(() => {
-                const destino = document.getElementById('dashboard-container');
-                if (!destino || !this.plan) return;
-                htmx.trigger(destino, 'htmx:abort');
-                htmx.ajax('GET', '/agenda/plan-trabajo/' + this.plan + '/dashboard', {
-                    target: destino, source: destino, swap: 'innerHTML'
-                });
-            });
-        },
-        actualizarUrl() {
-            const url = new URL(location.href);
-            if (this.panel === 'detalle' && this.plan) url.searchParams.set('plan', this.plan);
-            else url.searchParams.delete('plan');
-            history.replaceState(history.state, '', url);
         }
     };
 }

@@ -493,36 +493,8 @@ public class AgendaController {
         }
         response.setHeader("HX-Trigger", """
                 {"notify":{"type":"success","message":"Se actualizó el personal del plan"}}""");
-        return actualizarMiembrosPlan(direccionId, id, model);
-    }
-
-    @DeleteMapping("/plan-trabajo/{id}/miembros/{miembroId}")
-    public String planTrabajoEliminarMiembro(@PathVariable Long id, @PathVariable Long miembroId,
-                                          Model model, HttpSession session) {
-        Long direccionId = requerirDireccion(session);
-        planTrabajoService.eliminarMiembro(direccionId, id, miembroId);
-        return actualizarMiembrosPlan(direccionId, id, model);
-    }
-
-    @GetMapping("/plan-trabajo/{id}/dashboard")
-    public String planTrabajoDashboard(@PathVariable Long id, Model model, HttpSession session) {
-        cargarAvancePlan(requerirDireccion(session), id, model);
-        return "agenda/plan-trabajo/dashboard :: contenido";
-    }
-
-    private String actualizarMiembrosPlan(Long direccionId, Long id, Model model) {
-        cargarAvancePlan(direccionId, id, model);
         model.addAttribute("planesTrabajo", planTrabajoService.listarPlanesTrabajo(direccionId));
-        return "agenda/plan-trabajo/dashboard :: contenido";
-    }
-
-    private void cargarAvancePlan(Long direccionId, Long id, Model model) {
-        PlanTrabajo plan = planTrabajoService.obtenerPlanTrabajo(direccionId, id);
-        var tareas = planTrabajoService.tareasDelPlan(direccionId, id);
-        model.addAttribute("planTrabajo", plan);
-        model.addAttribute("planTrabajoId", id);
-        model.addAttribute("tareas", tareas);
-        model.addAttribute("avance", planTrabajoService.avance(plan, tareas));
+        return "agenda/plan-trabajo/contenido :: tabla-planes-trabajo";
     }
 
     // ─── HELPERS ───────────────────────────────────────────────
