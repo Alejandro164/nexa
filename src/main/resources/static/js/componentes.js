@@ -587,7 +587,6 @@ function listadoAgenda(contenedor) {
     const tamano = pie.querySelector('select');
     const nav = pie.querySelector('.ag-paginas');
     const nombre = contenedor.dataset.agLista;
-    let planEnlazado = nombre === 'planes' ? parametros.get('plan') : null;
     pie.querySelector('nav').setAttribute('aria-label', 'Páginas de ' + nombre);
     if (!remoto) barra.prepend(document.querySelector('#ag-busqueda').content.cloneNode(true));
     const campo = barra.querySelector('[data-campo]');
@@ -610,8 +609,7 @@ function listadoAgenda(contenedor) {
         limpiar.hidden = !filtros && !campo?.value;
         const visibles = filas.filter(f => {
             const d = f.elemento.dataset;
-            return (!planEnlazado || d.planId === planEnlazado)
-                && (!plan?.value || d.plan === plan.value)
+            return (!plan?.value || d.plan === plan.value)
                 && (!estado?.value || d.estado === estado.value) &&
                 (remoto || !texto || (campo.value ? f.celdas[Number(campo.value)] : f.todo).includes(texto));
         });
@@ -661,10 +659,9 @@ function listadoAgenda(contenedor) {
 
     function filtrar() {
         pagina = 1;
-        if (plan || planEnlazado) {
-            planEnlazado = null;
+        if (plan) {
             const url = new URL(location.href);
-            if (plan?.value) url.searchParams.set('plan', plan.value);
+            if (plan.value) url.searchParams.set('plan', plan.value);
             else url.searchParams.delete('plan');
             url.searchParams.delete('miembro');
             history.replaceState(history.state, '', url);
@@ -705,16 +702,6 @@ function listadoAgenda(contenedor) {
             const celdas = [...elemento.cells].map(td => normalizar(td.dataset.texto ?? td.textContent));
             return {elemento, celdas, todo: celdas.join(' ')};
         });
-        if (planEnlazado) {
-            const fila = filas.find(f => f.elemento.dataset.planId === planEnlazado);
-            if (fila) {
-                campo.value = '0';
-                busqueda.value = fila.elemento.cells[0].textContent.trim();
-            } else {
-                planEnlazado = null;
-                campo.value = busqueda.value = '';
-            }
-        }
         sinCoincidencias = cuerpo.insertRow();
         const celda = sinCoincidencias.insertCell();
         celda.colSpan = columnas.length;
@@ -858,7 +845,7 @@ function agendaModulo() {
     };
 }
 
-function personalPlanTrabajo(soloMiembros = false) {
+function personalPlanTrabajo() {
     const normalizar = texto => texto.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
     let opciones;
     return {
@@ -874,7 +861,6 @@ function personalPlanTrabajo(soloMiembros = false) {
                 estado: t.estado, estadoInicial: t.estado, responsable: t.responsable || ''
             }));
             this.actualizar();
-            if (soloMiembros && opciones.length) this.$nextTick(() => this.abrir());
         },
         actualizar() {
             this.elegidos = opciones.filter(o => o.casilla.checked).map(o => ({id: o.casilla.value, nombre: o.nombre}));
@@ -905,10 +891,6 @@ function personalPlanTrabajo(soloMiembros = false) {
             this.actualizar();
         },
         posicionar() {
-            if (soloMiembros) {
-                this.alto = Math.min(300, window.innerHeight * 0.4);
-                return;
-            }
             const boton = this.$refs.boton.getBoundingClientRect();
             const modal = this.$refs.boton.closest('.modal-body').getBoundingClientRect();
             const encima = boton.top - modal.top;

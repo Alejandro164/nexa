@@ -38,10 +38,13 @@
             <tr th:each="t : ${tareas}" th:data-plan="${t.planTrabajo?.id ?: 'sin'}" th:data-estado="${t.estado.name()}">
                 <td th:text="${t.titulo}"></td>
                 <td class="ag-tarea-texto" th:text="${#strings.isEmpty(t.descripcion) ? '—' : t.descripcion}"></td>
-                <td class="ag-tarea-texto"><a th:if="${t.planTrabajo != null}" class="ag-link" th:text="${t.planTrabajo.nombre}"
-                       th:href="|/agenda?tab=plan-trabajo&amp;plan=${t.planTrabajo.id}|"
-                       th:hx-push-url="|/agenda?tab=plan-trabajo&amp;plan=${t.planTrabajo.id}|"
-                       hx-get="/agenda/plan-trabajo" hx-target="#agenda-content" hx-indicator="#agenda-loading" hx-sync="#agenda-content:replace"></a><span th:if="${t.planTrabajo == null}">Sin plan</span></td>
+                <td>
+                    <button type="button" th:if="${t.planTrabajo != null}" class="ag-link ag-plan-enlace"
+                            th:text="${t.planTrabajo.nombre}" aria-haspopup="dialog"
+                            th:hx-get="|/agenda/plan-trabajo/${t.planTrabajo.id}/detalle|"
+                            hx-target="#ag-modal" hx-sync="#ag-modal:replace"></button>
+                    <span th:if="${t.planTrabajo == null}">Sin plan</span>
+                </td>
                 <td th:data-texto="${t.estado.etiqueta}">
                     <select name="estado" class="ag-selector ag-tarea-estado" th:aria-label="|Estado de ${t.titulo}|"
                             th:hx-put="|/agenda/tareas/${t.id}/estado|" hx-trigger="change"

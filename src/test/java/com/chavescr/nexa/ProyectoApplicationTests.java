@@ -741,7 +741,7 @@ class ProyectoApplicationTests {
 		tarea.setId(10L);
 		tarea.setTitulo("Redactar el planeamiento");
 		tarea.setDescripcion("Incluye objetivos y rúbricas.");
-		tarea.setEstado(TareaPlanTrabajo.EstadoTarea.EN_REVISION);
+		tarea.setEstado(TareaPlanTrabajo.EstadoTarea.EN_PROCESO);
 
 		Context context = new Context();
 		context.setVariable("tareas", List.of(tarea));
@@ -751,7 +751,10 @@ class ProyectoApplicationTests {
 		assertTrue(html.contains("Incluye objetivos y rúbricas."));
 		assertTrue(html.contains("Sin plan"));
 		assertTrue(html.contains("/agenda/tareas/10/estado"));
-		assertTrue(html.contains("En revisión"));
+		assertTrue(html.contains("Pendiente"));
+		assertTrue(html.contains("En proceso"));
+		assertTrue(html.contains("Finalizado"));
+		assertFalse(html.contains("En revisión"));
 		assertFalse(html.contains("/detalle"));
 		assertFalse(html.contains("Prioridad"));
 	}

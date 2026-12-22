@@ -89,8 +89,7 @@ public class TareaPlanTrabajo {
     private List<ActividadTarea> actividad = new ArrayList<>();
 
     public enum EstadoTarea {
-        PENDIENTE("Pendiente"), EN_EJECUCION("En ejecución"), EN_REVISION("En revisión"),
-        EN_CORRECCION("En corrección"), FINALIZADO("Finalizado");
+        PENDIENTE("Pendiente"), EN_PROCESO("En proceso"), FINALIZADO("Finalizado");
 
         private final String etiqueta;
 

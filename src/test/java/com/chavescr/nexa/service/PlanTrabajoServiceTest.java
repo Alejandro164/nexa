@@ -43,7 +43,7 @@ class PlanTrabajoServiceTest {
         plan.setDireccion(direccion);
         tarea.setId(3L);
         tarea.setPlanTrabajo(plan);
-        tarea.setEstado(EstadoTarea.EN_EJECUCION);
+        tarea.setEstado(EstadoTarea.EN_PROCESO);
     }
 
     private FormularioPlanTrabajo formulario(List<Tarea> filas, List<Long> eliminar) {
@@ -58,7 +58,7 @@ class PlanTrabajoServiceTest {
         var fila = new Tarea(3L, "Preparar", null, EstadoTarea.PENDIENTE, null, EstadoTarea.PENDIENTE);
         service.guardarPlanTrabajo(1L, formulario(List.of(fila), List.of()));
         assertEquals("Preparar", tarea.getTitulo());
-        assertEquals(EstadoTarea.EN_EJECUCION, tarea.getEstado());
+        assertEquals(EstadoTarea.EN_PROCESO, tarea.getEstado());
     }
 
     @Test
@@ -90,7 +90,7 @@ class PlanTrabajoServiceTest {
         tarea.setResponsableIndependiente(responsable);
         when(tareas.findByIdAndDireccionId(3L, 1L)).thenReturn(Optional.of(tarea));
         assertThrows(IllegalArgumentException.class, () -> service.cambiarEstadoTarea(1L, 8L, 3L, EstadoTarea.FINALIZADO));
-        assertEquals(EstadoTarea.EN_EJECUCION, tarea.getEstado());
+        assertEquals(EstadoTarea.EN_PROCESO, tarea.getEstado());
         service.cambiarEstadoTarea(1L, 7L, 3L, EstadoTarea.FINALIZADO);
         assertEquals(EstadoTarea.FINALIZADO, tarea.getEstado());
     }

@@ -472,29 +472,12 @@ public class AgendaController {
         return "agenda/plan-trabajo/contenido :: tabla-planes-trabajo";
     }
 
-    @GetMapping("/plan-trabajo/{id}/miembros")
-    public String planTrabajoMiembros(@PathVariable Long id, Model model, HttpSession session) {
-        PlanTrabajo plan = planTrabajoService.obtenerPlanTrabajo(requerirDireccion(session), id);
-        model.addAttribute("planTrabajo", plan);
-        model.addAttribute("personal", planTrabajoService.personalDisponible(plan));
-        model.addAttribute("miembrosIds", List.of());
-        return "agenda/plan-trabajo/miembros :: form-content";
-    }
-
-    @PostMapping("/plan-trabajo/{id}/miembros")
-    public String planTrabajoAgregarMiembros(@PathVariable Long id,
-            @RequestParam(required = false) List<Long> miembroIds,
-            Model model, HttpSession session, HttpServletResponse response) {
+    @GetMapping("/plan-trabajo/{id}/detalle")
+    public String planTrabajoDetalle(@PathVariable Long id, Model model, HttpSession session) {
         Long direccionId = requerirDireccion(session);
-        try {
-            planTrabajoService.agregarMiembros(direccionId, id, miembroIds);
-        } catch (IllegalArgumentException e) {
-            return errorFormulario(e, model, response);
-        }
-        response.setHeader("HX-Trigger", """
-                {"notify":{"type":"success","message":"Se actualizó el personal del plan"}}""");
-        model.addAttribute("planesTrabajo", planTrabajoService.listarPlanesTrabajo(direccionId));
-        return "agenda/plan-trabajo/contenido :: tabla-planes-trabajo";
+        model.addAttribute("planTrabajo", planTrabajoService.obtenerPlanTrabajo(direccionId, id));
+        model.addAttribute("tareas", planTrabajoService.tareasDelPlan(direccionId, id));
+        return "agenda/plan-trabajo/detalle :: content";
     }
 
     // ─── HELPERS ───────────────────────────────────────────────

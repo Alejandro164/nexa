@@ -27,7 +27,7 @@
             <tr th:if="${planesTrabajo == null or planesTrabajo.empty}">
                 <td colspan="7" class="table-empty">No hay planes de trabajo. Crea el primero.</td>
             </tr>
-            <tr th:each="p : ${planesTrabajo}" th:data-plan-id="${p.id}">
+            <tr th:each="p : ${planesTrabajo}">
                 <td><strong th:text="${p.nombre}" style="color:#0f172a;">Nombre</strong></td>
                 <td th:text="${p.tareas.size()}"></td>
                 <td th:text="${#temporals.format(p.fechaInicio, 'dd/MM/yyyy')}" style="font-size:0.85rem; color:#64748b; white-space:nowrap;">01/01/2026</td>
@@ -46,10 +46,10 @@
                 </td>
                 <td>
                     <div class="table-actions">
-                        <button type="button" class="ag-icon" aria-label="Agregar miembros" data-ayuda="Agregar miembros"
-                                aria-haspopup="dialog" th:hx-get="|/agenda/plan-trabajo/${p.id}/miembros|"
+                        <button type="button" class="ag-icon" aria-label="Ver detalle del plan" data-ayuda="Ver detalle del plan"
+                                aria-haspopup="dialog" th:hx-get="|/agenda/plan-trabajo/${p.id}/detalle|"
                                 hx-target="#ag-modal" hx-sync="#ag-modal:replace">
-                            <svg aria-hidden="true"><use href="#ag-ico-miembros"/></svg>
+                            <svg aria-hidden="true"><use href="#ag-ico-ver"/></svg>
                         </button>
                         <button class="ag-icon" aria-label="Editar plan y tareas" data-ayuda="Editar plan y tareas"
                                 th:attr="hx-get='/agenda/plan-trabajo/form/' + ${p.id}"

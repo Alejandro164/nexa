@@ -37,9 +37,10 @@ public class AgendaDevInitializer implements ApplicationRunner {
                     "db/migration/V2026122101__agenda_tareas_independientes.sql")).execute(dataSource);
         }
         // En bases nuevas las columnas antiguas no existen. El bloque SQL comprueba cada una.
-        ResourceDatabasePopulator simplificar = new ResourceDatabasePopulator(new ClassPathResource(
-                "db/migration/V2026122201__agenda_tareas_simples.sql"));
-        simplificar.setSeparator(ScriptUtils.EOF_STATEMENT_SEPARATOR);
-        simplificar.execute(dataSource);
+        ResourceDatabasePopulator ajustes = new ResourceDatabasePopulator(
+                new ClassPathResource("db/migration/V2026122201__agenda_tareas_simples.sql"),
+                new ClassPathResource("db/migration/V2026122202__agenda_estados_tareas.sql"));
+        ajustes.setSeparator(ScriptUtils.EOF_STATEMENT_SEPARATOR);
+        ajustes.execute(dataSource);
     }
 }

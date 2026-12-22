@@ -111,12 +111,14 @@ public class SecurityConfig {
 
                         // ── Agenda: calendario abierto a todos; reuniones entre familia y staff;
                         //    crear actividad ya reforzado a DIRECTOR/ADMIN;
-                        //    el resto (tareas, recordatorios, planes de trabajo, participación) es herramienta interna de staff ──
+                        //    el resto (tareas, recordatorios, planes de trabajo) es herramienta interna de staff ──
                         .requestMatchers(HttpMethod.GET, "/agenda", "/agenda/calendario/**")
                         .hasAnyAuthority(ADMIN, DIRECTOR, DOCENTE, PADRE, ESTUDIANTE)
                         .requestMatchers("/agenda/reuniones", "/agenda/reuniones/**")
                         .hasAnyAuthority(ADMIN, DIRECTOR, DOCENTE, PADRE)
                         .requestMatchers("/agenda/actividad/**").hasAnyAuthority(ADMIN, DIRECTOR)
+                        .requestMatchers(HttpMethod.GET, "/agenda/plan-trabajo/{id}/detalle")
+                        .hasAnyAuthority(ADMIN, DIRECTOR, DOCENTE)
                         .requestMatchers("/agenda/**").hasAnyAuthority(ADMIN, DIRECTOR, DOCENTE)
 
                         // ── Nube Nexa: acceso y operaciones gobernados dinámicamente por NubePermisoService
