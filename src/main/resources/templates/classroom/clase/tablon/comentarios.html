@@ -41,7 +41,12 @@
         <button th:if="${lote.siguiente != null}" type="button" class="cr-ver-mas" aria-label="Ver más comentarios"
                 th:hx-get="@{/classroom/clase/{id}/publicacion/{pid}/comentarios(id=${ctx.clase.id},pid=${lote.anuncio.id},antesDe=${lote.siguiente})}"
                 hx-target="this" hx-swap="outerHTML" hx-sync="this:drop"
-                hx-on::before-swap="if (event.detail.shouldSwap) enfocarLoteClassroom(this)">Ver más</button>
+                hx-on::before-swap="if (event.detail.shouldSwap) enfocarLoteClassroom(this)">
+            <span>Ver más</span>
+            <span class="cr-esqueleto" role="status" aria-label="Cargando más comentarios">
+                <span th:replace="~{classroom/espera :: fila}"></span>
+            </span>
+        </button>
     </th:block>
 
     <article th:fragment="comentario(c)" class="cr-comentario" tabindex="-1">

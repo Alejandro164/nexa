@@ -109,7 +109,14 @@
             .config-tab-btn.active { color: #fff !important; background-color: var(--primary) !important; box-shadow: 0 4px 14px rgba(45, 90, 135, 0.25); }
             .tab-pane { animation: crFade 0.3s ease-out; }
             @keyframes crFade { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
-            .cr-loading { padding: 2rem; text-align: center; color: var(--text-secondary); }
+            .cr-sk-panel { container-type: inline-size; }
+            .cr-clase .tab-pane > .htmx-request,
+            .cr-clase .tab-pane > :not(.htmx-request):not(:has(> .cr-reintentar[hidden])) + .cr-sk-panel { display: none; }
+            .cr-reintentar { text-align: center; padding: 2rem; }
+            .cr-reintentar p { margin-bottom: .8rem; }
+            @media (prefers-reduced-motion: reduce) {
+                .cr-clase .tab-pane { animation: none; }
+            }
 
             /* ════════ Piezas comunes ════════ */
             .cr-panel {
@@ -444,7 +451,11 @@
             .cr-me-gusta[aria-pressed="true"] { color: var(--clase-tinta); }
             .cr-me-gusta[aria-pressed="true"] svg { fill: currentColor; }
             .cr-ver-mas { width: 100%; border: 1px solid var(--border); color: var(--primary); }
-            .cr-ver-mas.htmx-request, .cr-interaccion.htmx-request { opacity: .65; cursor: progress; }
+            .cr-interaccion.htmx-request { opacity: .65; cursor: progress; }
+            .cr-ver-mas:not(.htmx-request) .cr-esqueleto, .cr-ver-mas.htmx-request > span:first-child,
+            #cr-publicaciones.htmx-request, #cr-publicaciones:not(.htmx-request) + .cr-esqueleto { display: none; }
+            .cr-ver-mas.htmx-request { cursor: progress; pointer-events: none; padding: 1rem; }
+            .cr-ver-mas .cr-esqueleto { width: 100%; }
             .cr-publicacion > .modal-body.cr-comentarios { max-height: 60dvh; }
             .cr-interaccion:focus-visible, .cr-ver-mas:focus-visible, .cr-comentario:focus-visible,
             .cr-post:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
@@ -728,6 +739,14 @@
             .cr-fila-estado { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem; }
             .cr-fila-estado .cr-badge { padding: .15rem .45rem; font-weight: 500; }
             .cr-modal.cr-modal-revision { z-index: 10070; }
+            .cr-modal.cr-sk-modal { z-index: 10075; }
+            .cr-sk-modal .modal-header .cr-esqueleto { flex: 1; }
+            .cr-sk-modal .cr-sk-campo { width: 100%; height: 7rem; }
+            .cr-sk-revision { display: grid; grid-template-columns: 36% minmax(0, 1fr); gap: 1.5rem; align-items: start; }
+            .cr-sk-revision .cr-sk-documento { width: 100%; height: 55svh; }
+            @container (max-width: 760px) {
+                .cr-sk-revision { grid-template-columns: minmax(0, 1fr); }
+            }
             .cr-estado-revision {
                 display: flex;
                 align-items: center;
@@ -1102,12 +1121,13 @@
         </style>
 
         <div th:replace="~{classroom/clase/comunes :: confirmacion}"></div>
+        <div th:replace="~{classroom/espera :: modal}"></div>
 
         <div class="cr-clase"
              th:data-tab-inicial="${tabInicial}"
              th:data-base="@{/classroom/clase/{id}(id=${ctx.clase.id})}"
              x-data="{
-                 tab: $el.dataset.tabInicial,
+                 tab: $el.dataset.tabInicial, pendiente: null,
                  prepararNavegacion({ elt: origen, target }) {
                      if (target?.id === 'modal-container') {
                          const menu = origen.closest('.cr-menu');
@@ -1116,12 +1136,14 @@
                      }
                      const { tabDestino } = origen.dataset;
                      if (!tabDestino) return;
+                     this.pendiente = tabDestino;
                      const url = origen.getAttribute('href');
                      origen.setAttribute('hx-push-url', url === window.location.pathname + window.location.search ? 'false' : url);
                  },
                  activarPestana(evento) {
                      const { tabDestino, detalle } = evento.detail.elt.dataset;
                      if (evento.detail.successful && tabDestino) this.tab = tabDestino;
+                     if (this.pendiente === tabDestino) this.pendiente = null;
                      if (evento.detail.failed && (detalle || evento.detail.elt === this.$root)) quitarDetalleDeUrl();
                  }
              }"
@@ -1132,7 +1154,7 @@
              th:style="${ctx.clase.materia.color != null and ctx.clase.materia.color.matches('^#[0-9a-fA-F]{6}$')} ? '--clase-color: ' + ${ctx.clase.materia.color} : null">
 
             <a class="cr-back" href="/classroom" hx-get="/classroom" hx-target=".content-area" hx-swap="innerHTML"
-               hx-push-url="true">← Mis clases</a>
+               hx-push-url="true" data-espera="cr-espera-clases">← Mis clases</a>
 
             <div class="cr-hero">
                 <h3 th:text="${ctx.clase.materia.nombre}">Matemáticas</h3>
@@ -1146,28 +1168,68 @@
                     <a th:each="pestana : ${pestanas}" class="config-tab-btn"
                        th:href="@{/classroom/{id}(id=${ctx.clase.id},tab=${pestana.key})}"
                        th:data-tab-destino="${pestana.key}"
-                       :class="{ 'active': tab === $el.dataset.tabDestino }"
-                       :aria-current="tab === $el.dataset.tabDestino ? 'page' : null"
+                       :class="{ 'active': (pendiente || tab) === $el.dataset.tabDestino }"
+                       :aria-current="(pendiente || tab) === $el.dataset.tabDestino ? 'page' : null"
                        th:hx-get="@{/classroom/clase/{id}/{tab}(id=${ctx.clase.id},tab=${pestana.key})}"
-                       th:hx-target="|#${pestana.key}-panel|" hx-swap="innerHTML" hx-sync="closest .cr-clase:replace"
+                       th:hx-target="|#${pestana.key}-panel|" th:hx-indicator="|#${pestana.key}-panel|"
+                       hx-swap="innerHTML" hx-sync="closest .cr-clase:replace"
                        th:text="${pestana.value}">Tablón</a>
                 </div>
             </div>
 
             <div th:each="pestana : ${pestanas}" th:data-tab="${pestana.key}"
-                 x-show="tab === $el.dataset.tab" class="tab-pane" x-cloak>
+                 x-show="(pendiente || tab) === $el.dataset.tab" class="tab-pane" x-cloak>
                 <div th:id="|${pestana.key}-panel|">
-                    <div th:if="${pestana.key == tabInicial}" class="cr-loading"
-                         th:hx-get="@{/classroom/clase/{id}/{tab}(id=${ctx.clase.id},tab=${pestana.key})}"
-                         th:hx-replace-url="${!conDetalle} ? @{/classroom/{id}(id=${ctx.clase.id},tab=${pestana.key})} : null"
-                         th:hx-target="|#${pestana.key}-panel|" hx-trigger="load"
-                         hx-swap="innerHTML" hx-sync="closest .cr-clase:replace">Cargando…</div>
+                    <div th:if="${pestana.key == tabInicial}" class="cr-panel cr-reintentar" hidden>
+                        <p>No se pudo cargar esta sección.</p>
+                        <button type="button" class="cr-btn cr-btn-primary"
+                                th:hx-get="@{/classroom/clase/{id}/{tab}(id=${ctx.clase.id},tab=${pestana.key})}"
+                                th:hx-replace-url="${!conDetalle} ? @{/classroom/{id}(id=${ctx.clase.id},tab=${pestana.key})} : null"
+                                th:hx-target="|#${pestana.key}-panel|" th:hx-indicator="|#${pestana.key}-panel|"
+                                hx-on::after-request="if (!event.detail.successful) this.parentElement.hidden = false"
+                                hx-trigger="load, click" hx-swap="innerHTML" hx-sync="closest .cr-clase:replace">Reintentar</button>
+                    </div>
                 </div>
+                <div th:replace="~{classroom/espera :: panel(${pestana.key}, ${pestana.value})}"></div>
             </div>
         </div>
 
         <th:block th:replace="~{classroom/clase/tareas/visor :: recursosVisor}"></th:block>
         <script th:inline="none">
+            function esperaModalClassroom() {
+                let peticion, demora;
+                return {
+                    tipo: '',
+                    preparar({xhr, target, requestConfig, elt}) {
+                        if (requestConfig.verb.toLowerCase() !== 'get' || !['modal-container', 'cr-revision-modal'].includes(target.id)) return;
+                        const ruta = new URL(requestConfig.path, location.href).pathname;
+                        const resultado = ruta.match(/\/classroom\/clase\/\d+\/(form|tarea|material|personas|publicacion)(?:\/|$)/);
+                        if (!resultado) return;
+                        const origen = elt.closest('.cr-menu')?.querySelector('summary, button') || elt;
+                        clearTimeout(demora);
+                        peticion = xhr;
+                        demora = setTimeout(() => {
+                            if (!this.$root.isConnected || !elt.isConnected) return;
+                            this.tipo = target.id === 'cr-revision-modal' ? 'revision'
+                                : resultado[1] === 'publicacion' ? 'comentarios' : resultado[1];
+                            this.$nextTick(() => this.$refs.cancelar?.focus({preventScroll: true}));
+                        }, 150);
+                        xhr.addEventListener('loadend', () => {
+                            if (peticion !== xhr) return;
+                            clearTimeout(demora);
+                            peticion = null;
+                            if (this.tipo && (xhr.status < 200 || xhr.status >= 400)) origen.focus({preventScroll: true});
+                            this.tipo = '';
+                        }, {once: true});
+                    },
+                    cancelar() { peticion?.abort(); },
+                    destroy() {
+                        clearTimeout(demora);
+                        peticion?.abort();
+                    }
+                };
+            }
+
             function quitarDetalleDeUrl() {
                 const url = new URL(location.href);
                 if (!url.searchParams.has('tarea') && !url.searchParams.has('material')) return;

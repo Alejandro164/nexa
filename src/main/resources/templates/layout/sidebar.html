@@ -163,6 +163,7 @@
             <span class="nav-item-text">Apelaciones</span>
         </a>
         <a href="/classroom" class="nav-item" x-show="ve('director docente estudiante padre')" hx-get="/classroom" hx-target=".content-area" hx-swap="innerHTML"
+            data-espera="cr-espera-clases"
             hx-push-url="true" sec:authorize="hasAnyAuthority('ROLE_ADMIN', 'ROLE_DIRECTOR', 'ROLE_DOCENTE', 'ROLE_ESTUDIANTE', 'ROLE_PADRE')">
             <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
                 stroke-width="2" stroke-linecap="round" stroke-linejoin="round">

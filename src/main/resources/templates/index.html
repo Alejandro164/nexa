@@ -163,12 +163,20 @@
                 activarEstilos(document.body);
             });
 
-            function mostrarEspera(enlace) {
+            function mostrarEspera(enlace, xhr) {
                 var area = document.querySelector('.content-area');
                 if (!area) return;
                 quitarEspera();
                 var capa = document.createElement('div');
                 capa.id = 'vista-espera';
+                const plantilla = enlace.dataset.espera && document.getElementById(enlace.dataset.espera);
+                if (plantilla instanceof HTMLTemplateElement) {
+                    capa.className = 'cr-sk-pagina';
+                    capa.append(plantilla.content.cloneNode(true));
+                    area.append(capa);
+                    xhr.addEventListener('loadend', () => capa.remove(), {once: true});
+                    return;
+                }
                 capa.className = 'vista-espera';
                 var caja = document.createElement('div');
                 caja.className = 'vista-espera-caja';
@@ -189,10 +197,10 @@
 
             document.addEventListener('htmx:beforeRequest', function (evt) {
                 var enlace = evt.detail && evt.detail.elt;
-                if (!enlace || !enlace.closest || !enlace.classList.contains('nav-item')) return;
-                if (!enlace.closest('.sidebar-nav')) return;
+                if (!enlace || !enlace.closest) return;
+                if (!enlace.dataset.espera && !enlace.matches('.sidebar-nav .nav-item')) return;
                 if (enlace.getAttribute('hx-target') !== '.content-area') return;
-                mostrarEspera(enlace);
+                mostrarEspera(enlace, evt.detail.xhr);
             });
 
             document.addEventListener('htmx:beforeSwap', function (evt) {
@@ -1818,6 +1826,7 @@
     <div class="sidebar-overlay" :class="{ 'show': mobileMenuOpen }" @click="mobileMenuOpen = false"></div>
 
     <th:block th:replace="~{layout/aside :: aside}" />
+    <th:block th:replace="~{classroom/espera :: navegacion}"></th:block>
 
     <div class="main-wrapper">
         <th:block th:replace="~{layout/header :: header}" />

@@ -90,7 +90,7 @@
             </svg>
             <select id="cr-orden-tablon" name="ordenTablon" aria-label="Ordenar publicaciones" aria-controls="cr-publicaciones"
                     th:hx-get="@{/classroom/clase/{id}/tablon(id=${ctx.clase.id})}"
-                    hx-target="#cr-publicaciones" hx-swap="innerHTML" hx-sync="#cr-publicaciones:replace">
+                    hx-target="#cr-publicaciones" hx-indicator="#cr-publicaciones" hx-swap="innerHTML" hx-sync="#cr-publicaciones:replace">
                 <option value="RECIENTES" th:selected="${lote.orden.name() == 'RECIENTES'}">Más recientes</option>
                 <option value="ANTIGUAS" th:selected="${lote.orden.name() == 'ANTIGUAS'}">Más antiguas</option>
                 <option value="REACCIONES" th:selected="${lote.orden.name() == 'REACCIONES'}">Más reacciones</option>
@@ -98,6 +98,9 @@
         </label>
         <div id="cr-publicaciones" class="cr-feed" th:unless="${lote.publicaciones.empty}">
             <th:block th:replace="~{:: publicaciones}"></th:block>
+        </div>
+        <div th:unless="${lote.publicaciones.empty}" class="cr-esqueleto" role="status" aria-label="Ordenando publicaciones">
+            <div th:replace="~{classroom/espera :: publicaciones}"></div>
         </div>
         <div th:if="${lote.publicaciones.empty}" class="cr-panel cr-empty">
             <div class="cr-empty-icon">📣</div>
@@ -171,7 +174,13 @@
     <button th:if="${lote.siguiente != null}" type="button" class="cr-ver-mas" aria-label="Ver más publicaciones"
             th:hx-get="@{/classroom/clase/{id}/tablon(id=${ctx.clase.id},ordenTablon=${lote.orden},antesDe=${lote.siguiente.id},fecha=${lote.siguiente.fecha.toString()},reacciones=${lote.siguiente.reacciones})}"
             hx-target="this" hx-swap="outerHTML" hx-sync="#cr-publicaciones:drop"
-            hx-on::before-swap="if (event.detail.shouldSwap) enfocarLoteClassroom(this)">Ver más</button>
+            hx-on::before-swap="if (event.detail.shouldSwap) enfocarLoteClassroom(this)">
+        <span>Ver más</span>
+        <span class="cr-esqueleto" role="status" aria-label="Cargando más publicaciones">
+            <span th:replace="~{classroom/espera :: fila}"></span>
+            <i></i><i class="cr-sk-corto"></i>
+        </span>
+    </button>
 </th:block>
 
 <button th:fragment="reaccion" xmlns:th="http://www.thymeleaf.org"

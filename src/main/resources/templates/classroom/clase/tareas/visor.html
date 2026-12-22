@@ -46,41 +46,65 @@
         <div class="cr-visor" th:if="${!entrega.adjuntos.?[anotable].empty}" x-ref="visor"
              :class="{'cr-ampliado': completa}" @salir-visor="salirPantalla()"
              @fullscreenchange="sincronizarPantalla()">
-            <div class="cr-cabecera-visor" x-show="completa" x-cloak>
-                <strong x-show="archivos.length === 1" x-text="vista?.nombre"></strong>
-                <select x-show="archivos.length > 1" aria-label="Archivo de la entrega"
-                        @change="abrir(archivos.find(f => f.archivo === $el.value))">
-                    <template x-for="f in archivos" :key="f.archivo">
-                        <option :value="f.archivo" :selected="vista?.archivo === f.archivo" x-text="f.nombre"></option>
-                    </template>
-                </select>
-                <button type="button" @click="salirPantalla()" x-ref="salir">Salir de pantalla completa</button>
-            </div>
             <div class="cr-visor-opciones" th:attr="x-show=${ctx.rol.revision ? 'delArchivo.length' : null}" x-cloak>
                 <a th:if="${ctx.rol.estudiante}" :href="vista?.url" target="_blank" rel="noopener noreferrer">Abrir original</a>
                 <button type="button" x-show="delArchivo.length" @click="descargar()" :disabled="exportando || !listo"
                         x-text="exportando ? 'Preparando copia…' : 'Descargar con marcas'"></button>
             </div>
-            <div th:if="${editable}" class="cr-herramientas">
-                <p class="cr-meta" x-text="indicacion"></p>
-                <div class="cr-controles" role="group" aria-label="Tipo de marca">
-                    <button type="button" :aria-pressed="tipo === '✓'" @click="elegir('✓')">
-                        <b class="cr-acierto">✓</b> Correcta
-                    </button>
-                    <button type="button" :aria-pressed="tipo === '✗'" @click="elegir('✗')">
-                        <b class="cr-fallo">✗</b> Incorrecta
-                    </button>
-                    <button type="button" x-show="retirada" x-cloak @click="restaurar()" :disabled="!puedeRestaurar">Deshacer eliminación</button>
+            <div class="cr-franja-visor">
+                <div class="cr-cabecera-visor" x-show="completa" x-cloak>
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                         stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M8 12h8M8 16h5"/>
+                    </svg>
+                    <strong x-show="archivos.length === 1" :title="vista?.nombre" x-text="vista?.nombre"></strong>
+                    <select x-show="archivos.length > 1" aria-label="Archivo de la entrega" :title="vista?.nombre"
+                            @change="abrir(archivos.find(f => f.archivo === $el.value))">
+                        <template x-for="f in archivos" :key="f.archivo">
+                            <option :value="f.archivo" :selected="vista?.archivo === f.archivo" x-text="f.nombre"></option>
+                        </template>
+                    </select>
                 </div>
-                <div class="cr-balance" role="status" aria-atomic="true">
-                    <strong x-text="'Otorgados ' + otorgados() + ' de ' + maximo"></strong>
-                    <span x-text="'Evaluados ' + asignados() + ' de ' + maximo"></span>
-                    <strong :class="{'cr-error-nota': restantes < 0}" x-text="saldo(restantes)"></strong>
-                    <span x-show="distribuir" x-text="contadorArchivo"></span>
+                <button type="button" class="cr-salir-visor" x-show="completa" x-cloak x-ref="salir"
+                        aria-label="Salir de pantalla completa" @click="salirPantalla()">
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                         stroke-width="2.25" stroke-linecap="round" aria-hidden="true">
+                        <path d="M6 6l12 12M18 6 6 18"/>
+                    </svg>
+                    <span aria-hidden="true">Salir de pantalla completa</span>
+                </button>
+                <div th:if="${editable}" class="cr-herramientas">
+                    <p class="cr-meta" x-text="indicacion"></p>
+                    <div class="cr-controles" role="group" aria-label="Tipo de marca">
+                        <button type="button" :aria-pressed="tipo === '✓'" @click="elegir('✓')">
+                            <b class="cr-acierto">✓</b> Correcta
+                        </button>
+                        <button type="button" :aria-pressed="tipo === '✗'" @click="elegir('✗')">
+                            <b class="cr-fallo">✗</b> Incorrecta
+                        </button>
+                        <button type="button" x-show="retirada" x-cloak @click="restaurar()" :disabled="!puedeRestaurar">Deshacer eliminación</button>
+                    </div>
+                    <div class="cr-balance" role="status" aria-atomic="true">
+                        <span>Otorgados <b x-text="otorgados() + ' de ' + maximo"></b></span>
+                        <span>Evaluados <b x-text="asignados() + ' de ' + maximo"></b></span>
+                        <span :class="{'cr-error-nota': restantes < 0}">
+                            <span x-text="restantes < 0 ? 'Exceso' : 'Por evaluar'"></span>
+                            <b x-text="Math.abs(restantes) + (Math.abs(restantes) === 1 ? ' punto' : ' puntos')"></b>
+                        </span>
+                        <span x-show="distribuir" x-text="contadorArchivo"></span>
+                    </div>
                 </div>
             </div>
             <div class="cr-marco" x-ref="marco" :class="{'cr-con-editor': activa}">
-                <div class="cr-carga-visor" x-show="!listo && !fallo" role="status" aria-atomic="true">
+                <div class="cr-esqueleto cr-sk-archivo" x-show="!listo && !fallo && !preparando" x-cloak
+                     role="status" :aria-label="mensajeCarga">
+                    <i x-show="vista?.formato === 'imagen'" class="cr-sk-imagen"></i>
+                    <div x-show="vista?.formato === 'pdf'" class="cr-sk-hoja" aria-hidden="true">
+                        <i class="cr-sk-titulo"></i><i></i><i></i><i class="cr-sk-corto"></i>
+                        <i class="cr-sk-bloque"></i><i></i><i></i><i class="cr-sk-corto"></i>
+                    </div>
+                </div>
+                <div class="cr-carga-visor" x-show="!listo && !fallo && preparando" x-cloak role="status" aria-atomic="true">
                     <svg width="56" height="64" viewBox="0 0 56 64" fill="none" stroke="currentColor"
                          stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                         <path d="M34 4H12a5 5 0 0 0-5 5v46a5 5 0 0 0 5 5h32a5 5 0 0 0 5-5V19L34 4ZM34 4v15h15"/>
@@ -92,9 +116,9 @@
                 </div>
                 <div class="cr-meta cr-fallo-visor" x-show="fallo" x-cloak role="alert">
                     <p x-text="fallo"></p>
-                    <div class="cr-visor-opciones" x-show="vista?.office">
+                    <div class="cr-visor-opciones">
                         <button type="button" @click="abrir(vista)">Reintentar</button>
-                        <a th:if="${ctx.rol.revision}" :href="vista?.url" download
+                        <a th:if="${ctx.rol.revision}" x-show="vista?.office" :href="vista?.url" download
                            x-text="'Descargar archivo de ' + vista?.office"></a>
                     </div>
                 </div>
@@ -131,20 +155,19 @@
                         <button type="button" @click="ampliar(zoom - 25)" :disabled="zoom <= 50" aria-label="Reducir" title="Reducir">−</button>
                         <button type="button" class="cr-escala" @click="ampliar(100)" aria-label="Ajustar al ancho" title="Ajustar al ancho" x-text="zoom + ' %'"></button>
                         <button type="button" @click="ampliar(zoom + 25)" :disabled="zoom >= 300" aria-label="Ampliar" title="Ampliar">+</button>
-                        <button type="button" @click="alternarPantalla()" x-ref="pantalla"
-                                :aria-label="completa ? 'Salir de pantalla completa' : 'Pantalla completa'"
-                                :title="completa ? 'Salir de pantalla completa' : 'Pantalla completa'">
-                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                                 stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                                <path x-show="!completa" d="M9 3H3v6m12-6h6v6M3 15v6h6m12-6v6h-6"/>
-                                <path x-show="completa" d="M3 9h6V3m12 6h-6V3M3 15h6v6m12-6h-6v6"/>
-                            </svg>
-                        </button>
                         <button type="button" @click="barraArriba = !barraArriba"
                                 :aria-label="barraArriba ? 'Mover controles abajo' : 'Mover controles arriba'"
                                 :title="barraArriba ? 'Mover controles abajo' : 'Mover controles arriba'"
                                 x-text="barraArriba ? '↓' : '↑'"></button>
                     </div>
+                    <button type="button" class="cr-abrir-visor" x-show="listo && !completa"
+                            @click="abrirPantalla()" x-ref="pantalla">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                             stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M9 3H3v6m12-6h6v6M3 15v6h6m12-6v6h-6"/>
+                        </svg>
+                        Revisar en pantalla completa
+                    </button>
                 </div>
                 <div x-show="activa" x-cloak class="cr-editor" x-ref="editor" :style="ubicacion" role="group" aria-label="Detalle de la marca"
                      @cerrar-marca="cerrarEditor()">
@@ -241,8 +264,8 @@
                 display: flex; flex-wrap: wrap; gap: .3rem 1rem; font-variant-numeric: tabular-nums;
                 font-size: .8rem; color: #475569;
             }
-            .cr-balance strong:first-child { color: var(--primary); }
-            .cr-balance span:last-child { flex-basis: 100%; }
+            .cr-balance > span:first-child { color: var(--primary); }
+            .cr-balance > span:last-child { flex-basis: 100%; }
             .cr-puntaje-marca {
                 display: grid; grid-template-columns: 1fr 1fr; gap: .4rem .65rem; margin-top: .5rem;
             }
@@ -261,6 +284,13 @@
                 position: absolute; inset: 0; display: grid; place-content: center; justify-items: center;
                 padding: 1rem; text-align: center; gap: 1rem;
             }
+            .cr-sk-archivo { position: absolute; inset: 14px; place-items: center; overflow: hidden; }
+            .cr-sk-archivo .cr-sk-imagen { width: 100%; height: auto; aspect-ratio: 4 / 3; max-height: 100%; }
+            .cr-sk-hoja {
+                align-self: start; display: grid; gap: 1rem; width: 100%; padding: 8%;
+                min-height: 100%; align-content: start; background: white; border: 1px solid #edf1f6;
+            }
+            .cr-sk-hoja i:not([class]) { width: 100%; }
             .cr-carga-visor { font-size: .94rem; font-weight: 600; color: #334155; }
             .cr-carga-visor svg { color: var(--primary); }
             .cr-escaneo { animation: cr-escanear 1.35s ease-in-out infinite alternate; }
@@ -282,19 +312,24 @@
                 position: absolute; z-index: 1; inset-inline: 0; bottom: 1rem; margin-inline: auto;
                 display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: .25rem;
                 width: max-content; max-width: calc(100% - 1rem); box-sizing: border-box; padding: .25rem;
-                background: rgb(15 23 42 / 68%); color: white; border-radius: .75rem;
+                background: rgb(15 23 42 / 90%); color: white; border-radius: .75rem;
                 backdrop-filter: blur(5px); box-shadow: 0 2px 8px #0f172a26;
-                font-size: .8rem; font-variant-numeric: tabular-nums; white-space: nowrap;
+                font-size: .875rem; font-variant-numeric: tabular-nums; white-space: nowrap;
             }
             .cr-barra-visor.cr-barra-arriba { top: 1rem; bottom: auto; }
-            .cr-barra-visor:is(:hover, :focus-within) { background: rgb(15 23 42 / 90%); }
+            .cr-barra-visor:is(:hover, :focus-within) { background: #0f172a; }
             .cr-barra-visor > div { display: flex; align-items: center; gap: .125rem; }
             .cr-barra-visor button {
                 min-width: 2rem; min-height: 2rem; padding: 0 .3rem; border-radius: .45rem;
                 color: inherit; background: transparent; font-size: 1.12rem;
             }
             .cr-barra-visor .cr-escala { font-size: inherit; min-width: 3.5rem; }
-            .cr-barra-visor svg { display: block; margin: auto; }
+            .cr-barra-visor .cr-abrir-visor {
+                display: inline-flex; align-items: center; justify-content: center; gap: .45rem;
+                font-size: inherit; font-weight: 600; padding: .4rem .65rem; white-space: normal;
+                background: #ffffff1f;
+            }
+            .cr-abrir-visor svg { flex-shrink: 0; }
             .cr-barra-visor button:enabled:hover { background: #ffffff26; }
             .cr-barra-visor label { margin: 0; color: inherit; font: inherit; }
             .cr-barra-visor input {
@@ -386,26 +421,76 @@
             }
             .cr-archivos-revision .cr-visor.cr-ampliado {
                 position: fixed; inset: 0; z-index: 10; display: flex; flex-direction: column;
-                box-sizing: border-box; background: white; margin: 0; padding: .65rem 1rem;
-                border: 0; overflow: auto; overscroll-behavior: contain;
+                box-sizing: border-box; margin: 0; padding: 0; border: 0; overflow: auto;
+                background: white; color: #1e293b; font-size: .95rem; overscroll-behavior: contain;
             }
-            .cr-cabecera-visor { display: flex; align-items: center; justify-content: space-between; gap: .75rem; }
-            .cr-cabecera-visor strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+            .cr-ampliado .cr-franja-visor {
+                position: sticky; top: 0; z-index: 3; flex-shrink: 0; display: grid;
+                grid-template-columns: minmax(14rem, 1fr) auto; gap: .6rem 1.5rem; align-items: center;
+                background: white; padding: .65rem 4.75rem .65rem 1.25rem; border-bottom: 1px solid #cbd5e1;
+            }
+            .cr-cabecera-visor { display: flex; align-items: center; gap: .65rem; min-width: 0; min-height: 2.5rem; }
+            .cr-cabecera-visor svg { color: var(--primary); flex-shrink: 0; }
+            .cr-cabecera-visor strong, .cr-cabecera-visor select {
+                min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+            }
             .cr-cabecera-visor select {
-                min-width: 0; max-width: 65%; font: inherit; padding: .35rem; color: inherit;
-                border-radius: 7px; border: 1px solid var(--border); background: white;
+                appearance: none; cursor: pointer; font: inherit; font-weight: 600; color: inherit;
+                padding: .5rem 2.5rem .5rem .75rem; border-radius: 7px; border: 1px solid #cbd5e1;
+                background: white url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M5 7.5 10 12.5 15 7.5' fill='none' stroke='%23334155' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right .7rem center / 1.125rem;
             }
-            .cr-cabecera-visor button { color: var(--primary); font-weight: 600; flex-shrink: 0; min-height: 2rem; }
+            .cr-cabecera-visor select:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+            @media (forced-colors: active) {
+                .cr-cabecera-visor select { appearance: auto; background-image: none; padding-right: .75rem; }
+            }
+            .cr-visor .cr-salir-visor {
+                position: absolute; right: 1rem; top: .65rem; display: grid; place-items: center;
+                width: 2.5rem; height: 2.5rem; border-radius: 50%; background: #1e293b; color: #fff;
+                box-shadow: 0 2px 5px #0f172a26;
+            }
+            .cr-salir-visor:is(:hover, :focus-visible) { background: #0f172a; }
+            .cr-salir-visor span {
+                position: absolute; top: calc(100% + .45rem); right: 0; pointer-events: none;
+                padding: .45rem .7rem; border-radius: .4rem; white-space: nowrap; visibility: hidden;
+                font-size: .875rem; font-weight: 600; background: #0f172a; color: white;
+            }
+            .cr-salir-visor:is(:hover, :focus-visible) span { visibility: visible; }
             .cr-ampliado > .cr-visor-opciones, .cr-ampliado .cr-herramientas > .cr-meta { display: none; }
             .cr-ampliado .cr-herramientas {
-                display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; border: 0; padding: .5rem 0;
+                display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+                gap: .6rem 1.5rem; min-width: 0; border: 0; padding: 0;
             }
-            .cr-ampliado .cr-marco { flex: 1 0 12rem; height: auto; }
-            .cr-ampliado .cr-lista-marcas { max-height: 25dvh; overflow: auto; flex-shrink: 0; }
+            .cr-ampliado .cr-controles button { min-height: 2.4rem; }
+            .cr-ampliado .cr-controles button[aria-pressed="true"] { background: #f0f6fc; }
+            .cr-ampliado .cr-balance {
+                display: grid; grid-template-columns: repeat(3, auto); gap: .25rem 1.25rem;
+                font-size: .875rem; font-weight: 500; color: #334155; line-height: 1.35;
+            }
+            .cr-ampliado .cr-balance b { display: block; font-size: 1rem; }
+            .cr-ampliado .cr-balance > span:last-child { grid-column: 1 / -1; }
+            .cr-ampliado .cr-marco { flex: 1 0 12rem; min-height: 0; height: auto; border: 0; border-radius: 0; background: #edf1f5; }
+            .cr-ampliado .cr-pagina { background: white; box-shadow: 0 1px 5px #0f172a26; }
+            .cr-ampliado .cr-barra-visor { font-size: .95rem; }
+            .cr-ampliado .cr-barra-visor button { min-height: 2.4rem; }
+            .cr-ampliado .cr-barra-visor button:not(.cr-escala) { min-width: 2.4rem; }
+            .cr-ampliado .cr-puntaje-marca small, .cr-ampliado .cr-quitar-marca { font-size: .875rem; }
+            .cr-ampliado .cr-lista-marcas {
+                max-height: 25dvh; overflow: auto; flex-shrink: 0; padding: 0 1.25rem;
+                margin: 0; border-top: 1px solid #cbd5e1;
+            }
+            .cr-ampliado .cr-lista-marcas summary { padding: .7rem 0; }
+            @media (max-width: 1080px) {
+                .cr-ampliado .cr-franja-visor { grid-template-columns: minmax(0, 1fr); padding-inline: 1rem; }
+                .cr-cabecera-visor { padding-right: 3.25rem; }
+            }
             @media (max-width: 540px) {
-                .cr-archivos-revision .cr-visor.cr-ampliado { padding: .4rem; }
-                .cr-balance { gap: .25rem .6rem; }
+                .cr-ampliado .cr-franja-visor { padding-inline: .75rem; }
+                .cr-balance, .cr-ampliado .cr-balance { gap: .25rem .6rem; }
+                .cr-ampliado .cr-balance { width: 100%; justify-content: space-between; }
                 .cr-lista-marcas button { flex-wrap: wrap; gap: .3rem .6rem; }
+            }
+            @media (max-height: 440px) {
+                .cr-ampliado .cr-franja-visor { position: relative; }
             }
         </style>
         <script th:inline="none">
@@ -451,6 +536,7 @@
                         });
                     },
                     destroy() { liberar(); },
+                    get preparando() { return this.vista?.office || this.paginas > 1; },
                     get mensajeCarga() {
                         if (this.vista?.formato === 'imagen') return 'Cargando imagen…';
                         if (this.paginas > 1) return 'Preparando página ' + this.pagina + ' de ' + this.paginas + '…';
@@ -637,8 +723,7 @@
                             if (actual === version) this.fallo = 'No se pudo mostrar esta página. Vuelve a seleccionar el archivo.';
                         }
                     },
-                    async alternarPantalla() {
-                        if (this.completa) return this.salirPantalla();
+                    async abrirPantalla() {
                         const visor = this.$refs.visor;
                         if (document.fullscreenEnabled && visor.requestFullscreen) {
                             try {
