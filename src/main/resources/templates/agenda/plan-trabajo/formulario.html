@@ -40,16 +40,40 @@
                                     th:value="${e.name()}" th:text="${e.etiqueta}" th:selected="${planTrabajo.estado == e}"></option>
                         </select>
                     </div>
-                    <div class="form-group" x-data="{ filtro: '' }">
-                        <label for="ag-personal" class="form-label">Personal asignado</label>
-                        <input type="search" class="form-input" id="ag-personal" placeholder="Buscar por nombre" x-model="filtro">
-                        <div style="max-height:180px;overflow:auto;margin:8px 0">
-                            <label th:each="u : ${personal}" style="display:flex;align-items:center;gap:8px;padding:7px 0;font-size:.875rem"
-                                   x-show="$el.textContent.toLowerCase().includes(filtro.trim().toLowerCase())">
-                                <input type="checkbox" name="miembroIds" th:value="${u.id}"
-                                       th:checked="${#lists.contains(miembrosIds,u.id)}">
-                                <span th:text="${u.nombre}"></span>
-                            </label>
+                    <div class="form-group">
+                        <label id="ag-personal-label" for="ag-personal" class="form-label">Personal asignado</label>
+                        <div class="ag-personal" x-data="personalPlanTrabajo()"
+                             @click.outside="abierto = false"
+                             @keyup.tab.outside="abierto = false"
+                             @keydown.escape="if (abierto) { $event.preventDefault(); $event.stopPropagation(); cerrar() }"
+                             @resize.window="if (abierto) posicionar()">
+                            <button id="ag-personal" class="form-input ag-personal-boton" type="button" x-ref="boton"
+                                    aria-controls="ag-personal-panel" :aria-expanded="abierto"
+                                    aria-labelledby="ag-personal-label ag-personal-resumen" @click="abierto ? cerrar() : abrir()">
+                                <span id="ag-personal-resumen" aria-live="polite" :class="{ 'sin-seleccion': !resumen }"
+                                      x-text="resumen || 'Seleccionar personal'">Seleccionar personal</span>
+                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                     stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <path d="m6 9 6 6 6-6"/>
+                                </svg>
+                            </button>
+                            <div id="ag-personal-panel" class="ag-personal-panel" x-show="abierto" x-cloak @click.stop
+                                 :class="{ arriba: arriba }" :style="{ maxHeight: alto + 'px' }">
+                                <div class="ag-personal-busqueda">
+                                    <input type="search" class="form-input" x-ref="busqueda" aria-label="Buscar personal por nombre"
+                                           placeholder="Buscar por nombre" @input="filtrar()" @keydown.enter.prevent>
+                                    <button type="button" class="ag-link" @click="cerrar()">Listo</button>
+                                </div>
+                                <div class="ag-personal-lista" role="group" aria-labelledby="ag-personal-label"
+                                     x-ref="lista" @change.stop="actualizar()">
+                                    <label th:each="u : ${personal}" class="ag-personal-opcion">
+                                        <input type="checkbox" name="miembroIds" th:value="${u.id}"
+                                               th:checked="${#lists.contains(miembrosIds,u.id)}">
+                                        <span th:text="${u.nombre}"></span>
+                                    </label>
+                                    <p x-show="sinResultados" role="status">No se encontraron personas.</p>
+                                </div>
+                            </div>
                         </div>
                         <small th:if="${planTrabajo.id != null}">Al quitar a alguien, sus tareas se conservan en el plan sin responsable individual.</small>
                     </div>

@@ -877,6 +877,50 @@ function agendaModulo() {
     };
 }
 
+function personalPlanTrabajo() {
+    const normalizar = texto => texto.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+    let opciones;
+    return {
+        abierto: false, arriba: false, alto: 300, resumen: '', sinResultados: false,
+        init() {
+            opciones = [...this.$el.querySelectorAll('.ag-personal-opcion')].map(fila => ({
+                fila, casilla: fila.querySelector('input'), nombre: fila.textContent.trim(),
+                clave: normalizar(fila.textContent)
+            }));
+            this.actualizar();
+        },
+        actualizar() {
+            const elegidos = opciones.filter(o => o.casilla.checked);
+            this.resumen = elegidos.length > 1 ? elegidos.length + ' personas seleccionadas' : elegidos[0]?.nombre || '';
+        },
+        posicionar() {
+            const boton = this.$refs.boton.getBoundingClientRect();
+            const modal = this.$refs.boton.closest('dialog').getBoundingClientRect();
+            const encima = boton.top - modal.top;
+            const debajo = modal.bottom - boton.bottom;
+            this.arriba = debajo < 316 && encima > debajo;
+            this.alto = Math.min(300, Math.max(120, (this.arriba ? encima : debajo) - 16));
+        },
+        abrir() {
+            this.posicionar();
+            this.$refs.busqueda.value = '';
+            this.filtrar();
+            this.abierto = true;
+            this.$nextTick(() => this.$refs.busqueda.focus({preventScroll:true}));
+        },
+        cerrar() {
+            this.abierto = false;
+            this.$refs.boton.focus({preventScroll:true});
+        },
+        filtrar() {
+            const texto = normalizar(this.$refs.busqueda.value);
+            for (const opcion of opciones) opcion.fila.hidden = !opcion.clave.includes(texto);
+            this.sinResultados = opciones.every(o => o.fila.hidden);
+            this.$refs.lista.scrollTop = 0;
+        }
+    };
+}
+
 function planTrabajoComponente() {
     return {
         panel: 'planes',

@@ -57,7 +57,7 @@ public class AgendaController {
         Long direccionId = requerirDireccion(session);
         Long usuarioId = requerirUsuario(session);
 
-        String vistaActual = (vista == null || vista.isBlank()) ? "semana" : vista;
+        String vistaActual = (vista == null || vista.isBlank()) ? "mes" : vista;
         java.time.LocalDate referencia = parsearFecha(fecha);
 
         switch (vistaActual) {
