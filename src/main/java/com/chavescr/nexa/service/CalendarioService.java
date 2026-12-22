@@ -17,10 +17,11 @@ import com.chavescr.nexa.dto.EventoCalendarioDTO;
 import com.chavescr.nexa.dto.EventoMepDTO;
 import com.chavescr.nexa.dto.SemanaCalendarioDTO;
 import com.chavescr.nexa.entity.Recordatorio;
+import com.chavescr.nexa.entity.ReunionAgenda;
 import com.chavescr.nexa.entity.TareaPlanTrabajo;
 
 /**
- * Agrega Tareas, Recordatorios y Actividades Institucionales en un
+ * Agrega tareas, reuniones, recordatorios y actividades institucionales en un
  * único modelo de eventos para las vistas del calendario (mes, semana, día, agenda).
  */
 @Service
@@ -28,11 +29,14 @@ public class CalendarioService {
 
     private final PlanTrabajoService planTrabajoService;
     private final RecordatorioService recordatorioService;
+    private final ReunionAgendaService reunionService;
     private final ActividadInstitucionalService actividadInstitucionalService;
 
     public CalendarioService(PlanTrabajoService planTrabajoService,
             RecordatorioService recordatorioService,
-            ActividadInstitucionalService actividadInstitucionalService) {
+            ActividadInstitucionalService actividadInstitucionalService,
+            ReunionAgendaService reunionService) {
+        this.reunionService = reunionService;
         this.planTrabajoService = planTrabajoService;
         this.recordatorioService = recordatorioService;
         this.actividadInstitucionalService = actividadInstitucionalService;
@@ -141,6 +145,17 @@ public class CalendarioService {
                 mapa.computeIfAbsent(f, k -> new ArrayList<>())
                         .add(EventoCalendarioDTO.deTarea(t.getTitulo(), t.getDescripcion(), f));
             }
+        }
+
+        for (ReunionAgenda reunion : reunionService.confirmadas(direccionId, usuarioId, desde, hasta)) {
+            String nombre = reunion.getSolicitante().getId().equals(usuarioId)
+                    ? reunion.getInvitado().getNombre() : reunion.getSolicitante().getNombre();
+            LocalDate fecha = reunion.getInicio().toLocalDate();
+            String detalle = "Hasta las " + reunion.getFin().toLocalTime()
+                    + (reunion.isVirtual() ? " · Virtual" : " · " + reunion.getUbicacion());
+            mapa.computeIfAbsent(fecha, k -> new ArrayList<>())
+                    .add(EventoCalendarioDTO.deReunion("Reunión con " + nombre, detalle, fecha,
+                            reunion.getInicio().toLocalTime(), reunion.isVirtual() ? reunion.getUbicacion() : null));
         }
 
         for (Recordatorio r : recordatorioService.listarRecordatorios(direccionId, usuarioId)) {

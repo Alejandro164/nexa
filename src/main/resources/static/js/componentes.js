@@ -729,25 +729,18 @@ function agendaModulo() {
                 url.searchParams.set('tab', this.activeTab);
                 history.replaceState(history.state, '', url);
             }
-            for (const dialogo of [modal, confirmar]) {
-                dialogo.addEventListener('click', e => {
-                    if (e.target !== dialogo) return;
-                    const r = dialogo.getBoundingClientRect();
-                    if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) dialogo.close();
-                });
-            }
             modal.addEventListener('close', () => modal.replaceChildren());
             escuchar('htmx:confirm', e => {
                 const origen = e.detail.elt;
                 const bajas = origen.matches('form[hx-post="/agenda/plan-trabajo"]')
                     ? [...origen.querySelectorAll('input[name=miembroIds]')].filter(c => c.defaultChecked && !c.checked) : [];
                 const eliminadas = [...origen.querySelectorAll('input[name=eliminarIds]')];
-                if (!origen.hasAttribute('hx-delete') && !bajas.length && !eliminadas.length) return;
+                if (!origen.hasAttribute('hx-delete') && !origen.dataset.agConfirmar && !bajas.length && !eliminadas.length) return;
                 e.preventDefault();
                 if (confirmar.open) return;
                 const datos = origen.dataset;
                 const quitar = bajas.length || datos.deleteTitle?.startsWith('Quitar');
-                const verbo = quitar ? 'Quitar' : 'Eliminar';
+                const verbo = datos.agConfirmar || (quitar ? 'Quitar' : 'Eliminar');
                 confirmar.querySelector('h3').textContent = datos.deleteTitle || datos.confirmar || verbo;
                 const registro = origen.closest('tr')?.cells[0].textContent.trim();
                 confirmar.querySelector('p').textContent = datos.deleteMessage ||
@@ -828,16 +821,21 @@ function agendaModulo() {
                 window.dispatchEvent(new CustomEvent('notify', { detail:{type:'error',message:'No se pudo completar la solicitud de Agenda. Inténtalo de nuevo.'} }));
             });
             const pista = e => {
-                const boton = e.target.closest('[data-ayuda]');
-                if (!boton || modal.open) return;
-                ayuda.textContent = boton.getAttribute('aria-label') || boton.dataset.ayuda;
+                const origen = e.target.closest('[data-ayuda],[data-ayuda-recorte]');
+                if (!origen || modal.open) return;
+                const recorte = origen.hasAttribute('data-ayuda-recorte');
+                if (recorte && origen.scrollWidth <= origen.clientWidth) return;
+                ayuda.classList.toggle('ag-texto-completo', recorte);
+                ayuda.textContent = recorte ? origen.textContent : origen.getAttribute('aria-label') || origen.dataset.ayuda;
                 ayuda.hidden = false;
-                const r = boton.getBoundingClientRect();
+                const r = origen.getBoundingClientRect();
                 const margen = ayuda.offsetWidth / 2 + 6;
                 ayuda.style.left = Math.max(margen,Math.min(innerWidth - margen,r.left + r.width / 2)) + 'px';
-                ayuda.style.top = (r.top > 42 ? r.top - 5 : r.bottom + ayuda.offsetHeight + 5) + 'px';
+                ayuda.style.top = (r.top > ayuda.offsetHeight + 10 ? r.top - 5 : r.bottom + ayuda.offsetHeight + 5) + 'px';
             };
             for (const evento of ['mouseover','focusin']) escuchar(evento,pista);
+            escuchar('keydown', e => { if (e.key === 'Escape') ayuda.hidden = true; });
+            window.addEventListener('resize', () => { ayuda.hidden = true; }, {signal:eventos.signal});
             for (const evento of ['mouseout','focusout','click']) escuchar(evento, () => { ayuda.hidden = true; });
             window.addEventListener('scroll', () => { ayuda.hidden = true; }, {capture:true,signal:eventos.signal});
         },
@@ -1035,6 +1033,9 @@ function animarEvento(el, visible) {
 function toggleCalendarioTipo(tipo, visible) {
     document.querySelectorAll('.cal-event.event-' + tipo).forEach(function (el) {
         animarEvento(el, visible);
+    });
+    document.querySelectorAll('.dia-evento-row[data-tipo-clase="event-' + tipo + '"]').forEach(el => {
+        el.hidden = !visible;
     });
 }
 

@@ -7,13 +7,13 @@ import java.util.Locale;
 
 /**
  * Representa un evento unificado para el calendario de la Agenda,
- * proveniente de Tareas, Recordatorios o Actividades Institucionales (MEP).
+ * proveniente de Tareas, Reuniones, Recordatorios o Actividades Institucionales (MEP).
  */
 public class EventoCalendarioDTO {
 
     private static final Locale ES = new Locale("es");
 
-    public enum Tipo { TAREA, RECORDATORIO, INSTITUCIONAL }
+    public enum Tipo { TAREA, REUNION, RECORDATORIO, INSTITUCIONAL }
 
     private final Tipo tipo;
     private final String titulo;
@@ -38,6 +38,11 @@ public class EventoCalendarioDTO {
 
     public static EventoCalendarioDTO deTarea(String titulo, String descripcion, LocalDate fecha) {
         return new EventoCalendarioDTO(Tipo.TAREA, titulo, descripcion, fecha, null, null, null, null);
+    }
+
+    public static EventoCalendarioDTO deReunion(String titulo, String descripcion, LocalDate fecha,
+            LocalTime hora, String enlace) {
+        return new EventoCalendarioDTO(Tipo.REUNION, titulo, descripcion, fecha, hora, enlace, null, null);
     }
 
     public static EventoCalendarioDTO deRecordatorio(String titulo, String descripcion, LocalDate fecha, LocalTime hora) {
@@ -65,6 +70,7 @@ public class EventoCalendarioDTO {
     public String getCssClass() {
         return switch (tipo) {
             case TAREA -> "event-tarea";
+            case REUNION -> "event-reunion";
             case RECORDATORIO -> "event-recordatorio";
             case INSTITUCIONAL -> "event-general";
         };
@@ -73,6 +79,7 @@ public class EventoCalendarioDTO {
     public String getIcono() {
         return switch (tipo) {
             case TAREA -> "✅";
+            case REUNION -> "🤝";
             case RECORDATORIO -> "⏰";
             case INSTITUCIONAL -> "📅";
         };
@@ -89,6 +96,7 @@ public class EventoCalendarioDTO {
     public String getTipoLabel() {
         return switch (tipo) {
             case TAREA -> "Tarea";
+            case REUNION -> "Reunión";
             case RECORDATORIO -> "Recordatorio";
             case INSTITUCIONAL -> "Evento Institucional";
         };

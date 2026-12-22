@@ -21,6 +21,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 
 import com.chavescr.nexa.dto.FormularioPlanTrabajo;
+import com.chavescr.nexa.dto.FormularioReunion;
 import com.chavescr.nexa.entity.ActividadInstitucionalPropia;
 import com.chavescr.nexa.entity.PlanTrabajo;
 import com.chavescr.nexa.entity.Recordatorio;
@@ -31,6 +32,7 @@ import com.chavescr.nexa.service.ActividadInstitucionalService;
 import com.chavescr.nexa.service.CalendarioService;
 import com.chavescr.nexa.service.PlanTrabajoService;
 import com.chavescr.nexa.service.RecordatorioService;
+import com.chavescr.nexa.service.ReunionAgendaService;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -51,6 +53,9 @@ public class AgendaController {
 
     @Autowired
     private CalendarioService calendarioService;
+
+    @Autowired
+    private ReunionAgendaService reunionService;
 
     // ─── CALENDARIO / TAREAS / ACTIVIDAD / RECORDATORIOS ───────
 
@@ -146,15 +151,98 @@ public class AgendaController {
     }
 
     @GetMapping("/reuniones")
-    public String reuniones(HttpSession session) {
-        requerirDireccion(session);
+    public String reuniones(Model model, HttpSession session) {
+        cargarReuniones(model, session, null);
         return "agenda/reuniones/reuniones :: content";
     }
 
+    private void cargarReuniones(Model model, HttpSession session, String bandeja) {
+        var grupos = reunionService.listar(requerirDireccion(session), requerirUsuario(session));
+        model.addAttribute("actualizar", bandeja != null);
+        model.addAttribute("pendientes", grupos.getOrDefault("responder", List.of()));
+        model.addAttribute("proximas", grupos.getOrDefault("proximas", List.of()));
+        model.addAttribute("historial", grupos.getOrDefault("historial", List.of()));
+        model.addAttribute("bandeja", bandeja != null ? bandeja
+                : grupos.containsKey("responder") ? "responder" : "proximas");
+    }
+
     @GetMapping("/reuniones/form")
-    public String reunionesForm(HttpSession session) {
-        requerirDireccion(session);
+    public String reunionesForm(@RequestParam(required = false) Long id, Model model, HttpSession session) {
+        Long direccionId = requerirDireccion(session);
+        Long usuarioId = requerirUsuario(session);
+        model.addAttribute("hoy", reunionService.hoy());
+        if (id != null) {
+            try {
+                var vista = reunionService.detalle(direccionId, usuarioId, id);
+                if (!vista.isEditable()) throw new IllegalArgumentException("No puedes modificar esta reunión.");
+                model.addAttribute("reunion", vista.reunion());
+            } catch (IllegalArgumentException e) {
+                model.addAttribute("error", e.getMessage());
+                return "agenda/reuniones/detalle :: content";
+            }
+        } else {
+            List<Usuario> estudiantes = reunionService.estudiantes(direccionId, usuarioId);
+            model.addAttribute("estudiantes", estudiantes);
+            if (estudiantes.size() == 1) {
+                model.addAttribute("contactos", reunionService.contactos(direccionId, usuarioId, estudiantes.get(0).getId()));
+            }
+        }
         return "agenda/reuniones/formulario :: form-content";
+    }
+
+    @GetMapping("/reuniones/contactos")
+    public String contactosReunion(@RequestParam Long estudianteId, Model model, HttpSession session) {
+        try {
+            model.addAttribute("contactos", reunionService.contactos(requerirDireccion(session),
+                    requerirUsuario(session), estudianteId));
+        } catch (IllegalArgumentException e) {
+            model.addAttribute("errorContactos", e.getMessage());
+        }
+        return "agenda/reuniones/formulario :: personas";
+    }
+
+    @PostMapping("/reuniones")
+    public String guardarReunion(@ModelAttribute FormularioReunion datos, BindingResult resultado,
+            Model model, HttpSession session, HttpServletResponse response) {
+        try {
+            if (resultado.hasErrors()) throw new IllegalArgumentException("Revisa los datos de la reunión.");
+            reunionService.guardar(requerirDireccion(session), requerirUsuario(session), datos);
+        } catch (IllegalArgumentException e) {
+            return errorFormulario(e, model, response);
+        }
+        response.setHeader("HX-Trigger", datos.id() == null ? """
+                {"notify":{"type":"success","message":"Solicitud de reunión enviada"}}""" : """
+                {"notify":{"type":"success","message":"Reunión modificada y enviada para confirmación"}}""");
+        cargarReuniones(model, session, "proximas");
+        return "agenda/reuniones/reuniones :: panel";
+    }
+
+    @GetMapping("/reuniones/{id}/detalle")
+    public String detalleReunion(@PathVariable Long id, Model model, HttpSession session) {
+        try {
+            model.addAttribute("vista", reunionService.detalle(requerirDireccion(session), requerirUsuario(session), id));
+        } catch (IllegalArgumentException e) {
+            model.addAttribute("error", e.getMessage());
+        }
+        return "agenda/reuniones/detalle :: content";
+    }
+
+    @PostMapping("/reuniones/{id}")
+    public String actualizarReunion(@PathVariable Long id, @RequestParam String accion,
+            @RequestParam(required = false) Long revision,
+            @RequestParam(required = false) String feedback, Model model, HttpSession session,
+            HttpServletResponse response) {
+        String bandeja;
+        try {
+            bandeja = reunionService.actualizar(requerirDireccion(session), requerirUsuario(session), id, revision, accion, feedback);
+        } catch (IllegalArgumentException e) {
+            return errorFormulario(e, model, response);
+        }
+        response.setHeader("HX-Trigger", "feedback".equals(accion) ? """
+                {"notify":{"type":"success","message":"Feedback guardado"}}""" : """
+                {"notify":{"type":"success","message":"Reunión actualizada"}}""");
+        cargarReuniones(model, session, bandeja);
+        return "agenda/reuniones/reuniones :: panel";
     }
 
     private String errorFormulario(IllegalArgumentException error, Model model, HttpServletResponse response) {

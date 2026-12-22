@@ -15,28 +15,22 @@
         <thead>
             <tr>
                 <th scope="col">Nombre</th>
-                <th scope="col">Tareas</th>
                 <th scope="col">Fecha Inicio</th>
                 <th scope="col">Fecha Fin</th>
-                <th scope="col">Personal Asignado</th>
                 <th scope="col">Estado</th>
                 <th scope="col" data-acciones>Acciones</th>
             </tr>
         </thead>
         <tbody>
             <tr th:if="${planesTrabajo == null or planesTrabajo.empty}">
-                <td colspan="7" class="table-empty">No hay planes de trabajo. Crea el primero.</td>
+                <td colspan="5" class="table-empty">No hay planes de trabajo. Crea el primero.</td>
             </tr>
             <tr th:each="p : ${planesTrabajo}">
-                <td><strong th:text="${p.nombre}" style="color:#0f172a;">Nombre</strong></td>
-                <td th:text="${p.tareas.size()}"></td>
+                <td class="ag-plan-nombre">
+                    <strong data-ayuda-recorte tabindex="0" th:text="${p.nombre}"></strong>
+                </td>
                 <td th:text="${#temporals.format(p.fechaInicio, 'dd/MM/yyyy')}" style="font-size:0.85rem; color:#64748b; white-space:nowrap;">01/01/2026</td>
                 <td th:text="${#temporals.format(p.fechaFin, 'dd/MM/yyyy')}" style="font-size:0.85rem; color:#64748b; white-space:nowrap;">31/12/2026</td>
-                <td>
-                    <span class="personal-badge">
-                        <span th:text="${p.miembros.size()}">0</span>
-                    </span>
-                </td>
                 <td>
                     <span class="badge-estado"
                           th:classappend="${'badge-' + p.estado.name().toLowerCase().replace('_','-')}"

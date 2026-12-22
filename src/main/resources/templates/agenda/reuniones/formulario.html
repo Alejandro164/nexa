@@ -1,104 +1,110 @@
 <!DOCTYPE html>
 <html lang="es" xmlns:th="http://www.thymeleaf.org">
 <body>
-<div th:fragment="form-content">
-    <div class="modal-backdrop"
-         x-data="{ con: 'docente', modalidad: 'presencial' }">
-        <div class="modal-dialog" style="max-width:560px;" onclick="event.stopPropagation()">
-            <div class="modal-header">
-                <h3 class="modal-title">Nueva reunión</h3>
-                <button type="button" class="close-btn" aria-label="Cerrar" onclick="this.closest('dialog').close()">&times;</button>
-            </div>
-            <div class="modal-body">
-                <form onsubmit="event.preventDefault();">
-                    <div class="form-group">
-                        <label class="form-label">Reunión con</label>
-                        <div style="display:flex; gap:1.5rem;">
-                            <label style="display:flex; align-items:center; gap:6px; cursor:pointer; font-size:0.88rem; font-weight:500; color:#334155;">
-                                <input type="radio" name="con" value="docente" x-model="con"
-                                       style="accent-color:var(--primary); width:15px; height:15px;">
-                                Docente
-                            </label>
-                            <label style="display:flex; align-items:center; gap:6px; cursor:pointer; font-size:0.88rem; font-weight:500; color:#334155;">
-                                <input type="radio" name="con" value="direccion" x-model="con"
-                                       style="accent-color:var(--primary); width:15px; height:15px;">
-                                Dirección
-                            </label>
-                        </div>
-                    </div>
-
-                    <div class="form-row">
-                        <div class="form-group">
-                            <label class="form-label" x-text="con === 'docente' ? 'Docente' : 'Dirección'">Docente</label>
-                            <select data-academic-select="native" class="form-input" name="personaId">
-                                <option value="" selected disabled hidden>Seleccionar</option>
-                            </select>
-                        </div>
-                        <div class="form-group">
-                            <label class="form-label">Estudiante</label>
-                            <select data-academic-select="native" class="form-input" name="estudianteId">
-                                <option value="" selected disabled hidden>Seleccionar</option>
-                            </select>
-                        </div>
-                    </div>
-
-                    <div class="form-row">
-                        <div class="form-group">
-                            <label class="form-label">Fecha</label>
-                            <input class="form-input" type="date" name="fecha">
-                        </div>
-                        <div class="form-group">
-                            <label class="form-label">Hora de inicio</label>
-                            <input class="form-input" type="time" name="horaInicio">
-                        </div>
-                        <div class="form-group">
-                            <label class="form-label">Hora de fin</label>
-                            <input class="form-input" type="time" name="horaFin">
-                        </div>
-                    </div>
-
-                    <div class="form-group">
-                        <label class="form-label">Modalidad</label>
-                        <div style="display:flex; gap:1.5rem;">
-                            <label style="display:flex; align-items:center; gap:6px; cursor:pointer; font-size:0.88rem; font-weight:500; color:#334155;">
-                                <input type="radio" name="modalidad" value="presencial" x-model="modalidad"
-                                       style="accent-color:var(--primary); width:15px; height:15px;">
-                                Presencial
-                            </label>
-                            <label style="display:flex; align-items:center; gap:6px; cursor:pointer; font-size:0.88rem; font-weight:500; color:#334155;">
-                                <input type="radio" name="modalidad" value="virtual" x-model="modalidad"
-                                       style="accent-color:var(--primary); width:15px; height:15px;">
-                                Virtual
-                            </label>
-                        </div>
-                    </div>
-
-                    <div class="form-group" x-show="modalidad === 'presencial'">
-                        <label class="form-label">Lugar</label>
-                        <input class="form-input" type="text" name="lugar" maxlength="200"
-                               placeholder="Aula, oficina o sala">
-                    </div>
-
-                    <div class="form-group" x-show="modalidad === 'virtual'" x-cloak>
-                        <label class="form-label">Enlace</label>
-                        <input class="form-input" type="url" name="enlace" maxlength="500"
-                               placeholder="https://">
-                    </div>
-
-                    <div class="form-group">
-                        <label class="form-label">Motivo</label>
-                        <textarea class="form-textarea" name="motivo" maxlength="1000"
-                                  placeholder="De qué quieren conversar"></textarea>
-                    </div>
-
-                    <div class="modal-footer">
-                        <button type="button" class="btn-secondary" onclick="this.closest('dialog').close()">Cancelar</button>
-                        <button type="submit" class="btn-primary">Solicitar reunión</button>
-                    </div>
-                </form>
-            </div>
-        </div>
+<form th:fragment="form-content" class="modal-dialog ag-reunion-modal" th:with="edicion=${reunion != null}"
+      th:data-modalidad="${edicion ? reunion.modalidad.name() : 'PRESENCIAL'}" x-data="{ modalidad: $el.dataset.modalidad }"
+      method="post" th:action="@{/agenda/reuniones}" hx-sync="this:drop" hx-post="/agenda/reuniones" hx-target="#reuniones-tabs" hx-swap="innerHTML"
+      hx-on:htmx:after-request="if (event.detail.elt === this && event.detail.successful && !event.detail.xhr.getResponseHeader('HX-Retarget')) this.closest('dialog').close()">
+    <div class="modal-header">
+        <h3 class="modal-title" th:text="${edicion ? 'Modificar reunión' : 'Nueva reunión'}"></h3>
+        <button type="button" class="close-btn" aria-label="Cerrar" onclick="this.closest('dialog').close()">&times;</button>
     </div>
-</div>
+    <div class="modal-body">
+        <div id="agenda-form-error" role="alert"></div>
+        <p th:if="${!edicion and estudiantes.empty}">No tienes estudiantes disponibles en esta dirección para solicitar una reunión.</p>
+        <th:block th:if="${edicion or !estudiantes.empty}">
+            <th:block th:if="${edicion}">
+                <input type="hidden" name="id" th:value="${reunion.id}">
+                <input type="hidden" name="revision" th:value="${reunion.revision}">
+                <input type="hidden" name="estudianteId" th:value="${reunion.estudiante.id}">
+                <input type="hidden" name="personaId" th:value="${reunion.invitado.id}">
+                <dl class="ag-plan-datos">
+                    <div>
+                        <dt>Estudiante</dt>
+                        <dd th:text="${reunion.estudiante.nombre}"></dd>
+                    </div>
+                    <div>
+                        <dt>Reunión con</dt>
+                        <dd th:text="${reunion.invitado.nombre}"></dd>
+                    </div>
+                </dl>
+            </th:block>
+            <div class="form-row" th:unless="${edicion}">
+                <div class="form-group">
+                    <label class="form-label" for="reunion-estudiante">Estudiante</label>
+                    <select id="reunion-estudiante" class="form-input" data-academic-select="native" name="estudianteId" required
+                            hx-get="/agenda/reuniones/contactos" hx-target="#reunion-personas" hx-sync="this:replace"
+                            hx-disabled-elt="#reunion-enviar" hx-on::before-request="this.form.elements.personaId.value = ''">
+                        <option th:if="${estudiantes.size() > 1}" value="" selected disabled>Seleccionar</option>
+                        <option th:each="e : ${estudiantes}" th:value="${e.id}" th:text="${e.nombre}"></option>
+                    </select>
+                </div>
+                <div class="form-group" id="reunion-personas" th:insert="~{:: personas}"></div>
+            </div>
+            <div class="form-row">
+                <div class="form-group">
+                    <label class="form-label" for="reunion-fecha">Fecha</label>
+                    <input id="reunion-fecha" class="form-input" type="date" name="fecha" th:min="${hoy}"
+                           th:value="${edicion ? reunion.inicio.toLocalDate() : null}" required>
+                </div>
+                <div class="form-group">
+                    <label class="form-label" for="reunion-inicio">Hora de inicio</label>
+                    <input id="reunion-inicio" class="form-input" type="time" name="horaInicio"
+                           th:value="${edicion ? #temporals.format(reunion.inicio, 'HH:mm') : null}" required>
+                </div>
+                <div class="form-group">
+                    <label class="form-label" for="reunion-fin">Hora de fin</label>
+                    <input id="reunion-fin" class="form-input" type="time" name="horaFin"
+                           th:value="${edicion ? #temporals.format(reunion.fin, 'HH:mm') : null}" required>
+                </div>
+            </div>
+            <div class="form-row">
+                <div class="form-group">
+                    <label class="form-label" for="reunion-modalidad">Modalidad</label>
+                    <select class="form-input" data-academic-select="native" id="reunion-modalidad"
+                            name="modalidad" x-model="modalidad" required>
+                        <option value="PRESENCIAL">Presencial</option>
+                        <option value="VIRTUAL">Virtual</option>
+                    </select>
+                </div>
+                <div class="form-group" x-show="modalidad === 'PRESENCIAL'">
+                    <label class="form-label" for="reunion-lugar">Lugar</label>
+                    <input id="reunion-lugar" class="form-input" type="text" name="lugar" maxlength="200"
+                           th:value="${edicion and !reunion.virtual ? reunion.ubicacion : null}"
+                           placeholder="Aula, oficina o sala" :disabled="modalidad !== 'PRESENCIAL'" required>
+                </div>
+                <div class="form-group" x-show="modalidad === 'VIRTUAL'" x-cloak>
+                    <label class="form-label" for="reunion-enlace">Enlace</label>
+                    <input id="reunion-enlace" class="form-input" type="url" name="enlace" maxlength="500"
+                           th:value="${edicion and reunion.virtual ? reunion.ubicacion : null}"
+                           placeholder="https://" :disabled="modalidad !== 'VIRTUAL'" required>
+                </div>
+            </div>
+            <div class="form-group">
+                <label class="form-label" for="reunion-motivo">Motivo</label>
+                <textarea id="reunion-motivo" class="form-textarea" name="motivo" maxlength="1000" rows="4"
+                          th:text="${edicion ? reunion.motivo : ''}" placeholder="¿De qué quieren conversar?" required></textarea>
+                <span th:if="${edicion}" class="ag-meta">Al guardar, la persona invitada deberá confirmar la reunión con los nuevos datos.</span>
+            </div>
+        </th:block>
+    </div>
+    <div class="modal-footer">
+        <button type="button" class="btn-secondary" onclick="this.closest('dialog').close()">Cancelar</button>
+        <button th:if="${edicion or !estudiantes.empty}" id="reunion-enviar" type="submit" class="btn-primary"
+                th:text="${edicion ? 'Guardar cambios' : 'Solicitar reunión'}"></button>
+    </div>
+</form>
+
+<th:block th:fragment="personas">
+    <label class="form-label" for="reunion-persona">Reunión con</label>
+    <select class="form-input" id="reunion-persona" data-academic-select="native" name="personaId" required>
+        <option value="" selected disabled th:text="${contactos == null ? 'Elige un estudiante primero' : 'Seleccionar'}"></option>
+        <optgroup th:each="grupo : ${contactos}" th:label="${grupo.key}">
+            <option th:each="persona : ${grupo.value}" th:value="${persona.id}" th:text="${persona.nombre}"></option>
+        </optgroup>
+    </select>
+    <span class="ag-meta" role="alert" th:if="${errorContactos}" th:text="${errorContactos}"></span>
+    <span class="ag-meta" th:if="${contactos != null and contactos.isEmpty()}">No hay contactos disponibles.</span>
+</th:block>
 </body>
 </html>

@@ -111,6 +111,13 @@
             #agenda .table th{font-size:.75rem;color:#52657b;white-space:nowrap;background:#fff;font-weight:600}
             #agenda .table tr:hover td{background:#f8fafc}
             #agenda .table td:first-child{min-width:155px;font-weight:600;color:#0f172a;overflow-wrap:anywhere}
+            #agenda #tabla-planes-trabajo-container .table{table-layout:fixed;min-width:calc(36rem + 160px)}
+            #agenda #tabla-planes-trabajo-container th:not(:first-child){width:8rem}
+            #agenda #tabla-planes-trabajo-container th:nth-child(4){width:9rem}
+            #agenda #tabla-planes-trabajo-container th[data-acciones]{width:160px}
+            #agenda .ag-plan-nombre strong{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+            #agenda .ag-plan-nombre strong:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
+            #agenda #tabla-planes-trabajo-container .badge-estado{white-space:nowrap}
             #agenda .table .table-empty{padding:36px 14px;text-align:center;font-weight:400;color:#64748b}
             #agenda .table td:has(.table-actions),#agenda .table th[data-acciones]{text-align:right}
             #agenda .table-actions{display:flex;justify-content:flex-end;gap:6px;align-items:center;flex-wrap:nowrap}
@@ -120,6 +127,7 @@
             #agenda .ag-icon:is([hx-delete],.ag-eliminar-tarea){color:#b91c35}
             #agenda .ag-icon:is([hx-delete],.ag-eliminar-tarea):is(:hover,:focus-visible){background:#fff1f2}
             .ag-ayuda{position:fixed;z-index:12000;padding:6px 10px;border-radius:6px;background:#0f172a;font-size:.75rem;color:white;pointer-events:none;transform:translate(-50%,-100%);white-space:nowrap}
+            .ag-ayuda.ag-texto-completo{width:max-content;max-width:min(32rem,calc(100vw - 24px));white-space:normal;overflow-wrap:anywhere;line-height:1.5}
             #agenda [hidden]{display:none!important}
             #agenda .ag-pie{justify-content:space-between;border-bottom:none;font-size:.83rem;color:#52657b;padding:12px 18px}
             #agenda .ag-pie :is(label,nav,.ag-paginas){display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:0}
@@ -141,7 +149,7 @@
             #agenda .ag-plan-campos{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr) 40px;gap:10px 12px;align-items:start}
             #agenda .ag-plan-campos .form-label{margin:0;line-height:20px}
             #agenda .ag-plan-campos :is(input,select,textarea){display:block;width:100%;min-height:40px;margin-top:5px;font-weight:400}
-            #agenda .ag-plan-campos textarea.form-textarea{height:40px;min-height:40px;line-height:20px}
+            #agenda .ag-plan-campos textarea.form-textarea{min-height:64px;line-height:20px}
             #agenda .ag-eliminar-tarea{position:relative;grid-area:1/3;margin-top:25px;height:40px}
             #agenda .ag-eliminar-tarea span{display:none;position:absolute;right:0;bottom:calc(100% + 4px);padding:6px 10px;border-radius:6px;background:#0f172a;color:white;font-size:.75rem;white-space:nowrap;pointer-events:none}
             #agenda .ag-eliminar-tarea:is(:hover,:focus-visible) span{display:block}
@@ -213,11 +221,19 @@
             #agenda .ag-personal-opcion:has(:checked) { color:var(--primary); background:#eff6ff; }
             #agenda .ag-personal-opcion input { flex:none; margin:0; width:16px; height:16px; accent-color:var(--primary); }
             #agenda .ag-personal-lista p { text-align:center; font-size:.85rem; padding:12px; color:#64748b; }
-            #agenda .ag-dialog .modal-dialog:is(.ag-plan-form,.ag-plan-detalle){
+            #agenda .ag-dialog .modal-dialog:is(.ag-plan-form,.ag-plan-detalle,.ag-reunion-modal){
                 display:flex;flex-direction:column;max-height:92dvh;width:95vw;max-width:1100px;
             }
-            #agenda .ag-dialog :is(.ag-plan-form,.ag-plan-detalle) .modal-body{overflow-y:auto;min-height:0;overscroll-behavior:contain}
-            #agenda :is(.ag-plan-form,.ag-plan-detalle) :is(.modal-header,.modal-footer){flex:none;margin:0}
+            #agenda .ag-dialog :is(.ag-plan-form,.ag-plan-detalle,.ag-reunion-modal) .modal-body{overflow-y:auto;min-height:0;overscroll-behavior:contain}
+            #agenda :is(.ag-plan-form,.ag-plan-detalle,.ag-reunion-modal) :is(.modal-header,.modal-footer){flex:none;margin:0}
+            #agenda .ag-dialog .modal-dialog.ag-reunion-modal{max-width:760px}
+            #agenda .ag-reunion-modal .modal-body{font-size:.9rem;color:#334155;overflow-wrap:anywhere}
+            #agenda .ag-reunion-modal .ag-plan-datos{margin-top:0;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr))}
+            #agenda .ag-reunion-modal .ag-reunion-texto{white-space:pre-wrap}
+            #agenda .ag-reunion-modal textarea{resize:vertical;min-height:96px}
+            #agenda #reuniones-panel .ag-subtabs{margin:0;padding:4px 8px 0}
+            #agenda #reuniones-panel :is(.badge-estado,.ag-meta){white-space:nowrap}
+            #agenda #reuniones-panel .badge-cancelado{background:#f1f5f9;color:#475569}
             #agenda .ag-plan-enlace{text-align:left;overflow-wrap:anywhere}
             #agenda .ag-plan-detalle .modal-body{overflow-wrap:anywhere;color:#334155;font-size:.9rem}
             #agenda .ag-plan-detalle h4{font-size:1rem;color:#0f172a;margin:0}
@@ -304,8 +320,8 @@
                 <symbol id="ag-ico-estado" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M8 12l3 3 5-6"/></symbol>
             </svg>
             <div class="ag-ayuda" role="tooltip" hidden></div>
-            <dialog class="ag-dialog" id="ag-modal" aria-label="Detalle de Agenda"></dialog>
-            <dialog class="ag-dialog" id="ag-confirmar" aria-labelledby="ag-pregunta" aria-describedby="ag-efecto">
+            <dialog class="ag-dialog" id="ag-modal" closedby="closerequest" aria-label="Detalle de Agenda"></dialog>
+            <dialog class="ag-dialog" id="ag-confirmar" closedby="closerequest" aria-labelledby="ag-pregunta" aria-describedby="ag-efecto">
                 <form method="dialog">
                     <div class="modal-header">
                         <h3 class="modal-title" id="ag-pregunta"></h3>

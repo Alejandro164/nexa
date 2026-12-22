@@ -196,6 +196,16 @@
             background: #0d9488;
         }
 
+        .event-reunion {
+            background: #f5f3ff;
+            color: #6d28d9;
+            border-color: #ddd6fe;
+        }
+
+        .event-reunion .event-dot, .check-reunion:checked {
+            background: #7c3aed;
+        }
+
         .event-recordatorio {
             background: rgba(245, 158, 11, 0.1);
             color: #b45309;
@@ -608,6 +618,11 @@
                         <input type="checkbox" class="filter-checkbox check-tarea" checked
                                onchange="toggleCalendarioTipo('tarea', this.checked)">
                         <span style="font-size: 0.95rem; font-weight: 500; color: var(--text-primary);">✅ Tareas</span>
+                    </label>
+                    <label class="filter-item" sec:authorize="hasAnyAuthority('ROLE_ADMIN','ROLE_DIRECTOR','ROLE_DOCENTE','ROLE_PADRE')">
+                        <input type="checkbox" class="filter-checkbox check-reunion" checked
+                               onchange="toggleCalendarioTipo('reunion', this.checked)">
+                        <span style="font-size: 0.95rem; font-weight: 500; color: var(--text-primary);">🤝 Reuniones</span>
                     </label>
                     <label class="filter-item">
                         <input type="checkbox" class="filter-checkbox check-recordatorio" checked

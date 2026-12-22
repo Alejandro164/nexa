@@ -593,6 +593,7 @@ public class DashboardService {
         eventos.forEach((fecha, lista) -> {
             for (EventoCalendarioDTO ev : lista) {
                 String clave = ev.getTipo() + "|" + ev.getTitulo() + "|" + (ev.isMultiDia() ? "" : fecha);
+                if (ev.getTipo() == EventoCalendarioDTO.Tipo.REUNION) clave += "|" + ev.getHora();
                 if (unicos.containsKey(clave)) {
                     continue;
                 }
