@@ -185,6 +185,10 @@ public class PlanTrabajoService {
         Usuario usuario = usuarioRepository.findActivoByIdAndDireccionId(usuarioId, plan.getDireccion().getId())
                 .filter(u -> u.getRoles().stream().anyMatch(r -> ROLES_PERSONAL.contains(r.getNombre())))
                 .orElseThrow(() -> new IllegalArgumentException("Selecciona personal activo de esta dirección"));
+        return guardarMiembro(plan, usuario);
+    }
+
+    private MiembroPlanTrabajo guardarMiembro(PlanTrabajo plan, Usuario usuario) {
         MiembroPlanTrabajo miembro = new MiembroPlanTrabajo();
         miembro.setPlanTrabajo(plan);
         miembro.setUsuario(usuario);
@@ -192,12 +196,26 @@ public class PlanTrabajoService {
         return miembroRepository.save(miembro);
     }
 
-    public void agregarMiembro(Long direccionId, Long planId, Long usuarioId) {
+    @Transactional(readOnly = true, rollbackFor = Exception.class)
+    public List<Usuario> personalDisponible(PlanTrabajo plan) {
+        Set<Long> actuales = plan.getMiembros().stream()
+                .map(m -> m.getUsuario().getId()).collect(Collectors.toSet());
+        return listarPersonalActivo(plan.getDireccion().getId()).stream()
+                .filter(u -> !actuales.contains(u.getId())).toList();
+    }
+
+    public void agregarMiembros(Long direccionId, Long planId, List<Long> usuarioIds) {
         PlanTrabajo plan = obtenerPlanTrabajo(direccionId, planId);
-        if (miembroRepository.existsByPlanTrabajoIdAndUsuarioId(planId, usuarioId)) {
-            throw new IllegalArgumentException("El usuario ya es miembro del plan de trabajo");
+        if (usuarioIds == null || usuarioIds.isEmpty()) {
+            throw new IllegalArgumentException("Selecciona al menos una persona");
         }
-        nuevoMiembro(plan, usuarioId);
+        Set<Long> seleccion = new LinkedHashSet<>(usuarioIds);
+        List<Usuario> altas = personalDisponible(plan).stream()
+                .filter(u -> seleccion.contains(u.getId())).toList();
+        if (altas.size() != seleccion.size()) {
+            throw new IllegalArgumentException("La lista de personal cambió. Vuelve a abrir el selector para actualizarla.");
+        }
+        altas.forEach(usuario -> guardarMiembro(plan, usuario));
     }
 
     public void eliminarMiembro(Long direccionId, Long planId, Long miembroId) {

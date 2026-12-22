@@ -474,17 +474,25 @@ public class AgendaController {
 
     @GetMapping("/plan-trabajo/{id}/miembros")
     public String planTrabajoMiembros(@PathVariable Long id, Model model, HttpSession session) {
-        Long direccionId = requerirDireccion(session);
-        cargarAvancePlan(direccionId, id, model);
-        return "agenda/plan-trabajo/miembros :: contenido";
+        PlanTrabajo plan = planTrabajoService.obtenerPlanTrabajo(requerirDireccion(session), id);
+        model.addAttribute("planTrabajo", plan);
+        model.addAttribute("personal", planTrabajoService.personalDisponible(plan));
+        model.addAttribute("miembrosIds", List.of());
+        return "agenda/plan-trabajo/miembros :: form-content";
     }
 
     @PostMapping("/plan-trabajo/{id}/miembros")
-    public String planTrabajoAgregarMiembro(@PathVariable Long id,
-                                         @RequestParam Long usuarioId,
-                                         Model model, HttpSession session) {
+    public String planTrabajoAgregarMiembros(@PathVariable Long id,
+            @RequestParam(required = false) List<Long> miembroIds,
+            Model model, HttpSession session, HttpServletResponse response) {
         Long direccionId = requerirDireccion(session);
-        planTrabajoService.agregarMiembro(direccionId, id, usuarioId);
+        try {
+            planTrabajoService.agregarMiembros(direccionId, id, miembroIds);
+        } catch (IllegalArgumentException e) {
+            return errorFormulario(e, model, response);
+        }
+        response.setHeader("HX-Trigger", """
+                {"notify":{"type":"success","message":"Se actualizó el personal del plan"}}""");
         return actualizarMiembrosPlan(direccionId, id, model);
     }
 
@@ -511,13 +519,10 @@ public class AgendaController {
     private void cargarAvancePlan(Long direccionId, Long id, Model model) {
         PlanTrabajo plan = planTrabajoService.obtenerPlanTrabajo(direccionId, id);
         var tareas = planTrabajoService.tareasDelPlan(direccionId, id);
-        var miembros = plan.getMiembros().stream().map(m -> m.getUsuario().getId()).collect(Collectors.toSet());
         model.addAttribute("planTrabajo", plan);
         model.addAttribute("planTrabajoId", id);
         model.addAttribute("tareas", tareas);
         model.addAttribute("avance", planTrabajoService.avance(plan, tareas));
-        model.addAttribute("usuariosDisponibles", planTrabajoService.listarPersonalActivo(direccionId).stream()
-                .filter(u -> !miembros.contains(u.getId())).toList());
     }
 
     // ─── HELPERS ───────────────────────────────────────────────

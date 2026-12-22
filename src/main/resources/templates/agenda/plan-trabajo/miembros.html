@@ -3,14 +3,9 @@
         <h3 class="module-card-title">Miembros y avance
             <span class="personal-badge" th:text="${avance.size() == 1 ? '1 miembro' : avance.size() + ' miembros'}"></span>
         </h3>
-        <form th:if="${!usuariosDisponibles.empty}" th:hx-post="|/agenda/plan-trabajo/${planTrabajoId}/miembros|"
-              hx-target="#dashboard-container" hx-sync="#dashboard-container:drop" style="display:flex;flex-wrap:wrap;gap:10px;max-width:100%">
-            <select name="usuarioId" class="ag-selector" required aria-label="Persona para agregar">
-                <option value="">Selecciona una persona</option>
-                <option th:each="u : ${usuariosDisponibles}" th:value="${u.id}" th:text="${u.nombre}"></option>
-            </select>
-            <button type="submit" class="btn-primary">Agregar miembro</button>
-        </form>
+        <button type="button" class="btn-primary" aria-haspopup="dialog"
+                th:hx-get="|/agenda/plan-trabajo/${planTrabajoId}/miembros|"
+                hx-target="#ag-modal" hx-sync="#ag-modal:replace">Agregar miembros</button>
     </div>
     <div class="ag-bar"></div>
     <div class="table-container">
@@ -47,3 +42,33 @@
         </table>
     </div>
 </div>
+
+<form th:fragment="form-content" class="modal-dialog ag-miembros-form" x-data="personalPlanTrabajo(true)"
+      th:hx-post="|/agenda/plan-trabajo/${planTrabajo.id}/miembros|"
+      hx-target="#dashboard-container" hx-swap="innerHTML" hx-sync="#dashboard-container:drop"
+      hx-on:htmx:after-request="if (event.detail.successful && !event.detail.xhr.getResponseHeader('HX-Retarget')) this.closest('dialog').close()">
+    <div class="modal-header">
+        <h3 class="modal-title">Agregar miembros</h3>
+        <button type="button" class="close-btn" aria-label="Cerrar" onclick="this.closest('dialog').close()">&times;</button>
+    </div>
+    <div class="modal-body">
+        <div id="agenda-form-error" role="alert"></div>
+        <p class="ag-miembros-plan" th:text="${planTrabajo.nombre}"></p>
+        <th:block th:unless="${personal.empty}">
+            <label id="ag-personal-label" for="ag-personal" class="form-label">Personal disponible</label>
+            <div th:replace="~{agenda/plan-trabajo/formulario :: selector-personal}"></div>
+            <ul x-show="!abierto && elegidos.length" x-cloak class="ag-miembros-elegidos" aria-label="Personas seleccionadas">
+                <template x-for="persona in elegidos" :key="persona.id">
+                    <li x-text="persona.nombre"></li>
+                </template>
+            </ul>
+        </th:block>
+        <p th:if="${personal.empty}" class="ag-meta">No hay más personas disponibles para agregar a este plan.</p>
+    </div>
+    <div class="modal-footer">
+        <button type="button" class="btn-secondary" onclick="this.closest('dialog').close()"
+                th:text="${personal.empty ? 'Cerrar' : 'Cancelar'}"></button>
+        <button th:unless="${personal.empty}" class="btn-primary" type="submit" disabled :disabled="!elegidos.length"
+                x-text="elegidos.length ? 'Agregar (' + elegidos.length + ')' : 'Agregar'">Agregar</button>
+    </div>
+</form>

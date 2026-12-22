@@ -861,7 +861,7 @@ function agendaModulo() {
     };
 }
 
-function personalPlanTrabajo() {
+function personalPlanTrabajo(soloMiembros = false) {
     const normalizar = texto => texto.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
     let opciones;
     return {
@@ -877,6 +877,7 @@ function personalPlanTrabajo() {
                 estado: t.estado, estadoInicial: t.estado, responsable: t.responsable || ''
             }));
             this.actualizar();
+            if (soloMiembros && opciones.length) this.$nextTick(() => this.abrir());
         },
         actualizar() {
             this.elegidos = opciones.filter(o => o.casilla.checked).map(o => ({id: o.casilla.value, nombre: o.nombre}));
@@ -907,6 +908,10 @@ function personalPlanTrabajo() {
             this.actualizar();
         },
         posicionar() {
+            if (soloMiembros) {
+                this.alto = Math.min(300, window.innerHeight * 0.4);
+                return;
+            }
             const boton = this.$refs.boton.getBoundingClientRect();
             const modal = this.$refs.boton.closest('.modal-body').getBoundingClientRect();
             const encima = boton.top - modal.top;
