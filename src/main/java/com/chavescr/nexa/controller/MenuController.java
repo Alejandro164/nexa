@@ -191,7 +191,17 @@ public class MenuController {
     }
 
     @GetMapping("/agenda")
-    public String agenda(@RequestHeader(value = "HX-Request", required = false) boolean htmxRequest) {
+    public String agenda(@RequestHeader(value = "HX-Request", required = false) boolean htmxRequest,
+            @RequestParam(defaultValue = "calendario") String tab, HttpServletRequest request, Model model) {
+        boolean gestion = request.isUserInRole("ROLE_ADMIN") || request.isUserInRole("ROLE_DIRECTOR");
+        boolean personal = gestion || request.isUserInRole("ROLE_DOCENTE");
+        boolean permitida = switch (tab) {
+            case "actividad" -> gestion;
+            case "reuniones" -> personal || request.isUserInRole("ROLE_PADRE");
+            case "tareas", "recordatorios", "plan-trabajo", "participacion" -> personal;
+            default -> false;
+        };
+        model.addAttribute("tabInicial", permitida ? tab : "calendario");
         return htmxRequest ? "agenda/index :: htmx-content" : "agenda/index";
     }
 

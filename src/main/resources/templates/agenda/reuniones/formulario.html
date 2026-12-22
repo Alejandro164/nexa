@@ -2,12 +2,12 @@
 <html lang="es" xmlns:th="http://www.thymeleaf.org">
 <body>
 <div th:fragment="form-content">
-    <div class="modal-backdrop" onclick="if(event.target===this) cerrarReunionesModal()"
+    <div class="modal-backdrop"
          x-data="{ con: 'docente', modalidad: 'presencial' }">
         <div class="modal-dialog" style="max-width:560px;" onclick="event.stopPropagation()">
             <div class="modal-header">
                 <h3 class="modal-title">Nueva reunión</h3>
-                <button type="button" class="close-btn" onclick="cerrarReunionesModal()">&times;</button>
+                <button type="button" class="close-btn" aria-label="Cerrar" onclick="this.closest('dialog').close()">&times;</button>
             </div>
             <div class="modal-body">
                 <form onsubmit="event.preventDefault();">
@@ -30,13 +30,13 @@
                     <div class="form-row">
                         <div class="form-group">
                             <label class="form-label" x-text="con === 'docente' ? 'Docente' : 'Dirección'">Docente</label>
-                            <select class="form-input" name="personaId">
+                            <select data-academic-select="native" class="form-input" name="personaId">
                                 <option value="" selected disabled hidden>Seleccionar</option>
                             </select>
                         </div>
                         <div class="form-group">
                             <label class="form-label">Estudiante</label>
-                            <select class="form-input" name="estudianteId">
+                            <select data-academic-select="native" class="form-input" name="estudianteId">
                                 <option value="" selected disabled hidden>Seleccionar</option>
                             </select>
                         </div>
@@ -92,7 +92,7 @@
                     </div>
 
                     <div class="modal-footer">
-                        <button type="button" class="btn-secondary" onclick="cerrarReunionesModal()">Cancelar</button>
+                        <button type="button" class="btn-secondary" onclick="this.closest('dialog').close()">Cancelar</button>
                         <button type="submit" class="btn-primary">Solicitar reunión</button>
                     </div>
                 </form>

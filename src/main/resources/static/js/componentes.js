@@ -574,72 +574,342 @@ if (document.readyState === 'loading') {
 
 document.addEventListener('htmx:afterSettle', initComponentes);
 
-// ── Funciones globales de Planes de trabajo (llamadas via onclick en contenido HTMX) ─
+// Agenda mantiene la barra y la página cuando HTMX sustituye las filas.
+function listadoAgenda(contenedor, memoria) {
+    const barra = contenedor.querySelector('.ag-bar, .filters-bar');
+    const remoto = barra.matches('form[hx-get]');
+    const parametros = new URLSearchParams(location.search);
+    const plan = barra.querySelector('select[data-plan]');
+    const miembro = barra.querySelector('[data-miembro]');
+    const estado = barra.querySelector('[data-estado]');
+    let pagina = 1;
+    let tabla, filas, vacia, sinCoincidencias;
+    const pie = document.querySelector('#ag-paginacion').content.firstElementChild.cloneNode(true);
+    const tamano = pie.querySelector('select');
+    const nav = pie.querySelector('.ag-paginas');
+    const nombre = contenedor.dataset.agLista;
+    // Los paneles de miembros y avance se reemplazan completos al cambiar el equipo.
+    const clave = contenedor.closest('#miembros-container, #dashboard-container')?.id;
+    const contexto = clave && clave + ':' + parametros.get('plan');
+    const anterior = memoria.get(contexto);
+    pie.querySelector('nav').setAttribute('aria-label', 'Páginas de ' + nombre);
+    if (!remoto) barra.prepend(document.querySelector('#ag-busqueda').content.cloneNode(true));
+    const campo = barra.querySelector('[data-campo]');
+    const busqueda = barra.querySelector('input[type=search]');
+    const limpiar = document.createElement('button');
+    limpiar.type = 'button';
+    limpiar.className = 'ag-link';
+    limpiar.textContent = 'Limpiar filtros';
+    barra.insertBefore(limpiar, barra.querySelector('.btn-primary'));
 
-function agregarMiembro(id) {
-    var sel = document.getElementById('select-usuario-' + id);
-    if (!sel || !sel.value) return;
-    htmx.ajax('POST', '/agenda/plan-trabajo/' + id + '/miembros', {
-        target: '#miembros-container', swap: 'innerHTML',
-        values: { usuarioId: sel.value, rol: 'MIEMBRO' }
-    }).then(function () {
-        htmx.ajax('GET', '/agenda/plan-trabajo/' + id + '/dashboard', { target: '#dashboard-container', swap: 'innerHTML' });
-        htmx.ajax('GET', '/agenda/plan-trabajo/buscar?filtro=', { target: '#tabla-planes-trabajo-container', swap: 'innerHTML' });
+    function seleccionar(select, valor) {
+        if (select && [...select.options].some(o => o.value === valor)) select.value = valor;
+    }
+    function miembros() {
+        if (!miembro) return;
+        for (const opcion of miembro.querySelectorAll('[data-de-plan]')) {
+            opcion.hidden = opcion.dataset.dePlan !== plan.value;
+        }
+        miembro.hidden = !plan.value || plan.value === 'sin';
+        miembro.value = '';
+    }
+    if (plan) {
+        seleccionar(plan, parametros.get('plan'));
+        miembros();
+        seleccionar(miembro, parametros.get('miembro'));
+        if (miembro.hidden || miembro.selectedOptions[0]?.hidden) miembro.value = '';
+    }
+
+    const normalizar = valor => valor.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+    function render() {
+        const texto = normalizar(busqueda.value);
+        const filtros = [...barra.querySelectorAll('select')].some(s => s.value && s !== campo) || !!texto;
+        limpiar.hidden = !filtros && !campo?.value;
+        const visibles = filas.filter(f => {
+            const d = f.elemento.dataset;
+            return (!plan?.value || d.plan === plan.value) && (!miembro?.value || d.miembro === miembro.value)
+                && (!estado?.value || d.estado === estado.value) &&
+                (remoto || !texto || (campo.value ? f.celdas[Number(campo.value)] : f.todo).includes(texto));
+        });
+        const total = visibles.length;
+        const limite = Number(tamano.value);
+        const paginas = Math.ceil(total / limite);
+        pagina = Math.max(1, Math.min(pagina, paginas));
+        const inicio = (pagina - 1) * limite;
+        if (contexto) memoria.set(contexto, {pagina, limite, texto:busqueda.value, campo:campo.value});
+        const mostrar = new Set(visibles.slice(inicio, inicio + limite));
+        for (const fila of filas) fila.elemento.hidden = !mostrar.has(fila);
+        if (vacia) vacia.hidden = !!total || !!filtros;
+        sinCoincidencias.hidden = !!total || (!filtros && !!vacia);
+        pie.hidden = !total;
+        if (!total) return;
+        pie.querySelector('[role=status]').textContent = 'Mostrando ' + (inicio + 1) + '–' +
+            Math.min(inicio + limite, total) + ' de ' + total + ' ' + nombre;
+        nav.replaceChildren();
+        function boton(etiqueta, numero, deshabilitado, titulo) {
+            const b = document.createElement('button');
+            b.type = 'button';
+            b.className = 'pagination-item';
+            b.textContent = etiqueta;
+            b.disabled = deshabilitado;
+            b.setAttribute('aria-label', titulo || 'Página ' + numero);
+            if (!titulo && numero === pagina) {
+                b.classList.add('active');
+                b.setAttribute('aria-current', 'page');
+            }
+            b.onclick = () => {
+                pagina = numero;
+                render();
+                nav.querySelector('[aria-current]')?.focus({preventScroll:true});
+            };
+            nav.append(b);
+        }
+        if (paginas < 2) return;
+        boton('‹', pagina - 1, pagina === 1, 'Anterior');
+        let anterior = 0;
+        for (let i = 1; i <= paginas; i++) {
+            if (paginas > 7 && i !== 1 && i !== paginas && Math.abs(i - pagina) > 1) continue;
+            if (i > anterior + 1) nav.append('…');
+            boton(i, i, false);
+            anterior = i;
+        }
+        boton('›', pagina + 1, pagina === paginas, 'Siguiente');
+    }
+
+    function filtrar() {
+        pagina = 1;
+        if (plan) {
+            const url = new URL(location.href);
+            for (const [clave, valor] of [['plan', plan.value], ['miembro', miembro.value]]) {
+                if (valor) url.searchParams.set(clave, valor);
+                else url.searchParams.delete(clave);
+            }
+            history.replaceState(history.state, '', url);
+        }
+        render();
+    }
+    tamano.onchange = () => { pagina = 1; render(); };
+    barra.addEventListener('input', e => {
+        if (e.target === busqueda && !remoto) filtrar();
     });
+    barra.addEventListener('change', e => {
+        if (e.target === plan) miembros();
+        if (e.target === campo) busqueda.placeholder = campo.value
+            ? 'Buscar por ' + campo.selectedOptions[0].text.toLowerCase() : 'Buscar en todas las columnas';
+        if (remoto) pagina = 1;
+        else filtrar();
+    });
+    if (remoto) barra.addEventListener('input', () => { pagina = 1; limpiar.hidden = false; });
+    limpiar.onclick = () => {
+        barra.querySelectorAll('select, input[type=search]').forEach(el => { el.value = ''; });
+        miembros();
+        if (remoto) barra.requestSubmit();
+        else {
+            busqueda.placeholder = 'Buscar en todas las columnas';
+            filtrar();
+        }
+        busqueda.focus();
+    };
+    return () => {
+        const nueva = contenedor.querySelector('table');
+        if (!nueva || nueva === tabla) return;
+        const restaurar = !tabla && anterior;
+        tabla = nueva;
+        const columnas = [...tabla.tHead.rows[0].cells];
+        if (campo && campo.options.length === 1) columnas.forEach((th, i) => {
+            if (!th.hasAttribute('data-acciones')) campo.add(new Option(th.textContent.trim(), String(i)));
+        });
+        if (restaurar) {
+            pagina = anterior.pagina;
+            tamano.value = String(anterior.limite);
+            busqueda.value = anterior.texto;
+            campo.value = anterior.campo;
+        }
+        const cuerpo = tabla.tBodies[0];
+        vacia = cuerpo.querySelector('td.table-empty')?.parentElement;
+        filas = [...cuerpo.rows].filter(tr => tr !== vacia).map(elemento => {
+            const celdas = [...elemento.cells].map(td => normalizar(td.textContent));
+            return {elemento, celdas, todo: celdas.join(' ')};
+        });
+        sinCoincidencias = cuerpo.insertRow();
+        const celda = sinCoincidencias.insertCell();
+        celda.colSpan = columnas.length;
+        celda.className = 'table-empty';
+        celda.textContent = 'No se encontraron coincidencias con los filtros aplicados.';
+        tabla.closest('.table-container').after(pie);
+        render();
+    };
 }
 
-function cargarTareas(miembroId, planTrabajoId) {
-    var wrap = document.getElementById('tareas-collapse-' + miembroId);
-    if (!wrap) return;
-
-    if (wrap.classList.contains('is-open')) {
-        wrap.style.maxHeight = wrap.scrollHeight + 'px';
-        requestAnimationFrame(function () {
-            wrap.classList.remove('is-open');
-            wrap.style.maxHeight = '0px';
-        });
-        return;
-    }
-
-    wrap.classList.add('is-open');
-    wrap.style.maxHeight = '0px';
-    htmx.ajax('GET', '/agenda/plan-trabajo/miembros/' + miembroId + '/tareas?' + new URLSearchParams({ planTrabajoId: planTrabajoId }), { target: '#tareas-' + miembroId, swap: 'innerHTML' })
-        .then(function () {
-            requestAnimationFrame(function () {
-                wrap.style.maxHeight = wrap.scrollHeight + 'px';
+function agendaModulo() {
+    const eventos = new AbortController();
+    const tablas = new WeakMap();
+    const memoria = new Map();
+    return {
+        activeTab: '',
+        init() {
+            const raiz = this.$el;
+            const modal = raiz.querySelector('#ag-modal');
+            const confirmar = raiz.querySelector('#ag-confirmar');
+            const ayuda = raiz.querySelector('.ag-ayuda');
+            const escuchar = (evento, fn) => raiz.addEventListener(evento, fn, {signal:eventos.signal});
+            this.activeTab = raiz.dataset.inicial;
+            if (location.pathname === '/agenda') {
+                const url = new URL(location.href);
+                url.searchParams.set('tab', this.activeTab);
+                history.replaceState(history.state, '', url);
+            }
+            for (const dialogo of [modal, confirmar]) {
+                dialogo.addEventListener('click', e => {
+                    if (e.target !== dialogo) return;
+                    const r = dialogo.getBoundingClientRect();
+                    if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) dialogo.close();
+                });
+            }
+            modal.addEventListener('close', () => {
+                const actualizar = modal.querySelector('#tarea-detalle-cuerpo') && raiz.querySelector('#tareas-tabla-container');
+                modal.replaceChildren();
+                if (actualizar) htmx.ajax('GET', '/agenda/tareas/lista', {target:actualizar, swap:'innerHTML'});
             });
-        });
+            escuchar('htmx:confirm', e => {
+                const origen = e.detail.elt;
+                const bajas = origen.matches('form[hx-post="/agenda/plan-trabajo"]')
+                    ? [...origen.querySelectorAll('input[name=miembroIds]')].filter(c => c.defaultChecked && !c.checked) : [];
+                if (!origen.hasAttribute('hx-delete') && !bajas.length) return;
+                e.preventDefault();
+                if (confirmar.open) return;
+                const datos = origen.dataset;
+                const quitar = bajas.length || datos.deleteTitle?.startsWith('Quitar');
+                const verbo = quitar ? 'Quitar' : 'Eliminar';
+                confirmar.querySelector('h3').textContent = datos.deleteTitle || datos.confirmar || verbo;
+                const registro = origen.closest('tr')?.cells[0].textContent.trim();
+                confirmar.querySelector('p').textContent = datos.deleteMessage ||
+                    ('¿Deseas quitar «' + registro + '» del calendario institucional? El evento seguirá en el calendario del MEP.');
+                confirmar.querySelector('.btn-primary').textContent = verbo;
+                if (bajas.length) {
+                    confirmar.querySelector('h3').textContent = 'Quitar miembros del plan';
+                    confirmar.querySelector('p').textContent = 'Se quitará a ' + bajas.map(c => c.closest('label').textContent.trim()).join(', ') +
+                        '. Sus tareas seguirán en el plan sin responsable individual.';
+                }
+                confirmar.returnValue = '';
+                confirmar.addEventListener('close', () => {
+                    if (confirmar.returnValue === 'aceptar' && origen.isConnected) e.detail.issueRequest(true);
+                }, {once:true});
+                confirmar.showModal();
+            });
+            escuchar('htmx:configRequest', e => {
+                if (e.detail.verb !== 'get' && e.detail.path?.startsWith('/agenda/actividad')) {
+                    const filtros = raiz.querySelector('#actividad-subcontent .filters-bar');
+                    if (filtros) {
+                        e.detail.parameters.mesFiltro = filtros.elements.mes.value;
+                        e.detail.parameters.categoriaFiltro = filtros.elements.categoria.value;
+                        e.detail.parameters.textoFiltro = filtros.elements.filtro.value;
+                    }
+                }
+                if (e.detail.elt.id !== 'ag-nueva-tarea') return;
+                for (const [selector,clave] of [['[data-plan]','planTrabajoId'],['[data-miembro]','miembroId']]) {
+                    const valor = raiz.querySelector('select' + selector)?.value;
+                    if (/^\d+$/.test(valor)) e.detail.parameters[clave] = valor;
+                }
+            });
+            escuchar('htmx:beforeRequest', e => {
+                const {target, elt, xhr} = e.detail;
+                if (target.id === 'agenda-content') {
+                    const tab = elt.getAttribute('hx-get').split('?')[0].split('/').pop();
+                    this.activeTab = tab;
+                }
+                if (['calendario-content','dashboard-container','miembros-container','actividad-subcontent','part-tabla-container',
+                     'actividad-institucion-tabla','actividad-mep-tabla','ag-responsables'].includes(target.id)) {
+                    target.dataset.agBusy = '';
+                    target.setAttribute('aria-busy', 'true');
+                    xhr.addEventListener('loadend', () => {
+                        delete target.dataset.agBusy;
+                        target.removeAttribute('aria-busy');
+                    });
+                }
+            });
+            const prepararTablas = () => {
+                for (const bloque of raiz.querySelectorAll('[data-ag-lista]')) {
+                    if (!tablas.has(bloque)) tablas.set(bloque, listadoAgenda(bloque, memoria));
+                    tablas.get(bloque)();
+                }
+            };
+            prepararTablas();
+            escuchar('htmx:afterSwap', e => {
+                if (e.target.id === 'agenda-form-error') {
+                    e.target.scrollIntoView({block:'nearest'});
+                }
+                if (e.target === modal) {
+                    if (!modal.open) modal.showModal();
+                    modal.scrollTop = 0;
+                    modal.setAttribute('aria-label', modal.querySelector('.modal-title')?.textContent.trim() || 'Detalle de Agenda');
+                    const foco = modal.querySelector('.modal-body input:not([type=hidden]),.modal-body textarea') || modal.querySelector('.close-btn');
+                    foco?.focus({preventScroll:true});
+                }
+                if (e.target.id === 'agenda-content') {
+                    const tab = new URLSearchParams(location.search).get('tab');
+                    this.activeTab = [...raiz.querySelectorAll('[role=tab][href]')].find(a => a.href.endsWith('?tab=' + tab)) ? tab : raiz.dataset.inicial;
+                    raiz.querySelector('[role=tab][href="/agenda?tab=' + this.activeTab + '"]')?.scrollIntoView({block:'nearest', inline:'nearest'});
+                }
+                if (modal.open && e.detail.requestConfig?.verb === 'delete' && e.target.id === 'actividad-institucion-tabla') modal.close();
+                prepararTablas();
+                ayuda.hidden = true;
+            });
+            escuchar('htmx:responseError', e => {
+                if (e.detail.target.id === 'agenda-content') this.activeTab = new URLSearchParams(location.search).get('tab') || raiz.dataset.inicial;
+                window.dispatchEvent(new CustomEvent('notify', { detail:{type:'error',message:'No se pudo completar la solicitud de Agenda. Inténtalo de nuevo.'} }));
+            });
+            const pista = e => {
+                const boton = e.target.closest('[data-ayuda]');
+                if (!boton || modal.open) return;
+                ayuda.textContent = boton.getAttribute('aria-label') || boton.dataset.ayuda;
+                ayuda.hidden = false;
+                const r = boton.getBoundingClientRect();
+                const margen = ayuda.offsetWidth / 2 + 6;
+                ayuda.style.left = Math.max(margen,Math.min(innerWidth - margen,r.left + r.width / 2)) + 'px';
+                ayuda.style.top = (r.top > 42 ? r.top - 5 : r.bottom + ayuda.offsetHeight + 5) + 'px';
+            };
+            for (const evento of ['mouseover','focusin']) escuchar(evento,pista);
+            for (const evento of ['mouseout','focusout','click']) escuchar(evento, () => { ayuda.hidden = true; });
+            window.addEventListener('scroll', () => { ayuda.hidden = true; }, {capture:true,signal:eventos.signal});
+        },
+        destroy() { eventos.abort(); }
+    };
 }
-
-// Re-sincroniza la altura del panel de tareas cuando su contenido cambia
-// (nueva tarea, tarea eliminada) mientras está abierto, para que no se recorte.
-document.addEventListener('htmx:afterSwap', function (e) {
-    var box = e.target.closest && e.target.closest('.tareas-container');
-    if (!box) return;
-    var wrap = box.closest('.tareas-collapse');
-    if (wrap && wrap.classList.contains('is-open')) {
-        wrap.style.maxHeight = wrap.scrollHeight + 'px';
-    }
-});
-
-// ── Componente Alpine: Planes de trabajo ─────────────────────────────────────────────
 
 function planTrabajoComponente() {
     return {
-        filtro: '', dashboardPlanTrabajoId: '', activeTab: 'planesTrabajo',
-
-        buscarPlanesTrabajo() {
-            htmx.ajax('GET', '/agenda/plan-trabajo/buscar?' + new URLSearchParams({ filtro: this.filtro }), { target: '#tabla-planes-trabajo-container', swap: 'innerHTML' });
+        panel: 'planes',
+        plan: '',
+        init() {
+            const id = new URLSearchParams(location.search).get('plan');
+            if (id && [...this.$el.querySelectorAll('#planes-trabajo-select-group option')].some(o => o.value === id)) {
+                this.$nextTick(() => this.verPlan(id));
+            }
         },
-        verMiembros(id) {
-            this.dashboardPlanTrabajoId = String(id);
-            document.getElementById('btn-tab-eficiencia')?.click();
+        verPlan(id) {
+            this.panel = 'detalle';
+            this.plan = String(id || '');
+            this.actualizarUrl();
+            if (!this.plan) return;
             this.$nextTick(() => {
-                var wrap = this.$el.querySelector('.academic-select');
-                if (wrap && wrap._academicSync) wrap._academicSync();
+                for (const parte of ['dashboard','miembros']) {
+                    const destino = document.getElementById(parte + '-container');
+                    htmx.trigger(destino, 'htmx:abort');
+                    htmx.ajax('GET', '/agenda/plan-trabajo/' + this.plan + '/' + parte, {target:destino, source:destino, swap:'innerHTML'});
+                }
             });
-            htmx.ajax('GET', '/agenda/plan-trabajo/' + id + '/dashboard', { target: '#dashboard-container', swap: 'innerHTML' });
-            htmx.ajax('GET', '/agenda/plan-trabajo/' + id + '/miembros', { target: '#miembros-container', swap: 'innerHTML' });
+        },
+        actualizarUrl() {
+            const url = new URL(location.href);
+            if (this.panel === 'detalle' && this.plan) url.searchParams.set('plan', this.plan);
+            else url.searchParams.delete('plan');
+            history.replaceState(history.state, '', url);
+        },
+        refrescar() {
+            if (this.panel !== 'detalle' || !this.plan) return;
+            htmx.ajax('GET', '/agenda/plan-trabajo/' + this.plan + '/dashboard', {target:'#dashboard-container',swap:'innerHTML'});
+            htmx.ajax('GET', '/agenda/plan-trabajo/buscar?filtro=', {target:'#tabla-planes-trabajo-container',swap:'innerHTML'});
         }
     };
 }
@@ -664,40 +934,7 @@ function distribucionForm(el) {
     };
 }
 
-function toggleTipoAsignacion(tipo) {
-    var wrapP = document.getElementById('wrap-asig-plan-trabajo');
-    var wrapU = document.getElementById('wrap-asig-personal');
-    var selP  = document.getElementById('asig-plan-trabajo');
-    var selU  = document.getElementById('asig-personal');
-    if (!wrapP || !wrapU) return;
-
-    function resetAcademicSelect(sel) {
-        if (!sel) return;
-        sel.value = '';
-        var wrap = sel.closest('.academic-select');
-        if (wrap) {
-            wrap.classList.remove('open');
-            if (wrap._academicSync) wrap._academicSync();
-            if (wrap._academicPanel) wrap._academicPanel.classList.remove('is-open');
-        }
-    }
-
-    if (tipo === 'p') {
-        wrapP.style.display = '';
-        if (selP) selP.disabled = false;
-        wrapU.style.display = 'none';
-        if (selU) { selU.disabled = true; resetAcademicSelect(selU); }
-    } else {
-        wrapU.style.display = '';
-        if (selU) selU.disabled = false;
-        wrapP.style.display = 'none';
-        if (selP) { selP.disabled = true; resetAcademicSelect(selP); }
-    }
-}
-
-// Selector Usuario/Dirección del formulario de Oficios (misma idea que toggleTipoAsignacion,
-// sin depender de Alpine para el show/hide: los wrappers ya vienen con el estado inicial
-// correcto renderizado por el servidor, esto solo reacciona a los clics del usuario).
+// Selector de destinatarios del formulario de oficios.
 function toggleTipoDestinatario(tipo) {
     var wrapU = document.getElementById('wrap-destinatario-usuario');
     var wrapI = document.getElementById('wrap-destinatario-direccion');
@@ -716,83 +953,6 @@ function toggleTipoDestinatario(tipo) {
         wrapU.style.display = 'none';
         if (selU) selU.disabled = true;
     }
-}
-
-// El modal de tareas usa el modal global (#modal-container). Cuando se abre
-// desde la tarjeta "Tareas Asignadas" de un miembro (en vez de la pestaña
-// Tareas), guardamos aquí ese contexto para refrescar solo esa tarjeta al guardar.
-var tareaModalMiembroCtx = null;
-
-function abrirModalTareaGeneral() {
-    tareaModalMiembroCtx = null;
-    abrirModalAcademico();
-}
-
-function abrirModalTareaMiembro(btn) {
-    tareaModalMiembroCtx = { miembroId: btn.dataset.mid, planTrabajoId: btn.dataset.pid };
-    abrirModalAcademico();
-}
-
-function onTareaGuardada(event) {
-    if (!event.detail.successful) return;
-    cerrarModalAcademico();
-    if (!tareaModalMiembroCtx) return;
-
-    var ctx = tareaModalMiembroCtx;
-    tareaModalMiembroCtx = null;
-    var wrap = document.getElementById('tareas-collapse-' + ctx.miembroId);
-    htmx.ajax('GET', '/agenda/plan-trabajo/miembros/' + ctx.miembroId + '/tareas?' + new URLSearchParams({ planTrabajoId: ctx.planTrabajoId }), { target: '#tareas-' + ctx.miembroId, swap: 'innerHTML' })
-        .then(function () {
-            if (wrap) requestAnimationFrame(function () { wrap.style.maxHeight = wrap.scrollHeight + 'px'; });
-        });
-}
-
-function abrirRecordatoriosModal() {
-    var el = document.getElementById('recordatorios-modal-container');
-    if (!el) return;
-    el.style.display = 'block';
-    setTimeout(function () {
-        el.classList.remove('dir-modal-closing');
-        el.classList.add('dir-modal-visible');
-    }, 0);
-}
-
-function cerrarRecordatoriosModal() {
-    var el = document.getElementById('recordatorios-modal-container');
-    if (!el) return;
-    el.classList.remove('dir-modal-visible');
-    el.classList.add('dir-modal-closing');
-    setTimeout(function () {
-        el.style.display = 'none';
-        el.classList.remove('dir-modal-closing');
-        el.innerHTML = '';
-    }, 180);
-}
-
-function abrirReunionesModal() {
-    const el = document.getElementById('reuniones-modal-container');
-    if (!el) {
-        return;
-    }
-    el.style.display = 'block';
-    setTimeout(function () {
-        el.classList.remove('dir-modal-closing');
-        el.classList.add('dir-modal-visible');
-    }, 0);
-}
-
-function cerrarReunionesModal() {
-    const el = document.getElementById('reuniones-modal-container');
-    if (!el) {
-        return;
-    }
-    el.classList.remove('dir-modal-visible');
-    el.classList.add('dir-modal-closing');
-    setTimeout(function () {
-        el.style.display = 'none';
-        el.classList.remove('dir-modal-closing');
-        el.innerHTML = '';
-    }, 180);
 }
 
 function abrirSolicitudModal() {
@@ -817,28 +977,6 @@ function cerrarSolicitudModal() {
     setTimeout(function () {
         el.style.display = 'none';
         el.classList.remove('dir-modal-closing');
-    }, 180);
-}
-
-function abrirActividadModal() {
-    var el = document.getElementById('actividad-modal-container');
-    if (!el) return;
-    el.style.display = 'block';
-    setTimeout(function () {
-        el.classList.remove('dir-modal-closing');
-        el.classList.add('dir-modal-visible');
-    }, 0);
-}
-
-function cerrarActividadModal() {
-    var el = document.getElementById('actividad-modal-container');
-    if (!el) return;
-    el.classList.remove('dir-modal-visible');
-    el.classList.add('dir-modal-closing');
-    setTimeout(function () {
-        el.style.display = 'none';
-        el.classList.remove('dir-modal-closing');
-        el.innerHTML = '';
     }, 180);
 }
 
@@ -868,32 +1006,6 @@ function cerrarEntregasModal() {
             htmx.trigger(filtros, 'submit');
         } else if (mantenimiento) {
             htmx.ajax('GET', '/entregas-academicas/mantenimiento', { target: '#entregas-mantenimiento-panel', swap: 'outerHTML' });
-        }
-    }, 180);
-}
-
-function abrirTareaDetalle() {
-    const el = document.getElementById('tarea-detalle-container');
-    if (!el) return;
-    el.style.display = 'block';
-    setTimeout(function () {
-        el.classList.remove('dir-modal-closing');
-        el.classList.add('dir-modal-visible');
-    }, 0);
-}
-
-function cerrarTareaDetalle() {
-    const el = document.getElementById('tarea-detalle-container');
-    if (!el) return;
-    el.classList.remove('dir-modal-visible');
-    el.classList.add('dir-modal-closing');
-    setTimeout(function () {
-        el.style.display = 'none';
-        el.classList.remove('dir-modal-closing');
-        el.innerHTML = '';
-        // La tabla de tareas pudo cambiar (estado, fechas, etiquetas...) mientras el detalle estaba abierto
-        if (document.getElementById('tareas-tabla-container')) {
-            htmx.ajax('GET', '/agenda/tareas/lista', { target: '#tareas-tabla-container', swap: 'innerHTML' });
         }
     }, 180);
 }
@@ -1005,25 +1117,6 @@ function _desmontarAcademicSelect(sel) {
     wrap.remove();
     sel.classList.remove('academic-native-select');
     delete sel.dataset.academicSelect;
-}
-
-function cargarMiembrosFormTarea(planTrabajoId) {
-    var sel = document.getElementById('form-tarea-miembro');
-    if (!sel) return;
-
-    _desmontarAcademicSelect(sel);
-
-    if (!planTrabajoId) {
-        sel.innerHTML = '<option value="">-- Seleccionar miembro --</option>';
-        inicializarSelectoresAcademicos(sel.parentNode);
-        return;
-    }
-
-    htmx.ajax('GET', '/agenda/tareas/miembros', {
-        target: '#form-tarea-miembro', swap: 'innerHTML'
-    }).then(function () {
-        inicializarSelectoresAcademicos(sel.parentNode);
-    });
 }
 
 // ── Posicionamiento inteligente de dropdowns ─────────────────────────────────
@@ -1183,10 +1276,7 @@ function confirmarEliminacionAcademica() {
         });
 }
 
-function refrescarPanelesPlanTrabajo(planTrabajoId) {
-    htmx.ajax('GET', '/agenda/plan-trabajo/' + planTrabajoId + '/dashboard', { target: '#dashboard-container', swap: 'innerHTML' });
-    htmx.ajax('GET', '/agenda/plan-trabajo/buscar?filtro=', { target: '#tabla-planes-trabajo-container', swap: 'innerHTML' });
-}
+
 
 // ── Custom Select (academic-select) ──────────────────────────────────────────
 

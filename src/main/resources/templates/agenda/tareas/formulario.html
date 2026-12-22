@@ -2,20 +2,20 @@
 <html lang="es" xmlns:th="http://www.thymeleaf.org">
 <body>
 <div th:fragment="form-content">
-    <div class="modal-backdrop" onclick="if(event.target===this) cerrarModalAcademico()">
+    <div class="modal-backdrop">
         <div class="modal-dialog" style="max-width:520px;">
             <div class="modal-header">
                 <h3 class="modal-title" th:text="${tarea.id == null ? 'Nueva Tarea' : 'Editar Tarea'}">Tarea</h3>
-                <button type="button" class="close-btn" onclick="cerrarModalAcademico()">&times;</button>
+                <button type="button" class="close-btn" aria-label="Cerrar" onclick="this.closest('dialog').close()">&times;</button>
             </div>
             <div class="modal-body">
                 <form th:action="@{/agenda/tareas}" method="post"
                       hx-post="/agenda/tareas"
                       hx-target="#tareas-tabla-container" hx-swap="innerHTML"
-                      hx-on:htmx:after-request="onTareaGuardada(event)">
+                      hx-on:htmx:after-request="if(event.target === this && event.detail.successful && !event.detail.xhr.getResponseHeader('HX-Retarget')) this.closest('dialog').close()">
                     <input type="hidden" name="id" th:value="${tarea.id}">
 
-                    <div th:if="${error}" class="form-alert-error" th:text="${error}"></div>
+                    <div id="agenda-form-error" role="alert"></div>
 
                     <div class="form-group">
                         <label class="form-label">Título *</label>
@@ -31,59 +31,16 @@
                     </div>
 
                     <div class="form-group">
-                        <label class="form-label">Asignar a *</label>
-
-                        <th:block th:if="${miembroLock != null}">
-                            <input type="hidden" name="asignarA" th:value="'m_' + ${miembroLock.id}">
-                            <div style="display:flex;align-items:center;gap:8px;padding:9px 12px;background:var(--input-bg);border:1px solid var(--border);border-radius:8px;font-size:0.875rem;color:var(--text-primary);">
-                                <span th:text="${miembroLock.usuario.nombre}">Nombre</span>
-                                <span class="badge badge-primary" style="margin-left:auto;">Miembro de este plan de trabajo</span>
-                            </div>
-                        </th:block>
-
-                        <th:block th:if="${miembroLock == null}">
-                            <div style="display:flex;gap:1.5rem;margin-bottom:10px;">
-                                <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:0.88rem;font-weight:500;color:#334155;">
-                                    <input type="radio" name="_tipoAsig" value="p"
-                                           th:checked="${tarea.miembro == null}"
-                                           onchange="toggleTipoAsignacion('p')"
-                                           style="accent-color:var(--primary);width:15px;height:15px;">
-                                    Plan de trabajo
-                                </label>
-                                <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:0.88rem;font-weight:500;color:#334155;">
-                                    <input type="radio" name="_tipoAsig" value="u"
-                                           th:checked="${tarea.miembro != null}"
-                                           onchange="toggleTipoAsignacion('u')"
-                                           style="accent-color:var(--primary);width:15px;height:15px;">
-                                    Personal
-                                </label>
-                            </div>
-
-                            <div id="wrap-asig-plan-trabajo" th:style="${tarea.miembro != null} ? 'display:none' : ''">
-                                <select id="asig-plan-trabajo" name="asignarA" class="form-input"
-                                        th:disabled="${tarea.miembro != null}">
-                                    <option value="" disabled hidden th:selected="${tarea.planTrabajo == null}">Seleccionar plan de trabajo</option>
-                                    <option th:each="p : ${planesTrabajo}"
-                                            th:value="'p_' + ${p.id}"
-                                            th:text="${p.nombre}"
-                                            th:selected="${tarea.miembro == null and tarea.planTrabajo != null and tarea.planTrabajo.id == p.id}">Plan de trabajo</option>
-                                </select>
-                            </div>
-
-                            <div id="wrap-asig-personal" th:style="${tarea.miembro == null} ? 'display:none' : ''">
-                                <select id="asig-personal" name="asignarA" class="form-input"
-                                        th:disabled="${tarea.miembro == null}">
-                                    <option value="" disabled hidden th:selected="${tarea.miembro == null}">Seleccionar Personal</option>
-                                    <option th:each="u : ${personal}"
-                                            th:value="'u_' + ${u.id}"
-                                            th:text="${u.nombre}"
-                                            th:attr="data-role=${u.roles.empty ? 'Sin rol' : #strings.replace(u.roles.![nombre].get(0), 'ROLE_', '')}"
-                                            th:selected="${tarea.miembro != null and tarea.miembro.usuario.id == u.id}">Personal</option>
-                                </select>
-                            </div>
-                        </th:block>
+                        <label class="form-label" for="ag-plan">Plan de trabajo</label>
+                        <select data-academic-select="native" class="form-input" id="ag-plan" name="planTrabajoId"
+                                hx-get="/agenda/tareas/miembros" hx-target="#ag-responsables" hx-sync="this:replace"
+                                hx-disabled-elt="#ag-guardar-tarea">
+                            <option value="">Sin plan de trabajo</option>
+                            <option th:each="p : ${planesTrabajo}" th:value="${p.id}" th:text="${p.nombre}"
+                                    th:selected="${p.id == planId}"></option>
+                        </select>
                     </div>
-
+                    <div id="ag-responsables" class="form-group" th:insert="~{agenda/tareas/miembros-options :: options}"></div>
                     <div class="form-row">
                         <div class="form-group">
                             <label class="form-label">Fecha Límite *</label>
@@ -92,7 +49,7 @@
                         </div>
                         <div class="form-group">
                             <label class="form-label">Prioridad</label>
-                            <select class="form-input" name="prioridad">
+                            <select data-academic-select="native" class="form-input" name="prioridad">
                                 <option value="ALTA"  th:selected="${tarea.prioridad != null and tarea.prioridad.name() == 'ALTA'}">Alta</option>
                                 <option value="MEDIA" th:selected="${tarea.prioridad == null or tarea.prioridad.name() == 'MEDIA'}">Media</option>
                                 <option value="BAJA"  th:selected="${tarea.prioridad != null and tarea.prioridad.name() == 'BAJA'}">Baja</option>
@@ -102,7 +59,7 @@
 
                     <div class="form-group">
                         <label class="form-label">Estado</label>
-                        <select class="form-input" name="estado">
+                        <select data-academic-select="native" class="form-input" name="estado">
                             <option th:each="e : ${T(com.chavescr.nexa.entity.TareaPlanTrabajo.EstadoTarea).values()}"
                                     th:value="${e.name()}" th:text="${e.etiqueta}"
                                     th:selected="${tarea.estado == null ? e.name() == 'PENDIENTE' : tarea.estado == e}">Pendiente</option>
@@ -110,8 +67,8 @@
                     </div>
 
                     <div class="modal-footer">
-                        <button type="button" class="btn-secondary" onclick="cerrarModalAcademico()">Cancelar</button>
-                        <button type="submit" class="btn-primary">Guardar</button>
+                        <button type="button" class="btn-secondary" onclick="this.closest('dialog').close()">Cancelar</button>
+                        <button id="ag-guardar-tarea" type="submit" class="btn-primary">Guardar</button>
                     </div>
                 </form>
             </div>

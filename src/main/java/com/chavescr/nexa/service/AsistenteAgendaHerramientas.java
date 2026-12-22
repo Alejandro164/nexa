@@ -98,8 +98,8 @@ public class AsistenteAgendaHerramientas implements ProveedorHerramientasAsisten
                         if (tareas.size() >= MAX_FILAS) {
                             break;
                         }
-                        String responsable = tarea.getMiembro() != null && tarea.getMiembro().getUsuario() != null
-                                ? tarea.getMiembro().getUsuario().getNombre() : "";
+                        String responsable = tarea.getResponsable() != null
+                                ? tarea.getResponsable().getNombre() : "";
                         tareas.add(AsistenteApoyo.mapa("titulo", tarea.getTitulo(), "estado",
                                 String.valueOf(tarea.getEstado()), "inicio", tarea.getFechaInicio(), "limite",
                                 tarea.getFechaLimite(), "responsable", responsable,

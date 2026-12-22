@@ -2,18 +2,18 @@
 <html lang="es" xmlns:th="http://www.thymeleaf.org">
 <body>
 <div th:fragment="form-content">
-    <div class="modal-backdrop" onclick="if(event.target===this) cerrarActividadModal()">
+    <div class="modal-backdrop">
         <div class="modal-dialog" style="max-width:520px;">
             <div class="modal-header">
                 <h3 class="modal-title"
                     th:text="${evento != null and evento.seleccionada ? 'Título en el calendario' : 'Agregar al calendario'}">Agregar al calendario</h3>
-                <button type="button" class="close-btn" onclick="cerrarActividadModal()">&times;</button>
+                <button type="button" class="close-btn" aria-label="Cerrar" onclick="this.closest('dialog').close()">&times;</button>
             </div>
             <div class="modal-body" th:if="${evento != null}">
                 <form th:action="@{/agenda/actividad/mep/{id}/seleccion(id=${evento.id})}" method="post"
                       th:attr="hx-post='/agenda/actividad/mep/' + ${evento.id} + '/seleccion'"
-                      hx-target="#actividad-subcontent" hx-swap="innerHTML"
-                      hx-on:htmx:after-request="if(event.detail.successful) cerrarActividadModal()">
+                      th:hx-target="${origen == 'institucion' ? '#actividad-institucion-tabla' : '#actividad-mep-tabla'}" hx-swap="innerHTML"
+                      hx-on:htmx:after-request="if(event.detail.successful && !event.detail.xhr.getResponseHeader('HX-Retarget')) this.closest('dialog').close()">
                     <input type="hidden" name="origen" th:value="${origen}">
 
                     <div th:if="${error}" class="form-alert-error" th:text="${error}"></div>
@@ -35,7 +35,7 @@
                     </div>
 
                     <div class="modal-footer">
-                        <button type="button" class="btn-secondary" onclick="cerrarActividadModal()">Cancelar</button>
+                        <button type="button" class="btn-secondary" onclick="this.closest('dialog').close()">Cancelar</button>
                         <button type="submit" class="btn-primary"
                                 th:text="${evento.seleccionada ? 'Guardar' : 'Agregar'}">Agregar</button>
                     </div>

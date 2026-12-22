@@ -1,14 +1,15 @@
 <div th:fragment="form-content">
-    <div class="modal-backdrop" onclick="if(event.target===this) cerrarModalAcademico()">
+    <div class="modal-backdrop">
         <div class="modal-dialog">
             <div class="modal-header">
                 <h3 class="modal-title" th:text="${planTrabajo.id == null ? 'Nuevo plan de trabajo' : 'Editar plan de trabajo'}">Nuevo Plan de trabajo</h3>
-                <button type="button" class="close-btn" onclick="cerrarModalAcademico()">&times;</button>
+                <button type="button" class="close-btn" aria-label="Cerrar" onclick="this.closest('dialog').close()">&times;</button>
             </div>
             <div class="modal-body">
                 <form th:action="@{/agenda/plan-trabajo}" method="post" hx-post="/agenda/plan-trabajo"
                       hx-target="#tabla-planes-trabajo-container" hx-swap="innerHTML"
-                      hx-on:htmx:after-request="if(event.detail.successful) cerrarModalAcademico()">
+                      hx-on:htmx:after-request="if(event.detail.successful && !event.detail.xhr.getResponseHeader('HX-Retarget')) this.closest('dialog').close()">
+                    <div id="agenda-form-error" role="alert"></div>
                     <input type="hidden" name="id" th:value="${planTrabajo.id}">
                     <div class="form-group">
                         <label class="form-label">Nombre *</label>
@@ -34,94 +35,27 @@
                     </div>
                     <div class="form-group">
                         <label class="form-label">Estado</label>
-                        <select class="form-input" name="estado">
-                            <option value="ABIERTO"     th:selected="${planTrabajo.estado == null or planTrabajo.estado.name() == 'ABIERTO'}">Abierto</option>
-                            <option value="EN_PROGRESO" th:selected="${planTrabajo.estado != null and planTrabajo.estado.name() == 'EN_PROGRESO'}">En Progreso</option>
-                            <option value="PENDIENTE"   th:selected="${planTrabajo.estado != null and planTrabajo.estado.name() == 'PENDIENTE'}">Pendiente</option>
-                            <option value="EN_REVISION" th:selected="${planTrabajo.estado != null and planTrabajo.estado.name() == 'EN_REVISION'}">En Revisión</option>
-                            <option value="COMPLETADO"  th:selected="${planTrabajo.estado != null and planTrabajo.estado.name() == 'COMPLETADO'}">Completado</option>
-                            <option value="CERRADO"     th:selected="${planTrabajo.estado != null and planTrabajo.estado.name() == 'CERRADO'}">Cerrado</option>
+                        <select data-academic-select="native" class="form-input" name="estado">
+                            <option th:each="e : ${T(com.chavescr.nexa.entity.PlanTrabajo.EstadoPlanTrabajo).values()}"
+                                    th:value="${e.name()}" th:text="${e.etiqueta}" th:selected="${planTrabajo.estado == e}"></option>
                         </select>
                     </div>
-                    <div class="form-group"
-                         x-data="{
-                             open: false,
-                             selected: [],
-                             names: {},
-                             init() {
-                                 this.selected = (this.$el.dataset.preselected || '')
-                                     .split(',').map(Number).filter(Boolean);
-                                 this.$nextTick(() => {
-                                     if (this.$refs.panel) {
-                                         this.$refs.panel.querySelectorAll('[data-uid]').forEach(o => {
-                                             this.names[+o.dataset.uid] = o.dataset.uname;
-                                         });
-                                     }
-                                 });
-                             },
-                             openDropdown() {
-                                 posicionarDropdown(this.$refs.trigger, this.$refs.panel, 4);
-                                 this.open = true;
-                             },
-                             toggle(id) {
-                                 this.selected = this.selected.includes(id)
-                                     ? this.selected.filter(x => x !== id)
-                                     : [...this.selected, id];
-                             },
-                             label() {
-                                 if (!this.selected.length) return 'Seleccionar personal...';
-                                 const n = this.selected.map(id => this.names[id]).filter(Boolean);
-                                 return n.length === 1 ? n[0] : n[0] + ' + ' + (n.length - 1) + ' más';
-                             }
-                         }"
-                         x-init="init()"
-                         th:data-preselected="${#strings.listJoin(miembrosIds, ',')}"
-                         @click.window="if (open && !$el.contains($event.target) && (!$refs.panel || !$refs.panel.contains($event.target))) open = false"
-                         @keydown.escape.window="open = false">
-
-                        <label class="form-label">Personal asignado</label>
-
-                        <template x-for="id in selected" :key="id">
-                            <input type="hidden" name="miembroIds" :value="id">
-                        </template>
-
-                        <button type="button" class="multiselect-trigger"
-                                x-ref="trigger"
-                                @click="open ? open = false : openDropdown()"
-                                :aria-expanded="open.toString()">
-                            <span x-text="label()">Seleccionar personal...</span>
-                            <svg class="multiselect-arrow" :class="{'rotated': open}"
-                                 xmlns="http://www.w3.org/2000/svg" width="16" height="16"
-                                 viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                                 stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-                                <polyline points="6 9 12 15 18 9"></polyline>
-                            </svg>
-                        </button>
-
-                        <template x-teleport="body">
-                            <div class="multiselect-panel" x-ref="panel"
-                                 :class="{'ms-open': open}"
-                                 @click="const o = $event.target.closest('[data-uid]'); if (o) toggle(+o.dataset.uid)">
-                                <div th:each="u : ${personal}"
-                                     class="multiselect-option"
-                                     th:attr="data-uid=${u.id},data-uname=${u.nombre}"
-                                     :class="{'ms-selected': selected.includes(+$el.dataset.uid)}">
-                                    <svg class="multiselect-check"
-                                         xmlns="http://www.w3.org/2000/svg" width="14" height="14"
-                                         viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                                         stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
-                                        <polyline points="20 6 9 17 4 12"></polyline>
-                                    </svg>
-                                    <span class="multiselect-option-label" th:text="${u.nombre}"></span>
-                                    <span class="badge badge-primary"
-                                          th:text="${u.roles.empty ? 'Sin rol' : #strings.replace(u.roles.![nombre].get(0), 'ROLE_', '')}"></span>
-                                </div>
-                            </div>
-                        </template>
+                    <div class="form-group" x-data="{ filtro: '' }">
+                        <label for="ag-personal" class="form-label">Personal asignado</label>
+                        <input type="search" class="form-input" id="ag-personal" placeholder="Buscar por nombre" x-model="filtro">
+                        <div style="max-height:180px;overflow:auto;margin:8px 0">
+                            <label th:each="u : ${personal}" style="display:flex;align-items:center;gap:8px;padding:7px 0;font-size:.875rem"
+                                   x-show="$el.textContent.toLowerCase().includes(filtro.trim().toLowerCase())">
+                                <input type="checkbox" name="miembroIds" th:value="${u.id}"
+                                       th:checked="${#lists.contains(miembrosIds,u.id)}">
+                                <span th:text="${u.nombre}"></span>
+                            </label>
+                        </div>
+                        <small th:if="${planTrabajo.id != null}">Al quitar a alguien, sus tareas se conservan en el plan sin responsable individual.</small>
                     </div>
 
                     <div class="modal-footer">
-                        <button type="button" class="btn-secondary" onclick="cerrarModalAcademico()">Cancelar</button>
+                        <button type="button" class="btn-secondary" onclick="this.closest('dialog').close()">Cancelar</button>
                         <button type="submit" class="btn-primary">Guardar plan de trabajo</button>
                     </div>
                 </form>

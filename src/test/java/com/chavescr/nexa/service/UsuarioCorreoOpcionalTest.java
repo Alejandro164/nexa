@@ -75,7 +75,7 @@ class UsuarioCorreoOpcionalTest {
         Usuario sinCorreo = usuarioSinCorreo(10L, "Camila Herrera", "camila.herrera", "123456789", "ROLE_ESTUDIANTE");
 
         when(usuarioRepository.findActivosByDireccionId(1L)).thenReturn(List.of(sinCorreo));
-        when(miembroPlanTrabajoRepository.findByUsuarioId(10L)).thenReturn(List.of());
+        when(miembroPlanTrabajoRepository.findByPlanTrabajoDireccionIdAndUsuarioIdIn(1L, List.of(10L))).thenReturn(List.of());
 
         ParticipacionService service = new ParticipacionService(
                 usuarioRepository, miembroPlanTrabajoRepository, tareaPlanTrabajoRepository);

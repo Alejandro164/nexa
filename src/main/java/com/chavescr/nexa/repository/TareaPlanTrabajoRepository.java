@@ -17,12 +17,20 @@ public interface TareaPlanTrabajoRepository extends JpaRepository<TareaPlanTraba
 
     Optional<TareaPlanTrabajo> findByIdAndPlanTrabajoId(Long id, Long planTrabajoId);
 
-    void deleteByMiembroId(Long miembroId);
+    List<TareaPlanTrabajo> findByDireccionIdOrderByFechaLimiteAscIdAsc(Long direccionId);
 
-    @Query("SELECT t FROM TareaPlanTrabajo t JOIN t.planTrabajo p WHERE p.direccion.id = :direccionId ORDER BY t.fechaLimite ASC")
-    List<TareaPlanTrabajo> findByDireccionIdOrderByFechaLimiteAsc(@Param("direccionId") Long direccionId);
+    @Query("""
+            select t from TareaPlanTrabajo t
+            left join fetch t.miembro m
+            left join fetch m.usuario
+            left join fetch t.responsableIndependiente
+            where t.direccion.id = :direccionId
+              and (m.usuario.id in :usuarios or t.responsableIndependiente.id in :usuarios)
+            order by t.fechaLimite, t.id
+            """)
+    List<TareaPlanTrabajo> asignadas(@Param("direccionId") Long direccionId, @Param("usuarios") List<Long> usuarios);
 
-    Optional<TareaPlanTrabajo> findByIdAndPlanTrabajo_Direccion_Id(Long id, Long direccionId);
+    Optional<TareaPlanTrabajo> findByIdAndDireccion_Id(Long id, Long direccionId);
 
     List<TareaPlanTrabajo> findByEtiquetas_Id(Long etiquetaId);
 

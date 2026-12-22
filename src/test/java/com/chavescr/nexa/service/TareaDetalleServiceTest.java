@@ -91,7 +91,7 @@ class TareaDetalleServiceTest {
         tarea.setPlanTrabajo(plan);
         tarea.setMiembro(miembro);
 
-        lenient().when(tareaRepository.findByIdAndPlanTrabajo_Direccion_Id(TAREA, DIRECCION)).thenReturn(Optional.of(tarea));
+        lenient().when(tareaRepository.findByIdAndDireccion_Id(TAREA, DIRECCION)).thenReturn(Optional.of(tarea));
         lenient().when(usuarioRepository.findById(1L)).thenReturn(Optional.of(director));
     }
 
@@ -200,7 +200,7 @@ class TareaDetalleServiceTest {
         service.agregarColaborador(DIRECCION, 1L, TAREA, 3L);
 
         assertEquals(1, tarea.getColaboradores().size());
-        verify(notificacionService).crear(eq(colega), contains("Redactar el planeamiento"), eq("/agenda"));
+        verify(notificacionService).crear(eq(colega), contains("Redactar el planeamiento"), eq("/agenda?tab=tareas"));
         assertThrows(IllegalArgumentException.class, () -> service.agregarColaborador(DIRECCION, 1L, TAREA, 3L));
         // El responsable (docente) ya participa
         assertThrows(IllegalArgumentException.class, () -> service.agregarColaborador(DIRECCION, 1L, TAREA, 2L));
@@ -253,7 +253,7 @@ class TareaDetalleServiceTest {
         assertEquals(1, service.enviarRecordatoriosPendientes());
 
         assertTrue(tarea.isRecordatorioEnviado());
-        verify(notificacionService).crearTodas(anyList(), contains("vence mañana"), eq("/agenda"));
+        verify(notificacionService).crearTodas(anyList(), contains("vence mañana"), eq("/agenda?tab=tareas"));
 
         // Todavía no llega el aviso: 1 semana antes de un vencimiento a 20 días
         TareaPlanTrabajo lejana = new TareaPlanTrabajo();

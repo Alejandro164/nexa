@@ -16,5 +16,5 @@ public interface MiembroPlanTrabajoRepository extends JpaRepository<MiembroPlanT
 
     void deleteByPlanTrabajoId(Long planTrabajoId);
 
-    List<MiembroPlanTrabajo> findByUsuarioId(Long usuarioId);
+    List<MiembroPlanTrabajo> findByPlanTrabajoDireccionIdAndUsuarioIdIn(Long direccionId, List<Long> usuarios);
 }

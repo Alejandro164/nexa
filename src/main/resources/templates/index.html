@@ -1929,6 +1929,15 @@
 
     <th:block th:replace="~{layout/aside :: aside}" />
     <th:block th:replace="~{classroom/espera :: navegacion}"></th:block>
+    <template id="ag-espera">
+        <div class="cr-esqueleto" role="status" aria-label="Cargando agenda">
+            <i class="cr-sk-bloque"></i>
+            <div class="cr-sk-caja">
+                <i class="cr-sk-titulo"></i>
+                <i class="cr-sk-bloque" th:each="n : ${#numbers.sequence(1,6)}"></i>
+            </div>
+        </div>
+    </template>
 
     <div class="main-wrapper">
         <th:block th:replace="~{layout/header :: header}" />

@@ -1,20 +1,20 @@
 <div th:fragment="content" xmlns:th="http://www.thymeleaf.org">
 
-    <div id="part-content">
+    <div id="part-content" class="module-card" data-ag-lista="participantes">
         <form class="filters-bar"
               hx-get="/agenda/participacion"
               hx-target="#part-tabla-container"
               hx-swap="innerHTML"
-              hx-trigger="submit, change from:.filter-select delay:200ms, input from:.filter-input delay:400ms">
-            <input class="filter-input" type="text" name="filtro" th:value="${filtro}"
-                   placeholder="🔍 Buscar por nombre o email..." style="flex:1;min-width:200px;">
-            <select class="form-input filter-select" name="rol">
+              hx-trigger="submit, change from:.filter-select, input from:.filter-input delay:325ms" hx-sync="this:replace">
+            <input class="filter-input" type="search" name="filtro" aria-label="Buscar" th:value="${filtro}"
+                   placeholder="Buscar por nombre o email..." style="flex:1;min-width:200px;">
+            <select class="filter-select" aria-label="Rol" name="rol">
                 <option value="" th:selected="${rolSel == null or rolSel == ''}">Todos los roles</option>
                 <option value="ROLE_ADMIN" th:selected="${rolSel == 'ROLE_ADMIN'}">Admin</option>
                 <option value="ROLE_DIRECTOR" th:selected="${rolSel == 'ROLE_DIRECTOR'}">Director</option>
                 <option value="ROLE_DOCENTE" th:selected="${rolSel == 'ROLE_DOCENTE'}">Docente</option>
             </select>
-            <select class="form-input filter-select" name="estado">
+            <select class="filter-select" aria-label="Rendimiento" name="estado">
                 <option value="" th:selected="${estadoSel == null or estadoSel == ''}">Cualquier rendimiento</option>
                 <option value="alto" th:selected="${estadoSel == 'alto'}">Alto (&ge;70%)</option>
                 <option value="medio" th:selected="${estadoSel == 'medio'}">Medio (40-69%)</option>
@@ -22,20 +22,14 @@
             </select>
         </form>
 
-        <div th:replace="~{agenda/participacion/contenido :: tabla}"></div>
-
-        <div id="detalle-container" style="margin-top: 1rem;"></div>
+        <div id="part-tabla-container" th:insert="~{agenda/participacion/contenido :: tabla}"></div>
     </div>
 </div>
 
-<div th:fragment="tabla" id="part-tabla-container">
-    <div class="module-card">
-        <div class="module-card-header">
-            <h3 class="module-card-title">Participantes <span style="font-weight:400;color:#94a3b8;font-size:0.85rem;" th:text="'(' + ${participantes != null ? #lists.size(participantes) : 0} + ')'">(0)</span></h3>
-        </div>
+<div th:fragment="tabla" class="table-container">
         <table class="table">
             <thead>
-                <tr><th>Persona</th><th>Rol</th><th>Tareas</th><th>Cumplimiento</th><th>Promedio</th><th>Planes de trabajo</th><th></th></tr>
+                <tr><th scope="col">Persona</th><th scope="col">Rol</th><th scope="col">Tareas</th><th scope="col">Cumplimiento</th><th scope="col">Promedio</th><th scope="col">Planes de trabajo</th><th scope="col" data-acciones>Acciones</th></tr>
             </thead>
             <tbody>
                 <tr th:if="${participantes == null or participantes.empty}"><td colspan="7" class="table-empty">No se encontraron participantes.</td></tr>
@@ -63,13 +57,12 @@
                     </td>
                     <td th:text="${p.promedioCalificacion != null ? p.promedioCalificacion : '—'}">—</td>
                     <td th:text="${p.planesTrabajoCount}">0</td>
-                    <td>
-                        <button class="btn-xs btn-ghost"
+                    <td><div class="table-actions">
+                        <button class="ag-icon" aria-label="Ver detalles" data-ayuda="Ver detalles"
                                 th:attr="hx-get=|/agenda/participacion/detalle/${p.usuarioId}|"
-                                hx-target="#detalle-container" hx-swap="innerHTML">📋</button>
+                                hx-target="#ag-modal" hx-swap="innerHTML"><svg aria-hidden="true"><use href="#ag-ico-ver"/></svg></button></div>
                     </td>
                 </tr>
             </tbody>
         </table>
-    </div>
 </div>

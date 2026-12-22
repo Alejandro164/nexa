@@ -135,6 +135,7 @@ public class AgendaController {
     public String tareas(Model model, HttpSession session) {
         Long direccionId = requerirDireccion(session);
         model.addAttribute("tareas", planTrabajoService.listarTareasDireccion(direccionId));
+        model.addAttribute("planesTrabajo", planTrabajoService.listarPlanesTrabajo(direccionId));
         return "agenda/tareas/tareas :: content";
     }
 
@@ -158,72 +159,74 @@ public class AgendaController {
     }
 
     @GetMapping("/tareas/form")
-    public String tareaFormCrear(@RequestParam(required = false) Long miembroId,
-                                 Model model, HttpSession session) {
+    public String tareaFormCrear(@RequestParam(required = false) Long planTrabajoId,
+            @RequestParam(required = false) Long miembroId, Model model, HttpSession session) {
         Long direccionId = requerirDireccion(session);
-        model.addAttribute("tarea", new com.chavescr.nexa.entity.TareaPlanTrabajo());
-        model.addAttribute("planesTrabajo", planTrabajoService.listarPlanesTrabajo(direccionId));
-        model.addAttribute("personal", planTrabajoService.listarPersonalActivo(direccionId));
+        TareaPlanTrabajo tarea = new TareaPlanTrabajo();
         if (miembroId != null) {
-            model.addAttribute("miembroLock", planTrabajoService.obtenerMiembro(direccionId, miembroId));
+            var miembro = planTrabajoService.obtenerMiembro(direccionId, miembroId);
+            tarea.setPlanTrabajo(miembro.getPlanTrabajo());
+            tarea.setMiembro(miembro);
+        } else if (planTrabajoId != null) {
+            tarea.setPlanTrabajo(planTrabajoService.obtenerPlanTrabajo(direccionId, planTrabajoId));
         }
-        return "agenda/tareas/formulario :: form-content";
+        return formularioTarea(tarea, direccionId, model);
     }
 
     @GetMapping("/tareas/form/{id}")
-    public String tareaFormEditar(@PathVariable Long id, @RequestParam(required = false) Long miembroId,
-                                  Model model, HttpSession session) {
+    public String tareaFormEditar(@PathVariable Long id, Model model, HttpSession session) {
         Long direccionId = requerirDireccion(session);
-        model.addAttribute("tarea", planTrabajoService.obtenerTareaDireccion(direccionId, id));
+        return formularioTarea(planTrabajoService.obtenerTareaDireccion(direccionId, id), direccionId, model);
+    }
+
+    private String formularioTarea(TareaPlanTrabajo tarea, Long direccionId, Model model) {
+        model.addAttribute("tarea", tarea);
         model.addAttribute("planesTrabajo", planTrabajoService.listarPlanesTrabajo(direccionId));
-        model.addAttribute("personal", planTrabajoService.listarPersonalActivo(direccionId));
-        if (miembroId != null) {
-            model.addAttribute("miembroLock", planTrabajoService.obtenerMiembro(direccionId, miembroId));
-        }
+        model.addAttribute("responsableId", tarea.getResponsable() == null ? null : tarea.getResponsable().getId());
+        responsables(model, direccionId, tarea.getPlanTrabajo() == null ? null : tarea.getPlanTrabajo().getId());
         return "agenda/tareas/formulario :: form-content";
     }
 
+    private void responsables(Model model, Long direccionId, Long planTrabajoId) {
+        model.addAttribute("planId", planTrabajoId);
+        if (planTrabajoId == null) {
+            model.addAttribute("personal", planTrabajoService.listarPersonalActivo(direccionId));
+        } else {
+            planTrabajoService.obtenerPlanTrabajo(direccionId, planTrabajoId);
+            model.addAttribute("personal", planTrabajoService.listarMiembros(planTrabajoId).stream()
+                    .map(m -> m.getUsuario()).toList());
+        }
+    }
+
     @GetMapping("/tareas/miembros")
-    public String tareasMiembrosDePlanTrabajo(Model model, HttpSession session) {
-        Long direccionId = requerirDireccion(session);
-        model.addAttribute("personal", planTrabajoService.listarPersonalActivo(direccionId));
+    public String tareasMiembrosDePlanTrabajo(@RequestParam(required = false) Long planTrabajoId,
+            Model model, HttpSession session) {
+        responsables(model, requerirDireccion(session), planTrabajoId);
         return "agenda/tareas/miembros-options :: options";
     }
 
     @PostMapping("/tareas")
-    public String tareaGuardar(
-            @RequestParam(required = false) Long id,
-            @RequestParam(required = false) String asignarA,
-            @RequestParam String titulo,
-            @RequestParam(required = false) String descripcion,
+    public String tareaGuardar(@RequestParam(required = false) Long id,
+            @RequestParam(required = false) Long planTrabajoId, @RequestParam(required = false) Long usuarioId,
+            @RequestParam String titulo, @RequestParam(required = false) String descripcion,
             @RequestParam @org.springframework.format.annotation.DateTimeFormat(iso = org.springframework.format.annotation.DateTimeFormat.ISO.DATE) java.time.LocalDate fechaLimite,
-            @RequestParam(required = false) com.chavescr.nexa.entity.TareaPlanTrabajo.EstadoTarea estado,
-            @RequestParam(required = false) com.chavescr.nexa.entity.TareaPlanTrabajo.PrioridadTarea prioridad,
-            Model model, HttpSession session,
-            jakarta.servlet.http.HttpServletResponse response) {
-        Long direccionId = requerirDireccion(session);
+            @RequestParam(required = false) TareaPlanTrabajo.EstadoTarea estado,
+            @RequestParam(required = false) TareaPlanTrabajo.PrioridadTarea prioridad,
+            Model model, HttpSession session, jakarta.servlet.http.HttpServletResponse response) {
         try {
-            Long planTrabajoId = null;
-            Long usuarioId = null;
-            Long miembroId = null;
-            if (asignarA != null && !asignarA.isBlank()) {
-                if (asignarA.startsWith("p_")) planTrabajoId = Long.parseLong(asignarA.substring(2));
-                else if (asignarA.startsWith("u_")) usuarioId = Long.parseLong(asignarA.substring(2));
-                else if (asignarA.startsWith("m_")) miembroId = Long.parseLong(asignarA.substring(2));
-            }
-            planTrabajoService.guardarTareaGeneral(direccionId, id, planTrabajoId, usuarioId, miembroId,
+            planTrabajoService.guardarTareaGeneral(requerirDireccion(session), id, planTrabajoId, usuarioId,
                     titulo, descripcion, fechaLimite, estado, prioridad);
-            model.addAttribute("tareas", planTrabajoService.listarTareasDireccion(direccionId));
-            return "agenda/tareas/tareas :: tabla-tareas";
-        } catch (Exception e) {
-            response.setHeader("HX-Retarget", "#modal-container");
-            response.setHeader("HX-Reswap", "innerHTML");
-            model.addAttribute("error", e.getMessage());
-            model.addAttribute("tarea", new com.chavescr.nexa.entity.TareaPlanTrabajo());
-            model.addAttribute("planesTrabajo", planTrabajoService.listarPlanesTrabajo(direccionId));
-            model.addAttribute("personal", planTrabajoService.listarPersonalActivo(direccionId));
-            return "agenda/tareas/formulario :: form-content";
+            return tareasLista(model, session);
+        } catch (IllegalArgumentException e) {
+            return errorFormulario(e, model, response);
         }
+    }
+
+    private String errorFormulario(IllegalArgumentException error, Model model, jakarta.servlet.http.HttpServletResponse response) {
+        response.setHeader("HX-Retarget", "#agenda-form-error");
+        response.setHeader("HX-Reswap", "innerHTML");
+        model.addAttribute("error", error.getMessage());
+        return "agenda/index :: error-formulario";
     }
 
     @DeleteMapping("/tareas/{id}")
@@ -239,12 +242,7 @@ public class AgendaController {
             @RequestParam com.chavescr.nexa.entity.TareaPlanTrabajo.EstadoTarea estado,
             Model model, HttpSession session) {
         Long direccionId = requerirDireccion(session);
-        com.chavescr.nexa.entity.TareaPlanTrabajo t = planTrabajoService.obtenerTareaDireccion(direccionId, id);
-        t.setEstado(estado);
-        if (estado == com.chavescr.nexa.entity.TareaPlanTrabajo.EstadoTarea.FINALIZADO)
-            t.setFechaCompletada(java.time.LocalDateTime.now());
-        else t.setFechaCompletada(null);
-        planTrabajoService.cambiarEstadoTarea(t.getPlanTrabajo().getId(), id, estado);
+        planTrabajoService.cambiarEstadoTarea(direccionId, id, estado);
         model.addAttribute("tareas", planTrabajoService.listarTareasDireccion(direccionId));
         return "agenda/tareas/tareas :: tabla-tareas";
     }
@@ -262,7 +260,7 @@ public class AgendaController {
             Model model, HttpSession session, HttpServletRequest request) {
         cargarActividadesInstitucion(model, requerirDireccion(session), mes, categoria, filtro, request);
         if ("actividad-institucion-tabla".equals(request.getHeader("HX-Target"))) {
-            return "agenda/actividad/institucion/institucion :: tabla-con-contador";
+            return "agenda/actividad/institucion/institucion :: tabla";
         }
         return "agenda/actividad/institucion/institucion :: content";
     }
@@ -275,7 +273,7 @@ public class AgendaController {
         exigirDirectorOAdmin(request);
         cargarActividadesMep(model, requerirDireccion(session), mes, categoria, filtro, request);
         if ("actividad-mep-tabla".equals(request.getHeader("HX-Target"))) {
-            return "agenda/actividad/mep/mep :: tabla-con-contador";
+            return "agenda/actividad/mep/mep :: tabla";
         }
         return "agenda/actividad/mep/mep :: content";
     }
@@ -302,19 +300,14 @@ public class AgendaController {
         try {
             actividadInstitucionalService.seleccionarEventoMep(direccionId, requerirUsuario(session), id, titulo);
         } catch (IllegalArgumentException e) {
-            response.setHeader("HX-Retarget", "#actividad-modal-container");
+            response.setHeader("HX-Retarget", "#ag-modal");
             response.setHeader("HX-Reswap", "innerHTML");
             model.addAttribute("error", e.getMessage());
             model.addAttribute("evento", actividadInstitucionalService.obtenerEvento(direccionId, id).orElse(null));
             model.addAttribute("origen", origen);
             return "agenda/actividad/mep/titulo :: form-content";
         }
-        if ("institucion".equals(origen)) {
-            cargarActividadesInstitucion(model, direccionId, null, null, null, request);
-            return "agenda/actividad/institucion/institucion :: content";
-        }
-        cargarActividadesMep(model, direccionId, null, null, null, request);
-        return "agenda/actividad/mep/mep :: content";
+        return actualizarActividades(model, direccionId, request, "mep".equals(origen));
     }
 
     @DeleteMapping("/actividad/mep/{id}/seleccion")
@@ -329,10 +322,10 @@ public class AgendaController {
         // Se puede quitar desde la tabla de la institución o desde la del MEP.
         if ("actividad-institucion-tabla".equals(request.getHeader("HX-Target"))) {
             cargarActividadesInstitucion(model, direccionId, mes, categoria, filtro, request);
-            return "agenda/actividad/institucion/institucion :: tabla-con-contador";
+            return "agenda/actividad/institucion/institucion :: tabla";
         }
         cargarActividadesMep(model, direccionId, mes, categoria, filtro, request);
-        return "agenda/actividad/mep/mep :: tabla-con-contador";
+        return "agenda/actividad/mep/mep :: tabla";
     }
 
     @GetMapping("/actividad/detalle/{id}")
@@ -377,10 +370,9 @@ public class AgendaController {
         try {
             actividadInstitucionalService.guardarActividadPropia(direccionId, usuarioId, id,
                     titulo, descripcion, fechaInicio, fechaFin, categoria, enlace);
-            cargarActividadesInstitucion(model, direccionId, null, null, null, request);
-            return "agenda/actividad/actividad :: content";
+            return actualizarActividades(model, direccionId, request, false);
         } catch (Exception e) {
-            response.setHeader("HX-Retarget", "#actividad-modal-container");
+            response.setHeader("HX-Retarget", "#ag-modal");
             response.setHeader("HX-Reswap", "innerHTML");
             model.addAttribute("error", e.getMessage());
             ActividadInstitucionalPropia actividad = new ActividadInstitucionalPropia();
@@ -402,8 +394,7 @@ public class AgendaController {
         exigirDirectorOAdmin(request);
         Long direccionId = requerirDireccion(session);
         actividadInstitucionalService.eliminarActividadPropia(direccionId, id);
-        cargarActividadesInstitucion(model, direccionId, null, null, null, request);
-        return "agenda/actividad/actividad :: content";
+        return actualizarActividades(model, direccionId, request, false);
     }
 
     @GetMapping("/recordatorios")
@@ -444,7 +435,7 @@ public class AgendaController {
             model.addAttribute("recordatorios", recordatorioService.listarRecordatorios(direccionId, usuarioId));
             return "agenda/recordatorio/recordatorios :: tabla-recordatorios";
         } catch (Exception e) {
-            response.setHeader("HX-Retarget", "#recordatorios-modal-container");
+            response.setHeader("HX-Retarget", "#ag-modal");
             response.setHeader("HX-Reswap", "innerHTML");
             model.addAttribute("error", e.getMessage());
             Recordatorio recordatorio = new Recordatorio();
@@ -533,10 +524,13 @@ public class AgendaController {
     @PostMapping("/plan-trabajo")
     public String planTrabajoGuardar(@ModelAttribute PlanTrabajo datos,
             @RequestParam(required = false) java.util.List<Long> miembroIds,
-            Model model, HttpSession session) {
+            Model model, HttpSession session, jakarta.servlet.http.HttpServletResponse response) {
         Long direccionId = requerirDireccion(session);
-        PlanTrabajo guardado = planTrabajoService.guardarPlanTrabajo(direccionId, datos);
-        planTrabajoService.sincronizarMiembrosFormulario(direccionId, guardado.getId(), miembroIds);
+        try {
+            planTrabajoService.guardarConMiembros(direccionId, datos, miembroIds);
+        } catch (IllegalArgumentException e) {
+            return errorFormulario(e, model, response);
+        }
         model.addAttribute("planesTrabajo", planTrabajoService.listarPlanesTrabajo(direccionId));
         return "agenda/plan-trabajo/contenido :: tabla-planes-trabajo";
     }
@@ -605,9 +599,17 @@ public class AgendaController {
         return "agenda/plan-trabajo/dashboard :: contenido";
     }
 
+    private void validarMiembro(Long direccionId, Long planTrabajoId, Long miembroId) {
+        var miembro = planTrabajoService.obtenerMiembro(direccionId, miembroId);
+        if (!miembro.getPlanTrabajo().getId().equals(planTrabajoId)) {
+            throw new IllegalArgumentException("El miembro no pertenece al plan");
+        }
+    }
+
     @GetMapping("/plan-trabajo/miembros/{miembroId}/tareas")
     public String planTrabajoTareasMiembro(@PathVariable Long miembroId,
-                                        @RequestParam Long planTrabajoId, Model model) {
+                                        @RequestParam Long planTrabajoId, Model model, HttpSession session) {
+        validarMiembro(requerirDireccion(session), planTrabajoId, miembroId);
         model.addAttribute("tareas", planTrabajoService.listarTareasDeMiembro(miembroId));
         model.addAttribute("miembroId", miembroId);
         model.addAttribute("planTrabajoId", planTrabajoId);
@@ -617,10 +619,12 @@ public class AgendaController {
     @DeleteMapping("/plan-trabajo/tareas/{tareaId}")
     public String planTrabajoEliminarTarea(@PathVariable Long tareaId,
                                         @RequestParam Long planTrabajoId,
-                                        @RequestParam Long miembroId, Model model) {
-        planTrabajoService.eliminarTarea(planTrabajoId, tareaId);
+                                        @RequestParam Long miembroId, Model model, HttpSession session) {
+        validarMiembro(requerirDireccion(session), planTrabajoId, miembroId);
+        planTrabajoService.eliminarTarea(planTrabajoId, miembroId, tareaId);
         model.addAttribute("tareas", planTrabajoService.listarTareasDeMiembro(miembroId));
         model.addAttribute("miembroId", miembroId);
+        model.addAttribute("planTrabajoId", planTrabajoId);
         return "agenda/plan-trabajo/tareas :: tabla-tareas";
     }
 
@@ -640,6 +644,19 @@ public class AgendaController {
         Long id = (Long) session.getAttribute("SESSION_USUARIO_ID");
         if (id == null) throw new IllegalArgumentException("No hay usuario en sesión");
         return id;
+    }
+
+    private String actualizarActividades(Model model, Long direccionId, HttpServletRequest request, boolean mep) {
+        String valor = request.getParameter("mesFiltro");
+        Integer mes = valor != null && valor.matches("([1-9]|1[0-2])") ? Integer.valueOf(valor) : null;
+        String categoria = request.getParameter("categoriaFiltro");
+        String texto = request.getParameter("textoFiltro");
+        if (mep) {
+            cargarActividadesMep(model, direccionId, mes, categoria, texto, request);
+            return "agenda/actividad/mep/mep :: tabla";
+        }
+        cargarActividadesInstitucion(model, direccionId, mes, categoria, texto, request);
+        return "agenda/actividad/institucion/institucion :: tabla";
     }
 
     private void cargarActividadesInstitucion(Model model, Long direccionId, Integer mes, String categoria,

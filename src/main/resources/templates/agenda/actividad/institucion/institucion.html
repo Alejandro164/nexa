@@ -1,59 +1,41 @@
-<div th:fragment="content" id="actividad-institucion">
+<div th:fragment="content" id="actividad-institucion" class="module-card" data-ag-lista="actividades">
     <form class="filters-bar"
           hx-get="/agenda/actividad/institucion"
           hx-target="#actividad-institucion-tabla" hx-swap="innerHTML"
-          hx-trigger="submit, change from:.filter-select delay:200ms, input from:.filter-input delay:400ms">
-        <input class="filter-input" type="text" name="filtro" th:value="${filtro}"
-               placeholder="🔍 Buscar por título o descripción..." style="flex:1; min-width:220px;">
-        <select class="form-input filter-select" name="mes">
+          hx-trigger="submit, change from:.filter-select, input from:.filter-input delay:325ms" hx-sync="this:replace">
+        <input class="filter-input" type="search" name="filtro" aria-label="Buscar" th:value="${filtro}"
+               placeholder="Buscar por título o descripción..." style="flex:1; min-width:220px;">
+        <select class="filter-select" aria-label="Mes" name="mes">
             <option value="" th:selected="${mesSel == null}">Todos los meses</option>
             <option th:each="m : ${meses}" th:value="${m.key}" th:text="${m.value}"
                     th:selected="${mesSel != null and mesSel == m.key}"></option>
         </select>
-        <select class="form-input filter-select" name="categoria">
+        <select class="filter-select" aria-label="Categoría" name="categoria">
             <option value="" th:selected="${categoriaSel == null or categoriaSel.isBlank()}">Todas las categorías</option>
             <option th:each="c : ${categorias}" th:value="${c}" th:text="${c}"
                     th:selected="${categoriaSel != null and categoriaSel == c}"></option>
         </select>
+        <button type="button" th:if="${puedeCrearActividad}" class="btn-primary"
+                hx-get="/agenda/actividad/form" hx-target="#ag-modal">Nueva actividad</button>
     </form>
-
-    <div class="card">
-        <div class="card-header">
-            <h3 class="card-title">Actividades Institución
-                <span id="actividad-count" style="font-weight:400; color:#94a3b8; font-size:0.85rem;"
-                      th:text="'(' + ${eventos != null ? #lists.size(eventos) : 0} + ')'"></span>
-            </h3>
-            <button th:if="${puedeCrearActividad}" class="btn-primary"
-                    hx-get="/agenda/actividad/form"
-                    hx-target="#actividad-modal-container" hx-swap="innerHTML" hx-indicator="this"
-                    onclick="abrirActividadModal()">+ Nueva Actividad</button>
-        </div>
         <div id="actividad-institucion-tabla" th:insert="~{agenda/actividad/institucion/institucion :: tabla}"></div>
-    </div>
 </div>
-
-<th:block th:fragment="tabla-con-contador">
-    <span id="actividad-count" hx-swap-oob="true" style="font-weight:400; color:#94a3b8; font-size:0.85rem;"
-          th:text="'(' + ${eventos != null ? #lists.size(eventos) : 0} + ')'"></span>
-    <div th:replace="~{agenda/actividad/institucion/institucion :: tabla}"></div>
-</th:block>
 
 <th:block th:fragment="tabla">
     <div class="table-container">
         <table class="table">
             <thead>
                 <tr>
-                    <th>Título</th>
-                    <th>Categoría</th>
-                    <th>Fecha</th>
-                    <th style="text-align:right;">Acciones</th>
+                    <th scope="col">Título</th>
+                    <th scope="col">Categoría</th>
+                    <th scope="col">Fecha</th>
+                    <th scope="col" data-acciones>Acciones</th>
                 </tr>
             </thead>
             <tbody>
                 <tr th:if="${eventos == null or eventos.empty}">
                     <td colspan="4" class="table-empty">
-                        No hay actividades de la institución con esos filtros. Agrega actividades del MEP desde
-                        "Actividades MEP" o crea una propia.
+                        Aún no hay actividades institucionales.
                     </td>
                 </tr>
                 <tr th:each="ev : ${eventos}">
@@ -74,36 +56,28 @@
                     </td>
                     <td>
                         <div class="table-actions">
-                            <button class="btn-xs btn-ghost"
+                            <button class="ag-icon" aria-label="Ver detalles" data-ayuda="Ver detalles"
                                     th:attr="hx-get='/agenda/actividad/detalle/' + ${ev.id}"
-                                    hx-target="#actividad-modal-container" hx-swap="innerHTML" hx-indicator="this"
-                                    onclick="abrirActividadModal()">Ver detalles</button>
+                                    hx-target="#ag-modal" hx-sync="#ag-modal:replace" hx-swap="innerHTML" hx-indicator="this"><svg aria-hidden="true"><use href="#ag-ico-ver"/></svg></button>
                             <th:block th:if="${puedeCrearActividad}">
                                 <th:block th:if="${ev.propia}">
-                                    <button class="btn-xs btn-ghost"
+                                    <button class="ag-icon" aria-label="Editar" data-ayuda="Editar"
                                             th:attr="hx-get='/agenda/actividad/form/' + ${#strings.substringAfter(ev.id, 'local-')}"
-                                            hx-target="#actividad-modal-container" hx-swap="innerHTML" hx-indicator="this"
-                                            onclick="abrirActividadModal()" title="Editar">✏️</button>
-                                    <button class="btn-xs btn-danger-ghost"
-                                            onclick="abrirConfirmacionAcademica(this)"
-                                            th:attr="data-delete-url='/agenda/actividad/' + ${#strings.substringAfter(ev.id, 'local-')},
-                                                     data-delete-target='#actividad-content',
-                                                     data-delete-swap='outerHTML',
+                                            hx-target="#ag-modal" hx-sync="#ag-modal:replace" hx-swap="innerHTML" hx-indicator="this"><svg aria-hidden="true"><use href="#ag-ico-editar"/></svg></button>
+                                    <button class="ag-icon" aria-label="Eliminar" data-ayuda="Eliminar"
+                                            th:attr="hx-delete='/agenda/actividad/' + ${#strings.substringAfter(ev.id, 'local-')},
+                                                     hx-target='#actividad-institucion-tabla',
+                                                     hx-swap='innerHTML',
                                                      data-delete-title='Eliminar actividad',
-                                                     data-delete-message='¿Deseas eliminar la actividad ' + ${ev.titulo} + '? Esta acción no se puede deshacer.'"
-                                            title="Eliminar">🗑️</button>
+                                                     data-delete-message='¿Deseas eliminar la actividad ' + ${ev.titulo} + '? Esta acción no se puede deshacer.'"><svg aria-hidden="true"><use href="#ag-ico-eliminar"/></svg></button>
                                 </th:block>
-                                <button th:unless="${ev.propia}" class="btn-xs btn-ghost"
+                                <button class="ag-icon" aria-label="Editar título" data-ayuda="Editar título" th:unless="${ev.propia}"
                                         th:attr="hx-get='/agenda/actividad/mep/' + ${ev.id} + '/titulo?origen=institucion'"
-                                        hx-target="#actividad-modal-container" hx-swap="innerHTML" hx-indicator="this"
-                                        onclick="abrirActividadModal()"
-                                        title="Cambiar el título que se ve en el calendario">✏️</button>
-                                <button th:unless="${ev.propia}" class="btn-xs btn-danger-ghost"
+                                        hx-target="#ag-modal" hx-sync="#ag-modal:replace" hx-swap="innerHTML" hx-indicator="this"><svg aria-hidden="true"><use href="#ag-ico-editar"/></svg></button>
+                                <button class="ag-icon" aria-label="Quitar del calendario" data-ayuda="Quitar del calendario" th:unless="${ev.propia}"
                                         th:attr="hx-delete='/agenda/actividad/mep/' + ${ev.id} + '/seleccion'"
                                         hx-target="#actividad-institucion-tabla" hx-swap="innerHTML"
-                                        hx-include=".filters-bar"
-                                        hx-confirm="¿Quitar esta actividad del calendario de la institución?"
-                                        title="Quitar del calendario de la institución">Quitar</button>
+                                        hx-include="#actividad-subcontent .filters-bar" data-delete-title="Quitar actividad"><svg aria-hidden="true"><use href="#ag-ico-quitar"/></svg></button>
                             </th:block>
                         </div>
                     </td>

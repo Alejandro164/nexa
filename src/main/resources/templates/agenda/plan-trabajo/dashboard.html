@@ -2,9 +2,9 @@
     <div style="margin-bottom:1rem;padding:1rem 1.5rem;background:#fff;border:1px solid var(--border);border-radius:12px;">
         <h3 style="margin:0 0 6px 0;font-size:1.1rem;" th:text="${dashboard.planTrabajoNombre}">Plan de trabajo</h3>
         <p style="margin:0;font-size:0.85rem;color:#64748b;" th:text="${dashboard.objetivo}">Objetivo</p>
-        <div style="display:flex;gap:20px;margin-top:8px;font-size:0.8rem;color:#94a3b8;">
-            <span th:text="'📅 ' + ${#temporals.format(dashboard.fechaInicio, 'dd/MM/yyyy')} + ' → ' + ${#temporals.format(dashboard.fechaFin, 'dd/MM/yyyy')}">Fechas</span>
-            <span th:text="'Estado: ' + (${dashboard.estado} == 'EN_CURSO' ? 'En Curso' : (${dashboard.estado} == 'COMPLETADO' ? 'Completado' : 'Cancelado'))">Estado</span>
+        <div style="display:flex;flex-wrap:wrap;gap:20px;margin-top:8px;font-size:0.8rem;color:#94a3b8;">
+            <span th:text="${#temporals.format(dashboard.fechaInicio, 'dd/MM/yyyy')} + ' → ' + ${#temporals.format(dashboard.fechaFin, 'dd/MM/yyyy')}">Fechas</span>
+            <span th:text="${dashboard.estado}">Estado</span>
         </div>
     </div>
 
@@ -30,16 +30,17 @@
     </div>
 
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:1.5rem;">
-        <div class="stat-card" style="border-left:4px solid #16a34a;"><div class="stat-value" style="color:#16a34a;" th:text="${dashboard.tareasATiempo}">0</div><div class="stat-label">A Tiempo</div></div>
-        <div class="stat-card" style="border-left:4px solid #ef4444;"><div class="stat-value" style="color:#ef4444;" th:text="${dashboard.tareasTarde}">0</div><div class="stat-label">Tarde / Vencidas</div></div>
+        <div class="stat-card" ><div class="stat-value" style="color:#16a34a;" th:text="${dashboard.tareasATiempo}">0</div><div class="stat-label">A Tiempo</div></div>
+        <div class="stat-card" ><div class="stat-value" style="color:#ef4444;" th:text="${dashboard.tareasTarde}">0</div><div class="stat-label">Tarde / Vencidas</div></div>
     </div>
 
-    <div class="plan-trabajo-card">
-        <div class="plan-trabajo-card-header"><h3 class="plan-trabajo-card-title">Rendimiento Individual</h3></div>
-        <table class="plan-trabajo-table">
-            <thead><tr><th>Miembro</th><th>Rol</th><th>Tareas</th><th>✔</th><th>🔄</th><th>⏳</th><th>✘</th><th>Cumpl.</th><th>Prom.</th></tr></thead>
+    <div class="module-card" data-ag-lista="resultados">
+        <div class="plan-trabajo-card-header"><h3 class="plan-trabajo-card-title">Avance por responsable</h3></div>
+        <div class="ag-bar"></div>
+        <div class="table-container"><table class="table">
+            <thead><tr><th scope="col">Miembro</th><th scope="col">Rol</th><th scope="col">Tareas</th><th scope="col">Finalizadas</th><th scope="col">En curso</th><th scope="col">Pendientes</th><th scope="col">Vencidas</th><th scope="col">Cumplimiento</th><th scope="col">Promedio</th></tr></thead>
             <tbody>
-                <tr th:if="${dashboard.miembros == null or dashboard.miembros.empty}"><td colspan="9" class="plan-trabajo-empty">Sin datos.</td></tr>
+                <tr th:if="${dashboard.miembros == null or dashboard.miembros.empty}"><td colspan="9" class="table-empty">Sin datos.</td></tr>
                 <tr th:each="m : ${dashboard.miembros}">
                     <td><div class="miembro-nombre" th:text="${m.nombre}">Nombre</div><div class="miembro-email" th:text="${m.email}">email</div></td>
                     <td><span class="badge-xs badge-docente" th:text="${m.rolUsuario}">Rol</span></td>
@@ -57,6 +58,6 @@
                     <td th:text="${m.promedioCalificacion != null ? m.promedioCalificacion : '—'}">—</td>
                 </tr>
             </tbody>
-        </table>
+        </table></div>
     </div>
 </div>

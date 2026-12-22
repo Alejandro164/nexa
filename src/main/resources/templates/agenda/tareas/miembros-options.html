@@ -1,12 +1,8 @@
-<!DOCTYPE html>
-<html lang="es" xmlns:th="http://www.thymeleaf.org">
-<body>
-<th:block th:fragment="options">
-    <option value="" disabled hidden>Seleccionar Personal</option>
-    <option th:each="u : ${personal}"
-            th:value="${u.id}"
-            th:text="${u.nombre}"
-            th:attr="data-role=${u.roles.empty ? 'Sin rol' : #strings.replace(u.roles.![nombre].get(0), 'ROLE_', '')}">Personal</option>
+<th:block th:fragment="options" xmlns:th="http://www.thymeleaf.org">
+    <label for="ag-responsable" class="form-label">Responsable</label>
+    <select data-academic-select="native" id="ag-responsable" class="form-input" name="usuarioId">
+        <option value="" th:text="${planId == null ? 'Sin responsable' : 'Todo el plan'}"></option>
+        <option th:each="u : ${personal}" th:value="${u.id}" th:selected="${u.id == responsableId}" th:text="${u.nombre}"></option>
+    </select>
+    <small th:if="${planId != null and personal.empty}">Agrega miembros al plan para asignar un responsable individual.</small>
 </th:block>
-</body>
-</html>

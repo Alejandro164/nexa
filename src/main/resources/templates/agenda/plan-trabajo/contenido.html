@@ -2,61 +2,50 @@
 <html lang="es" xmlns:th="http://www.thymeleaf.org">
 <body>
 
-<div th:fragment="content" x-data="planTrabajoComponente()"
-     @ver-miembros.window="verMiembros($event.detail.id)">
-
-    <div>
-        <div class="module-tabs">
-            <button class="module-tab" :class="{ 'active': activeTab === 'planesTrabajo' }" @click="activeTab = 'planesTrabajo'">📁 Plan de trabajo</button>
-            <button class="module-tab" id="btn-tab-eficiencia" :class="{ 'active': activeTab === 'dashboard' }" @click="activeTab = 'dashboard'">📊 Eficiencia</button>
+<div th:fragment="content" x-data="planTrabajoComponente()">
+    <div class="ag-subtabs">
+        <button type="button" :class="{active:panel === 'planes'}" @click="panel = 'planes'; plan = ''; actualizarUrl()">Planes de trabajo</button>
+        <button type="button" :class="{active:panel === 'detalle'}" @click="panel = 'detalle'">Miembros y avance</button>
+    </div>
+    <div x-show="panel === 'planes'" class="module-card" data-ag-lista="planes">
+        <div class="ag-bar">
+            <button class="btn-primary" hx-get="/agenda/plan-trabajo/form" hx-target="#ag-modal">Nuevo plan de trabajo</button>
         </div>
-
-        <div class="module-panel" x-show="activeTab === 'planesTrabajo'" x-cloak>
-            <div class="module-search">
-                <input class="module-search-input" type="text" placeholder="Buscar planes de trabajo..." x-model="filtro" @input.debounce.300ms="buscarPlanesTrabajo()">
-                <button class="btn-primary"
-                        hx-get="/agenda/plan-trabajo/form"
-                        hx-target="#modal-container" hx-swap="innerHTML"
-                        onclick="abrirModalAcademico()"
-                        style="white-space: nowrap;">+ Nuevo plan de trabajo</button>
-            </div>
-            <div id="tabla-planes-trabajo-container" class="module-card" th:insert="~{agenda/plan-trabajo/contenido :: tabla-planes-trabajo}"></div>
+        <div id="tabla-planes-trabajo-container" class="table-container" th:insert="~{agenda/plan-trabajo/contenido :: filas}"></div>
+    </div>
+    <div x-show="panel === 'detalle'" x-cloak>
+        <div class="ag-bar">
+            <select id="planes-trabajo-select-group" class="ag-selector" aria-label="Plan de trabajo"
+                    x-model="plan" @change="verPlan($event.target.value)"
+                    th:insert="~{agenda/plan-trabajo/contenido :: selector}"></select>
+            <a class="btn-primary" x-show="plan" :href="'/agenda?tab=tareas&amp;plan=' + plan"
+               :hx-push-url="'/agenda?tab=tareas&amp;plan=' + plan" hx-get="/agenda/tareas"
+               hx-target="#agenda-content" hx-indicator="#agenda-loading" hx-sync="#agenda-content:replace">Ver tareas del plan</a>
         </div>
-
-        <div class="module-panel" x-show="activeTab === 'dashboard'" x-cloak>
-            <div id="planes-trabajo-select-group" class="select-group">
-                <select x-model="dashboardPlanTrabajoId" class="form-input"
-                        onchange="if(this.value){htmx.ajax('GET','/agenda/plan-trabajo/'+this.value+'/dashboard',{target:'#dashboard-container',swap:'innerHTML'});htmx.ajax('GET','/agenda/plan-trabajo/'+this.value+'/miembros',{target:'#miembros-container',swap:'innerHTML'});}">
-                    <option value="" disabled hidden>Selecciona un plan de trabajo</option>
-                    <option th:each="p : ${planesTrabajo}" th:value="${p.id}" th:text="${p.nombre}">Plan de trabajo</option>
-                </select>
-            </div>
+        <div x-show="plan" style="margin-top:16px">
             <div id="dashboard-container"></div>
-            <div id="miembros-container" style="margin-top: 1.5rem;"></div>
+            <div id="miembros-container" style="margin-top:16px"
+                 @htmx:after-swap.self="if ($event.detail.requestConfig.verb !== 'get') refrescar()"></div>
         </div>
     </div>
-
 </div>
 
-<th:block th:fragment="tabla-planes-trabajo">
-    <div class="module-card-header">
-        <h3 class="module-card-title">Planes de trabajo
-            <span style="font-weight:400;color:#94a3b8;font-size:0.85rem;"
-                  th:text="'(' + ${planesTrabajo != null ? #lists.size(planesTrabajo) : 0} + ')'">
-                (0)
-            </span>
-        </h3>
-    </div>
+<th:block th:fragment="selector">
+    <option value="">Selecciona un plan de trabajo</option>
+    <option th:each="p : ${planesTrabajo}" th:value="${p.id}" th:text="${p.nombre}"></option>
+</th:block>
+
+<th:block th:fragment="filas">
     <table class="table">
         <thead>
             <tr>
-                <th>Nombre</th>
-                <th>Objetivo</th>
-                <th>Fecha Inicio</th>
-                <th>Fecha Fin</th>
-                <th>Personal Asignado</th>
-                <th>Estado</th>
-                <th style="text-align:right;">Acciones</th>
+                <th scope="col">Nombre</th>
+                <th scope="col">Objetivo</th>
+                <th scope="col">Fecha Inicio</th>
+                <th scope="col">Fecha Fin</th>
+                <th scope="col">Personal Asignado</th>
+                <th scope="col">Estado</th>
+                <th scope="col" data-acciones>Acciones</th>
             </tr>
         </thead>
         <tbody>
@@ -72,50 +61,43 @@
                 <td th:text="${#temporals.format(p.fechaFin, 'dd/MM/yyyy')}" style="font-size:0.85rem; color:#64748b; white-space:nowrap;">31/12/2026</td>
                 <td>
                     <span class="personal-badge">
-                        👤 <span th:text="${p.miembros.size()}">0</span>
+                        <span th:text="${p.miembros.size()}">0</span>
                     </span>
                 </td>
                 <td>
                     <span class="badge-estado"
                           th:classappend="${'badge-' + p.estado.name().toLowerCase().replace('_','-')}"
-                          th:text="${p.estado.name() == 'ABIERTO' ? 'Abierto' :
-                                    (p.estado.name() == 'EN_PROGRESO' ? 'En Progreso' :
-                                    (p.estado.name() == 'PENDIENTE' ? 'Pendiente' :
-                                    (p.estado.name() == 'EN_REVISION' ? 'En Revisión' :
-                                    (p.estado.name() == 'COMPLETADO' ? 'Completado' : 'Cerrado'))))}">
+                          th:text="${p.estado.etiqueta}">
                         Abierto
                     </span>
                 </td>
                 <td>
                     <div class="table-actions">
-                        <button class="btn-xs btn-ghost"
+                        <button class="ag-icon" aria-label="Ver miembros y avance" data-ayuda="Ver miembros y avance"
                                 th:attr="data-id=${p.id}"
-                                onclick="window.dispatchEvent(new CustomEvent('ver-miembros',{detail:{id:+this.dataset.id}}))">👤</button>
-                        <button class="btn-xs btn-ghost"
+                                @click="verPlan($el.dataset.id)"><svg aria-hidden="true"><use href="#ag-ico-ver"/></svg></button>
+                        <a class="ag-icon" aria-label="Ver tareas" data-ayuda="Ver tareas" th:href="|/agenda?tab=tareas&amp;plan=${p.id}|"
+                           th:hx-push-url="|/agenda?tab=tareas&amp;plan=${p.id}|" hx-get="/agenda/tareas"
+                           hx-target="#agenda-content" hx-indicator="#agenda-loading" hx-sync="#agenda-content:replace"><svg aria-hidden="true"><use href="#ag-ico-tareas"/></svg></a>
+                        <button class="ag-icon" aria-label="Editar" data-ayuda="Editar"
                                 th:attr="hx-get='/agenda/plan-trabajo/form/' + ${p.id}"
-                                hx-target="#modal-container" hx-swap="innerHTML"
-                                onclick="abrirModalAcademico()">✏️</button>
-                        <button class="btn-xs btn-danger-ghost"
-                                onclick="abrirConfirmacionAcademica(this)"
-                                th:attr="data-delete-url='/agenda/plan-trabajo/' + ${p.id},
-                                         data-delete-target='#tabla-planes-trabajo-container',
+                                hx-target="#ag-modal" hx-sync="#ag-modal:replace" hx-swap="innerHTML"><svg aria-hidden="true"><use href="#ag-ico-editar"/></svg></button>
+                        <button class="ag-icon" aria-label="Eliminar" data-ayuda="Eliminar"
+                                th:attr="hx-delete='/agenda/plan-trabajo/' + ${p.id},
+                                         hx-target='#tabla-planes-trabajo-container',
                                          data-delete-title='Eliminar plan de trabajo',
-                                         data-delete-message='¿Deseas eliminar el plan de trabajo ' + ${p.nombre} + '? Se perderán todos sus miembros y tareas.'">🗑️</button>
+                                         data-delete-message='¿Deseas eliminar el plan de trabajo ' + ${p.nombre} + '? Se quitarán las membresías y las tareas se conservarán como independientes.'"><svg aria-hidden="true"><use href="#ag-ico-eliminar"/></svg></button>
                     </div>
                 </td>
             </tr>
         </tbody>
     </table>
 
-    <!-- OOB: sincroniza el select de Eficiencia cuando cambia la lista de planes de trabajo -->
-    <div id="planes-trabajo-select-group" hx-swap-oob="true" class="select-group">
-        <select x-model="dashboardPlanTrabajoId" class="form-input"
-                onchange="if(this.value){htmx.ajax('GET','/agenda/plan-trabajo/'+this.value+'/dashboard',{target:'#dashboard-container',swap:'innerHTML'});htmx.ajax('GET','/agenda/plan-trabajo/'+this.value+'/miembros',{target:'#miembros-container',swap:'innerHTML'});}">
-            <option value="" disabled hidden>Selecciona un plan de trabajo</option>
-            <option th:each="p : ${planesTrabajo}" th:value="${p.id}" th:text="${p.nombre}">Plan de trabajo</option>
-        </select>
-    </div>
 </th:block>
 
+<th:block th:fragment="tabla-planes-trabajo">
+    <th:block th:replace="~{agenda/plan-trabajo/contenido :: filas}"></th:block>
+    <select id="planes-trabajo-select-group" hx-swap-oob="innerHTML" th:insert="~{agenda/plan-trabajo/contenido :: selector}"></select>
+</th:block>
 </body>
 </html>

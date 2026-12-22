@@ -72,8 +72,17 @@ public class TareaPlanTrabajo {
     @JoinColumn(name = "miembro_id", nullable = true)
     private MiembroPlanTrabajo miembro;
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "plan_trabajo_id", nullable = false)
+    // La migración rellena los registros anteriores antes de aplicar NOT NULL.
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "direccion_id", updatable = false)
+    private Direccion direccion;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "responsable_independiente_id")
+    private Usuario responsableIndependiente;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "plan_trabajo_id")
     private PlanTrabajo planTrabajo;
 
     @Column(nullable = false, updatable = false)
@@ -224,7 +233,14 @@ public class TareaPlanTrabajo {
     public MiembroPlanTrabajo getMiembro() { return miembro; }
     public void setMiembro(MiembroPlanTrabajo miembro) { this.miembro = miembro; }
     public PlanTrabajo getPlanTrabajo() { return planTrabajo; }
-    public void setPlanTrabajo(PlanTrabajo planTrabajo) { this.planTrabajo = planTrabajo; }
+    public void setPlanTrabajo(PlanTrabajo planTrabajo) {
+        this.planTrabajo = planTrabajo;
+        if (direccion == null && planTrabajo != null) direccion = planTrabajo.getDireccion();
+    }
+    public Direccion getDireccion() { return direccion; }
+    public void setDireccion(Direccion direccion) { this.direccion = direccion; }
+    public Usuario getResponsable() { return miembro == null ? responsableIndependiente : miembro.getUsuario(); }
+    public void setResponsableIndependiente(Usuario usuario) { this.responsableIndependiente = usuario; }
     public LocalDateTime getFechaAsignacion() { return fechaAsignacion; }
     public void setFechaAsignacion(LocalDateTime fechaAsignacion) { this.fechaAsignacion = fechaAsignacion; }
 }

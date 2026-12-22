@@ -11,30 +11,6 @@
             color: #64748b;
         }
 
-        .reuniones-filtros {
-            display: flex;
-            gap: 8px;
-            padding: 1rem 1.5rem;
-            flex-wrap: wrap;
-        }
-
-        .reuniones-filtro {
-            border: 1px solid #e2e8f0;
-            background: #f8fafc;
-            color: #475569;
-            border-radius: 999px;
-            padding: 6px 14px;
-            font-size: 0.8rem;
-            font-weight: 600;
-            font-family: inherit;
-            cursor: pointer;
-        }
-
-        .reuniones-filtro.active {
-            background: var(--primary);
-            border-color: var(--primary);
-            color: #fff;
-        }
     </style>
 
     <div class="module-card">
@@ -45,20 +21,19 @@
             </div>
             <button class="btn-primary" type="button"
                     hx-get="/agenda/reuniones/form"
-                    hx-target="#reuniones-modal-container" hx-swap="innerHTML"
-                    onclick="abrirReunionesModal()">+ Nueva reunión</button>
+                    hx-target="#ag-modal" hx-sync="#ag-modal:replace" hx-swap="innerHTML">+ Nueva reunión</button>
         </div>
 
-        <div class="reuniones-filtros" role="tablist" aria-label="Estado de las reuniones">
-            <button type="button" class="reuniones-filtro" role="tab"
+        <div class="ag-subtabs" role="tablist" aria-label="Estado de las reuniones">
+            <button type="button" class="ag-reunion" role="tab"
                     :class="{ 'active': filtro === 'responder' }"
                     :aria-selected="filtro === 'responder'"
                     @click="filtro = 'responder'">Por responder</button>
-            <button type="button" class="reuniones-filtro" role="tab"
+            <button type="button" class="ag-reunion" role="tab"
                     :class="{ 'active': filtro === 'proximas' }"
                     :aria-selected="filtro === 'proximas'"
                     @click="filtro = 'proximas'">Próximas</button>
-            <button type="button" class="reuniones-filtro" role="tab"
+            <button type="button" class="ag-reunion" role="tab"
                     :class="{ 'active': filtro === 'historial' }"
                     :aria-selected="filtro === 'historial'"
                     @click="filtro = 'historial'">Historial</button>
@@ -67,21 +42,19 @@
         <div id="reuniones-tabla-container" class="table-container"
              th:insert="~{agenda/reuniones/reuniones :: tabla-reuniones}"></div>
     </div>
-
-    <div id="reuniones-modal-container" style="display:none;"></div>
 </div>
 
 <th:block th:fragment="tabla-reuniones">
     <table class="table">
         <thead>
             <tr>
-                <th>Con quién</th>
-                <th>Estudiante</th>
-                <th>Motivo</th>
-                <th>Fecha y hora</th>
-                <th>Modalidad</th>
-                <th>Estado</th>
-                <th style="text-align:right;">Acciones</th>
+                <th scope="col">Con quién</th>
+                <th scope="col">Estudiante</th>
+                <th scope="col">Motivo</th>
+                <th scope="col">Fecha y hora</th>
+                <th scope="col">Modalidad</th>
+                <th scope="col">Estado</th>
+                <th scope="col" data-acciones>Acciones</th>
             </tr>
         </thead>
         <tbody>

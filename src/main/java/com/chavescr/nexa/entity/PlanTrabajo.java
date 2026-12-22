@@ -60,11 +60,16 @@ public class PlanTrabajo {
     @OneToMany(mappedBy = "planTrabajo", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<MiembroPlanTrabajo> miembros = new ArrayList<>();
 
-    @OneToMany(mappedBy = "planTrabajo", cascade = CascadeType.ALL, orphanRemoval = true)
+    @OneToMany(mappedBy = "planTrabajo")
     private List<TareaPlanTrabajo> tareas = new ArrayList<>();
 
     public enum EstadoPlanTrabajo {
-        ABIERTO, EN_PROGRESO, PENDIENTE, EN_REVISION, COMPLETADO, CERRADO
+        ABIERTO("Abierto"), EN_PROGRESO("En progreso"), PENDIENTE("Pendiente"),
+        EN_REVISION("En revisión"), COMPLETADO("Completado"), CERRADO("Cerrado");
+
+        private final String etiqueta;
+        EstadoPlanTrabajo(String etiqueta) { this.etiqueta = etiqueta; }
+        public String getEtiqueta() { return etiqueta; }
     }
 
     @PrePersist

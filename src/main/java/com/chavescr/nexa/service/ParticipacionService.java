@@ -5,6 +5,7 @@ import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -17,7 +18,7 @@ import com.chavescr.nexa.repository.TareaPlanTrabajoRepository;
 import com.chavescr.nexa.repository.UsuarioRepository;
 
 @Service
-@Transactional(readOnly = true)
+@Transactional(readOnly = true, rollbackFor = Exception.class)
 public class ParticipacionService {
 
     private final UsuarioRepository usuarioRepository;
@@ -47,9 +48,15 @@ public class ParticipacionService {
                     .filter(u -> u.getRoles().stream().anyMatch(r -> r.getNombre().equalsIgnoreCase(rol)))
                     .toList();
         }
+        if (usuarios.isEmpty()) return List.of();
+        List<Long> ids = usuarios.stream().map(Usuario::getId).toList();
+        var planes = miembroPlanTrabajoRepository.findByPlanTrabajoDireccionIdAndUsuarioIdIn(direccionId, ids)
+                .stream().collect(Collectors.groupingBy(m -> m.getUsuario().getId(), Collectors.counting()));
+        var tareas = tareaPlanTrabajoRepository.asignadas(direccionId, ids).stream()
+                .collect(Collectors.groupingBy(t -> t.getResponsable().getId()));
         List<Map<String, Object>> resultado = new ArrayList<>();
         for (Usuario u : usuarios) {
-            resultado.add(calcularStatsUsuario(u));
+            resultado.add(calcularStatsUsuario(u, planes.getOrDefault(u.getId(), 0L), tareas.getOrDefault(u.getId(), List.of())));
         }
         if (estado != null && !estado.isBlank()) {
             if ("alto".equalsIgnoreCase(estado)) {
@@ -67,15 +74,12 @@ public class ParticipacionService {
     }
 
     public Map<String, Object> obtenerDetalle(Long direccionId, Long usuarioId) {
-        Usuario usuario = usuarioRepository.findById(usuarioId)
+        Usuario usuario = usuarioRepository.findActivoByIdAndDireccionId(usuarioId, direccionId)
                 .orElseThrow(() -> new IllegalArgumentException("Usuario no encontrado"));
-        Map<String, Object> detalle = calcularStatsUsuario(usuario);
-
-        List<MiembroPlanTrabajo> membresias = miembroPlanTrabajoRepository.findByUsuarioId(usuarioId);
-        List<TareaPlanTrabajo> todasTareas = new ArrayList<>();
-        for (MiembroPlanTrabajo mp : membresias) {
-            todasTareas.addAll(tareaPlanTrabajoRepository.findByMiembroIdOrderByFechaLimiteAsc(mp.getId()));
-        }
+        List<MiembroPlanTrabajo> membresias = miembroPlanTrabajoRepository
+                .findByPlanTrabajoDireccionIdAndUsuarioIdIn(direccionId, List.of(usuarioId));
+        List<TareaPlanTrabajo> todasTareas = tareaPlanTrabajoRepository.asignadas(direccionId, List.of(usuarioId));
+        Map<String, Object> detalle = calcularStatsUsuario(usuario, membresias.size(), todasTareas);
 
         List<Map<String, Object>> tareasList = todasTareas.stream().map(t -> {
             Map<String, Object> m = new LinkedHashMap<>();
@@ -87,7 +91,7 @@ public class ParticipacionService {
             m.put("pendiente", t.getEstado() == TareaPlanTrabajo.EstadoTarea.PENDIENTE);
             m.put("fechaLimite", t.getFechaLimite());
             m.put("calificacion", t.getCalificacion());
-            m.put("planTrabajo", t.getPlanTrabajo().getNombre());
+            m.put("planTrabajo", t.getPlanTrabajo() == null ? "Independiente" : t.getPlanTrabajo().getNombre());
             m.put("fechaCompletada", t.getFechaCompletada());
             return m;
         }).toList();
@@ -105,7 +109,7 @@ public class ParticipacionService {
                 .filter(t -> t.getFechaCompletada() != null || t.getCalificacion() != null)
                 .map(t -> {
                     Map<String, Object> h = new LinkedHashMap<>();
-                    h.put("tipo", "Tarea de plan de trabajo");
+                    h.put("tipo", t.getPlanTrabajo() == null ? "Tarea independiente" : "Tarea de plan de trabajo");
                     h.put("titulo", t.getTitulo());
                     h.put("detalle", t.getEstado() == TareaPlanTrabajo.EstadoTarea.FINALIZADO
                             ? "Completada" : "Calificada: " + t.getCalificacion());
@@ -123,21 +127,17 @@ public class ParticipacionService {
         return detalle;
     }
 
-    private Map<String, Object> calcularStatsUsuario(Usuario u) {
-        List<MiembroPlanTrabajo> membresias = miembroPlanTrabajoRepository.findByUsuarioId(u.getId());
-        int totalTareas = 0, completadas = 0;
+    private Map<String, Object> calcularStatsUsuario(Usuario u, long planes, List<TareaPlanTrabajo> tareas) {
+        int totalTareas = tareas.size();
+        int completadas = 0;
         double sumaNotas = 0;
         int conNota = 0;
-
-        for (MiembroPlanTrabajo mp : membresias) {
-            List<TareaPlanTrabajo> tareas = tareaPlanTrabajoRepository.findByMiembroIdOrderByFechaLimiteAsc(mp.getId());
-            for (TareaPlanTrabajo t : tareas) {
-                totalTareas++;
-                if (t.getEstado() == TareaPlanTrabajo.EstadoTarea.FINALIZADO) completadas++;
-                if (t.getCalificacion() != null && t.getEstado() == TareaPlanTrabajo.EstadoTarea.FINALIZADO) {
-                    sumaNotas += t.getCalificacion();
-                    conNota++;
-                }
+        for (TareaPlanTrabajo t : tareas) {
+            if (!t.getEstado().isCerrado()) continue;
+            completadas++;
+            if (t.getCalificacion() != null) {
+                sumaNotas += t.getCalificacion();
+                conNota++;
             }
         }
 
@@ -156,7 +156,7 @@ public class ParticipacionService {
                 : Math.round((double) completadas / totalTareas * 100.0));
         stats.put("promedioCalificacion", conNota == 0 ? null
                 : Math.round(sumaNotas / conNota * 10.0) / 10.0);
-        stats.put("planesTrabajoCount", membresias.size());
+        stats.put("planesTrabajoCount", planes);
         return stats;
     }
 

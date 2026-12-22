@@ -87,7 +87,7 @@ public class TareaDetalleService {
 
     @Transactional(readOnly = true)
     public TareaPlanTrabajo obtener(Long direccionId, Long tareaId) {
-        return tareaRepository.findByIdAndPlanTrabajo_Direccion_Id(tareaId, direccionId)
+        return tareaRepository.findByIdAndDireccion_Id(tareaId, direccionId)
                 .orElseThrow(() -> new IllegalArgumentException("Tarea no encontrada"));
     }
 
@@ -111,7 +111,7 @@ public class TareaDetalleService {
     /** Personal de la dirección que todavía no participa en la tarea (candidatos para "Miembros"). */
     @Transactional(readOnly = true)
     public List<Usuario> listarCandidatos(Long direccionId, TareaPlanTrabajo tarea) {
-        Long responsableId = tarea.getMiembro() != null ? tarea.getMiembro().getUsuario().getId() : null;
+        Long responsableId = tarea.getResponsable() != null ? tarea.getResponsable().getId() : null;
         return usuarioRepository.findActivosByDireccionId(direccionId).stream()
                 .filter(u -> !u.getId().equals(responsableId))
                 .filter(u -> tarea.getColaboradores().stream().noneMatch(c -> c.getId().equals(u.getId())))
@@ -284,7 +284,7 @@ public class TareaDetalleService {
         Usuario colaborador = usuarioRepository.findActivosByDireccionId(direccionId).stream()
                 .filter(u -> u.getId().equals(colaboradorId)).findFirst()
                 .orElseThrow(() -> new IllegalArgumentException("El usuario no pertenece a esta institución"));
-        boolean esResponsable = tarea.getMiembro() != null && tarea.getMiembro().getUsuario().getId().equals(colaboradorId);
+        boolean esResponsable = tarea.getResponsable() != null && tarea.getResponsable().getId().equals(colaboradorId);
         if (esResponsable || tarea.getColaboradores().stream().anyMatch(c -> c.getId().equals(colaboradorId))) {
             throw new IllegalArgumentException("Ya participa en la tarea");
         }
@@ -292,7 +292,7 @@ public class TareaDetalleService {
         registrar(tarea, usuarioId, "agregó a " + colaborador.getNombre() + " a la tarea");
         tareaRepository.save(tarea);
         if (!colaborador.getId().equals(usuarioId)) {
-            notificacionService.crear(colaborador, recortar("Te agregaron a la tarea «" + tarea.getTitulo() + "»", 300), "/agenda");
+            notificacionService.crear(colaborador, recortar("Te agregaron a la tarea «" + tarea.getTitulo() + "»", 300), "/agenda?tab=tareas");
         }
     }
 
@@ -320,7 +320,7 @@ public class TareaDetalleService {
             throw new IllegalArgumentException("Máximo " + MAX_ADJUNTOS + " adjuntos por tarea");
         }
         Usuario autor = obtenerUsuario(usuarioId);
-        Direccion direccion = tarea.getPlanTrabajo().getDireccion();
+        Direccion direccion = tarea.getDireccion();
         for (MultipartFile archivo : validos) {
             if (archivo.getSize() > MAX_BYTES_ARCHIVO) {
                 throw new IllegalArgumentException("«" + nombreArchivo(archivo) + "» supera el máximo de 25 MB");
@@ -362,7 +362,7 @@ public class TareaDetalleService {
 
     @Transactional(readOnly = true)
     public AdjuntoTarea adjuntoParaDescarga(Long direccionId, Long adjuntoId) {
-        AdjuntoTarea adjunto = adjuntoRepository.findByIdAndTarea_PlanTrabajo_Direccion_Id(adjuntoId, direccionId)
+        AdjuntoTarea adjunto = adjuntoRepository.findByIdAndTarea_Direccion_Id(adjuntoId, direccionId)
                 .orElseThrow(() -> new IllegalArgumentException("Adjunto no encontrado"));
         if (adjunto.getRuta() == null) {
             throw new IllegalArgumentException("El adjunto es un enlace, no un archivo");
@@ -419,16 +419,17 @@ public class TareaDetalleService {
                 continue;
             }
             List<Usuario> destinatarios = new ArrayList<>();
-            if (tarea.getMiembro() != null) {
-                destinatarios.add(tarea.getMiembro().getUsuario());
+            if (tarea.getResponsable() != null) {
+                destinatarios.add(tarea.getResponsable());
             }
             tarea.getColaboradores().stream().filter(c -> !destinatarios.contains(c)).forEach(destinatarios::add);
+            if (destinatarios.isEmpty()) continue;
             String cuando = tarea.getFechaLimite().isBefore(hoy) ? "venció el " + tarea.getFechaLimite().format(FECHA)
                     : tarea.getFechaLimite().equals(hoy) ? "vence hoy"
                     : tarea.getFechaLimite().equals(hoy.plusDays(1)) ? "vence mañana"
                     : "vence el " + tarea.getFechaLimite().format(FECHA);
             notificacionService.crearTodas(destinatarios,
-                    recortar("Recordatorio: la tarea «" + tarea.getTitulo() + "» " + cuando, 300), "/agenda");
+                    recortar("Recordatorio: la tarea «" + tarea.getTitulo() + "» " + cuando, 300), "/agenda?tab=tareas");
             tarea.setRecordatorioEnviado(true);
             tareaRepository.save(tarea);
             avisadas++;

@@ -4,7 +4,6 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 
-import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -45,7 +44,7 @@ public class MiembroPlanTrabajo {
     @Column(nullable = false, updatable = false)
     private LocalDateTime fechaAsignacion;
 
-    @OneToMany(mappedBy = "miembro", cascade = CascadeType.ALL, orphanRemoval = true)
+    @OneToMany(mappedBy = "miembro")
     private List<TareaPlanTrabajo> tareas = new ArrayList<>();
 
     public enum RolPlanTrabajo {
