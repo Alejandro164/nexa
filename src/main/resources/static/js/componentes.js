@@ -78,10 +78,9 @@ function mensajesCabecera() {
         const contador = enlace.querySelector('#ms-contador');
         contador.dataset.total = total;
         const etiqueta = total + ' sin leer';
-        if (contador.getAttribute('aria-label') === etiqueta) return;
         contador.textContent = Number(total) > 99 ? '99+' : total;
         contador.setAttribute('aria-label', etiqueta);
-        contador.hidden = total === '0';
+        contador.hidden = Number(total) === 0;
     }
 
     function recibir(evento) {
@@ -97,7 +96,8 @@ function mensajesCabecera() {
             if (!canalMensajeria.version || BigInt(marca) > BigInt(canalMensajeria.version)) {
                 canalMensajeria.version = marca;
             }
-            mostrarTotal(marca, cantidad);
+            // La primera conexión fija la referencia. Al volver, avisar si hubo nuevos mensajes.
+            mostrarTotal(marca, cantidad, true);
             publicar();
             return;
         }
@@ -115,9 +115,16 @@ function mensajesCabecera() {
         publicar();
     }
 
+    function soltarSocket() {
+        if (!socket) return;
+        socket.onmessage = socket.onclose = null;
+        socket.close();
+        socket = null;
+    }
+
     function reconectar() {
         clearTimeout(reintento);
-        socket = null;
+        soltarSocket();
         if (document.hidden || !enlace.isConnected) return;
         if (!respaldo) {
             canalMensajeria.estado = 'respaldo';
@@ -143,20 +150,32 @@ function mensajesCabecera() {
         versionTotal = null;
         socket.onmessage = recibir;
         socket.onclose = reconectar;
-        reintento = setTimeout(() => socket?.close(), 12000);
+        // Si nunca llega LISTO, iniciar el respaldo aunque el navegador no notifique el cierre.
+        reintento = setTimeout(reconectar, 12000);
     }
 
     function desconectar() {
         clearTimeout(reintento);
         clearInterval(respaldo);
         respaldo = null;
-        if (socket) {
-            socket.onmessage = socket.onclose = null;
-            socket.close();
-            socket = null;
-        }
+        soltarSocket();
         canalMensajeria.estado = 'esperando';
         publicar();
+    }
+
+    function comprobarCanal(evento) {
+        const { target, xhr } = evento.detail;
+        if (target?.id !== 'notification-dot' || canalMensajeria.estado !== 'conectado') return;
+        const canal = socket;
+        const version = canalMensajeria.version;
+        xhr.addEventListener('load', () => {
+            const actual = xhr.getResponseHeader('X-Mensajeria-Version');
+            if (!actual || actual === version || canal !== socket) return;
+            // El aviso puede estar viajando mientras llega la respuesta HTTP.
+            setTimeout(() => {
+                if (canal === socket && canalMensajeria.version === version) reconectar();
+            }, 1000);
+        }, { once: true, signal: eventos.signal });
     }
 
     return {
@@ -189,8 +208,10 @@ function mensajesCabecera() {
                 this.actualizarRecientes();
             }, opciones);
             document.addEventListener('visibilitychange', () => document.hidden ? desconectar() : conectar(), opciones);
+            document.addEventListener('htmx:beforeRequest', comprobarCanal, opciones);
             window.addEventListener('pagehide', desconectar, opciones);
             window.addEventListener('pageshow', conectar, opciones);
+            window.addEventListener('offline', desconectar, opciones);
             window.addEventListener('online', conectar, opciones);
             enlace.addEventListener('htmx:configRequest', e => {
                 if (e.detail.target.id === 'ms-contador' && versionRespaldo) {
