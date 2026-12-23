@@ -1,102 +1,94 @@
 <!DOCTYPE html>
 <html lang="es" xmlns:th="http://www.thymeleaf.org">
 <body>
-
-<div th:fragment="content" class="tab-pane" x-data="{ filtro: 'proximas' }">
-    <style>
-        .reuniones-intro {
-            margin: 4px 0 0;
-            font-size: 0.82rem;
-            font-weight: 400;
-            color: #64748b;
-        }
-
-        .reuniones-filtros {
-            display: flex;
-            gap: 8px;
-            padding: 1rem 1.5rem;
-            flex-wrap: wrap;
-        }
-
-        .reuniones-filtro {
-            border: 1px solid #e2e8f0;
-            background: #f8fafc;
-            color: #475569;
-            border-radius: 999px;
-            padding: 6px 14px;
-            font-size: 0.8rem;
-            font-weight: 600;
-            font-family: inherit;
-            cursor: pointer;
-        }
-
-        .reuniones-filtro.active {
-            background: var(--primary);
-            border-color: var(--primary);
-            color: #fff;
-        }
-    </style>
-
-    <div class="module-card">
-        <div class="module-card-header">
-            <div>
-                <h3 class="module-card-title">Reuniones</h3>
-                <p class="reuniones-intro">Citas entre la familia, el docente y la dirección.</p>
-            </div>
-            <button class="btn-primary" type="button"
-                    hx-get="/agenda/reuniones/form"
-                    hx-target="#reuniones-modal-container" hx-swap="innerHTML"
-                    onclick="abrirReunionesModal()">+ Nueva reunión</button>
-        </div>
-
-        <div class="reuniones-filtros" role="tablist" aria-label="Estado de las reuniones">
-            <button type="button" class="reuniones-filtro" role="tab"
-                    :class="{ 'active': filtro === 'responder' }"
-                    :aria-selected="filtro === 'responder'"
-                    @click="filtro = 'responder'">Por responder</button>
-            <button type="button" class="reuniones-filtro" role="tab"
-                    :class="{ 'active': filtro === 'proximas' }"
-                    :aria-selected="filtro === 'proximas'"
-                    @click="filtro = 'proximas'">Próximas</button>
-            <button type="button" class="reuniones-filtro" role="tab"
-                    :class="{ 'active': filtro === 'historial' }"
-                    :aria-selected="filtro === 'historial'"
-                    @click="filtro = 'historial'">Historial</button>
-        </div>
-
-        <div id="reuniones-tabla-container" class="table-container"
-             th:insert="~{agenda/reuniones/reuniones :: tabla-reuniones}"></div>
+<div th:fragment="content" id="reuniones-panel" class="tab-pane module-card" x-data="{ filtro: 'proximas' }">
+    <div id="reuniones-tabs" th:insert="~{:: panel}"></div>
+    <div x-show="filtro === 'responder'" x-cloak role="tabpanel" data-ag-lista="reuniones">
+        <div th:replace="~{:: barra}"></div>
+        <div id="reuniones-responder" class="table-container" th:insert="~{:: por-responder}"></div>
     </div>
-
-    <div id="reuniones-modal-container" style="display:none;"></div>
+    <div x-show="filtro === 'proximas'" x-cloak role="tabpanel" data-ag-lista="reuniones">
+        <div th:replace="~{:: barra}"></div>
+        <div id="reuniones-proximas" class="table-container" th:insert="~{:: proximas}"></div>
+    </div>
+    <div x-show="filtro === 'historial'" x-cloak role="tabpanel" data-ag-lista="reuniones">
+        <div th:replace="~{:: barra}"></div>
+        <div id="reuniones-historial" class="table-container" th:insert="~{:: historial}"></div>
+    </div>
 </div>
 
-<th:block th:fragment="tabla-reuniones">
+<th:block th:fragment="panel">
+    <div class="ag-subtabs" role="tablist" aria-label="Estado de las reuniones"
+         th:data-bandeja="${bandeja}" x-init="filtro = $el.dataset.bandeja">
+        <button type="button" role="tab" :class="{active: filtro === 'responder'}"
+                :aria-selected="filtro === 'responder'" @click="filtro = 'responder'">
+            Por responder <span th:if="${!pendientes.empty}" th:text="|(${pendientes.size()})|"></span>
+        </button>
+        <button type="button" role="tab" :class="{active: filtro === 'proximas'}"
+                :aria-selected="filtro === 'proximas'" @click="filtro = 'proximas'">Próximas</button>
+        <button type="button" role="tab" :class="{active: filtro === 'historial'}"
+                :aria-selected="filtro === 'historial'" @click="filtro = 'historial'">Historial</button>
+    </div>
+    <!-- Al guardar se actualizan las tablas sin sustituir sus búsquedas ni su paginación. -->
+    <th:block th:if="${actualizar}">
+        <div hx-swap-oob="innerHTML:#reuniones-responder" th:insert="~{:: por-responder}"></div>
+        <div hx-swap-oob="innerHTML:#reuniones-proximas" th:insert="~{:: proximas}"></div>
+        <div hx-swap-oob="innerHTML:#reuniones-historial" th:insert="~{:: historial}"></div>
+    </th:block>
+</th:block>
+
+<div th:fragment="barra" class="ag-bar">
+    <button class="btn-primary" type="button" hx-get="/agenda/reuniones/form" aria-haspopup="dialog"
+            hx-target="#ag-modal" hx-sync="#ag-modal:replace">+ Nueva reunión</button>
+</div>
+
+<th:block th:fragment="por-responder" th:insert="~{:: tabla(${pendientes}, 'No tienes solicitudes pendientes de respuesta.')}"></th:block>
+<th:block th:fragment="proximas" th:insert="~{:: tabla(${proximas}, 'No tienes reuniones próximas ni solicitudes enviadas pendientes.')}"></th:block>
+<th:block th:fragment="historial" th:insert="~{:: tabla(${historial}, 'Todavía no hay reuniones en el historial.')}"></th:block>
+
+<th:block th:fragment="tabla(filas, vacio)">
     <table class="table">
         <thead>
-            <tr>
-                <th>Con quién</th>
-                <th>Estudiante</th>
-                <th>Motivo</th>
-                <th>Fecha y hora</th>
-                <th>Modalidad</th>
-                <th>Estado</th>
-                <th style="text-align:right;">Acciones</th>
-            </tr>
+        <tr>
+            <th scope="col">Con quién</th>
+            <th scope="col">Estudiante</th>
+            <th scope="col">Fecha y hora</th>
+            <th scope="col">Modalidad</th>
+            <th scope="col">Estado</th>
+            <th scope="col" data-acciones>Acciones</th>
+        </tr>
         </thead>
         <tbody>
-            <tr x-show="filtro === 'responder'" x-cloak>
-                <td colspan="7" class="table-empty">No tienes solicitudes pendientes de respuesta.</td>
-            </tr>
-            <tr x-show="filtro === 'proximas'">
-                <td colspan="7" class="table-empty">No hay reuniones confirmadas.</td>
-            </tr>
-            <tr x-show="filtro === 'historial'" x-cloak>
-                <td colspan="7" class="table-empty">Todavía no hay reuniones realizadas o canceladas.</td>
-            </tr>
+        <tr th:if="${filas.empty}">
+            <td colspan="6" class="table-empty" th:text="${vacio}"></td>
+        </tr>
+        <tr th:each="fila : ${filas}" th:with="r=${fila.reunion}">
+            <td th:text="${fila.otraPersona.nombre}"></td>
+            <td th:text="${r.estudiante.nombre}"></td>
+            <td>
+                <span th:text="${#temporals.format(r.inicio, 'dd/MM/yyyy')}"></span>
+                <span class="ag-meta" th:text="|${#temporals.format(r.inicio, 'HH:mm')} – ${#temporals.format(r.fin, 'HH:mm')}|"></span>
+            </td>
+            <td th:text="${r.virtual ? 'Virtual' : 'Presencial'}"></td>
+            <td><span class="badge-estado" th:text="${fila.estado}"
+                      th:classappend="${r.estado.name() == 'CONFIRMADA' ? 'badge-completado' : (r.estado.name() == 'PENDIENTE' ? 'badge-pendiente' : 'badge-cancelado')}"></span></td>
+            <td>
+                <div class="table-actions">
+                    <button type="button" class="ag-icon" aria-haspopup="dialog" th:aria-label="|Ver reunión con ${fila.otraPersona.nombre}|"
+                            th:data-ayuda="${fila.porResponder ? 'Ver y responder' : 'Ver detalle'}"
+                            th:hx-get="|/agenda/reuniones/${r.id}/detalle|" hx-target="#ag-modal" hx-sync="#ag-modal:replace">
+                        <svg aria-hidden="true"><use href="#ag-ico-ver"/></svg>
+                    </button>
+                    <button th:if="${fila.editable}" type="button" class="ag-icon" aria-haspopup="dialog"
+                            th:aria-label="|Modificar reunión con ${fila.otraPersona.nombre}|" data-ayuda="Modificar reunión"
+                            th:hx-get="|/agenda/reuniones/form?id=${r.id}|" hx-target="#ag-modal" hx-sync="#ag-modal:replace">
+                        <svg aria-hidden="true"><use href="#ag-ico-editar"/></svg>
+                    </button>
+                </div>
+            </td>
+        </tr>
         </tbody>
     </table>
 </th:block>
-
 </body>
 </html>

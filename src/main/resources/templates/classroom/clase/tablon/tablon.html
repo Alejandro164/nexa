@@ -1,11 +1,15 @@
 <div th:fragment="content" xmlns:th="http://www.thymeleaf.org" class="cr-stream">
 
     <!-- ── Columna lateral: próximas entregas ── -->
+    <div th:if="${ctx.rol.estudiante}" hidden class="cr-refrescar-entregas" th:hx-get="@{/classroom/clase/{id}/tablon(id=${ctx.clase.id})}"
+         hx-trigger="entregaActualizada" hx-target="next .cr-side" hx-select=".cr-side"
+         hx-swap="outerHTML" hx-sync="this:replace"></div>
     <aside class="cr-panel cr-side">
         <h5>Próximas entregas</h5>
-        <button type="button" th:each="p : ${proximas}" class="cr-side-item" @click="tab = 'tareas'"
-                th:hx-get="@{/classroom/clase/{id}/tarea/{tid}(id=${ctx.clase.id}, tid=${p.id})}"
-                hx-target="#tareas-panel" hx-swap="innerHTML">
+        <button type="button" th:each="p : ${proximas}" class="cr-side-item" aria-haspopup="dialog"
+                th:data-detalle="|tarea-${p.id}|"
+                th:hx-get="@{/classroom/clase/{id}/tarea/{tid}(id=${ctx.clase.id}, tid=${p.id}, origen='tablon')}"
+                hx-target="#modal-container" hx-swap="innerHTML" hx-sync="closest .cr-clase:replace">
             <strong th:text="${p.titulo}">Tarea</strong>
             <span th:text="${'Vence ' + #temporals.format(p.fechaEntrega, 'dd/MM HH:mm')}">Vence 12/10</span>
         </button>
@@ -17,123 +21,176 @@
 
         <!-- ── Redactor de anuncios (solo docente) ── -->
         <div th:if="${ctx.rol.docente}" class="cr-panel cr-composer" x-data="{ abierto: false }">
-            <button type="button" class="cr-composer-trigger" x-show="!abierto" @click="abierto = true; $nextTick(() => $refs.texto.focus())">
+            <button type="button" class="cr-composer-trigger" x-show="!abierto" x-ref="abrir"
+                    aria-controls="cr-redactor" :aria-expanded="abierto" @click="abierto = true">
                 <span th:replace="~{classroom/clase/comunes :: avatar(${ctx.usuario}, '')}"></span>
                 <span>Anuncia algo a tu clase…</span>
             </button>
-            <form x-show="abierto" x-cloak
+            <form id="cr-redactor" x-show="abierto" x-cloak x-data="adjuntosClassroom()"
+                  @submit.capture="prepararEnvio($event)"
                   th:hx-post="@{/classroom/clase/{id}/publicacion(id=${ctx.clase.id})}"
-                  hx-encoding="multipart/form-data" hx-target="#tablon-panel" hx-swap="innerHTML">
+                  hx-encoding="multipart/form-data" hx-target="#tablon-panel" hx-swap="innerHTML"
+                  hx-include="#cr-orden-tablon" hx-disabled-elt="find button[type='submit']" hx-sync="this:drop">
                 <input type="hidden" name="tipo" value="ANUNCIO">
-                <textarea name="contenido" x-ref="texto" maxlength="5000"
-                          placeholder="Escribe un aviso para tus estudiantes…"></textarea>
-                <div class="cr-field" style="margin: 0.75rem 0 0;">
-                    <input type="file" name="archivos" multiple class="cr-file-input">
+                <div class="cr-field">
+                    <div class="cr-composer-head">
+                        <label for="cr-anuncio">Nuevo anuncio</label>
+                        <span class="cr-meta" id="cr-destinatarios">
+                            <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
+                                <circle cx="9" cy="7" r="4"/><path d="M2 21v-2a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v2M16 3a4 4 0 0 1 0 8m2 3a5 5 0 0 1 4 5v2"/>
+                            </svg>
+                            Toda la sección
+                        </span>
+                    </div>
+                    <textarea id="cr-anuncio" name="contenido" rows="4" maxlength="5000" :readonly="enviando"
+                              aria-describedby="cr-destinatarios" x-effect="if (abierto) $nextTick(() => $el.focus())"
+                              placeholder="Escribe un aviso para tus estudiantes…"></textarea>
                 </div>
-                <div class="cr-field" style="margin: 0.6rem 0 0;" x-data="{ enlaces: false }">
-                    <button type="button" class="cr-btn cr-btn-secondary cr-btn-sm" x-show="!enlaces" @click="enlaces = true">🔗 Agregar enlace</button>
-                    <textarea x-show="enlaces" x-cloak name="enlaces" style="min-height: 60px;"
-                              placeholder="Un enlace por línea (ej. https://youtube.com/…)"></textarea>
+                <div class="cr-recursos" :inert="enviando">
+                    <div th:replace="~{classroom/clase/comunes :: recursos(true, null)}"></div>
                 </div>
                 <div class="cr-composer-actions">
-                    <span class="cr-meta">Lo verán todos los estudiantes de la sección.</span>
-                    <div style="display: flex; gap: 0.5rem;">
-                        <button type="button" class="cr-btn cr-btn-secondary" @click="abierto = false">Cancelar</button>
-                        <button type="submit" class="cr-btn cr-btn-primary">Publicar</button>
-                    </div>
+                    <span class="cr-meta" role="status"
+                          x-text="enviando ? mensajeEnvio : total + ' de 10 adjuntos'">0 de 10 adjuntos</span>
+                    <button type="button" class="btn-secondary" :disabled="enviando"
+                            @click="abierto = false; $nextTick(() => $refs.abrir.focus())">Cancelar</button>
+                    <button type="submit" class="btn-primary">
+                        <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
+                            <path d="m22 2-7 20-4-9-9-4 20-7ZM11 13 22 2"/>
+                        </svg>
+                        Publicar
+                    </button>
                 </div>
             </form>
             <div class="cr-quick">
-                <button type="button" class="cr-btn cr-btn-secondary cr-btn-sm"
-                        th:hx-get="@{/classroom/clase/{id}/form(id=${ctx.clase.id}, tipo='TAREA')}"
-                        hx-target="#modal-container" hx-swap="innerHTML" onclick="abrirModalAcademico()">📝 Crear tarea</button>
-                <button type="button" class="cr-btn cr-btn-secondary cr-btn-sm"
-                        th:hx-get="@{/classroom/clase/{id}/form(id=${ctx.clase.id}, tipo='MATERIAL')}"
-                        hx-target="#modal-container" hx-swap="innerHTML" onclick="abrirModalAcademico()">📚 Crear material</button>
+                <button type="button" class="btn-secondary"
+                        th:hx-get="@{/classroom/clase/{id}/form(id=${ctx.clase.id}, tipo='TAREA', origen='tablon')}"
+                        hx-target="#modal-container" hx-swap="innerHTML" aria-haspopup="dialog" hx-sync="closest .cr-clase:replace">
+                    <svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true">
+                        <rect x="8" y="2" width="8" height="4" rx="1"/>
+                        <path d="M8 4H5a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1V5a1 1 0 0 0-1-1h-3M8 14l3 3 5-6"/>
+                    </svg>
+                    Crear tarea
+                </button>
+                <button type="button" class="btn-secondary"
+                        th:hx-get="@{/classroom/clase/{id}/form(id=${ctx.clase.id}, tipo='MATERIAL', origen='tablon')}"
+                        hx-target="#modal-container" hx-swap="innerHTML" aria-haspopup="dialog" hx-sync="closest .cr-clase:replace">
+                    <svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M12 6c-3-2-6-2-10-2v15c4 0 7 0 10 2 3-2 6-2 10-2V4c-4 0-7 0-10 2Zm0 0v15"/>
+                    </svg>
+                    Crear material
+                </button>
             </div>
         </div>
 
-        <!-- ── Publicaciones ── -->
-        <th:block th:each="pub : ${publicaciones}">
-
-            <!-- Anuncio completo, con comentarios -->
-            <article th:if="${pub.tipo.name() == 'ANUNCIO'}" class="cr-panel cr-post">
-                <div class="cr-post-head">
-                    <span th:replace="~{classroom/clase/comunes :: avatar(${pub.autor}, '')}"></span>
-                    <div class="cr-post-autor">
-                        <strong th:text="${pub.autor.nombre}">Docente</strong>
-                        <span class="cr-meta"
-                              th:text="${#temporals.format(pub.fechaCreacion, 'dd/MM/yyyy HH:mm') + (pub.fechaEdicion != null ? ' · editado' : '')}">12/10/2026 08:00</span>
-                    </div>
-                    <div th:if="${ctx.rol.docente}" class="cr-menu" x-data="{ menu: false }" @click.outside="menu = false">
-                        <button type="button" class="cr-icon-btn" @click="menu = !menu" aria-label="Opciones">⋮</button>
-                        <div class="cr-menu-list" x-show="menu" x-cloak>
-                            <button type="button" @click="menu = false"
-                                    th:hx-get="@{/classroom/clase/{id}/form(id=${ctx.clase.id}, publicacionId=${pub.id})}"
-                                    hx-target="#modal-container" hx-swap="innerHTML" onclick="abrirModalAcademico()">Editar</button>
-                            <button type="button" class="danger" @click="menu = false"
-                                    th:hx-post="@{/classroom/clase/{id}/publicacion/{pid}/eliminar(id=${ctx.clase.id}, pid=${pub.id})}"
-                                    hx-target="#tablon-panel" hx-swap="innerHTML"
-                                    hx-confirm="¿Eliminar este anuncio y sus comentarios?">Eliminar</button>
-                        </div>
-                    </div>
-                </div>
-                <div class="cr-post-body">
-                    <p th:if="${pub.contenido != null}" class="cr-texto" th:text="${pub.contenido}">Texto</p>
-                    <div th:replace="~{classroom/clase/comunes :: chips(${pub.adjuntos})}"></div>
-                </div>
-                <div th:replace="~{:: comentarios}"></div>
-            </article>
-
-            <!-- Tarea o material: aviso compacto que lleva a su pestaña -->
-            <div th:unless="${pub.tipo.name() == 'ANUNCIO'}" class="cr-panel cr-post-mini"
-                 th:data-tab="${pub.tipo.name() == 'TAREA'} ? 'tareas' : 'materiales'" @click="tab = $el.dataset.tab"
-                 th:hx-get="${pub.tipo.name() == 'TAREA'}
-                     ? @{/classroom/clase/{id}/tarea/{tid}(id=${ctx.clase.id}, tid=${pub.id})}
-                     : @{/classroom/clase/{id}/materiales(id=${ctx.clase.id})}"
-                 th:hx-target="${pub.tipo.name() == 'TAREA'} ? '#tareas-panel' : '#materiales-panel'"
-                 hx-swap="innerHTML">
-                <span class="cr-type-ico" th:classappend="${pub.tipo.name() == 'MATERIAL'} ? 'material'"
-                      th:text="${pub.tipo.name() == 'TAREA' ? '📝' : '📚'}">📝</span>
-                <div>
-                    <strong th:text="${pub.autor.nombre + (pub.tipo.name() == 'TAREA' ? ' asignó una tarea: ' : ' publicó un material: ') + pub.titulo}">Docente asignó una tarea</strong>
-                    <span class="cr-meta" th:text="${#temporals.format(pub.fechaCreacion, 'dd/MM/yyyy HH:mm')}">12/10/2026</span>
-                </div>
-                <span th:if="${pub.calificable}" class="cr-badge rubro" th:text="${pub.etiquetaRubro}">Tarea</span>
-            </div>
-        </th:block>
-
-        <div th:if="${publicaciones.empty}" class="cr-panel cr-empty">
+        <label class="cr-orden" th:hidden="${lote.publicaciones.size() < 2}">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                 stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true">
+                <path d="M4 6h16M4 12h10M4 18h5"/>
+            </svg>
+            <select id="cr-orden-tablon" name="ordenTablon" aria-label="Ordenar publicaciones" aria-controls="cr-publicaciones"
+                    th:hx-get="@{/classroom/clase/{id}/tablon(id=${ctx.clase.id})}"
+                    hx-target="#cr-publicaciones" hx-indicator="#cr-publicaciones" hx-swap="innerHTML" hx-sync="#cr-publicaciones:replace">
+                <option value="RECIENTES" th:selected="${lote.orden.name() == 'RECIENTES'}">Más recientes</option>
+                <option value="ANTIGUAS" th:selected="${lote.orden.name() == 'ANTIGUAS'}">Más antiguas</option>
+                <option value="REACCIONES" th:selected="${lote.orden.name() == 'REACCIONES'}">Más reacciones</option>
+            </select>
+        </label>
+        <div id="cr-publicaciones" class="cr-feed" th:unless="${lote.publicaciones.empty}">
+            <th:block th:replace="~{:: publicaciones}"></th:block>
+        </div>
+        <div th:unless="${lote.publicaciones.empty}" class="cr-esqueleto" role="status" aria-label="Ordenando publicaciones">
+            <div th:replace="~{classroom/espera :: publicaciones}"></div>
+        </div>
+        <div th:if="${lote.publicaciones.empty}" class="cr-panel cr-empty">
             <div class="cr-empty-icon">📣</div>
             <div th:text="${ctx.rol.docente ? 'Aquí aparecerán tus anuncios, tareas y materiales. ¡Publica el primero!' : 'Todavía no hay publicaciones en esta clase.'}">Sin publicaciones</div>
         </div>
     </div>
 </div>
 
-<!-- Comentarios de una publicación; se vuelve a renderizar solo al comentar o eliminar -->
-<div th:fragment="comentarios" xmlns:th="http://www.thymeleaf.org" class="cr-comentarios"
-     th:id="|comentarios-${pub.id}|">
-    <div th:if="${!pub.comentarios.empty}" class="cr-comentarios-count"
-         th:text="${pub.comentarios.size() == 1 ? '1 comentario de la clase' : pub.comentarios.size() + ' comentarios de la clase'}">2 comentarios</div>
-    <div th:each="c : ${pub.comentarios}" class="cr-comentario">
-        <span th:replace="~{classroom/clase/comunes :: avatar(${c.autor}, 'sm')}"></span>
-        <div>
-            <strong th:text="${c.autor.nombre}">Estudiante</strong>
-            <span class="cr-meta" th:text="${#temporals.format(c.fecha, 'dd/MM HH:mm')}">12/10 09:00</span>
-            <p th:text="${c.contenido}">Comentario</p>
-        </div>
-        <button th:if="${ctx.rol.docente or c.autor.id == ctx.usuario.id}" type="button" class="cr-icon-btn"
-                aria-label="Eliminar comentario"
-                th:hx-post="@{/classroom/clase/{id}/comentario/{cid}/eliminar(id=${ctx.clase.id}, cid=${c.id})}"
-                th:hx-target="|#comentarios-${pub.id}|" hx-swap="outerHTML"
-                hx-confirm="¿Eliminar este comentario?">×</button>
-    </div>
-    <form th:unless="${ctx.rol.supervisor or ctx.rol.padre}" class="cr-comentar"
-          th:hx-post="@{/classroom/clase/{id}/publicacion/{pid}/comentarios(id=${ctx.clase.id}, pid=${pub.id})}"
-          th:hx-target="|#comentarios-${pub.id}|" hx-swap="outerHTML">
-        <span th:replace="~{classroom/clase/comunes :: avatar(${ctx.usuario}, 'sm')}"></span>
-        <input type="text" name="contenido" maxlength="2000" placeholder="Agrega un comentario de la clase…" required
-               autocomplete="off">
-        <button type="submit" class="cr-icon-btn" aria-label="Enviar comentario">➤</button>
-    </form>
-</div>
+<th:block th:fragment="publicaciones" xmlns:th="http://www.thymeleaf.org">
+    <th:block th:each="pub : ${lote.publicaciones}">
+
+        <!-- El tablón solo necesita los contadores. -->
+        <article th:if="${pub.tipo.name() == 'ANUNCIO'}" class="cr-panel cr-post" tabindex="-1"
+                 th:with="resumen=${lote.resumenes.get(pub.id)}">
+            <div class="cr-post-head">
+                <span th:replace="~{classroom/clase/comunes :: avatar(${pub.autor}, '')}"></span>
+                <div class="cr-post-autor">
+                    <strong th:text="${pub.autor.nombre}">Docente</strong>
+                    <span class="cr-meta"
+                          th:text="${#temporals.format(pub.fechaCreacion, 'dd/MM/yyyy HH:mm') + (pub.fechaEdicion != null ? ' · editado' : '')}">12/10/2026 08:00</span>
+                </div>
+                <div th:if="${ctx.rol.docente}" class="cr-menu" x-data="{ menu: false }" @click.outside="menu = false">
+                    <button type="button" class="cr-icon-btn" @click="menu = !menu" aria-label="Opciones">⋮</button>
+                    <div class="cr-menu-list" x-show="menu" x-cloak>
+                        <button type="button" @click="menu = false"
+                                th:hx-get="@{/classroom/clase/{id}/form(id=${ctx.clase.id}, publicacionId=${pub.id})}"
+                                hx-target="#modal-container" hx-swap="innerHTML" aria-haspopup="dialog" hx-sync="closest .cr-clase:replace">Editar</button>
+                        <button type="button" class="danger" @click="menu = false"
+                                th:hx-post="@{/classroom/clase/{id}/publicacion/{pid}/eliminar(id=${ctx.clase.id}, pid=${pub.id})}"
+                                hx-target="#tablon-panel" hx-swap="innerHTML" hx-include="#cr-orden-tablon"
+                                hx-trigger="crConfirmado" aria-haspopup="dialog" hx-disabled-elt="this"
+                                data-cr-confirmar="Eliminar anuncio" data-cr-mensaje="¿Eliminar este anuncio y sus comentarios?">Eliminar</button>
+                    </div>
+                </div>
+            </div>
+            <div class="cr-post-body">
+                <p th:if="${pub.contenido != null}" class="cr-texto" th:text="${pub.contenido}">Texto</p>
+                <div th:replace="~{classroom/clase/comunes :: chips(${pub.adjuntos})}"></div>
+            </div>
+            <footer class="cr-interacciones">
+                <button th:replace="~{:: reaccion}"></button>
+                <button type="button" class="cr-interaccion" aria-haspopup="dialog"
+                        th:hx-get="@{/classroom/clase/{id}/publicacion/{pid}/comentarios(id=${ctx.clase.id},pid=${pub.id})}"
+                        hx-target="#modal-container" hx-swap="innerHTML" hx-sync="closest .cr-clase:replace">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                         stroke-width="1.8" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M21 11.5a9 9 0 0 1-9 9 10 10 0 0 1-4.2-1L3 21l1.5-4.6A9 9 0 1 1 21 11.5Z"/>
+                    </svg>
+                    <span th:id="|cr-contador-${pub.id}|" aria-live="polite"
+                          th:text="${resumen.comentarios == 1 ? '1 comentario' : resumen.comentarios + ' comentarios'}"></span>
+                </button>
+            </footer>
+        </article>
+
+        <button type="button" th:unless="${pub.tipo.name() == 'ANUNCIO'}" class="cr-panel cr-post-mini"
+                th:data-detalle="|${pub.tipo.name() == 'TAREA' ? 'tarea' : 'material'}-${pub.id}|"
+                aria-haspopup="dialog" hx-target="#modal-container" hx-swap="innerHTML" hx-sync="closest .cr-clase:replace"
+                th:hx-get="${pub.tipo.name() == 'TAREA'}
+                    ? @{/classroom/clase/{id}/tarea/{tid}(id=${ctx.clase.id},tid=${pub.id},origen='tablon')}
+                    : @{/classroom/clase/{id}/material/{mid}(id=${ctx.clase.id},mid=${pub.id},origen='tablon')}">
+            <span class="cr-type-ico" th:classappend="${pub.tipo.name() == 'MATERIAL'} ? 'material'"
+                  th:text="${pub.tipo.name() == 'TAREA' ? '📝' : '📚'}">📝</span>
+            <span class="cr-post-resumen">
+                <strong th:text="${pub.autor.nombre + (pub.tipo.name() == 'TAREA' ? ' asignó una tarea: ' : ' publicó un material: ') + pub.titulo}">Docente asignó una tarea</strong>
+                <span class="cr-meta" th:text="${#temporals.format(pub.fechaCreacion, 'dd/MM/yyyy HH:mm')}">12/10/2026</span>
+            </span>
+            <span th:if="${pub.calificable}" class="cr-badge rubro" th:text="${pub.etiquetaRubro}">Tarea</span>
+        </button>
+    </th:block>
+
+    <button th:if="${lote.siguiente != null}" type="button" class="cr-ver-mas" aria-label="Ver más publicaciones"
+            th:hx-get="@{/classroom/clase/{id}/tablon(id=${ctx.clase.id},ordenTablon=${lote.orden},antesDe=${lote.siguiente.id},fecha=${lote.siguiente.fecha.toString()},reacciones=${lote.siguiente.reacciones})}"
+            hx-target="this" hx-swap="outerHTML" hx-sync="#cr-publicaciones:drop"
+            hx-on::before-swap="if (event.detail.shouldSwap) enfocarLoteClassroom(this)">
+        <span>Ver más</span>
+        <span class="cr-esqueleto" role="status" aria-label="Cargando más publicaciones">
+            <span th:replace="~{classroom/espera :: fila}"></span>
+            <i></i><i class="cr-sk-corto"></i>
+        </span>
+    </button>
+</th:block>
+
+<button th:fragment="reaccion" xmlns:th="http://www.thymeleaf.org"
+        type="button" class="cr-interaccion cr-me-gusta" th:id="|cr-me-gusta-${resumen.id}|"
+        th:disabled="${ctx.rol.supervisor or ctx.rol.padre}" th:attr="aria-pressed=${resumen.marcado}"
+        th:hx-post="@{/classroom/clase/{id}/publicacion/{pid}/me-gusta(id=${ctx.clase.id},pid=${resumen.id},activo=${!resumen.marcado})}"
+        hx-target="this" hx-swap="outerHTML" hx-disabled-elt="this" hx-sync="this:drop">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+         stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M12 21 3.8 13a5.6 5.6 0 0 1 8.2-7.7A5.6 5.6 0 0 1 20.2 13Z"/>
+    </svg>
+    Me gusta <span th:text="${resumen.cantidad}">0</span>
+</button>

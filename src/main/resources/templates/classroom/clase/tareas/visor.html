@@ -1,0 +1,1039 @@
+<th:block xmlns:th="http://www.thymeleaf.org">
+    <div th:fragment="archivos(entrega, editable)" class="cr-archivos-revision" x-data="visorRevisionClassroom()"
+         th:data-marcas="${entrega.marcasRevision}" th:data-maximo="${editable ? maximoPuntos : 0}">
+        <div class="cr-adjuntos" role="group" aria-label="Archivos de la entrega">
+            <th:block th:each="a : ${entrega.adjuntos}" th:with="url=@{/classroom/adjunto/{id}(id=${a.id})}">
+                <button th:if="${a.anotable}" type="button" class="cr-chip"
+                        th:data-archivo="${a.id}" th:data-formato="${a.pdfRevision ? 'pdf' : 'imagen'}"
+                        th:data-office="${a.officeRevision ? (a.extension.startsWith('DOC') ? 'Word' : 'PowerPoint') : null}"
+                        th:data-puntos="${a.puntosAsignados}"
+                        th:data-url="${url}" th:data-nombre="${a.nombre}" th:title="|Ver ${a.nombre}|"
+                        :aria-pressed="vista?.archivo === $el.dataset.archivo" @click="abrir($el.dataset)">
+                    <span class="cr-chip-ico" th:text="${a.extension}"></span>
+                    <span th:text="${a.nombre}"></span>
+                    <small th:data-id="${a.id}" x-show="distribuir || asignados($el.dataset.id)"
+                           x-text="resumenArchivo($el.dataset.id)"></small>
+                </button>
+                <a th:unless="${a.anotable}" class="cr-chip" th:href="${url}" target="_blank"
+                   rel="noopener noreferrer" th:title="${a.nombre}">
+                    Descargar <span th:text="${a.nombre}"></span>
+                </a>
+            </th:block>
+        </div>
+        <div th:if="${editable}" class="cr-reparto" x-show="archivos.length > 1" x-cloak>
+            <div class="cr-reparto-cabecera">
+                <button type="button" @click="alternarReparto()" :aria-expanded="distribuir"
+                        x-text="distribuir ? 'Usar total compartido' : 'Repartir puntos por archivo'"></button>
+                <span x-show="!distribuir" x-text="maximo + ' puntos compartidos'"></span>
+                <button type="button" x-show="distribuir" @click="equilibrar()">Equilibrar puntos</button>
+            </div>
+            <div x-show="distribuir">
+                <template x-for="f in archivos" :key="f.archivo">
+                    <label class="cr-reparto-fila">
+                        <span :title="f.nombre" x-text="f.nombre"></span>
+                        <small x-text="asignados(f.archivo) + ' pts. evaluados'"></small>
+                        <input type="number" step="1" inputmode="numeric" :min="asignados(f.archivo)" :max="maximo"
+                               :aria-label="'Puntos para ' + f.nombre" :value="reparto[f.archivo] ?? ''"
+                               :aria-invalid="distribuir && !cuotaValida(f.archivo)"
+                               @input="asignar(f.archivo, $el.valueAsNumber)">
+                        <span>pts.</span>
+                    </label>
+                </template>
+                <p role="status" :class="{'cr-error-nota': errorReparto}"
+                   x-text="errorReparto || maximo + ' de ' + maximo + ' puntos asignados a esta entrega.'"></p>
+            </div>
+        </div>
+        <div class="cr-visor" th:if="${!entrega.adjuntos.?[anotable].empty}" x-ref="visor"
+             :class="{'cr-ampliado': completa}" @salir-visor="salirPantalla()"
+             @fullscreenchange="sincronizarPantalla()">
+            <div class="cr-visor-opciones" th:attr="x-show=${ctx.rol.revision ? 'delArchivo.length' : null}" x-cloak>
+                <a th:if="${ctx.rol.estudiante}" :href="vista?.url" target="_blank" rel="noopener noreferrer">Abrir original</a>
+                <button type="button" x-show="delArchivo.length" @click="descargar()" :disabled="exportando || !listo"
+                        x-text="exportando ? 'Preparando copia…' : 'Descargar con marcas'"></button>
+            </div>
+            <div class="cr-franja-visor">
+                <div class="cr-cabecera-visor" x-show="completa" x-cloak>
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                         stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M8 12h8M8 16h5"/>
+                    </svg>
+                    <strong x-show="archivos.length === 1" :title="vista?.nombre" x-text="vista?.nombre"></strong>
+                    <select x-show="archivos.length > 1" aria-label="Archivo de la entrega" :title="vista?.nombre"
+                            @change="abrir(archivos.find(f => f.archivo === $el.value))">
+                        <template x-for="f in archivos" :key="f.archivo">
+                            <option :value="f.archivo" :selected="vista?.archivo === f.archivo" x-text="f.nombre"></option>
+                        </template>
+                    </select>
+                </div>
+                <button type="button" class="cr-salir-visor" x-show="completa" x-cloak x-ref="salir"
+                        aria-label="Salir de pantalla completa" @click="salirPantalla()">
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                         stroke-width="2.25" stroke-linecap="round" aria-hidden="true">
+                        <path d="M6 6l12 12M18 6 6 18"/>
+                    </svg>
+                    <span aria-hidden="true">Salir de pantalla completa</span>
+                </button>
+                <div th:if="${editable}" class="cr-herramientas">
+                    <p class="cr-meta" x-text="indicacion"></p>
+                    <div class="cr-controles" role="group" aria-label="Tipo de marca">
+                        <button type="button" :aria-pressed="tipo === '✓'" @click="elegir('✓')">
+                            <b class="cr-acierto">✓</b> Correcta
+                        </button>
+                        <button type="button" :aria-pressed="tipo === '✗'" @click="elegir('✗')">
+                            <b class="cr-fallo">✗</b> Incorrecta
+                        </button>
+                        <button type="button" x-show="retirada" x-cloak @click="restaurar()" :disabled="!puedeRestaurar">Deshacer eliminación</button>
+                    </div>
+                    <div class="cr-balance" role="status" aria-atomic="true">
+                        <span>Otorgados <b x-text="otorgados() + ' de ' + maximo"></b></span>
+                        <span>Evaluados <b x-text="asignados() + ' de ' + maximo"></b></span>
+                        <span :class="{'cr-error-nota': restantes < 0}">
+                            <span x-text="restantes < 0 ? 'Exceso' : 'Por evaluar'"></span>
+                            <b x-text="Math.abs(restantes) + (Math.abs(restantes) === 1 ? ' punto' : ' puntos')"></b>
+                        </span>
+                        <span x-show="distribuir" x-text="contadorArchivo"></span>
+                    </div>
+                </div>
+            </div>
+            <div class="cr-marco" x-ref="marco" :class="{'cr-con-editor': activa}">
+                <div class="cr-esqueleto cr-sk-archivo" x-show="!listo && !fallo && !preparando" x-cloak
+                     role="status" :aria-label="mensajeCarga">
+                    <i x-show="vista?.formato === 'imagen'" class="cr-sk-imagen"></i>
+                    <div x-show="vista?.formato === 'pdf'" class="cr-sk-hoja" aria-hidden="true">
+                        <i class="cr-sk-titulo"></i><i></i><i></i><i class="cr-sk-corto"></i>
+                        <i class="cr-sk-bloque"></i><i></i><i></i><i class="cr-sk-corto"></i>
+                    </div>
+                </div>
+                <div class="cr-carga-visor" x-show="!listo && !fallo && preparando" x-cloak role="status" aria-atomic="true">
+                    <svg width="56" height="64" viewBox="0 0 56 64" fill="none" stroke="currentColor"
+                         stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M34 4H12a5 5 0 0 0-5 5v46a5 5 0 0 0 5 5h32a5 5 0 0 0 5-5V19L34 4ZM34 4v15h15"/>
+                        <path d="M17 29h22M17 37h22M17 45h13" opacity=".4"/>
+                        <path class="cr-escaneo" d="M3 20h50" stroke-width="3"/>
+                    </svg>
+                    <span x-text="mensajeCarga">Cargando archivo…</span>
+                    <span class="cr-progreso-visor" aria-hidden="true"></span>
+                </div>
+                <div class="cr-meta cr-fallo-visor" x-show="fallo" x-cloak role="alert">
+                    <p x-text="fallo"></p>
+                    <div class="cr-visor-opciones">
+                        <button type="button" @click="abrir(vista)">Reintentar</button>
+                        <a th:if="${ctx.rol.revision}" x-show="vista?.office" :href="vista?.url" download
+                           x-text="'Descargar archivo de ' + vista?.office"></a>
+                    </div>
+                </div>
+                <div class="cr-desplazamiento" x-ref="area" x-show="listo" x-cloak @scroll="colocarEditor()" @resize.window="colocarEditor()">
+                    <div class="cr-pagina" x-ref="hoja" :style="{width: zoom + '%'}">
+                        <canvas x-ref="lienzo" :aria-label="vista?.nombre + ', página ' + pagina"
+                                :class="{'cr-marcable': maximo && !lleno}" @click="marcar($event)"
+                                :tabindex="maximo ? 0 : -1" @keydown="teclado($event)" @blur="cursor = null"></canvas>
+                        <span x-show="cursor" class="cr-cursor" :style="posicion(cursor)" aria-hidden="true">+</span>
+                        <template x-for="m in visibles" :key="m.numero">
+                            <button class="cr-marca" type="button" :style="posicion(m)"
+                                    :class="claseMarca(m)"
+                                    :aria-label="descripcion(m)" :title="descripcion(m)"
+                                    :aria-pressed="seleccion === m.numero" @click="seleccionar(m.numero)">
+                                <span x-text="m.tipo"></span><small x-text="m.numero"></small>
+                            </button>
+                        </template>
+                    </div>
+                </div>
+                <div class="cr-barra-visor" role="group" aria-label="Controles del documento" x-cloak
+                     x-show="listo || (fallo && paginas > 1)" :class="{'cr-barra-arriba': barraArriba}">
+                    <div x-show="paginas > 1" role="group" aria-label="Páginas del PDF">
+                        <button type="button" aria-label="Página anterior" title="Página anterior"
+                                :disabled="pagina <= 1" @click="ir(pagina - 1)">‹</button>
+                        <label>
+                            <input type="number" min="1" :max="paginas" :value="pagina" aria-label="Número de página"
+                                   @change="ir(Number($el.value)); $el.value = pagina" @keydown.enter.prevent="$el.blur()">
+                            de <span x-text="paginas"></span>
+                        </label>
+                        <button type="button" aria-label="Página siguiente" title="Página siguiente"
+                                :disabled="pagina >= paginas" @click="ir(pagina + 1)">›</button>
+                    </div>
+                    <div x-show="listo" role="group" aria-label="Ampliación">
+                        <button type="button" @click="ampliar(zoom - 25)" :disabled="zoom <= 50" aria-label="Reducir" title="Reducir">−</button>
+                        <button type="button" class="cr-escala" @click="ampliar(100)" aria-label="Ajustar al ancho" title="Ajustar al ancho" x-text="zoom + ' %'"></button>
+                        <button type="button" @click="ampliar(zoom + 25)" :disabled="zoom >= 300" aria-label="Ampliar" title="Ampliar">+</button>
+                        <button type="button" @click="barraArriba = !barraArriba"
+                                :aria-label="barraArriba ? 'Mover controles abajo' : 'Mover controles arriba'"
+                                :title="barraArriba ? 'Mover controles abajo' : 'Mover controles arriba'"
+                                x-text="barraArriba ? '↓' : '↑'"></button>
+                    </div>
+                    <button type="button" class="cr-abrir-visor" x-show="listo && !completa"
+                            @click="abrirPantalla()" x-ref="pantalla">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                             stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M9 3H3v6m12-6h6v6M3 15v6h6m12-6v6h-6"/>
+                        </svg>
+                        Revisar en pantalla completa
+                    </button>
+                </div>
+                <div x-show="activa" x-cloak class="cr-editor" x-ref="editor" :style="ubicacion" role="group" aria-label="Detalle de la marca"
+                     @cerrar-marca="cerrarEditor()">
+                    <div class="cr-controles">
+                        <strong x-text="'Marca ' + seleccion"></strong>
+                        <th:block th:if="${editable}">
+                            <button type="button" :aria-pressed="activa?.tipo === '✓'" @click="cambiar('✓')"
+                                    title="Correcta" aria-label="Correcta"><b class="cr-acierto">✓</b></button>
+                            <button type="button" :aria-pressed="activa?.tipo === '✗'" @click="cambiar('✗')"
+                                    title="Incorrecta" aria-label="Incorrecta"><b class="cr-fallo">✗</b></button>
+                        </th:block>
+                        <button type="button" class="cr-listo" @click="cerrarEditor()" x-ref="listo">Listo</button>
+                    </div>
+                    <div th:if="${editable}" class="cr-puntaje-marca">
+                        <label>Valor
+                            <input type="number" min="1" :max="maximoMarca" step="1" inputmode="numeric" x-ref="valorMarca"
+                                   :value="activa?.valor" @input="puntuar($el, 'valor')" @focus="iniciarPuntaje($el)"
+                                   @blur="$el.value = activa?.valor ?? ''" @keydown.enter.prevent="$el.blur()">
+                        </label>
+                        <label>Otorgados
+                            <input type="number" min="0" :max="activa?.valor" step="1" inputmode="numeric"
+                                   :value="activa?.otorgados" @input="puntuar($el, 'otorgados')" @focus="iniciarPuntaje($el)"
+                                   @blur="$el.value = activa?.otorgados ?? ''" @keydown.enter.prevent="$el.blur()">
+                        </label>
+                        <small :class="{'cr-error-nota': avisoPuntos}" role="status"
+                               x-text="avisoPuntos || 'Valor máximo para esta marca: ' + maximoMarca + ' pts.'"></small>
+                    </div>
+                    <p th:unless="${editable}" x-text="activa && puntajeMarca(activa)"></p>
+                    <textarea th:if="${editable}" x-ref="comentarioMarca" rows="2" maxlength="500" aria-label="Comentario de la marca"
+                              placeholder="Comentario para el estudiante (opcional)" :value="activa?.comentario || ''"
+                              @input="comentar($el.value)" @keydown.ctrl.enter.prevent="cerrarEditor()"></textarea>
+                    <button th:if="${editable}" type="button" class="cr-quitar-marca" @click="quitar()">Quitar marca</button>
+                    <p th:unless="${editable}" x-text="activa?.comentario || 'Sin comentario'"></p>
+                </div>
+            </div>
+            <p class="cr-error-nota" role="alert" x-show="errorCopia" x-text="errorCopia"></p>
+            <details x-show="delArchivo.length" x-cloak class="cr-lista-marcas">
+                <summary x-text="'Marcas y comentarios (' + delArchivo.length + ')'"></summary>
+                <template x-for="m in delArchivo" :key="m.numero">
+                    <button type="button" @click="buscar(m)">
+                        <strong :class="claseMarca(m)" x-text="m.numero + ' · ' + m.tipo + ' ' + puntajeMarca(m)"></strong>
+                        <span x-show="vista?.formato === 'pdf'" x-text="'Pág. ' + m.pagina"></span>
+                        <span x-text="m.comentario || 'Sin comentario'"></span>
+                    </button>
+                </template>
+            </details>
+        </div>
+    </div>
+
+    <th:block th:fragment="recursosVisor">
+        <style>
+            .cr-resumen-marcas { grid-column: 1 / -1; display: grid; gap: .25rem; font-size: .8rem; }
+            .cr-resumen-marcas span { color: var(--text-secondary); }
+            .cr-archivos-revision .cr-chip span:nth-child(2), .cr-reparto-fila span:first-child {
+                min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+            }
+            .cr-archivos-revision .cr-chip-ico { min-width: 2.4rem; }
+            .cr-archivos-revision .cr-chip small { color: var(--primary); font-weight: 700; white-space: nowrap; }
+            .cr-visor, .cr-reparto { margin-top: .75rem; font-size: .82rem; color: #334155; }
+            :is(.cr-visor, .cr-reparto) :is(button, input, textarea) { font: inherit; color: inherit; }
+            :is(.cr-visor, .cr-reparto) button { cursor: pointer; background: white; border: none; padding: 0; }
+            .cr-visor button:disabled { cursor: default; opacity: .45; }
+            :is(.cr-visor, .cr-reparto) p { margin: 0; line-height: 1.45; }
+            .cr-reparto-cabecera { display: flex; justify-content: space-between; gap: .5rem; flex-wrap: wrap; }
+            .cr-reparto-cabecera button { color: var(--primary); font-weight: 600; }
+            .cr-reparto-cabecera button:hover { text-decoration: underline; }
+            .cr-reparto-fila {
+                display: grid; grid-template-columns: minmax(0, 1fr) auto 4.4rem auto; gap: .5rem;
+                align-items: center; margin: .5rem 0; font-weight: 400;
+            }
+            .cr-reparto-fila small, .cr-reparto-cabecera span { color: var(--text-secondary); }
+            .cr-reparto-fila input {
+                box-sizing: border-box; width: 100%; padding: .4rem; border: 1px solid var(--border);
+                border-radius: 7px; text-align: center;
+            }
+            .cr-reparto-fila input[aria-invalid="true"] { border-color: #b91c1c; }
+            .cr-visor-opciones, .cr-controles { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; }
+            .cr-visor-opciones { gap: .6rem 1rem; margin-bottom: .75rem; }
+            .cr-visor-opciones :is(a, button), .cr-visor .cr-quitar-marca {
+                font-size: .8rem; color: var(--primary); font-weight: 600; text-decoration: underline;
+            }
+            .cr-herramientas { display: grid; gap: .5rem; padding: .65rem 0; border-top: 1px solid var(--border); }
+            .cr-controles button, .cr-editor textarea {
+                box-sizing: border-box; border: 1px solid var(--border); border-radius: 7px; background: white;
+                min-width: 2rem; min-height: 2rem; padding: .3rem .5rem;
+            }
+            .cr-controles button { font-weight: 600; }
+            .cr-controles b { font-size: .96rem; margin-inline: .15rem; }
+            .cr-controles button:is([aria-pressed="true"], :enabled:hover) { border-color: var(--primary); color: var(--primary); }
+            .cr-controles button[aria-pressed="true"] { box-shadow: inset 0 0 0 1px var(--primary); }
+            .cr-controles > strong { margin-inline: .35rem; }
+            .cr-controles .cr-listo { margin-left: auto; color: var(--primary); }
+            .cr-balance {
+                display: flex; flex-wrap: wrap; gap: .3rem 1rem; font-variant-numeric: tabular-nums;
+                font-size: .8rem; color: #475569;
+            }
+            .cr-balance > span:first-child { color: var(--primary); }
+            .cr-balance > span:last-child { flex-basis: 100%; }
+            .cr-puntaje-marca {
+                display: grid; grid-template-columns: 1fr 1fr; gap: .4rem .65rem; margin-top: .5rem;
+            }
+            .cr-puntaje-marca label { display: grid; gap: .2rem; font-weight: 600; }
+            .cr-puntaje-marca input {
+                box-sizing: border-box; min-width: 0; width: 100%; border: 1px solid var(--border);
+                border-radius: 7px; padding: .4rem .5rem; background: white;
+            }
+            .cr-puntaje-marca small { grid-column: 1 / -1; font-size: .76rem; }
+            /* El tamaño del visor no depende de la carga ni de las proporciones del archivo. */
+            .cr-marco {
+                position: relative; height: max(14rem, 55svh); box-sizing: border-box;
+                border: 1px solid var(--border); border-radius: 8px;
+            }
+            .cr-carga-visor, .cr-fallo-visor {
+                position: absolute; inset: 0; display: grid; place-content: center; justify-items: center;
+                padding: 1rem; text-align: center; gap: 1rem;
+            }
+            .cr-sk-archivo { position: absolute; inset: 14px; place-items: center; overflow: hidden; }
+            .cr-sk-archivo .cr-sk-imagen { width: 100%; height: auto; aspect-ratio: 4 / 3; max-height: 100%; }
+            .cr-sk-hoja {
+                align-self: start; display: grid; gap: 1rem; width: 100%; padding: 8%;
+                min-height: 100%; align-content: start; background: white; border: 1px solid #edf1f6;
+            }
+            .cr-sk-hoja i:not([class]) { width: 100%; }
+            .cr-carga-visor { font-size: .94rem; font-weight: 600; color: #334155; }
+            .cr-carga-visor svg { color: var(--primary); }
+            .cr-escaneo { animation: cr-escanear 1.35s ease-in-out infinite alternate; }
+            .cr-progreso-visor { width: 10rem; height: 4px; overflow: hidden; border-radius: 4px; background: #e2e8f0; }
+            .cr-progreso-visor::before {
+                content: ""; display: block; height: 100%; width: 40%; border-radius: inherit;
+                background: var(--primary); animation: cr-avanzar 1.35s ease-in-out infinite;
+            }
+            @keyframes cr-escanear {
+                from { transform: translateY(-6px); }
+                to { transform: translateY(32px); }
+            }
+            @keyframes cr-avanzar {
+                from { transform: translateX(-100%); }
+                to { transform: translateX(250%); }
+            }
+            @keyframes cr-mostrar-archivo { from { opacity: 0; } to { opacity: 1; } }
+            .cr-barra-visor {
+                position: absolute; z-index: 1; inset-inline: 0; bottom: 1rem; margin-inline: auto;
+                display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: .25rem;
+                width: max-content; max-width: calc(100% - 1rem); box-sizing: border-box; padding: .25rem;
+                background: rgb(15 23 42 / 90%); color: white; border-radius: .75rem;
+                backdrop-filter: blur(5px); box-shadow: 0 2px 8px #0f172a26;
+                font-size: .875rem; font-variant-numeric: tabular-nums; white-space: nowrap;
+            }
+            .cr-barra-visor.cr-barra-arriba { top: 1rem; bottom: auto; }
+            .cr-barra-visor:is(:hover, :focus-within) { background: #0f172a; }
+            .cr-barra-visor > div { display: flex; align-items: center; gap: .125rem; }
+            .cr-barra-visor button {
+                min-width: 2rem; min-height: 2rem; padding: 0 .3rem; border-radius: .45rem;
+                color: inherit; background: transparent; font-size: 1.12rem;
+            }
+            .cr-barra-visor .cr-escala { font-size: inherit; min-width: 3.5rem; }
+            .cr-barra-visor .cr-abrir-visor {
+                display: inline-flex; align-items: center; justify-content: center; gap: .45rem;
+                font-size: inherit; font-weight: 600; padding: .4rem .65rem; white-space: normal;
+                background: #ffffff1f;
+            }
+            .cr-abrir-visor svg { flex-shrink: 0; }
+            .cr-barra-visor button:enabled:hover { background: #ffffff26; }
+            .cr-barra-visor label { margin: 0; color: inherit; font: inherit; }
+            .cr-barra-visor input {
+                width: 3rem; padding: .35rem .1rem; text-align: center; appearance: textfield;
+                border: 1px solid #ffffff4d; border-radius: .35rem; background: #0002; color: inherit;
+            }
+            .cr-barra-visor input::-webkit-inner-spin-button,
+            .cr-barra-visor input::-webkit-outer-spin-button { appearance: none; margin: 0; }
+            .cr-visor .cr-barra-visor :is(button, input):focus-visible { outline: 2px solid white; outline-offset: -2px; }
+            .cr-desplazamiento {
+                display: flex; flex-direction: column; height: 100%; box-sizing: border-box;
+                overflow: auto; border-radius: inherit; padding: 14px; animation: cr-mostrar-archivo .16s ease-out;
+            }
+            .cr-pagina { position: relative; flex: none; margin: auto; }
+            @media (prefers-reduced-motion: reduce) {
+                .cr-escaneo, .cr-progreso-visor::before, .cr-desplazamiento { animation: none; }
+            }
+            .cr-pagina canvas { display: block; width: 100%; height: auto; }
+            .cr-marcable { cursor: crosshair; }
+            .cr-cursor, .cr-visor .cr-marca {
+                position: absolute; transform: translate(-50%, -50%); width: 26px; height: 26px;
+                display: grid; place-items: center; line-height: 1; border-radius: 50%; font-weight: 800;
+                font-size: 1.12rem; background: #fff; box-shadow: 0 0 0 1.5px currentColor, 0 1px 4px #0002;
+            }
+            .cr-cursor { pointer-events: none; color: var(--primary); }
+            .cr-visor .cr-acierto { color: #08734c; }
+            .cr-visor .cr-fallo { color: #be2437; }
+            .cr-visor .cr-parcial { color: #975c0a; }
+            .cr-visor .cr-marca small {
+                position: absolute; top: -5px; left: 76%; font-size: .64rem; padding: 2px;
+                border-radius: 4px; color: #1e293b; background: #fff;
+            }
+            .cr-visor .cr-marca[aria-pressed="true"] { outline: 2px solid var(--primary); outline-offset: 3px; z-index: 1; }
+            .cr-editor {
+                position: absolute; z-index: 2; box-sizing: border-box; background: white; padding: .65rem;
+                border-radius: 10px; border: 1px solid var(--border); box-shadow: 0 3px 18px #0f172a20;
+                width: min(18rem, 100%); max-height: min(100%, 75dvh); overflow: auto;
+            }
+            .cr-editor textarea { display: block; width: 100%; resize: vertical; margin-block: .5rem; }
+            .cr-editor p, .cr-lista-marcas button span:last-child { white-space: pre-wrap; overflow-wrap: anywhere; }
+            .cr-editor p { margin-top: .55rem; }
+            .cr-lista-marcas { margin-top: .7rem; }
+            .cr-lista-marcas summary { cursor: pointer; color: var(--primary); font-weight: 600; }
+            .cr-lista-marcas button {
+                width: 100%; display: flex; text-align: left; gap: .85rem; padding: .65rem .25rem;
+                border-bottom: 1px solid var(--border);
+            }
+            .cr-lista-marcas button > :not(:last-child) { flex-shrink: 0; }
+            .cr-lista-marcas button:hover { color: var(--primary); }
+            @container (width > 760px) {
+                /* Mantener juntos los controles de Alpine aunque el visor ocupe la columna derecha. */
+                .cr-revision-contenido:has([data-archivo]) {
+                    grid-template-columns: minmax(20rem, 36%) minmax(0, 1fr);
+                    grid-template-rows: auto auto auto auto 1fr;
+                    grid-auto-flow: column;
+                    gap: 0 1.25rem;
+                }
+                .cr-revision-contenido:has([data-archivo]) :is(.cr-trabajo-entregado, .cr-archivos-revision) {
+                    display: contents;
+                }
+                .cr-revision-contenido:has([data-archivo]) .cr-adjuntos { display: grid; grid-template-columns: minmax(0, 1fr); }
+                .cr-revision-contenido .cr-texto + .cr-archivos-revision .cr-adjuntos { margin-top: .75rem; }
+                .cr-revision-contenido .cr-chip small { margin-left: auto; }
+                .cr-revision-contenido:has([data-archivo]) .cr-calificar {
+                    grid-area: 5 / 1;
+                    margin-top: 1rem;
+                    padding: 1rem 0 0;
+                    border-left: 0;
+                    border-top: 1px solid var(--border);
+                }
+                .cr-revision-contenido .cr-visor {
+                    grid-area: 1 / 2 / -1 / 3;
+                    position: sticky;
+                    top: 0;
+                    min-width: 0;
+                    margin-top: 0;
+                    padding-left: 1.25rem;
+                    border-left: 1px solid var(--border);
+                }
+                .cr-revision-contenido .cr-herramientas { padding-top: 0; border-top: 0; }
+            }
+            @container (max-width: 510px) {
+                .cr-herramientas > .cr-controles { gap: .45rem; }
+            }
+            /* Si el navegador no admite pantalla completa, ampliar dentro del diálogo. */
+            .cr-modal:has(.cr-ampliado:not(:fullscreen)) { padding: 0; }
+            .cr-modal .cr-publicacion:has(.cr-ampliado:not(:fullscreen)) {
+                width: 100%; max-width: none; height: 100%; max-height: none; border: 0; border-radius: 0;
+            }
+            .cr-archivos-revision .cr-visor.cr-ampliado {
+                position: fixed; inset: 0; z-index: 10; display: flex; flex-direction: column;
+                box-sizing: border-box; margin: 0; padding: 0; border: 0; overflow: auto;
+                background: white; color: #1e293b; font-size: .95rem; overscroll-behavior: contain;
+            }
+            .cr-ampliado .cr-franja-visor {
+                position: sticky; top: 0; z-index: 3; flex-shrink: 0; display: grid;
+                grid-template-columns: minmax(14rem, 1fr) auto; gap: .6rem 1.5rem; align-items: center;
+                background: white; padding: .65rem 4.75rem .65rem 1.25rem; border-bottom: 1px solid #cbd5e1;
+            }
+            .cr-cabecera-visor { display: flex; align-items: center; gap: .65rem; min-width: 0; min-height: 2.5rem; }
+            .cr-cabecera-visor svg { color: var(--primary); flex-shrink: 0; }
+            .cr-cabecera-visor strong, .cr-cabecera-visor select {
+                min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+            }
+            .cr-cabecera-visor select {
+                appearance: none; cursor: pointer; font: inherit; font-weight: 600; color: inherit;
+                padding: .5rem 2.5rem .5rem .75rem; border-radius: 7px; border: 1px solid #cbd5e1;
+                background: white url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M5 7.5 10 12.5 15 7.5' fill='none' stroke='%23334155' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right .7rem center / 1.125rem;
+            }
+            .cr-cabecera-visor select:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+            @media (forced-colors: active) {
+                .cr-cabecera-visor select { appearance: auto; background-image: none; padding-right: .75rem; }
+            }
+            .cr-visor .cr-salir-visor {
+                position: absolute; right: 1rem; top: .65rem; display: grid; place-items: center;
+                width: 2.5rem; height: 2.5rem; border-radius: 50%; background: #1e293b; color: #fff;
+                box-shadow: 0 2px 5px #0f172a26;
+            }
+            .cr-salir-visor:is(:hover, :focus-visible) { background: #0f172a; }
+            .cr-salir-visor span {
+                position: absolute; top: calc(100% + .45rem); right: 0; pointer-events: none;
+                padding: .45rem .7rem; border-radius: .4rem; white-space: nowrap; visibility: hidden;
+                font-size: .875rem; font-weight: 600; background: #0f172a; color: white;
+            }
+            .cr-salir-visor:is(:hover, :focus-visible) span { visibility: visible; }
+            .cr-ampliado > .cr-visor-opciones, .cr-ampliado .cr-herramientas > .cr-meta { display: none; }
+            .cr-ampliado .cr-herramientas {
+                display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+                gap: .6rem 1.5rem; min-width: 0; border: 0; padding: 0;
+            }
+            .cr-ampliado .cr-controles button { min-height: 2.4rem; }
+            .cr-ampliado .cr-controles button[aria-pressed="true"] { background: #f0f6fc; }
+            .cr-ampliado .cr-balance {
+                display: grid; grid-template-columns: repeat(3, auto); gap: .25rem 1.25rem;
+                font-size: .875rem; font-weight: 500; color: #334155; line-height: 1.35;
+            }
+            .cr-ampliado .cr-balance b { display: block; font-size: 1rem; }
+            .cr-ampliado .cr-balance > span:last-child { grid-column: 1 / -1; }
+            .cr-ampliado .cr-marco { flex: 1 0 12rem; min-height: 0; height: auto; border: 0; border-radius: 0; background: #edf1f5; }
+            .cr-ampliado .cr-pagina { background: white; box-shadow: 0 1px 5px #0f172a26; }
+            .cr-ampliado .cr-barra-visor { font-size: .95rem; }
+            .cr-ampliado .cr-barra-visor button { min-height: 2.4rem; }
+            .cr-ampliado .cr-barra-visor button:not(.cr-escala) { min-width: 2.4rem; }
+            .cr-ampliado .cr-puntaje-marca small, .cr-ampliado .cr-quitar-marca { font-size: .875rem; }
+            .cr-ampliado .cr-lista-marcas {
+                max-height: 25dvh; overflow: auto; flex-shrink: 0; padding: 0 1.25rem;
+                margin: 0; border-top: 1px solid #cbd5e1;
+            }
+            .cr-ampliado .cr-lista-marcas summary { padding: .7rem 0; }
+            @media (max-width: 1080px) {
+                .cr-ampliado .cr-franja-visor { grid-template-columns: minmax(0, 1fr); padding-inline: 1rem; }
+                .cr-cabecera-visor { padding-right: 3.25rem; }
+            }
+            @media (max-width: 540px) {
+                .cr-ampliado .cr-franja-visor { padding-inline: .75rem; }
+                .cr-balance, .cr-ampliado .cr-balance { gap: .25rem .6rem; }
+                .cr-ampliado .cr-balance { width: 100%; justify-content: space-between; }
+                .cr-lista-marcas button { flex-wrap: wrap; gap: .3rem .6rem; }
+            }
+            @media (max-height: 440px) {
+                .cr-ampliado .cr-franja-visor { position: relative; }
+            }
+        </style>
+        <script th:inline="none">
+            function visorRevisionClassroom() {
+                // PDF.js usa campos privados. Mantener sus objetos fuera de los proxies reactivos de Alpine.
+                let carga, pdf, imagen, peticion, render, puntajeInicial;
+                let version = 0;
+                function liberar() {
+                    version++;
+                    peticion?.abort();
+                    render?.cancel();
+                    carga?.destroy().catch(() => {});
+                    imagen?.close();
+                    carga = pdf = imagen = render = null;
+                }
+
+                return {
+                    vista: null, pagina: 1, paginas: 1, zoom: 100, barraArriba: false, listo: false, fallo: '',
+                    marcas: [], maximo: 0, seleccion: null, tipo: '✓', cursor: null, retirada: null,
+                    archivos: [], distribuir: false, reparto: {}, avisoPuntos: '', completa: false,
+                    ubicacion: {}, exportando: false, errorCopia: '',
+                    init() {
+                        this.maximo = Number(this.$root.dataset.maximo || 0);
+                        this.marcas = JSON.parse(this.$root.dataset.marcas || '[]');
+                        for (const marca of this.marcas) {
+                            if (marca.tipo === '/') marca.tipo = '✓';
+                            if (marca.tipo === 'X') marca.tipo = '✗';
+                            marca.valor ??= 1;
+                            marca.otorgados ??= marca.tipo === '✓' ? marca.valor : 0;
+                        }
+                        this.archivos = Array.from(this.$root.querySelectorAll('[data-archivo]'), b => ({...b.dataset}));
+                        this.distribuir = this.archivos.some(f => f.puntos != null);
+                        if (this.distribuir) {
+                            // Un reparto anterior a la conversión de Office ya suma el total de la tarea.
+                            for (const f of this.archivos) this.reparto[f.archivo] = Number(f.puntos ?? 0);
+                        }
+                        const inicio = this.marcas[0];
+                        this.vista = this.archivos.find(f => f.archivo === inicio?.archivo) || this.archivos[0];
+                        this.$nextTick(() => {
+                            if (!this.$root.isConnected) return;
+                            if (this.vista) this.abrir(this.vista, inicio?.pagina || 1);
+                            if (inicio || this.distribuir) this.notificar();
+                        });
+                    },
+                    destroy() { liberar(); },
+                    get preparando() { return this.vista?.office || this.paginas > 1; },
+                    get mensajeCarga() {
+                        if (this.vista?.formato === 'imagen') return 'Cargando imagen…';
+                        if (this.paginas > 1) return 'Preparando página ' + this.pagina + ' de ' + this.paginas + '…';
+                        if (this.vista?.office) return 'Preparando vista PDF de ' + this.vista.office + '…';
+                        return 'Cargando PDF…';
+                    },
+                    alternarReparto() {
+                        this.seleccion = null;
+                        this.distribuir = !this.distribuir;
+                        if (this.distribuir && !Object.keys(this.reparto).length) this.equilibrar();
+                        else this.notificar();
+                    },
+                    equilibrar() {
+                        // Reservar primero las marcas ya colocadas y dividir el resto de forma uniforme.
+                        const filas = this.archivos.map(f => ({id: f.archivo, usadas: this.asignados(f.archivo)}))
+                            .sort((a, b) => b.usadas - a.usadas);
+                        let libres = this.maximo;
+                        const reparto = {};
+                        filas.forEach(({id, usadas}, i) => {
+                            reparto[id] = Math.max(usadas, Math.ceil(libres / (filas.length - i)));
+                            libres -= reparto[id];
+                        });
+                        this.reparto = reparto;
+                        this.notificar();
+                    },
+                    asignar(id, puntos) {
+                        this.reparto[id] = Number.isFinite(puntos) ? puntos : null;
+                        this.notificar();
+                    },
+                    cuotaValida(id) {
+                        const valor = this.reparto[id];
+                        return Number.isInteger(valor) && valor >= this.asignados(id) && valor <= this.maximo;
+                    },
+                    get errorReparto() {
+                        if (!this.distribuir || !this.maximo) return '';
+                        for (const {archivo} of this.archivos) {
+                            const valor = this.reparto[archivo];
+                            if (!Number.isInteger(valor) || valor < 0 || valor > this.maximo) {
+                                return 'Asigna a cada archivo un número entero entre 0 y ' + this.maximo + '.';
+                            }
+                            if (valor < this.asignados(archivo)) return 'El reparto debe cubrir los puntos ya evaluados en cada archivo.';
+                        }
+                        const diferencia = this.maximo - Object.values(this.reparto).reduce((suma, n) => suma + n, 0);
+                        if (!diferencia) return '';
+                        const puntos = Math.abs(diferencia);
+                        return (diferencia > 0 ? 'Asigna ' : 'Quita ') + puntos + (puntos === 1 ? ' punto' : ' puntos')
+                            + ' para completar el total de ' + this.maximo + '.';
+                    },
+                    asignados(id) {
+                        return this.marcas.reduce((s, m) => !id || m.archivo === id ? s + m.valor : s, 0);
+                    },
+                    otorgados(id) {
+                        return this.marcas.reduce((s, m) => !id || m.archivo === id ? s + m.otorgados : s, 0);
+                    },
+                    get restantes() { return this.maximo - this.asignados(); },
+                    disponibles(id) {
+                        if (!this.distribuir) return this.restantes;
+                        if (!this.cuotaValida(id)) return 0;
+                        return Math.min(this.restantes, this.reparto[id] - this.asignados(id));
+                    },
+                    get maximoMarca() {
+                        if (!this.activa) return 0;
+                        return Math.max(1, this.activa.valor + this.disponibles(this.activa.archivo));
+                    },
+                    get lleno() { return this.disponibles(this.vista?.archivo) < 1; },
+                    get puedeRestaurar() {
+                        const m = this.retirada?.marca;
+                        return m && m.valor <= this.disponibles(m.archivo);
+                    },
+                    saldo(puntos) {
+                        if (puntos < 0) return 'Exceso de ' + -puntos + ' pts.';
+                        return 'Por evaluar ' + puntos + (puntos === 1 ? ' punto' : ' puntos');
+                    },
+                    get contadorArchivo() {
+                        const id = this.vista?.archivo;
+                        if (!this.distribuir || !id) return '';
+                        if (!this.cuotaValida(id)) return 'Revisa el reparto de este archivo.';
+                        return 'En este archivo: ' + this.asignados(id) + ' de ' + this.reparto[id]
+                            + ' pts. evaluados · ' + this.saldo(this.reparto[id] - this.asignados(id));
+                    },
+                    get indicacion() {
+                        if (!this.lleno) return 'Elige ✓ o ✗ y toca el trabajo. Ajusta el valor y los puntos otorgados en cada marca.';
+                        if (this.distribuir && this.restantes > 0) {
+                            return 'Este archivo no tiene puntos disponibles. Selecciona otro o ajusta el reparto.';
+                        }
+                        return 'Límite alcanzado. Toca una marca para cambiarla o quitarla.';
+                    },
+                    resumenArchivo(id) {
+                        const total = this.distribuir ? this.reparto[id] : this.asignados(id);
+                        return (this.marcas.length ? this.otorgados(id) + '/' : '') + (total ?? '—') + ' pts.';
+                    },
+                    claseMarca(m) {
+                        return m.tipo === '✓' ? 'cr-acierto' : m.tipo === '✗' ? 'cr-fallo' : 'cr-parcial';
+                    },
+                    puntajeMarca(m) { return m.otorgados + '/' + m.valor + ' pts.'; },
+                    get activa() { return this.marcas[this.seleccion - 1]; },
+                    get delArchivo() {
+                        return this.marcas.map((m, i) => ({...m, numero: i + 1}))
+                            .filter(m => m.archivo === this.vista?.archivo);
+                    },
+                    get visibles() { return this.delArchivo.filter(m => m.pagina === this.pagina); },
+                    posicion(m) { return m ? {left: m.x * 100 + '%', top: m.y * 100 + '%'} : {}; },
+                    descripcion(m) {
+                        const resultado = m.tipo === '✓' ? 'correcta' : m.tipo === '✗' ? 'incorrecta' : 'parcial';
+                        return 'Marca ' + m.numero + ', ' + resultado + ', ' + this.puntajeMarca(m)
+                            + (m.comentario ? ': ' + m.comentario : '');
+                    },
+                    async abrir(datos, inicio = 1) {
+                        liberar();
+                        const actual = version;
+                        this.vista = {...datos};
+                        this.seleccion = this.cursor = null;
+                        this.zoom = 100;
+                        this.pagina = this.paginas = 1;
+                        this.listo = false;
+                        this.fallo = this.errorCopia = '';
+                        peticion = new AbortController();
+                        try {
+                            const url = new URL(datos.url, location.href);
+                            url.searchParams.set('revision', 'true');
+                            const respuesta = await fetch(url, {signal: peticion.signal, mode: 'same-origin'});
+                            if (!respuesta.ok) throw new Error();
+                            if (datos.formato === 'pdf') {
+                                const base = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@5.4.624/';
+                                const [lector, data] = await Promise.all([
+                                    import(base + 'legacy/build/pdf.min.mjs'), respuesta.arrayBuffer()
+                                ]);
+                                if (actual !== version) return;
+                                lector.GlobalWorkerOptions.workerSrc = base + 'legacy/build/pdf.worker.min.mjs';
+                                carga = lector.getDocument({
+                                    data, isEvalSupported: false, cMapUrl: base + 'cmaps/', cMapPacked: true,
+                                    standardFontDataUrl: base + 'standard_fonts/', wasmUrl: base + 'wasm/'
+                                });
+                                carga.onPassword = () => {
+                                    if (actual !== version) return;
+                                    this.fallo = 'El visor no admite archivos PDF protegidos con contraseña.';
+                                    liberar();
+                                };
+                                const documento = await carga.promise;
+                                if (actual !== version) return;
+                                pdf = documento;
+                                this.paginas = pdf.numPages;
+                            } else {
+                                const bitmap = await createImageBitmap(await respuesta.blob());
+                                if (actual !== version) { bitmap.close(); return; }
+                                imagen = bitmap;
+                            }
+                            await this.ir(Math.min(inicio, this.paginas));
+                        } catch {
+                            if (actual === version) this.fallo = datos.office
+                                ? 'No se pudo preparar el PDF. El archivo original sigue disponible.'
+                                : 'No se pudo cargar el archivo. Vuelve a seleccionarlo para reintentar.';
+                        }
+                    },
+                    async ir(numero) {
+                        if ((!pdf && !imagen) || !Number.isInteger(numero) || numero < 1 || numero > this.paginas) return;
+                        const actual = ++version;
+                        this.pagina = numero;
+                        this.seleccion = this.cursor = null;
+                        this.listo = false;
+                        this.fallo = '';
+                        render?.cancel();
+                        try {
+                            const hoja = pdf ? await pdf.getPage(numero) : null;
+                            if (actual !== version) return;
+                            const tamano = hoja ? hoja.getViewport({scale: 1}) : imagen;
+                            const escala = Math.min(2400 / tamano.width, 4800 / tamano.height, hoja ? Infinity : 1);
+                            const lienzo = this.$refs.lienzo;
+                            lienzo.width = Math.max(1, Math.round(tamano.width * escala));
+                            lienzo.height = Math.max(1, Math.round(tamano.height * escala));
+                            const ctx = lienzo.getContext('2d');
+                            if (hoja) {
+                                render = hoja.render({canvasContext: ctx, viewport: hoja.getViewport({scale: escala})});
+                                await render.promise;
+                                hoja.cleanup();
+                            } else {
+                                ctx.drawImage(imagen, 0, 0, lienzo.width, lienzo.height);
+                            }
+                            if (actual !== version) return;
+                            this.listo = true;
+                            await this.$nextTick();
+                            this.$refs.area.scrollTo(0, 0);
+                        } catch {
+                            if (actual === version) this.fallo = 'No se pudo mostrar esta página. Vuelve a seleccionar el archivo.';
+                        }
+                    },
+                    async abrirPantalla() {
+                        const visor = this.$refs.visor;
+                        if (document.fullscreenEnabled && visor.requestFullscreen) {
+                            try {
+                                await visor.requestFullscreen();
+                                return;
+                            } catch {
+                                // Si el dispositivo deniega la solicitud, usar toda la ventana.
+                            }
+                        }
+                        this.mostrarPantalla(true);
+                    },
+                    salirPantalla() {
+                        if (document.fullscreenElement === this.$refs.visor) {
+                            document.exitFullscreen().catch(() => this.sincronizarPantalla());
+                        } else {
+                            this.mostrarPantalla(false);
+                        }
+                    },
+                    sincronizarPantalla() {
+                        this.mostrarPantalla(document.fullscreenElement === this.$refs.visor);
+                    },
+                    mostrarPantalla(completa) {
+                        this.completa = completa;
+                        this.$nextTick(() => {
+                            this.colocarEditor();
+                            (completa ? this.$refs.salir : this.$refs.pantalla)?.focus({preventScroll: true});
+                        });
+                    },
+                    ampliar(valor) {
+                        this.seleccion = null;
+                        const area = this.$refs.area;
+                        const factor = valor / this.zoom;
+                        this.zoom = valor;
+                        this.$nextTick(() => {
+                            area.scrollLeft = (area.scrollLeft + area.clientWidth / 2) * factor - area.clientWidth / 2;
+                            area.scrollTop = (area.scrollTop + area.clientHeight / 2) * factor - area.clientHeight / 2;
+                        });
+                    },
+                    elegir(tipo) {
+                        this.tipo = tipo;
+                        this.seleccion = null;
+                    },
+                    marcar(evento) {
+                        if (!this.maximo || this.lleno) { this.seleccion = null; return; }
+                        const rect = this.$refs.lienzo.getBoundingClientRect();
+                        this.agregar((evento.clientX - rect.left) / rect.width, (evento.clientY - rect.top) / rect.height);
+                    },
+                    teclado(evento) {
+                        if (!this.maximo || this.lleno) return;
+                        const delta = {ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1]};
+                        const paso = evento.shiftKey ? .05 : .005;
+                        if (evento.key === 'Enter' || evento.key === ' ') {
+                            evento.preventDefault();
+                            this.agregar(this.cursor?.x ?? .5, this.cursor?.y ?? .5);
+                        } else if (delta[evento.key]) {
+                            evento.preventDefault();
+                            const [dx, dy] = delta[evento.key];
+                            this.cursor = {x: Math.max(0, Math.min(1, (this.cursor?.x ?? .5) + dx * paso)),
+                                y: Math.max(0, Math.min(1, (this.cursor?.y ?? .5) + dy * paso))};
+                            this.$nextTick(() => this.$root.querySelector('.cr-cursor').scrollIntoView({block: 'nearest', inline: 'nearest'}));
+                        }
+                    },
+                    agregar(x, y) {
+                        if (this.lleno || !this.listo) return;
+                        const fraccion = n => Math.max(0, Math.min(1, Number(n.toFixed(6))));
+                        this.marcas.push({archivo: this.vista.archivo, pagina: this.pagina, x: fraccion(x), y: fraccion(y),
+                            tipo: this.tipo, comentario: '', valor: 1, otorgados: this.tipo === '✓' ? 1 : 0});
+                        this.retirada = null;
+                        this.notificar();
+                        this.seleccionar(this.marcas.length);
+                    },
+                    notificar() {
+                        if (this.maximo) this.$dispatch('marcas-cambiadas', {
+                            marcas: this.marcas, otorgados: this.otorgados(), asignados: this.asignados(),
+                            reparto: this.distribuir ? this.reparto : {}, repartoValido: !this.errorReparto
+                        });
+                    },
+                    cambiar(tipo) {
+                        this.avisoPuntos = '';
+                        this.activa.tipo = tipo;
+                        this.activa.otorgados = tipo === '✓' ? this.activa.valor : 0;
+                        this.notificar();
+                    },
+                    iniciarPuntaje(campo) {
+                        const {valor, otorgados, tipo} = this.activa;
+                        puntajeInicial = {valor, otorgados, tipo};
+                        campo.select();
+                    },
+                    puntuar(campo, propiedad) {
+                        const marca = this.activa;
+                        const puntos = campo.valueAsNumber;
+                        const inicial = puntajeInicial || marca;
+                        this.avisoPuntos = '';
+                        if (!campo.value && !campo.validity.badInput) return;
+                        if (!Number.isInteger(puntos) || puntos < Number(campo.min) || puntos > Number(campo.max)) {
+                            Object.assign(marca, inicial);
+                            campo.value = marca[propiedad];
+                            this.avisoPuntos = 'Usa puntos enteros entre ' + campo.min + ' y ' + campo.max + '.';
+                            this.notificar();
+                            return;
+                        }
+                        if (propiedad === 'valor') {
+                            // Conservar el crédito parcial aunque se escriba el valor en varios dígitos.
+                            marca.valor = puntos;
+                            marca.otorgados = inicial.tipo === '✓' ? puntos : Math.min(inicial.otorgados, puntos);
+                        } else {
+                            marca.otorgados = puntos;
+                        }
+                        marca.tipo = marca.otorgados === 0 ? '✗' : marca.otorgados === marca.valor ? '✓' : '◐';
+                        this.notificar();
+                    },
+                    comentar(texto) {
+                        this.activa.comentario = texto;
+                        this.notificar();
+                    },
+                    quitar() {
+                        const indice = this.seleccion - 1;
+                        this.seleccion = null;
+                        this.retirada = {indice, marca: this.marcas.splice(indice, 1)[0]};
+                        this.notificar();
+                        this.$refs.lienzo.focus({preventScroll: true});
+                    },
+                    restaurar() {
+                        if (!this.puedeRestaurar) return;
+                        this.marcas.splice(this.retirada.indice, 0, this.retirada.marca);
+                        this.retirada = null;
+                        this.notificar();
+                    },
+                    async buscar(marca) {
+                        if (this.pagina !== marca.pagina) await this.ir(marca.pagina);
+                        if (!this.listo || this.pagina !== marca.pagina) return;
+                        const area = this.$refs.area;
+                        area.scrollTo(this.$refs.hoja.clientWidth * marca.x - area.clientWidth / 2,
+                            this.$refs.hoja.clientHeight * marca.y - area.clientHeight / 2);
+                        area.scrollIntoView({block: 'nearest'});
+                        this.seleccionar(marca.numero);
+                    },
+                    seleccionar(numero) {
+                        this.avisoPuntos = '';
+                        this.seleccion = numero;
+                        this.$nextTick(() => {
+                            if (!this.activa) return;
+                            this.colocarEditor();
+                            (this.$refs.valorMarca || this.$refs.listo).focus({preventScroll: true});
+                            this.$refs.editor.scrollIntoView({block: 'nearest'});
+                        });
+                    },
+                    colocarEditor() {
+                        if (!this.activa) return;
+                        const marco = this.$refs.marco.getBoundingClientRect();
+                        const hoja = this.$refs.hoja.getBoundingClientRect();
+                        const x = hoja.left - marco.left + this.activa.x * hoja.width;
+                        const y = hoja.top - marco.top + this.activa.y * hoja.height;
+                        if (x < 0 || x > marco.width || y < 0 || y > marco.height) {
+                            this.seleccion = null;
+                            return;
+                        }
+                        const {offsetWidth: ancho, offsetHeight: alto} = this.$refs.editor;
+                        const top = y + alto + 22 <= marco.height ? y + 22 : Math.max(0, y - alto - 22);
+                        this.ubicacion = {left: Math.max(0, Math.min(x - ancho / 2, marco.width - ancho - 2)) + 'px',
+                            top: top + 'px'};
+                    },
+                    cerrarEditor() {
+                        this.seleccion = null;
+                        this.$refs.lienzo.focus({preventScroll: true});
+                    },
+                    async descargar() {
+                        if (!this.listo || this.exportando) return;
+                        this.errorCopia = '';
+                        this.exportando = true;
+                        const vista = this.vista;
+                        try {
+                            const esPdf = vista.formato === 'pdf';
+                            const marcas = this.delArchivo;
+                            const copia = esPdf ? await copiaPdfClassroom(pdf, marcas)
+                                : await copiaImagenClassroom(imagen, marcas);
+                            if (this.vista !== vista || !this.$root.isConnected) return;
+                            const enlace = document.createElement('a');
+                            enlace.href = URL.createObjectURL(copia);
+                            enlace.download = vista.nombre.replace(/\.[^.]+$/, '') + '-revisado.' + (esPdf ? 'pdf' : 'png');
+                            enlace.click();
+                            setTimeout(() => URL.revokeObjectURL(enlace.href), 60000);
+                        } catch {
+                            if (this.vista === vista) this.errorCopia = 'No se pudo crear la copia. Las marcas siguen disponibles en Classroom.';
+                        } finally {
+                            this.exportando = false;
+                        }
+                    }
+                };
+            }
+
+            function selloClassroom(ctx, marca, x, y, lado) {
+                ctx.save();
+                ctx.translate(x, y);
+                ctx.scale(lado / 100, lado / 100);
+                ctx.beginPath();
+                ctx.arc(0, 0, 35, 0, 2 * Math.PI);
+                ctx.fillStyle = '#fff';
+                ctx.fill();
+                ctx.lineWidth = 4;
+                ctx.strokeStyle = marca.tipo === '✓' ? '#08734c' : marca.tipo === '✗' ? '#be2437' : '#975c0a';
+                ctx.stroke();
+                ctx.fillStyle = ctx.strokeStyle;
+                ctx.font = 'bold 56px sans-serif';
+                ctx.textAlign = 'center';
+                ctx.fillText(marca.tipo, 0, 20);
+                ctx.fillStyle = '#fff';
+                ctx.fillRect(12, -50, 38, 26);
+                ctx.fillStyle = '#1e293b';
+                ctx.font = 'bold 22px sans-serif';
+                ctx.fillText(marca.numero, 31, -29, 37);
+                ctx.restore();
+            }
+
+            // Dibujar el texto en el navegador conserva acentos y símbolos sin incrustar fuentes externas.
+            function comentariosClassroom(marcas, conPagina) {
+                const ctx = document.createElement('canvas').getContext('2d');
+                ctx.font = '24px sans-serif';
+                const lineas = [];
+                for (const marca of marcas) {
+                    const pagina = conPagina ? ' (pág. ' + marca.pagina + ')' : '';
+                    let linea = marca.numero + '.  ' + marca.tipo + '  ' + marca.otorgados + '/' + marca.valor + ' pts.' + pagina + '    ';
+                    for (const parte of marca.comentario.trim().split(/(\s+)/)) {
+                        if (ctx.measureText(linea + parte).width > 1120 || parte.includes('\n')) {
+                            lineas.push(linea);
+                            linea = '';
+                        }
+                        if (ctx.measureText(parte).width > 1120) {
+                            for (const letra of parte) {
+                                if (ctx.measureText(linea + letra).width > 1120) {
+                                    lineas.push(linea);
+                                    linea = '';
+                                }
+                                linea += letra;
+                            }
+                        } else {
+                            linea += parte.replace(/\s+/g, ' ');
+                        }
+                    }
+                    lineas.push(linea, '');
+                }
+                return lineas;
+            }
+
+            function dibujarComentariosClassroom(ctx, lineas, y = 0) {
+                ctx.fillStyle = '#0f172a';
+                ctx.font = 'bold 30px sans-serif';
+                ctx.fillText('Puntos y comentarios de la revisión', 56, y + 70);
+                ctx.font = '24px sans-serif';
+                lineas.forEach((texto, i) => ctx.fillText(texto, 56, y + 125 + i * 34));
+            }
+
+            async function copiaImagenClassroom(imagen, marcas) {
+                const lineas = comentariosClassroom(marcas, false);
+                const lienzo = document.createElement('canvas');
+                const factor = Math.min(2400 / imagen.width, 4800 / imagen.height);
+                const ancho = Math.round(imagen.width * factor);
+                const alto = Math.round(imagen.height * factor);
+                const altoTotal = alto + (lineas.length ? 170 + lineas.length * 34 : 0);
+                const escala = Math.min(1, 14000 / altoTotal, Math.sqrt(16000000 / (2400 * altoTotal)));
+                lienzo.width = Math.ceil(2400 * escala);
+                lienzo.height = Math.ceil(altoTotal * escala);
+                const ctx = lienzo.getContext('2d');
+                ctx.scale(escala, escala);
+                ctx.fillStyle = '#fff';
+                ctx.fillRect(0, 0, 2400, altoTotal);
+                const margen = (2400 - ancho) / 2;
+                ctx.drawImage(imagen, margen, 0, ancho, alto);
+                const lado = Math.min(108, ancho / 6, alto / 6);
+                const centro = (valor, limite) => Math.max(lado / 2, Math.min(valor * limite, limite - lado / 2));
+                marcas.forEach(m => selloClassroom(ctx, m, margen + centro(m.x, ancho), centro(m.y, alto), lado));
+                if (lineas.length) dibujarComentariosClassroom(ctx, lineas, alto);
+                return new Promise((resolve, reject) => lienzo.toBlob(blob => blob ? resolve(blob) : reject(), 'image/png'));
+            }
+
+            async function copiaPdfClassroom(pdf, marcas) {
+                const {PDFDocument, degrees} = await import('https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.esm.min.js');
+                const copia = await PDFDocument.load(await pdf.getData());
+                const sello = document.createElement('canvas');
+                sello.width = sello.height = 160;
+                const ctx = sello.getContext('2d');
+                for (const m of marcas) {
+                    const hoja = await pdf.getPage(m.pagina);
+                    const vista = hoja.getViewport({scale: 1});
+                    const lado = Math.min(vista.width / 22, vista.height / 6);
+                    const inicio = (valor, limite) => Math.max(0, Math.min(valor * limite - lado / 2, limite - lado));
+                    // El origen de la imagen en PDF es inferior izquierdo. La transformación respeta recorte y rotación.
+                    const [x, y] = vista.convertToPdfPoint(inicio(m.x, vista.width), inicio(m.y, vista.height) + lado);
+                    ctx.clearRect(0, 0, 160, 160);
+                    selloClassroom(ctx, m, 80, 80, 160);
+                    const png = await copia.embedPng(sello.toDataURL());
+                    copia.getPage(m.pagina - 1).drawImage(png, {
+                        x, y, width: lado / hoja.userUnit, height: lado / hoja.userUnit, rotate: degrees(vista.rotation)
+                    });
+                }
+                const lineas = comentariosClassroom(marcas, true);
+                if (lineas.length) {
+                    const pagina = document.createElement('canvas');
+                    pagina.width = 1240;
+                    pagina.height = 1754;
+                    const texto = pagina.getContext('2d');
+                    for (let i = 0; i < lineas.length; i += 46) {
+                        texto.clearRect(0, 0, pagina.width, pagina.height);
+                        dibujarComentariosClassroom(texto, lineas.slice(i, i + 46));
+                        const png = await copia.embedPng(pagina.toDataURL());
+                        copia.addPage([620, 877]).drawImage(png, {width: 620, height: 877});
+                    }
+                }
+                return new Blob([await copia.save({updateFieldAppearances: false})], {type: 'application/pdf'});
+            }
+        </script>
+    </th:block>
+</th:block>

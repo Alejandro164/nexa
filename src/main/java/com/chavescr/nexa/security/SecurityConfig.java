@@ -111,12 +111,14 @@ public class SecurityConfig {
 
                         // ── Agenda: calendario abierto a todos; reuniones entre familia y staff;
                         //    crear actividad ya reforzado a DIRECTOR/ADMIN;
-                        //    el resto (tareas, recordatorios, planes de trabajo, participación) es herramienta interna de staff ──
+                        //    el resto (tareas, recordatorios, planes de trabajo) es herramienta interna de staff ──
                         .requestMatchers(HttpMethod.GET, "/agenda", "/agenda/calendario/**")
                         .hasAnyAuthority(ADMIN, DIRECTOR, DOCENTE, PADRE, ESTUDIANTE)
                         .requestMatchers("/agenda/reuniones", "/agenda/reuniones/**")
                         .hasAnyAuthority(ADMIN, DIRECTOR, DOCENTE, PADRE)
                         .requestMatchers("/agenda/actividad/**").hasAnyAuthority(ADMIN, DIRECTOR)
+                        .requestMatchers(HttpMethod.GET, "/agenda/plan-trabajo/{id}/detalle")
+                        .hasAnyAuthority(ADMIN, DIRECTOR, DOCENTE)
                         .requestMatchers("/agenda/**").hasAnyAuthority(ADMIN, DIRECTOR, DOCENTE)
 
                         // ── Nube Nexa: acceso y operaciones gobernados dinámicamente por NubePermisoService
@@ -127,6 +129,9 @@ public class SecurityConfig {
                         .hasAnyAuthority(ADMIN, ESTUDIANTE, PADRE)
 
                         // ── Estudiantes: lectura para staff, edición solo ADMIN/DIRECTOR ──
+                        .requestMatchers(HttpMethod.GET, "/estudiantes/familiares")
+                        .hasAnyAuthority(ADMIN, DIRECTOR, DOCENTE)
+                        .requestMatchers("/estudiantes/familiares/**").hasAnyAuthority(ADMIN, DIRECTOR)
                         .requestMatchers(HttpMethod.GET, "/estudiantes/**")
                         .hasAnyAuthority(ADMIN, DIRECTOR, DOCENTE)
                         .requestMatchers("/estudiantes/**").hasAnyAuthority(ADMIN, DIRECTOR)
@@ -167,7 +172,14 @@ public class SecurityConfig {
 
                         // ── Classroom: docentes y estudiantes de cada clase; ADMIN/DIRECTOR en solo lectura.
                         //    La pertenencia a cada clase la valida ClassroomService ──
-                        .requestMatchers(HttpMethod.GET, "/classroom/**")
+                        .requestMatchers(HttpMethod.GET, "/classroom/clase/*/publicacion/*/comentarios")
+                        .hasAnyAuthority(ADMIN, DIRECTOR, DOCENTE, ESTUDIANTE, PADRE)
+                        .requestMatchers(HttpMethod.POST, "/classroom/clase/*/publicacion/*/me-gusta")
+                        .hasAnyAuthority(ADMIN, DIRECTOR, DOCENTE, ESTUDIANTE)
+                        .requestMatchers(HttpMethod.GET, "/classroom/clase/*/personas/*",
+                                "/classroom/clase/*/tarea/*/revision/*")
+                        .hasAnyAuthority(ADMIN, DIRECTOR, DOCENTE)
+                        .requestMatchers(HttpMethod.GET, "/classroom/clase/*/material/*", "/classroom/**")
                         .hasAnyAuthority(ADMIN, DIRECTOR, DOCENTE, ESTUDIANTE, PADRE)
                         .requestMatchers("/classroom/**")
                         .hasAnyAuthority(ADMIN, DIRECTOR, DOCENTE, ESTUDIANTE)
@@ -180,7 +192,12 @@ public class SecurityConfig {
                         .requestMatchers("/horario-periferica/**")
                         .hasAnyAuthority(ADMIN, DIRECTOR, DOCENTE)
 
-                        // ── Comunicación: visible para todos los roles (declarado explícito) ──
+                        // ── Chat: visible para todos los roles (declarado explícito) ──
+                        .requestMatchers(HttpMethod.GET, "/comunicacion/ws",
+                                "/comunicacion/mensajeria/contador",
+                                "/comunicacion/mensajeria/recientes",
+                                "/comunicacion/mensajeria/mensaje/*/reacciones")
+                        .hasAnyAuthority(ADMIN, DIRECTOR, DOCENTE, PADRE, ESTUDIANTE)
                         .requestMatchers("/comunicacion/**")
                         .hasAnyAuthority(ADMIN, DIRECTOR, DOCENTE, PADRE, ESTUDIANTE)
 

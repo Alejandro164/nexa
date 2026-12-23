@@ -5,7 +5,6 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
-import static org.mockito.ArgumentMatchers.contains;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -23,8 +22,12 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.test.util.ReflectionTestUtils;
 
+import com.chavescr.nexa.dto.CambioMensajeria;
+import com.chavescr.nexa.dto.CambioMensajeria.Tipo;
 import com.chavescr.nexa.entity.Conversacion;
 import com.chavescr.nexa.entity.Direccion;
 import com.chavescr.nexa.entity.Mensaje;
@@ -53,9 +56,10 @@ class MensajeriaServiceTest {
     @Mock
     private DireccionRepository direccionRepository;
     @Mock
-    private NotificacionService notificacionService;
-    @Mock
     private AlmacenamientoService almacenamientoService;
+
+    @Mock
+    private ApplicationEventPublisher eventos;
 
     private MensajeriaService service;
     private Direccion direccion;
@@ -68,7 +72,7 @@ class MensajeriaServiceTest {
     @BeforeEach
     void setUp() {
         service = new MensajeriaService(conversacionRepository, mensajeRepository, reaccionRepository,
-                usuarioRepository, direccionRepository, notificacionService, almacenamientoService);
+                usuarioRepository, direccionRepository, almacenamientoService, eventos);
 
         direccion = new Direccion();
         direccion.setId(DIRECCION);
@@ -155,52 +159,40 @@ class MensajeriaServiceTest {
     }
 
     @Test
-    void alEnviarSeNotificaAlDestinatarioConElTextoDelMensaje() throws IOException {
+    void alEnviarSePublicaElEventoDelChatYSeActualizaSoloLaLecturaDelAutor() throws IOException {
         Conversacion conversacion = conversacion(5L, docente, madre);
-        when(conversacionRepository.findByIdConUsuarios(5L)).thenReturn(Optional.of(conversacion));
+        when(conversacionRepository.paraEnviar(5L, docente.getId())).thenReturn(Optional.of(conversacion));
         conocer(docente);
         when(mensajeRepository.save(any(Mensaje.class))).thenAnswer(inv -> {
             Mensaje m = inv.getArgument(0);
+            assertEquals("Hola Rosa", m.getTexto());
             m.setId(30L);
             return m;
         });
-        when(mensajeRepository.contarPendientes(5L, madre.getId(), 0L)).thenReturn(1L);
 
         service.enviar(5L, docente.getId(), "  Hola Rosa  ", null, null);
 
-        verify(notificacionService).reemplazarPorEnlace(eq(madre), contains("María González: Hola Rosa"),
-                eq("/comunicacion?c=5"));
         assertEquals(30L, conversacion.getUltimoLeido(docente.getId()));
         assertEquals(0L, conversacion.getUltimoLeido(madre.getId()));
+        verify(eventos).publishEvent(new CambioMensajeria(Tipo.MENSAJE, 5L, docente.getId(), madre.getId(), 30L));
     }
 
     @Test
-    void conVariosPendientesLaNotificacionDiceCuantosSon() throws IOException {
-        Conversacion conversacion = conversacion(5L, docente, madre);
-        when(conversacionRepository.findByIdConUsuarios(5L)).thenReturn(Optional.of(conversacion));
-        conocer(docente);
-        when(mensajeRepository.save(any(Mensaje.class))).thenAnswer(inv -> {
-            Mensaje m = inv.getArgument(0);
-            m.setId(31L);
-            return m;
-        });
-        when(mensajeRepository.contarPendientes(5L, madre.getId(), 0L)).thenReturn(3L);
+    void elContadorDelChatIncluyeTodosLosMensajesPendientesDelDestinatario() {
+        when(mensajeRepository.contarNoLeidos(madre.getId())).thenReturn(3L);
 
-        service.enviar(5L, docente.getId(), "Otro más", null, null);
-
-        verify(notificacionService).reemplazarPorEnlace(eq(madre), contains("te envió 3 mensajes nuevos"),
-                eq("/comunicacion?c=5"));
+        assertEquals(3L, service.contarNoLeidos(madre.getId()));
     }
 
     @Test
     void noSePuedeEnviarUnMensajeVacio() {
         Conversacion conversacion = conversacion(5L, docente, madre);
-        when(conversacionRepository.findByIdConUsuarios(5L)).thenReturn(Optional.of(conversacion));
+        when(conversacionRepository.paraEnviar(5L, docente.getId())).thenReturn(Optional.of(conversacion));
         conocer(docente);
 
         assertThrows(IllegalArgumentException.class,
                 () -> service.enviar(5L, docente.getId(), "   ", null, List.of()));
-        verify(notificacionService, never()).reemplazarPorEnlace(any(), any(), any());
+        verify(eventos, never()).publishEvent(any(CambioMensajeria.class));
     }
 
     @Test
@@ -224,15 +216,62 @@ class MensajeriaServiceTest {
     }
 
     @Test
+    void abrirUnHiloSinEnviarMensajesNoLoAgregaALaLista() {
+        Conversacion vacia = conversacion(5L, docente, madre);
+        when(conversacionRepository.listarDeUsuario(madre.getId())).thenReturn(List.of(vacia));
+        when(conversacionRepository.listarDeUsuario(docente.getId())).thenReturn(List.of(vacia));
+
+        assertTrue(service.listar(madre.getId(), DIRECCION).isEmpty());
+        assertTrue(service.listar(docente.getId(), DIRECCION).isEmpty());
+    }
+
+    @Test
     void laListaIncluyeLasConversacionesDeTodasLasDireccionesDelUsuario() {
         direccion.setNombre("Liceo Alpha");
         Conversacion conversacion = conversacion(5L, docente, madre);
         when(conversacionRepository.listarDeUsuario(madre.getId())).thenReturn(List.of(conversacion));
+        Mensaje recibido = new Mensaje();
+        recibido.setConversacion(conversacion);
+        recibido.setAutor(docente);
+        recibido.setTexto("Buenos días");
+        ReflectionTestUtils.setField(recibido, "fecha", LocalDateTime.now());
+        when(mensajeRepository.ultimosPorConversacion(List.of(5L))).thenReturn(List.of(recibido));
 
         var lista = service.listar(madre.getId(), 99L);
 
         assertEquals(1, lista.size());
+        assertEquals("Buenos días", lista.get(0).preview());
         assertEquals("Liceo Alpha", lista.get(0).direccion());
+    }
+
+    @Test
+    void soloConfirmaLecturaSiElCursorAvanzaAunqueDosPestanasRecibanElAviso() {
+        Conversacion c = conversacion(5L, docente, madre);
+        Mensaje mensaje = new Mensaje();
+        mensaje.setId(32L);
+        mensaje.setConversacion(c);
+        mensaje.setAutor(docente);
+        mensaje.setTexto("Buenos días");
+        ReflectionTestUtils.setField(mensaje, "fecha", LocalDateTime.now());
+        when(conversacionRepository.findByIdConUsuarios(5L)).thenReturn(Optional.of(c));
+        when(mensajeRepository.recientes(5L, 30L, PageRequest.of(0, 300))).thenReturn(List.of(mensaje));
+        when(conversacionRepository.avanzarLectura(5L, madre.getId(), 32L)).thenReturn(1, 0);
+
+        var hilo = service.abrirDesde(5L, madre.getId(), DIRECCION, 30L);
+        service.abrirDesde(5L, madre.getId(), DIRECCION, 30L);
+
+        assertEquals(32L, hilo.mensajes().get(0).id());
+        verify(eventos).publishEvent(new CambioMensajeria(Tipo.LECTURA, 5L, madre.getId(), docente.getId(), 32L));
+    }
+
+    @Test
+    void soloLosParticipantesPuedenActualizarLasReaccionesDeUnMensaje() {
+        Mensaje mensaje = new Mensaje();
+        mensaje.setConversacion(conversacion(5L, docente, madre));
+        when(mensajeRepository.findByIdConConversacion(30L)).thenReturn(Optional.of(mensaje));
+
+        assertThrows(IllegalArgumentException.class, () -> service.reacciones(30L, otraMadre.getId()));
+        verify(reaccionRepository, never()).findByMensajeIds(any());
     }
 
     @Test
@@ -247,6 +286,7 @@ class MensajeriaServiceTest {
 
         assertEquals(5L, service.reaccionar(30L, "👍", madre.getId()));
         verify(reaccionRepository).save(any(MensajeReaccion.class));
+        verify(eventos).publishEvent(new CambioMensajeria(Tipo.REACCION, 5L, madre.getId(), docente.getId(), 30L));
 
         MensajeReaccion existente = new MensajeReaccion();
         when(reaccionRepository.buscar(30L, madre.getId(), "👍")).thenReturn(Optional.of(existente));

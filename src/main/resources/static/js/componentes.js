@@ -4,6 +4,216 @@
  * Compatible con navegación HTMX: se inicializa en DOMContentLoaded y htmx:afterSettle.
  */
 
+// El navegador necesita un gesto del usuario para habilitar el audio de esta página.
+const sonidoAvisos = (() => {
+    let audio;
+    function activar() {
+        const Contexto = window.AudioContext || window.webkitAudioContext;
+        if (!Contexto || audio?.state === 'running') return;
+        try {
+            audio ??= new Contexto();
+            if (audio.state !== 'running') audio.resume().catch(() => {});
+        } catch {
+            // El contador y la campana siguen disponibles si el navegador bloquea el audio.
+        }
+    }
+
+    function sonar() {
+        if (document.hidden || audio?.state !== 'running') return;
+        const inicio = audio.currentTime;
+        const tono = audio.createOscillator();
+        const volumen = audio.createGain();
+        tono.frequency.setValueAtTime(660, inicio);
+        tono.frequency.setValueAtTime(880, inicio + 0.11);
+        volumen.gain.setValueAtTime(0, inicio);
+        volumen.gain.linearRampToValueAtTime(0.07, inicio + 0.015);
+        volumen.gain.exponentialRampToValueAtTime(0.001, inicio + 0.11);
+        volumen.gain.linearRampToValueAtTime(0.055, inicio + 0.125);
+        volumen.gain.exponentialRampToValueAtTime(0.0001, inicio + 0.42);
+        tono.connect(volumen).connect(audio.destination);
+        tono.start(inicio);
+        tono.stop(inicio + 0.43);
+    }
+    return { activar, sonar };
+})();
+
+function campanaCabecera() {
+    let ultimo;
+    return {
+        open: false,
+        registrarAviso(valor) {
+            // La primera carga fija la referencia. Leer o quitar avisos no debe bajarla.
+            const id = BigInt(valor);
+            if (ultimo !== undefined && id <= ultimo) return;
+            if (ultimo !== undefined) sonidoAvisos.sonar();
+            ultimo = id;
+        }
+    };
+}
+
+// El encabezado persiste entre navegaciones HTMX. El chat se suscribe solo mientras está montado.
+const canalMensajeria = { estado: 'esperando', version: null };
+
+function mensajesCabecera() {
+    let enlace, socket, reintento, respaldo, versionTotal, versionRespaldo, totalAnterior;
+    let demora = 1000;
+    const eventos = new AbortController();
+    const opciones = { signal: eventos.signal };
+
+    function publicar(aviso = null) {
+        document.dispatchEvent(new CustomEvent('msSocket', { detail: aviso }));
+    }
+
+    function registrarTotal(total, avisar) {
+        const actual = Number(total);
+        if (avisar && totalAnterior !== undefined && actual > totalAnterior) sonidoAvisos.sonar();
+        totalAnterior = actual;
+    }
+
+    function mostrarTotal(version, total, avisar = false) {
+        // Los envíos de dos transacciones pueden llegar en orden inverso.
+        if (total == null || (versionTotal && BigInt(version) < BigInt(versionTotal))) return;
+        versionTotal = version;
+        registrarTotal(total, avisar);
+        const contador = enlace.querySelector('#ms-contador');
+        contador.dataset.total = total;
+        const etiqueta = total + ' sin leer';
+        if (contador.getAttribute('aria-label') === etiqueta) return;
+        contador.textContent = Number(total) > 99 ? '99+' : total;
+        contador.setAttribute('aria-label', etiqueta);
+        contador.hidden = total === '0';
+    }
+
+    function recibir(evento) {
+        if (document.hidden) return;
+        const [tipo, marca, cantidad, version, total] = evento.data.split(':');
+        if (tipo === 'LISTO') {
+            clearTimeout(reintento);
+            clearInterval(respaldo);
+            respaldo = null;
+            versionRespaldo = null;
+            demora = 1000;
+            canalMensajeria.estado = 'conectado';
+            if (!canalMensajeria.version || BigInt(marca) > BigInt(canalMensajeria.version)) {
+                canalMensajeria.version = marca;
+            }
+            mostrarTotal(marca, cantidad);
+            publicar();
+            return;
+        }
+        if (!canalMensajeria.version || BigInt(version) > BigInt(canalMensajeria.version)) {
+            canalMensajeria.version = version;
+        }
+        // El servidor avisa también al remitente. Solo suena si aumentan los pendientes.
+        mostrarTotal(version, total, tipo === 'MENSAJE');
+        publicar(evento.data);
+    }
+
+    function comprobar() {
+        if (document.hidden) return;
+        htmx.trigger(enlace.querySelector('#ms-contador'), 'msRespaldo');
+        publicar();
+    }
+
+    function reconectar() {
+        clearTimeout(reintento);
+        socket = null;
+        if (document.hidden || !enlace.isConnected) return;
+        if (!respaldo) {
+            canalMensajeria.estado = 'respaldo';
+            comprobar();
+            respaldo = setInterval(comprobar, 30000);
+        }
+        reintento = setTimeout(conectar, demora + Math.random() * 500);
+        demora = Math.min(30000, demora * 2);
+    }
+
+    function conectar() {
+        if (document.hidden || socket || !enlace.isConnected) return;
+        clearTimeout(reintento);
+        const url = new URL(enlace.dataset.ws, location.href);
+        url.protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
+        try {
+            socket = new WebSocket(url);
+        } catch {
+            reconectar();
+            return;
+        }
+        canalMensajeria.version = null;
+        versionTotal = null;
+        socket.onmessage = recibir;
+        socket.onclose = reconectar;
+        reintento = setTimeout(() => socket?.close(), 12000);
+    }
+
+    function desconectar() {
+        clearTimeout(reintento);
+        clearInterval(respaldo);
+        respaldo = null;
+        if (socket) {
+            socket.onmessage = socket.onclose = null;
+            socket.close();
+            socket = null;
+        }
+        canalMensajeria.estado = 'esperando';
+        publicar();
+    }
+
+    return {
+        abierta: false,
+        cargando: false,
+        errorCarga: false,
+        cargarRecientes() {
+            this.cargando = true;
+            this.errorCarga = false;
+            htmx.trigger(this.$refs.recientes, 'msRecientes');
+        },
+        actualizarRecientes() {
+            if (!this.abierta || document.hidden || this.$refs.recientes.contains(document.activeElement)) return;
+            htmx.trigger(this.$refs.recientes, 'msRecientes');
+        },
+        init() {
+            enlace = this.$el;
+            // El historial HTMX guarda también el encabezado, incluso con la burbuja oculta.
+            document.addEventListener('htmx:beforeHistorySave', () => {
+                this.abierta = false;
+                this.$refs.recientes.replaceChildren();
+            }, opciones);
+            document.addEventListener('msSocket', e => {
+                if (e.detail?.startsWith('REACCION:') || canalMensajeria.estado !== 'conectado') return;
+                this.actualizarRecientes();
+            }, opciones);
+            enlace.addEventListener('htmx:afterSwap', e => {
+                if (e.target.id !== 'ms-contador') return;
+                registrarTotal(e.target.dataset.total, true);
+                this.actualizarRecientes();
+            }, opciones);
+            document.addEventListener('visibilitychange', () => document.hidden ? desconectar() : conectar(), opciones);
+            window.addEventListener('pagehide', desconectar, opciones);
+            window.addEventListener('pageshow', conectar, opciones);
+            window.addEventListener('online', conectar, opciones);
+            enlace.addEventListener('htmx:configRequest', e => {
+                if (e.detail.target.id === 'ms-contador' && versionRespaldo) {
+                    e.detail.parameters.version = versionRespaldo;
+                }
+            }, opciones);
+            enlace.addEventListener('htmx:beforeSwap', e => {
+                if (e.detail.target.id !== 'ms-contador') return;
+                if (canalMensajeria.estado !== 'respaldo') {
+                    e.detail.shouldSwap = false;
+                } else if (e.detail.xhr.status === 200) {
+                    versionRespaldo = e.detail.xhr.getResponseHeader('X-Mensajeria-Version');
+                }
+            }, opciones);
+            conectar();
+        },
+        destroy() {
+            eventos.abort();
+            desconectar();
+        }
+    };
+}
+
 function initComponentes() {
     if (!document.querySelector('.comp-section')) return;
 
@@ -364,72 +574,344 @@ if (document.readyState === 'loading') {
 
 document.addEventListener('htmx:afterSettle', initComponentes);
 
-// ── Funciones globales de Planes de trabajo (llamadas via onclick en contenido HTMX) ─
+// Agenda mantiene la barra y la página cuando HTMX sustituye las filas.
+function listadoAgenda(contenedor) {
+    const barra = contenedor.querySelector('.ag-bar, .filters-bar');
+    const remoto = barra.matches('form[hx-get]');
+    const parametros = new URLSearchParams(location.search);
+    const plan = barra.querySelector('select[data-plan]');
+    const estado = barra.querySelector('[data-estado]');
+    let pagina = 1;
+    let tabla, filas, vacia, sinCoincidencias;
+    const pie = document.querySelector('#ag-paginacion').content.firstElementChild.cloneNode(true);
+    const tamano = pie.querySelector('select');
+    const nav = pie.querySelector('.ag-paginas');
+    const nombre = contenedor.dataset.agLista;
+    pie.querySelector('nav').setAttribute('aria-label', 'Páginas de ' + nombre);
+    if (!remoto) barra.prepend(document.querySelector('#ag-busqueda').content.cloneNode(true));
+    const campo = barra.querySelector('[data-campo]');
+    const busqueda = barra.querySelector('input[type=search]');
+    const limpiar = document.createElement('button');
+    limpiar.type = 'button';
+    limpiar.className = 'ag-link';
+    limpiar.textContent = 'Limpiar filtros';
+    barra.insertBefore(limpiar, barra.querySelector('.btn-primary'));
 
-function agregarMiembro(id) {
-    var sel = document.getElementById('select-usuario-' + id);
-    if (!sel || !sel.value) return;
-    htmx.ajax('POST', '/agenda/plan-trabajo/' + id + '/miembros', {
-        target: '#miembros-container', swap: 'innerHTML',
-        values: { usuarioId: sel.value, rol: 'MIEMBRO' }
-    }).then(function () {
-        htmx.ajax('GET', '/agenda/plan-trabajo/' + id + '/dashboard', { target: '#dashboard-container', swap: 'innerHTML' });
-        htmx.ajax('GET', '/agenda/plan-trabajo/buscar?filtro=', { target: '#tabla-planes-trabajo-container', swap: 'innerHTML' });
+    function seleccionar(select, valor) {
+        if (select && [...select.options].some(o => o.value === valor)) select.value = valor;
+    }
+    if (plan) seleccionar(plan, parametros.get('plan'));
+
+    const normalizar = valor => valor.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+    function render() {
+        const texto = normalizar(busqueda.value);
+        const filtros = [...barra.querySelectorAll('select')].some(s => s.value && s !== campo) || !!texto;
+        limpiar.hidden = !filtros && !campo?.value;
+        const visibles = filas.filter(f => {
+            const d = f.elemento.dataset;
+            return (!plan?.value || d.plan === plan.value)
+                && (!estado?.value || d.estado === estado.value) &&
+                (remoto || !texto || (campo.value ? f.celdas[Number(campo.value)] : f.todo).includes(texto));
+        });
+        const total = visibles.length;
+        const limite = Number(tamano.value);
+        const paginas = Math.ceil(total / limite);
+        pagina = Math.max(1, Math.min(pagina, paginas));
+        const inicio = (pagina - 1) * limite;
+        const mostrar = new Set(visibles.slice(inicio, inicio + limite));
+        for (const fila of filas) fila.elemento.hidden = !mostrar.has(fila);
+        if (vacia) vacia.hidden = !!total || !!filtros;
+        sinCoincidencias.hidden = !!total || (!filtros && !!vacia);
+        pie.hidden = !total;
+        if (!total) return;
+        pie.querySelector('[role=status]').textContent = 'Mostrando ' + (inicio + 1) + '–' +
+            Math.min(inicio + limite, total) + ' de ' + total + ' ' + nombre;
+        nav.replaceChildren();
+        function boton(etiqueta, numero, deshabilitado, titulo) {
+            const b = document.createElement('button');
+            b.type = 'button';
+            b.className = 'pagination-item';
+            b.textContent = etiqueta;
+            b.disabled = deshabilitado;
+            b.setAttribute('aria-label', titulo || 'Página ' + numero);
+            if (!titulo && numero === pagina) {
+                b.classList.add('active');
+                b.setAttribute('aria-current', 'page');
+            }
+            b.onclick = () => {
+                pagina = numero;
+                render();
+                nav.querySelector('[aria-current]')?.focus({preventScroll:true});
+            };
+            nav.append(b);
+        }
+        if (paginas < 2) return;
+        boton('‹', pagina - 1, pagina === 1, 'Anterior');
+        let anterior = 0;
+        for (let i = 1; i <= paginas; i++) {
+            if (paginas > 7 && i !== 1 && i !== paginas && Math.abs(i - pagina) > 1) continue;
+            if (i > anterior + 1) nav.append('…');
+            boton(i, i, false);
+            anterior = i;
+        }
+        boton('›', pagina + 1, pagina === paginas, 'Siguiente');
+    }
+
+    function filtrar() {
+        pagina = 1;
+        if (plan) {
+            const url = new URL(location.href);
+            if (plan.value) url.searchParams.set('plan', plan.value);
+            else url.searchParams.delete('plan');
+            url.searchParams.delete('miembro');
+            history.replaceState(history.state, '', url);
+        }
+        render();
+    }
+    tamano.onchange = () => { pagina = 1; render(); };
+    barra.addEventListener('input', e => {
+        if (e.target === busqueda && !remoto) filtrar();
     });
+    barra.addEventListener('change', e => {
+        if (e.target === campo) busqueda.placeholder = campo.value
+            ? 'Buscar por ' + campo.selectedOptions[0].text.toLowerCase() : 'Buscar en todas las columnas';
+        if (remoto) pagina = 1;
+        else filtrar();
+    });
+    if (remoto) barra.addEventListener('input', () => { pagina = 1; limpiar.hidden = false; });
+    limpiar.onclick = () => {
+        barra.querySelectorAll('select, input[type=search]').forEach(el => { el.value = ''; });
+        if (remoto) barra.requestSubmit();
+        else {
+            busqueda.placeholder = 'Buscar en todas las columnas';
+            filtrar();
+        }
+        busqueda.focus();
+    };
+    return () => {
+        const nueva = contenedor.querySelector('table');
+        if (!nueva || nueva === tabla) return;
+        tabla = nueva;
+        const columnas = [...tabla.tHead.rows[0].cells];
+        if (campo && campo.options.length === 1) columnas.forEach((th, i) => {
+            if (!th.hasAttribute('data-acciones')) campo.add(new Option(th.textContent.trim(), String(i)));
+        });
+        const cuerpo = tabla.tBodies[0];
+        vacia = cuerpo.querySelector('td.table-empty')?.parentElement;
+        filas = [...cuerpo.rows].filter(tr => tr !== vacia).map(elemento => {
+            const celdas = [...elemento.cells].map(td => normalizar(td.dataset.texto ?? td.textContent));
+            return {elemento, celdas, todo: celdas.join(' ')};
+        });
+        sinCoincidencias = cuerpo.insertRow();
+        const celda = sinCoincidencias.insertCell();
+        celda.colSpan = columnas.length;
+        celda.className = 'table-empty';
+        celda.textContent = 'No se encontraron coincidencias con los filtros aplicados.';
+        tabla.closest('.table-container').after(pie);
+        render();
+    };
 }
 
-function cargarTareas(miembroId, planTrabajoId) {
-    var wrap = document.getElementById('tareas-collapse-' + miembroId);
-    if (!wrap) return;
-
-    if (wrap.classList.contains('is-open')) {
-        wrap.style.maxHeight = wrap.scrollHeight + 'px';
-        requestAnimationFrame(function () {
-            wrap.classList.remove('is-open');
-            wrap.style.maxHeight = '0px';
-        });
-        return;
-    }
-
-    wrap.classList.add('is-open');
-    wrap.style.maxHeight = '0px';
-    htmx.ajax('GET', '/agenda/plan-trabajo/miembros/' + miembroId + '/tareas?' + new URLSearchParams({ planTrabajoId: planTrabajoId }), { target: '#tareas-' + miembroId, swap: 'innerHTML' })
-        .then(function () {
-            requestAnimationFrame(function () {
-                wrap.style.maxHeight = wrap.scrollHeight + 'px';
-            });
-        });
-}
-
-// Re-sincroniza la altura del panel de tareas cuando su contenido cambia
-// (nueva tarea, tarea eliminada) mientras está abierto, para que no se recorte.
-document.addEventListener('htmx:afterSwap', function (e) {
-    var box = e.target.closest && e.target.closest('.tareas-container');
-    if (!box) return;
-    var wrap = box.closest('.tareas-collapse');
-    if (wrap && wrap.classList.contains('is-open')) {
-        wrap.style.maxHeight = wrap.scrollHeight + 'px';
-    }
-});
-
-// ── Componente Alpine: Planes de trabajo ─────────────────────────────────────────────
-
-function planTrabajoComponente() {
+function agendaModulo() {
+    const eventos = new AbortController();
+    const tablas = new WeakMap();
     return {
-        filtro: '', dashboardPlanTrabajoId: '', activeTab: 'planesTrabajo',
-
-        buscarPlanesTrabajo() {
-            htmx.ajax('GET', '/agenda/plan-trabajo/buscar?' + new URLSearchParams({ filtro: this.filtro }), { target: '#tabla-planes-trabajo-container', swap: 'innerHTML' });
-        },
-        verMiembros(id) {
-            this.dashboardPlanTrabajoId = String(id);
-            document.getElementById('btn-tab-eficiencia')?.click();
-            this.$nextTick(() => {
-                var wrap = this.$el.querySelector('.academic-select');
-                if (wrap && wrap._academicSync) wrap._academicSync();
+        activeTab: '',
+        init() {
+            const raiz = this.$el;
+            const modal = raiz.querySelector('#ag-modal');
+            const confirmar = raiz.querySelector('#ag-confirmar');
+            const ayuda = raiz.querySelector('.ag-ayuda');
+            const escuchar = (evento, fn) => raiz.addEventListener(evento, fn, {signal:eventos.signal});
+            this.activeTab = raiz.dataset.inicial;
+            if (location.pathname === '/agenda') {
+                const url = new URL(location.href);
+                url.searchParams.set('tab', this.activeTab);
+                history.replaceState(history.state, '', url);
+            }
+            modal.addEventListener('close', () => modal.replaceChildren());
+            escuchar('htmx:confirm', e => {
+                const origen = e.detail.elt;
+                const bajas = origen.matches('form[hx-post="/agenda/plan-trabajo"]')
+                    ? [...origen.querySelectorAll('input[name=miembroIds]')].filter(c => c.defaultChecked && !c.checked) : [];
+                const eliminadas = [...origen.querySelectorAll('input[name=eliminarIds]')];
+                if (!origen.hasAttribute('hx-delete') && !origen.dataset.agConfirmar && !bajas.length && !eliminadas.length) return;
+                e.preventDefault();
+                if (confirmar.open) return;
+                const datos = origen.dataset;
+                const quitar = bajas.length || datos.deleteTitle?.startsWith('Quitar');
+                const verbo = datos.agConfirmar || (quitar ? 'Quitar' : 'Eliminar');
+                confirmar.querySelector('h3').textContent = datos.deleteTitle || datos.confirmar || verbo;
+                const registro = origen.closest('tr')?.cells[0].textContent.trim();
+                confirmar.querySelector('p').textContent = datos.deleteMessage ||
+                    ('¿Deseas quitar «' + registro + '» del calendario institucional? El evento seguirá en el calendario del MEP.');
+                confirmar.querySelector('.btn-primary').textContent = verbo;
+                if (bajas.length || eliminadas.length) {
+                    const efectos = [];
+                    if (bajas.length) efectos.push('Se quitará del plan a ' +
+                        bajas.map(c => c.closest('label').textContent.trim()).join(', ') +
+                        '. Las tareas que no reasignes quedarán sin responsable.');
+                    if (eliminadas.length) efectos.push('Se eliminarán del plan ' +
+                        eliminadas.map(t => '«' + t.dataset.titulo + '»').join(', ') + '. Esta acción no se puede deshacer.');
+                    confirmar.querySelector('h3').textContent = 'Guardar cambios en el plan';
+                    confirmar.querySelector('p').textContent = efectos.join(' ');
+                    confirmar.querySelector('.btn-primary').textContent = 'Guardar cambios';
+                }
+                confirmar.returnValue = '';
+                confirmar.addEventListener('close', () => {
+                    if (confirmar.returnValue === 'aceptar' && origen.isConnected) e.detail.issueRequest(true);
+                }, {once:true});
+                confirmar.showModal();
             });
-            htmx.ajax('GET', '/agenda/plan-trabajo/' + id + '/dashboard', { target: '#dashboard-container', swap: 'innerHTML' });
-            htmx.ajax('GET', '/agenda/plan-trabajo/' + id + '/miembros', { target: '#miembros-container', swap: 'innerHTML' });
+            escuchar('htmx:configRequest', e => {
+                if (e.detail.verb !== 'get' && e.detail.path?.startsWith('/agenda/actividad')) {
+                    const filtros = raiz.querySelector('#actividad-subcontent .filters-bar');
+                    if (filtros) {
+                        e.detail.parameters.mesFiltro = filtros.elements.mes.value;
+                        e.detail.parameters.categoriaFiltro = filtros.elements.categoria.value;
+                        e.detail.parameters.textoFiltro = filtros.elements.filtro.value;
+                    }
+                }
+            });
+            escuchar('htmx:beforeRequest', e => {
+                const {target, elt, xhr} = e.detail;
+                if (target.id === 'agenda-content') {
+                    const tab = elt.getAttribute('hx-get').split('?')[0].split('/').pop();
+                    this.activeTab = tab;
+                }
+                if (['calendario-content','actividad-subcontent',
+                     'actividad-institucion-tabla','actividad-mep-tabla'].includes(target.id)) {
+                    target.dataset.agBusy = '';
+                    target.setAttribute('aria-busy', 'true');
+                    xhr.addEventListener('loadend', () => {
+                        delete target.dataset.agBusy;
+                        target.removeAttribute('aria-busy');
+                    });
+                }
+            });
+            const prepararTablas = () => {
+                for (const bloque of raiz.querySelectorAll('[data-ag-lista]')) {
+                    if (!tablas.has(bloque)) tablas.set(bloque, listadoAgenda(bloque));
+                    tablas.get(bloque)();
+                }
+            };
+            prepararTablas();
+            escuchar('htmx:afterSwap', e => {
+                if (e.target.id === 'agenda-form-error') {
+                    e.target.scrollIntoView({block:'nearest'});
+                }
+                if (e.target === modal) {
+                    if (!modal.open) modal.showModal();
+                    modal.scrollTop = 0;
+                    modal.setAttribute('aria-label', modal.querySelector('.modal-title')?.textContent.trim() || 'Detalle de Agenda');
+                    const foco = modal.querySelector('.modal-body input:not([type=hidden]),.modal-body textarea') || modal.querySelector('.close-btn');
+                    foco?.focus({preventScroll:true});
+                }
+                if (e.target.id === 'agenda-content') {
+                    const tab = new URLSearchParams(location.search).get('tab');
+                    this.activeTab = [...raiz.querySelectorAll('[role=tab][href]')].find(a => a.href.endsWith('?tab=' + tab)) ? tab : raiz.dataset.inicial;
+                    raiz.querySelector('[role=tab][href="/agenda?tab=' + this.activeTab + '"]')?.scrollIntoView({block:'nearest', inline:'nearest'});
+                }
+                if (modal.open && e.detail.requestConfig?.verb === 'delete' && e.target.id === 'actividad-institucion-tabla') modal.close();
+                prepararTablas();
+                ayuda.hidden = true;
+            });
+            escuchar('htmx:responseError', e => {
+                if (e.detail.target.id === 'agenda-content') this.activeTab = new URLSearchParams(location.search).get('tab') || raiz.dataset.inicial;
+                window.dispatchEvent(new CustomEvent('notify', { detail:{type:'error',message:'No se pudo completar la solicitud de Agenda. Inténtalo de nuevo.'} }));
+            });
+            const pista = e => {
+                const origen = e.target.closest('[data-ayuda],[data-ayuda-recorte]');
+                if (!origen || modal.open) return;
+                const recorte = origen.hasAttribute('data-ayuda-recorte');
+                if (recorte && origen.scrollWidth <= origen.clientWidth) return;
+                ayuda.classList.toggle('ag-texto-completo', recorte);
+                ayuda.textContent = recorte ? origen.textContent : origen.getAttribute('aria-label') || origen.dataset.ayuda;
+                ayuda.hidden = false;
+                const r = origen.getBoundingClientRect();
+                const margen = ayuda.offsetWidth / 2 + 6;
+                ayuda.style.left = Math.max(margen,Math.min(innerWidth - margen,r.left + r.width / 2)) + 'px';
+                ayuda.style.top = (r.top > ayuda.offsetHeight + 10 ? r.top - 5 : r.bottom + ayuda.offsetHeight + 5) + 'px';
+            };
+            for (const evento of ['mouseover','focusin']) escuchar(evento,pista);
+            escuchar('keydown', e => { if (e.key === 'Escape') ayuda.hidden = true; });
+            window.addEventListener('resize', () => { ayuda.hidden = true; }, {signal:eventos.signal});
+            for (const evento of ['mouseout','focusout','click']) escuchar(evento, () => { ayuda.hidden = true; });
+            window.addEventListener('scroll', () => { ayuda.hidden = true; }, {capture:true,signal:eventos.signal});
+        },
+        destroy() { eventos.abort(); }
+    };
+}
+
+function personalPlanTrabajo() {
+    const normalizar = texto => texto.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+    let opciones;
+    return {
+        abierto: false, arriba: false, alto: 300, resumen: '', sinResultados: false,
+        tareas: [], quitadas: [], elegidos: [], secuencia: 0,
+        init() {
+            opciones = [...this.$el.querySelectorAll('.ag-personal-opcion')].map(fila => ({
+                fila, casilla: fila.querySelector('input'), nombre: fila.textContent.trim(),
+                clave: normalizar(fila.textContent)
+            }));
+            this.tareas = [...this.$el.querySelectorAll('[data-tarea]')].map(({dataset: t}) => ({
+                clave: ++this.secuencia, id: t.tarea, titulo: t.titulo, tituloOriginal: t.titulo, descripcion: t.descripcion || '',
+                estado: t.estado, estadoInicial: t.estado, responsable: t.responsable || ''
+            }));
+            this.actualizar();
+        },
+        actualizar() {
+            this.elegidos = opciones.filter(o => o.casilla.checked).map(o => ({id: o.casilla.value, nombre: o.nombre}));
+            this.resumen = this.elegidos.length > 1 ? this.elegidos.length + ' personas seleccionadas' : this.elegidos[0]?.nombre || '';
+            for (const tarea of this.tareas) {
+                if (!this.elegidos.some(p => p.id === tarea.responsable)) tarea.responsable = '';
+            }
+        },
+        agregarTarea() {
+            this.tareas.push({
+                clave: ++this.secuencia, id: '', titulo: '', descripcion: '', estado: 'PENDIENTE', estadoInicial: '',
+                responsable: this.elegidos.length === 1 ? this.elegidos[0].id : ''
+            });
+            this.$nextTick(() => {
+                const filas = this.$root.querySelectorAll('.ag-plan-tarea');
+                filas[filas.length - 1]?.querySelector('input[type=text]').focus();
+            });
+        },
+        quitarTarea(indice) {
+            const [tarea] = this.tareas.splice(indice, 1);
+            if (tarea.id) this.quitadas.push(tarea);
+            this.$nextTick(() => this.$root.querySelector('.ag-plan-tareas > button').focus());
+        },
+        restaurarTarea(tarea) {
+            this.quitadas = this.quitadas.filter(t => t.id !== tarea.id);
+            this.tareas.push(tarea);
+            this.tareas.sort((a, b) => a.clave - b.clave);
+            this.actualizar();
+        },
+        posicionar() {
+            const boton = this.$refs.boton.getBoundingClientRect();
+            const modal = this.$refs.boton.closest('.modal-body').getBoundingClientRect();
+            const encima = boton.top - modal.top;
+            const debajo = modal.bottom - boton.bottom;
+            this.arriba = debajo < 316 && encima > debajo;
+            this.alto = Math.min(300, Math.max(120, (this.arriba ? encima : debajo) - 16));
+        },
+        abrir() {
+            this.posicionar();
+            this.$refs.busqueda.value = '';
+            this.filtrar();
+            this.abierto = true;
+            this.$nextTick(() => this.$refs.busqueda.focus({preventScroll:true}));
+        },
+        cerrar() {
+            this.abierto = false;
+            this.$refs.boton.focus({preventScroll:true});
+        },
+        filtrar() {
+            const texto = normalizar(this.$refs.busqueda.value);
+            for (const opcion of opciones) opcion.fila.hidden = !opcion.clave.includes(texto);
+            this.sinResultados = opciones.every(o => o.fila.hidden);
+            this.$refs.lista.scrollTop = 0;
         }
     };
 }
@@ -454,40 +936,7 @@ function distribucionForm(el) {
     };
 }
 
-function toggleTipoAsignacion(tipo) {
-    var wrapP = document.getElementById('wrap-asig-plan-trabajo');
-    var wrapU = document.getElementById('wrap-asig-personal');
-    var selP  = document.getElementById('asig-plan-trabajo');
-    var selU  = document.getElementById('asig-personal');
-    if (!wrapP || !wrapU) return;
-
-    function resetAcademicSelect(sel) {
-        if (!sel) return;
-        sel.value = '';
-        var wrap = sel.closest('.academic-select');
-        if (wrap) {
-            wrap.classList.remove('open');
-            if (wrap._academicSync) wrap._academicSync();
-            if (wrap._academicPanel) wrap._academicPanel.classList.remove('is-open');
-        }
-    }
-
-    if (tipo === 'p') {
-        wrapP.style.display = '';
-        if (selP) selP.disabled = false;
-        wrapU.style.display = 'none';
-        if (selU) { selU.disabled = true; resetAcademicSelect(selU); }
-    } else {
-        wrapU.style.display = '';
-        if (selU) selU.disabled = false;
-        wrapP.style.display = 'none';
-        if (selP) { selP.disabled = true; resetAcademicSelect(selP); }
-    }
-}
-
-// Selector Usuario/Dirección del formulario de Oficios (misma idea que toggleTipoAsignacion,
-// sin depender de Alpine para el show/hide: los wrappers ya vienen con el estado inicial
-// correcto renderizado por el servidor, esto solo reacciona a los clics del usuario).
+// Selector de destinatarios del formulario de oficios.
 function toggleTipoDestinatario(tipo) {
     var wrapU = document.getElementById('wrap-destinatario-usuario');
     var wrapI = document.getElementById('wrap-destinatario-direccion');
@@ -506,83 +955,6 @@ function toggleTipoDestinatario(tipo) {
         wrapU.style.display = 'none';
         if (selU) selU.disabled = true;
     }
-}
-
-// El modal de tareas usa el modal global (#modal-container). Cuando se abre
-// desde la tarjeta "Tareas Asignadas" de un miembro (en vez de la pestaña
-// Tareas), guardamos aquí ese contexto para refrescar solo esa tarjeta al guardar.
-var tareaModalMiembroCtx = null;
-
-function abrirModalTareaGeneral() {
-    tareaModalMiembroCtx = null;
-    abrirModalAcademico();
-}
-
-function abrirModalTareaMiembro(btn) {
-    tareaModalMiembroCtx = { miembroId: btn.dataset.mid, planTrabajoId: btn.dataset.pid };
-    abrirModalAcademico();
-}
-
-function onTareaGuardada(event) {
-    if (!event.detail.successful) return;
-    cerrarModalAcademico();
-    if (!tareaModalMiembroCtx) return;
-
-    var ctx = tareaModalMiembroCtx;
-    tareaModalMiembroCtx = null;
-    var wrap = document.getElementById('tareas-collapse-' + ctx.miembroId);
-    htmx.ajax('GET', '/agenda/plan-trabajo/miembros/' + ctx.miembroId + '/tareas?' + new URLSearchParams({ planTrabajoId: ctx.planTrabajoId }), { target: '#tareas-' + ctx.miembroId, swap: 'innerHTML' })
-        .then(function () {
-            if (wrap) requestAnimationFrame(function () { wrap.style.maxHeight = wrap.scrollHeight + 'px'; });
-        });
-}
-
-function abrirRecordatoriosModal() {
-    var el = document.getElementById('recordatorios-modal-container');
-    if (!el) return;
-    el.style.display = 'block';
-    setTimeout(function () {
-        el.classList.remove('dir-modal-closing');
-        el.classList.add('dir-modal-visible');
-    }, 0);
-}
-
-function cerrarRecordatoriosModal() {
-    var el = document.getElementById('recordatorios-modal-container');
-    if (!el) return;
-    el.classList.remove('dir-modal-visible');
-    el.classList.add('dir-modal-closing');
-    setTimeout(function () {
-        el.style.display = 'none';
-        el.classList.remove('dir-modal-closing');
-        el.innerHTML = '';
-    }, 180);
-}
-
-function abrirReunionesModal() {
-    const el = document.getElementById('reuniones-modal-container');
-    if (!el) {
-        return;
-    }
-    el.style.display = 'block';
-    setTimeout(function () {
-        el.classList.remove('dir-modal-closing');
-        el.classList.add('dir-modal-visible');
-    }, 0);
-}
-
-function cerrarReunionesModal() {
-    const el = document.getElementById('reuniones-modal-container');
-    if (!el) {
-        return;
-    }
-    el.classList.remove('dir-modal-visible');
-    el.classList.add('dir-modal-closing');
-    setTimeout(function () {
-        el.style.display = 'none';
-        el.classList.remove('dir-modal-closing');
-        el.innerHTML = '';
-    }, 180);
 }
 
 function abrirSolicitudModal() {
@@ -607,28 +979,6 @@ function cerrarSolicitudModal() {
     setTimeout(function () {
         el.style.display = 'none';
         el.classList.remove('dir-modal-closing');
-    }, 180);
-}
-
-function abrirActividadModal() {
-    var el = document.getElementById('actividad-modal-container');
-    if (!el) return;
-    el.style.display = 'block';
-    setTimeout(function () {
-        el.classList.remove('dir-modal-closing');
-        el.classList.add('dir-modal-visible');
-    }, 0);
-}
-
-function cerrarActividadModal() {
-    var el = document.getElementById('actividad-modal-container');
-    if (!el) return;
-    el.classList.remove('dir-modal-visible');
-    el.classList.add('dir-modal-closing');
-    setTimeout(function () {
-        el.style.display = 'none';
-        el.classList.remove('dir-modal-closing');
-        el.innerHTML = '';
     }, 180);
 }
 
@@ -662,32 +1012,6 @@ function cerrarEntregasModal() {
     }, 180);
 }
 
-function abrirTareaDetalle() {
-    const el = document.getElementById('tarea-detalle-container');
-    if (!el) return;
-    el.style.display = 'block';
-    setTimeout(function () {
-        el.classList.remove('dir-modal-closing');
-        el.classList.add('dir-modal-visible');
-    }, 0);
-}
-
-function cerrarTareaDetalle() {
-    const el = document.getElementById('tarea-detalle-container');
-    if (!el) return;
-    el.classList.remove('dir-modal-visible');
-    el.classList.add('dir-modal-closing');
-    setTimeout(function () {
-        el.style.display = 'none';
-        el.classList.remove('dir-modal-closing');
-        el.innerHTML = '';
-        // La tabla de tareas pudo cambiar (estado, fechas, etiquetas...) mientras el detalle estaba abierto
-        if (document.getElementById('tareas-tabla-container')) {
-            htmx.ajax('GET', '/agenda/tareas/lista', { target: '#tareas-tabla-container', swap: 'innerHTML' });
-        }
-    }, 180);
-}
-
 function animarEvento(el, visible) {
     if (visible) {
         el.style.display = '';
@@ -709,6 +1033,9 @@ function animarEvento(el, visible) {
 function toggleCalendarioTipo(tipo, visible) {
     document.querySelectorAll('.cal-event.event-' + tipo).forEach(function (el) {
         animarEvento(el, visible);
+    });
+    document.querySelectorAll('.dia-evento-row[data-tipo-clase="event-' + tipo + '"]').forEach(el => {
+        el.hidden = !visible;
     });
 }
 
@@ -795,25 +1122,6 @@ function _desmontarAcademicSelect(sel) {
     wrap.remove();
     sel.classList.remove('academic-native-select');
     delete sel.dataset.academicSelect;
-}
-
-function cargarMiembrosFormTarea(planTrabajoId) {
-    var sel = document.getElementById('form-tarea-miembro');
-    if (!sel) return;
-
-    _desmontarAcademicSelect(sel);
-
-    if (!planTrabajoId) {
-        sel.innerHTML = '<option value="">-- Seleccionar miembro --</option>';
-        inicializarSelectoresAcademicos(sel.parentNode);
-        return;
-    }
-
-    htmx.ajax('GET', '/agenda/tareas/miembros', {
-        target: '#form-tarea-miembro', swap: 'innerHTML'
-    }).then(function () {
-        inicializarSelectoresAcademicos(sel.parentNode);
-    });
 }
 
 // ── Posicionamiento inteligente de dropdowns ─────────────────────────────────
@@ -907,7 +1215,7 @@ if (!window._modalGlobalEventsRegistered) {
     });
     document.addEventListener('click', function (e) {
         var modal = document.getElementById('modal-container');
-        if (modal && modal.classList.contains('show') && e.target === modal) {
+        if (modal && modal.classList.contains('show') && e.target === modal && !modal.querySelector('.cr-modal')) {
             cerrarModalAcademico();
         }
     });
@@ -973,10 +1281,7 @@ function confirmarEliminacionAcademica() {
         });
 }
 
-function refrescarPanelesPlanTrabajo(planTrabajoId) {
-    htmx.ajax('GET', '/agenda/plan-trabajo/' + planTrabajoId + '/dashboard', { target: '#dashboard-container', swap: 'innerHTML' });
-    htmx.ajax('GET', '/agenda/plan-trabajo/buscar?filtro=', { target: '#tabla-planes-trabajo-container', swap: 'innerHTML' });
-}
+
 
 // ── Custom Select (academic-select) ──────────────────────────────────────────
 

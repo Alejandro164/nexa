@@ -105,6 +105,16 @@ public class GestionAcademicaService {
         return pestanas;
     }
 
+    /** Peso del rubro sobre la nota final, sin crear tipos al consultar una tarea. */
+    @Transactional(readOnly = true, rollbackFor = Exception.class)
+    public int pesoRubro(Long direccionId, Long materiaId, ClaveComponente clave) {
+        if (tipoComponenteService.listarActivosSinAsegurar(direccionId).stream()
+                .noneMatch(tipo -> tipo.getClave() == clave)) {
+            return 0;
+        }
+        return componenteEvaluacionService.pesosDeMateria(direccionId, materiaId)[indice(clave)];
+    }
+
     /** Posición del rubro en ComponenteEvaluacion.pesos(). */
     private static int indice(ClaveComponente clave) {
         return switch (clave) {

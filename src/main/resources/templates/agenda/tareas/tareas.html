@@ -4,16 +4,18 @@
 
 <div th:fragment="content" class="tab-pane">
 
-    <div class="module-card">
-        <div class="module-card-header">
-            <h3 class="module-card-title">Gestión de Tareas
-                <span style="font-weight:400;color:#94a3b8;font-size:0.85rem;"
-                      th:text="'(' + ${tareas != null ? #lists.size(tareas) : 0} + ')'"></span>
-            </h3>
-            <button class="btn-primary"
-                    hx-get="/agenda/tareas/form"
-                    hx-target="#modal-container" hx-swap="innerHTML"
-                    onclick="abrirModalTareaGeneral()">+ Nueva Tarea</button>
+    <div class="module-card" data-ag-lista="tareas">
+        <div class="ag-bar">
+            <select data-plan aria-label="Filtrar por plan de trabajo">
+                <option value="">Todos los planes</option>
+                <option th:if="${hayIndependientes}" value="sin">Sin plan</option>
+                <option th:each="p : ${planesTrabajo}" th:value="${p.id}" th:text="${p.nombre}"></option>
+            </select>
+            <select data-estado aria-label="Filtrar por estado">
+                <option value="">Todos los estados</option>
+                <option th:each="e : ${T(com.chavescr.nexa.entity.TareaPlanTrabajo.EstadoTarea).values()}"
+                        th:value="${e.name()}" th:text="${e.etiqueta}"></option>
+            </select>
         </div>
         <div id="tareas-tabla-container" class="table-container" th:insert="~{agenda/tareas/tareas :: tabla-tareas}"></div>
     </div>
@@ -23,72 +25,34 @@
     <table class="table">
         <thead>
             <tr>
-                <th>Título</th>
-                <th>Asignado a</th>
-                <th>Fecha Límite</th>
-                <th>Prioridad</th>
-                <th>Estado</th>
-                <th style="text-align:right;">Acciones</th>
+                <th scope="col">Título</th>
+                <th scope="col">Descripción</th>
+                <th scope="col">Plan de trabajo</th>
+                <th scope="col">Estado</th>
             </tr>
         </thead>
         <tbody>
-            <tr th:if="${tareas == null or tareas.empty}">
-                <td colspan="6" class="table-empty">No hay tareas registradas.</td>
+            <tr th:if="${tareas.empty}">
+                <td colspan="4" class="table-empty">No tienes tareas asignadas.</td>
             </tr>
-            <tr th:each="t : ${tareas}">
+            <tr th:each="t : ${tareas}" th:data-plan="${t.planTrabajo?.id ?: 'sin'}" th:data-estado="${t.estado.name()}">
+                <td th:text="${t.titulo}"></td>
+                <td class="ag-tarea-texto" th:text="${#strings.isEmpty(t.descripcion) ? '—' : t.descripcion}"></td>
                 <td>
-                    <a href="#" style="text-decoration:none;" onclick="abrirTareaDetalle(); return false;"
-                       th:attr="hx-get='/agenda/tareas/' + ${t.id} + '/detalle'"
-                       hx-target="#tarea-detalle-container" hx-swap="innerHTML">
-                        <strong th:text="${t.titulo}" style="color:#0f172a;">Título</strong>
-                    </a>
-                    <div style="display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin-top:3px;"
-                         th:if="${!t.etiquetas.empty or t.checklistTotal > 0 or !t.adjuntos.empty or !t.colaboradores.empty}">
-                        <span th:each="et : ${t.etiquetas}" th:text="${et.nombre}"
-                              th:style="'background:' + ${et.color} + ';color:#fff;border-radius:5px;padding:1px 7px;font-size:0.7rem;font-weight:600;'">Etiqueta</span>
-                        <span th:if="${t.checklistTotal > 0}" style="font-size:0.75rem;color:#64748b;"
-                              th:text="'☑ ' + ${t.checklistCompletados} + '/' + ${t.checklistTotal}">☑ 0/0</span>
-                        <span th:if="${!t.adjuntos.empty}" style="font-size:0.75rem;color:#64748b;"
-                              th:text="'📎 ' + ${t.adjuntos.size()}">📎 1</span>
-                        <span th:if="${!t.colaboradores.empty}" style="font-size:0.75rem;color:#64748b;"
-                              th:text="'👥 ' + ${t.colaboradores.size()}">👥 1</span>
-                    </div>
+                    <button type="button" th:if="${t.planTrabajo != null}" class="ag-link ag-plan-enlace"
+                            th:text="${t.planTrabajo.nombre}" aria-haspopup="dialog"
+                            th:hx-get="|/agenda/plan-trabajo/${t.planTrabajo.id}/detalle|"
+                            hx-target="#ag-modal" hx-sync="#ag-modal:replace"></button>
+                    <span th:if="${t.planTrabajo == null}">Sin plan</span>
                 </td>
-                <td th:text="${t.miembro != null ? t.miembro.usuario.nombre : t.planTrabajo.nombre}" style="color:#64748b;">Asignado</td>
-                <td style="white-space:nowrap;"
-                    th:text="${#temporals.format(t.fechaLimite,'dd/MM/yyyy')}"
-                    th:style="${t.vencida} ? 'color:#ef4444;font-size:0.85rem;white-space:nowrap;font-weight:600;' : 'color:#64748b;font-size:0.85rem;white-space:nowrap;'">
-                </td>
-                <td>
-                    <span class="tarea-chip"
-                          th:classappend="${'tarea-badge-' + t.prioridad.name().toLowerCase()}"
-                          th:text="${t.prioridad.name() == 'ALTA' ? 'Alta' : (t.prioridad.name() == 'MEDIA' ? 'Media' : 'Baja')}">
-                    </span>
-                </td>
-                <td>
-                    <span class="tarea-chip"
-                          th:classappend="${'tarea-badge-' + t.estado.css}"
-                          th:text="${t.estado.etiqueta}">Pendiente</span>
-                    <span th:if="${t.vencida}" class="tarea-chip tarea-badge-vencida" style="margin-left:4px;">Vencida</span>
-                </td>
-                <td>
-                    <div class="table-actions">
-                        <button class="btn-xs btn-ghost"
-                                th:attr="hx-get='/agenda/tareas/' + ${t.id} + '/detalle'"
-                                hx-target="#tarea-detalle-container" hx-swap="innerHTML"
-                                onclick="abrirTareaDetalle()" title="Abrir detalle">🔎</button>
-                        <button class="btn-xs btn-ghost"
-                                th:attr="hx-get='/agenda/tareas/form/' + ${t.id}"
-                                hx-target="#modal-container" hx-swap="innerHTML"
-                                onclick="abrirModalTareaGeneral()" title="Editar">✏️</button>
-                        <button class="btn-xs btn-danger-ghost"
-                                onclick="abrirConfirmacionAcademica(this)"
-                                th:attr="data-delete-url='/agenda/tareas/' + ${t.id},
-                                         data-delete-target='#tareas-tabla-container',
-                                         data-delete-title='Eliminar tarea',
-                                         data-delete-message='¿Deseas eliminar la tarea ' + ${t.titulo} + '? Esta acción no se puede deshacer.'"
-                                title="Eliminar">🗑️</button>
-                    </div>
+                <td th:data-texto="${t.estado.etiqueta}">
+                    <select name="estado" class="ag-selector ag-tarea-estado" th:aria-label="|Estado de ${t.titulo}|"
+                            th:hx-put="|/agenda/tareas/${t.id}/estado|" hx-trigger="change"
+                            hx-target="#tareas-tabla-container" hx-swap="innerHTML" hx-disabled-elt="#tareas-tabla-container select"
+                            hx-on:htmx:after-request="if (!event.detail.successful) this.value = this.closest('tr').dataset.estado">
+                        <option th:each="e : ${T(com.chavescr.nexa.entity.TareaPlanTrabajo.EstadoTarea).values()}"
+                                th:value="${e.name()}" th:text="${e.etiqueta}" th:selected="${t.estado == e}"></option>
+                    </select>
                 </td>
             </tr>
         </tbody>

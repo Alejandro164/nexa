@@ -16,7 +16,7 @@ import jakarta.persistence.Table;
 /**
  * Archivo o enlace adjunto a una publicación (lo sube el docente) o a una entrega (lo sube el
  * estudiante). Exactamente uno de {@code publicacion}/{@code entrega} está definido, y
- * exactamente uno de {@code ruta} (archivo en disco) / {@code url} (enlace externo).
+ * se guarda una ruta local, una clave privada de R2 o un enlace externo.
  */
 @Entity
 @Table(name = "classroom_adjuntos")
@@ -41,6 +41,9 @@ public class ClassroomAdjunto {
     @Column(length = 500)
     private String ruta;
 
+    @Column(name = "clave_r2", length = 500)
+    private String claveR2;
+
     @Column(length = 1000)
     private String url;
 
@@ -49,6 +52,10 @@ public class ClassroomAdjunto {
 
     @Column(name = "tamano_bytes")
     private Long tamanoBytes;
+
+    // Máximo para este archivo de la entrega. Null conserva el límite compartido de la tarea.
+    @Column(name = "puntos_asignados")
+    private Integer puntosAsignados;
 
     @Column(name = "fecha_creacion", nullable = false, updatable = false)
     private LocalDateTime fechaCreacion;
@@ -60,6 +67,27 @@ public class ClassroomAdjunto {
 
     public boolean isEnlace() {
         return url != null;
+    }
+
+    public boolean isOfficeRevision() {
+        if (entrega == null || isEnlace() || extension == null) return false;
+        return switch (extension) {
+            case "DOC", "DOCX", "PPT", "PPTX" -> true;
+            default -> false;
+        };
+    }
+
+    public boolean isPdfRevision() {
+        return "PDF".equals(extension) || isOfficeRevision();
+    }
+
+    public boolean isAnotable() {
+        if (isEnlace() || extension == null) return false;
+        if (isPdfRevision()) return true;
+        return switch (extension) {
+            case "JPG", "JPEG", "PNG", "GIF", "WEBP", "AVIF", "BMP" -> true;
+            default -> false;
+        };
     }
 
     public Long getId() {
@@ -98,6 +126,14 @@ public class ClassroomAdjunto {
         this.ruta = ruta;
     }
 
+    public String getClaveR2() {
+        return claveR2;
+    }
+
+    public void setClaveR2(String claveR2) {
+        this.claveR2 = claveR2;
+    }
+
     public String getUrl() {
         return url;
     }
@@ -120,6 +156,14 @@ public class ClassroomAdjunto {
 
     public void setTamanoBytes(Long tamanoBytes) {
         this.tamanoBytes = tamanoBytes;
+    }
+
+    public Integer getPuntosAsignados() {
+        return puntosAsignados;
+    }
+
+    public void setPuntosAsignados(Integer puntosAsignados) {
+        this.puntosAsignados = puntosAsignados;
     }
 
     public LocalDateTime getFechaCreacion() {

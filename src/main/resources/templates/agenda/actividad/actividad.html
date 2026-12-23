@@ -1,31 +1,21 @@
-<div th:fragment="content" id="actividad-content" class="tab-pane" hx-indicator="#agenda-loading"
+<div th:fragment="content" id="actividad-content" class="tab-pane"
      x-data="{ subTab: 'institucion' }">
-    <div class="config-tabs-container">
-        <div class="config-tabs">
-            <button type="button" class="config-tab-btn" :class="{ 'active': subTab === 'institucion' }"
-                    @click="subTab = 'institucion'"
-                    hx-get="/agenda/actividad/institucion" hx-target="#actividad-subcontent" hx-swap="innerHTML">
-                🏫 Actividades Institución
-            </button>
-            <button type="button" class="config-tab-btn" :class="{ 'active': subTab === 'mep' }"
-                    @click="subTab = 'mep'"
-                    hx-get="/agenda/actividad/mep" hx-target="#actividad-subcontent" hx-swap="innerHTML">
-                📅 Actividades MEP
-            </button>
-        </div>
+    <div class="ag-subtabs" hx-target="#actividad-subcontent" hx-sync="#actividad-subcontent:replace">
+        <button type="button" :class="{active:subTab === 'institucion'}" @click="subTab = 'institucion'"
+                hx-get="/agenda/actividad/institucion">Institución</button>
+        <button type="button" :class="{active:subTab === 'mep'}" @click="subTab = 'mep'"
+                hx-get="/agenda/actividad/mep">Calendario MEP</button>
     </div>
 
     <div id="actividad-subcontent" th:insert="~{agenda/actividad/institucion/institucion :: content}"></div>
-
-    <div id="actividad-modal-container" style="display:none;"></div>
 </div>
 
 <th:block th:fragment="detalle-modal">
-    <div class="modal-backdrop" onclick="if(event.target===this) cerrarActividadModal()">
+    <div class="modal-backdrop">
         <div class="modal-dialog" style="max-width:560px;">
             <div class="modal-header">
                 <h3 class="modal-title" th:text="${evento != null ? evento.tituloVisible : 'Actividad no encontrada'}">Actividad</h3>
-                <button type="button" class="close-btn" onclick="cerrarActividadModal()">&times;</button>
+                <button type="button" class="close-btn" aria-label="Cerrar" onclick="this.closest('dialog').close()">&times;</button>
             </div>
             <div class="modal-body">
                 <th:block th:if="${evento != null}">
@@ -51,20 +41,18 @@
                 <div class="modal-footer">
                     <th:block th:if="${evento != null and evento.propia and puedeCrearActividad}">
                         <button type="button" class="btn btn-destructive"
-                                th:attr="data-delete-url='/agenda/actividad/' + ${#strings.substringAfter(evento.id, 'local-')},
-                                         data-delete-target='#actividad-content',
-                                         data-delete-swap='outerHTML',
+                                th:attr="hx-delete='/agenda/actividad/' + ${#strings.substringAfter(evento.id, 'local-')},
+                                         hx-target='#actividad-institucion-tabla',
+                                         hx-swap='innerHTML',
                                          data-delete-title='Eliminar actividad',
-                                         data-delete-message='¿Deseas eliminar la actividad ' + ${evento.titulo} + '? Esta acción no se puede deshacer.'"
-                                onclick="cerrarActividadModal(); abrirConfirmacionAcademica(this)">Eliminar</button>
+                                         data-delete-message='¿Deseas eliminar la actividad ' + ${evento.titulo} + '? Esta acción no se puede deshacer.'">Eliminar</button>
                         <button class="btn-secondary"
                                 th:attr="hx-get='/agenda/actividad/form/' + ${#strings.substringAfter(evento.id, 'local-')}"
-                                hx-target="#actividad-modal-container" hx-swap="innerHTML" hx-indicator="this"
-                                onclick="abrirActividadModal()">Editar</button>
+                                hx-target="#ag-modal" hx-sync="#ag-modal:replace" hx-swap="innerHTML" hx-indicator="this">Editar</button>
                     </th:block>
                     <a th:if="${evento != null and evento.tieneLink}" th:href="${evento.link}" target="_blank" rel="noopener"
                        class="btn-secondary">Ver más</a>
-                    <button type="button" class="btn-primary" onclick="cerrarActividadModal()">Cerrar</button>
+                    <button type="button" class="btn-primary" onclick="this.closest('dialog').close()">Cerrar</button>
                 </div>
             </div>
         </div>

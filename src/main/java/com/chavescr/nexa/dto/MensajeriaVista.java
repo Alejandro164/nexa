@@ -16,7 +16,7 @@ public final class MensajeriaVista {
      * Fila de la lista de conversaciones. {@code direccion} solo viene cuando la conversación es de una
      * dirección distinta de la activa.
      */
-    public record Resumen(Long id, String nombre, String iniciales, String rol, String claseRol, String preview,
+    public record Resumen(Long id, String nombre, String iniciales, String rol, String colorAvatar, String preview,
             String hora, long noLeidos, String direccion) {
 
         public boolean nueva() {
@@ -25,6 +25,9 @@ public final class MensajeriaVista {
     }
 
     public record Cita(String autor, String texto) {
+    }
+
+    public record Bandeja(List<Resumen> filas, boolean hayMas, int paginas) {
     }
 
     public record Archivo(Long mensajeId, String nombre, String tamano, boolean imagen) {
@@ -45,13 +48,13 @@ public final class MensajeriaVista {
         }
     }
 
-    /** Conversación abierta: cabecera, mensajes y la "firma" que usa el sondeo para saber si hay cambios. */
-    public record Hilo(Long id, String nombre, String iniciales, String rol, String claseRol, String direccion,
-            List<Mensaje> mensajes, String firma) {
+    /** Conversación abierta: cabecera, mensajes y última lectura del interlocutor para saber si hay cambios. */
+    public record Hilo(Long id, String nombre, String iniciales, String rol, String colorAvatar, String direccion,
+            List<Mensaje> mensajes, long leidoHasta, boolean hayAnteriores) {
     }
 
     /** Persona a la que se puede escribir (selector de "Nuevo"). */
-    public record Contacto(Long id, String nombre, String iniciales, String rol, String claseRol) {
+    public record Contacto(Long id, String nombre, String iniciales, String rol, String colorAvatar) {
     }
 
     /** Archivo adjunto listo para servirse. */

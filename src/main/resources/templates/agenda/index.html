@@ -10,15 +10,13 @@
 <body>
 
     <h2 layout:fragment="page-title">Agenda y Actividades</h2>
-    <p layout:fragment="page-subtitle">Organiza tu calendario de clases, programa citas de atención a padres y
-        gestiona aulas virtuales</p>
+    <p layout:fragment="page-subtitle">Consulta el calendario y organiza las actividades de tu institución</p>
 
     <th:block th:fragment="htmx-content">
     <!-- OOB: al navegar por htmx solo se reemplaza .content-area, así que el título del topbar
          (fuera de ese contenedor) se sincroniza aparte para que no se quede con el de la página anterior. -->
     <h2 id="topbar-page-title" hx-swap-oob="true">Agenda y Actividades</h2>
-    <p id="topbar-page-subtitle" hx-swap-oob="true">Organiza tu calendario de clases, programa citas de atención a padres y
-        gestiona aulas virtuales</p>
+    <p id="topbar-page-subtitle" hx-swap-oob="true">Consulta el calendario y organiza las actividades de tu institución</p>
     <main layout:fragment="content">
         <style>
             .config-tabs-container {
@@ -85,107 +83,260 @@
                 }
             }
 
-            .agenda-content-wrapper {
-                position: relative;
-            }
 
-            .agenda-loading-overlay {
-                position: absolute;
-                inset: 0;
-                z-index: 50;
-                display: flex;
-                flex-direction: column;
-                align-items: center;
-                justify-content: center;
-                gap: 14px;
-                background: rgba(255, 255, 255, 0.85);
-                backdrop-filter: blur(2px);
-                -webkit-backdrop-filter: blur(2px);
-                border-radius: 16px;
-                font-weight: 600;
-                color: var(--text-secondary);
-                font-size: 0.9rem;
-                pointer-events: none;
-                min-height: 300px;
+            .ag-area {position:relative;min-width:0}
+            #agenda .config-tabs-container{margin-bottom:1.25rem;scrollbar-width:thin}
+            #agenda .config-tabs{min-width:max-content}
+            #agenda .ag-dialog .detalle-card{border:0;border-radius:0}
+            #agenda .ag-dialog .modal-title{overflow-wrap:anywhere}
+            #agenda .ag-dialog .modal-footer{flex-wrap:wrap}
+            #agenda .ag-dialog button.htmx-request,#agenda form.htmx-request button[type=submit],
+            #agenda .ag-icon.htmx-request{pointer-events:none;opacity:.6;cursor:progress}
+            #agenda #calendario-content[data-ag-busy]::before{mask-image:repeating-linear-gradient(to bottom,black 0 48px,transparent 48px 65px)}
+            #agenda .ag-selector{min-width:0}
+            #agenda .config-tab-btn{min-height:42px;transition:background-color .15s,color .15s}
+            #agenda :is(button,a,input,select,textarea):focus-visible{outline:2px solid var(--primary);outline-offset:2px}
+            #agenda .module-card{padding:0;background:#fff;border:1px solid #e2e8f0;border-radius:14px;box-shadow:var(--shadow-sm);overflow:hidden;min-width:0}
+            #agenda :is(.ag-bar,.filters-bar,.ag-pie,.module-card-header,.card-header){display:flex;align-items:center;flex-wrap:wrap;gap:12px;padding:16px 20px;margin:0;background:#f8fafc;border:0;border-bottom:1px solid #e2e8f0}
+            #agenda :is(.card-header,.module-card-header) :is(h3,.module-card-title){margin:0;font-size:1rem;font-weight:650;color:var(--text-primary)}
+            #agenda .ag-bar>.btn-primary,#agenda .filters-bar>.btn-primary{margin-left:auto;min-height:40px;white-space:nowrap}
+            #agenda :is(.ag-bar,.filters-bar,.ag-pie) :is(input,select),#agenda .ag-selector{background-color:white;min-height:40px;border:1px solid #dbe3ed;border-radius:9px;padding:8px 12px;font:inherit;font-size:.85rem;min-width:0;max-width:100%;width:auto;color:#334155}
+            #agenda :is(.ag-bar,.filters-bar) input[type=search]{flex:1 1 210px;max-width:420px;padding-left:36px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18' viewBox='0 0 24 24' fill='none' stroke='%2364758b' stroke-width='2'%3E%3Ccircle cx='10' cy='10' r='7'/%3E%3Cpath d='M15 15l6 6'/%3E%3C/svg%3E") 11px center no-repeat white}
+            #agenda .ag-bar select{max-width:220px}
+            #agenda .ag-link{font:inherit;font-size:.84rem;font-weight:600;color:var(--primary);background:none;cursor:pointer;border:0;padding:6px 2px;text-decoration:none}
+            #agenda .ag-link:hover{text-decoration:underline}
+            #agenda .table-container{width:100%;max-width:100%;overflow-x:auto;border:0;margin:0;border-radius:0}
+            #agenda .table{border-collapse:collapse;width:100%;margin:0;white-space:normal}
+            #agenda .table :is(th,td){border:0;border-bottom:1px solid #e2e8f0;padding:13px 16px;vertical-align:middle;text-align:left;font-size:.875rem;color:#334155}
+            #agenda .table th{font-size:.75rem;color:#52657b;white-space:nowrap;background:#fff;font-weight:600}
+            #agenda .table tr:hover td{background:#f8fafc}
+            #agenda .table td:first-child{min-width:155px;font-weight:600;color:#0f172a;overflow-wrap:anywhere}
+            #agenda #tabla-planes-trabajo-container .table{table-layout:fixed;min-width:calc(36rem + 160px)}
+            #agenda #tabla-planes-trabajo-container th:not(:first-child){width:8rem}
+            #agenda #tabla-planes-trabajo-container th:nth-child(4){width:9rem}
+            #agenda #tabla-planes-trabajo-container th[data-acciones]{width:160px}
+            #agenda .ag-plan-nombre strong{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+            #agenda .ag-plan-nombre strong:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
+            #agenda #tabla-planes-trabajo-container .badge-estado{white-space:nowrap}
+            #agenda .table .table-empty{padding:36px 14px;text-align:center;font-weight:400;color:#64748b}
+            #agenda .table td:has(.table-actions),#agenda .table th[data-acciones]{text-align:right}
+            #agenda .table-actions{display:flex;justify-content:flex-end;gap:6px;align-items:center;flex-wrap:nowrap}
+            #agenda .ag-icon svg{stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;fill:none;width:18px;height:18px}
+            #agenda .ag-icon{padding:7px;border:1px solid transparent;border-radius:8px;background:transparent;display:inline-grid;place-items:center;cursor:pointer;color:#52657b;min-width:34px;min-height:34px}
+            #agenda .ag-icon:hover,#agenda .ag-icon:focus-visible{background:#eaf1f8;color:var(--primary)}
+            #agenda .ag-icon:is([hx-delete],.ag-eliminar-tarea){color:#b91c35}
+            #agenda .ag-icon:is([hx-delete],.ag-eliminar-tarea):is(:hover,:focus-visible){background:#fff1f2}
+            .ag-ayuda{position:fixed;z-index:12000;padding:6px 10px;border-radius:6px;background:#0f172a;font-size:.75rem;color:white;pointer-events:none;transform:translate(-50%,-100%);white-space:nowrap}
+            .ag-ayuda.ag-texto-completo{width:max-content;max-width:min(32rem,calc(100vw - 24px));white-space:normal;overflow-wrap:anywhere;line-height:1.5}
+            #agenda [hidden]{display:none!important}
+            #agenda .ag-pie{justify-content:space-between;border-bottom:none;font-size:.83rem;color:#52657b;padding:12px 18px}
+            #agenda .ag-pie :is(label,nav,.ag-paginas){display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:0}
+            #agenda .ag-pie select{min-height:34px;padding:6px}
+            #agenda select:not([multiple]){
+                appearance:none; -webkit-appearance:none; padding-right:36px; text-overflow:ellipsis;
+                background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23475569' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+                background-size:18px 18px; background-repeat:no-repeat; background-position:right 10px center;
             }
-
-            .htmx-request.agenda-loading-overlay,
-            .htmx-request .agenda-loading-overlay {
-                pointer-events: auto;
+            #agenda .ag-personal-boton.form-input{padding-right:10px}
+            #agenda .ag-tarea-texto{white-space:pre-wrap;overflow-wrap:anywhere;min-width:140px;max-width:32rem}
+            #agenda .ag-tarea-estado{min-width:155px}
+            #agenda .ag-tarea-estado.htmx-request{pointer-events:none;opacity:.65}
+            #agenda .ag-plan-form .form-textarea{min-height:64px;resize:vertical}
+            #agenda .ag-plan-form .form-label{display:block;min-width:0}
+            #agenda .ag-plan-tareas{border-top:1px solid #e2e8f0;padding-top:16px}
+            #agenda .ag-plan-tareas h4{margin:0;font-size:1rem}
+            #agenda .ag-plan-tarea{border:0;border-bottom:1px solid #e2e8f0;padding:14px 0;margin:0;min-width:0}
+            #agenda .ag-plan-campos{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr) 40px;gap:10px 12px;align-items:start}
+            #agenda .ag-plan-campos .form-label{margin:0;line-height:20px}
+            #agenda .ag-plan-campos :is(input,select,textarea){display:block;width:100%;min-height:40px;margin-top:5px;font-weight:400}
+            #agenda .ag-plan-campos textarea.form-textarea{min-height:64px;line-height:20px}
+            #agenda .ag-eliminar-tarea{position:relative;grid-area:1/3;margin-top:25px;height:40px}
+            #agenda .ag-eliminar-tarea span{display:none;position:absolute;right:0;bottom:calc(100% + 4px);padding:6px 10px;border-radius:6px;background:#0f172a;color:white;font-size:.75rem;white-space:nowrap;pointer-events:none}
+            #agenda .ag-eliminar-tarea:is(:hover,:focus-visible) span{display:block}
+            #agenda .ag-tarea-quitada{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:8px;font-size:.85rem;overflow-wrap:anywhere}
+            #agenda .ag-tarea-quitada button{flex:none}
+            #agenda .ag-plan-tareas>.ag-link{margin-top:10px}
+            @media(forced-colors:active){#agenda select:not([multiple]){appearance:auto;background-image:none}}
+            #agenda .ag-pie .pagination-item{cursor:pointer;min-width:32px;width:auto;padding:6px 9px;height:34px;display:grid;place-items:center;border:1px solid #dbe3ed;border-radius:7px;background:white;color:#334155;font:inherit}
+            #agenda .ag-pie button:disabled{opacity:.45;cursor:default}
+            #agenda .ag-pie .pagination-item.active{background:var(--primary);border-color:var(--primary);color:white}
+            #agenda .ag-meta{display:block;font-size:.79rem;font-weight:400;margin-top:3px;color:#64748b}
+            #agenda .ag-subtabs{display:flex;gap:6px;align-items:center;flex-wrap:wrap;border-bottom:1px solid #e2e8f0;margin-bottom:16px}
+            #agenda .ag-subtabs button{background:none;border:0;border-radius:0;border-bottom:2px solid transparent;box-shadow:none!important;padding:10px 14px;font-weight:600;font-size:.875rem;cursor:pointer;color:#64748b}
+            #agenda .ag-subtabs button.active{color:var(--primary)!important;background:transparent!important;border-color:var(--primary)}
+            #agenda .ag-skeleton{display:none;position:absolute;inset:0 0 auto;padding:20px;background:white;border:1px solid #e2e8f0;border-radius:14px;z-index:2}
+            #agenda .ag-skeleton.htmx-request{display:grid;gap:20px}
+            #agenda .ag-skeleton.htmx-request + #agenda-content{visibility:hidden}
+            #agenda .ag-skeleton i,[data-ag-busy]::before{display:block;border-radius:7px;background:linear-gradient(100deg,#eef2f7 25%,#f8fafc 45%,#eef2f7 65%);background-size:240% 100%;animation:ag-carga 1.5s linear infinite;min-height:24px}
+            #agenda .ag-skeleton i:first-child{width:38%;height:38px}
+            #agenda .ag-skeleton i:not(:first-child){mask-image:linear-gradient(to right,black 28%,transparent 28% 34%,black 34% 58%,transparent 58% 66%,black 66% 79%,transparent 79% 89%,black 89%)}
+            #agenda .ag-skeleton.calendario i:not(:first-child){height:52px;mask-image:repeating-linear-gradient(to right,black 0 13.4%,transparent 13.4% 14.28%)}
+            #agenda [data-ag-busy]{min-height:128px;position:relative}
+            #agenda [data-ag-busy]::before{content:"";position:absolute;inset:8px 14px;mask-image:repeating-linear-gradient(to bottom,black 0 22px,transparent 22px 44px)}
+            #agenda [data-ag-busy]>*{visibility:hidden}
+            @keyframes ag-carga{to{background-position:-240% 0}}
+            #agenda dialog.ag-dialog{position:fixed;inset:0;margin:auto;width:fit-content;max-width:96vw;max-height:94dvh;padding:0;border:1px solid #e2e8f0;border-radius:16px;background:white;box-shadow:0 20px 60px #0f172a26;color:#0f172a;overscroll-behavior:contain}
+            #agenda .ag-dialog:not([open]){display:none}
+            #agenda .ag-dialog::backdrop{background:rgba(15,23,42,.42)}
+            body:has(#agenda dialog[open]){overflow:hidden}
+            #agenda .ag-dialog .modal-backdrop{position:static;display:block;opacity:1;visibility:visible;transform:none;padding:0;background:none;animation:none;backdrop-filter:none}
+            #agenda .ag-dialog .modal-dialog .form-alert-error{color:#9f1239;background:white;padding:8px 0;border:0}
+            #agenda .ag-dialog :is(input,textarea,select){max-width:100%}
+            #agenda .ag-dialog .modal-dialog{margin:0;display:block;width:min(94vw,680px);max-height:none;transform:none;opacity:1;visibility:visible;animation:none;border:0;box-shadow:none;background:white}
+            #agenda .ag-dialog :is(.modal-header,.modal-footer){display:flex;gap:12px;align-items:center;padding:18px 22px;background:white;border:0}
+            #agenda .ag-dialog .modal-header{justify-content:space-between;border-bottom:1px solid #e2e8f0}
+            #agenda .ag-dialog .modal-title{font-size:1.1rem;color:#0f172a;margin:0}
+            #agenda .ag-dialog .modal-body{padding:20px 22px;max-height:none;overflow:visible}
+            #agenda .ag-dialog .modal-footer{justify-content:flex-end;border-top:1px solid #e2e8f0}
+            #agenda .ag-dialog .modal-body .modal-footer{padding:16px 0 0;margin:18px 0 0}
+            #agenda .ag-dialog .close-btn{border:0;background:none;cursor:pointer;font-size:1.45rem;color:#475569;min-width:32px;min-height:32px}
+            #agenda .ag-dialog .form-row{display:flex;gap:12px;flex-wrap:wrap}
+            #agenda .ag-dialog .form-row>.form-group{flex:1 1 180px;min-width:0}
+            #agenda .ag-dialog #agenda-form-error:not(:empty){color:#b91c35;margin-bottom:14px}
+            #agenda .ag-personal { position:relative; min-width:0; }
+            #agenda .ag-personal-boton {
+                display:flex; align-items:center; justify-content:space-between; gap:10px;
+                width:100%; text-align:left; cursor:pointer; background:#fff;
             }
-
-            .agenda-loading-overlay .spinner {
-                width: 32px;
-                height: 32px;
-                border-width: 3px;
+            #agenda .ag-personal-boton span { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+            #agenda .ag-personal-boton .sin-seleccion { color:#64748b; }
+            #agenda .ag-personal-boton svg { flex:none; color:#475569; }
+            #agenda .ag-personal-boton[aria-expanded=true] { border-color:var(--primary); }
+            #agenda .ag-personal-boton[aria-expanded=true] svg { transform:rotate(180deg); }
+            #agenda .ag-personal-panel {
+                position:absolute; inset:calc(100% + 6px) 0 auto; z-index:5;
+                display:flex; flex-direction:column; gap:8px; padding:10px;
+                border:1px solid #e2e8f0; border-radius:12px; background:#fff;
+                box-shadow:0 8px 24px #0f172a1a;
             }
+            #agenda .ag-personal-panel.arriba { top:auto; bottom:calc(100% + 6px); }
+            #agenda .ag-personal-busqueda { display:flex; align-items:center; gap:10px; flex:none; }
+            #agenda .ag-personal-busqueda input { flex:1; min-width:0; }
+            #agenda .ag-personal-lista { overflow-y:auto; overscroll-behavior:contain; }
+            #agenda .ag-personal-opcion {
+                display:flex; align-items:center; gap:10px; min-height:40px; padding:8px 10px;
+                border-radius:7px; font-size:.875rem; color:#334155; cursor:pointer; overflow-wrap:anywhere;
+            }
+            #agenda .ag-personal-opcion:is(:hover,:focus-within) { background:#f8fafc; }
+            #agenda .ag-personal-opcion:has(:checked) { color:var(--primary); background:#eff6ff; }
+            #agenda .ag-personal-opcion input { flex:none; margin:0; width:16px; height:16px; accent-color:var(--primary); }
+            #agenda .ag-personal-lista p { text-align:center; font-size:.85rem; padding:12px; color:#64748b; }
+            #agenda .ag-dialog .modal-dialog:is(.ag-plan-form,.ag-plan-detalle,.ag-reunion-modal){
+                display:flex;flex-direction:column;max-height:92dvh;width:95vw;max-width:1100px;
+            }
+            #agenda .ag-dialog :is(.ag-plan-form,.ag-plan-detalle,.ag-reunion-modal) .modal-body{overflow-y:auto;min-height:0;overscroll-behavior:contain}
+            #agenda :is(.ag-plan-form,.ag-plan-detalle,.ag-reunion-modal) :is(.modal-header,.modal-footer){flex:none;margin:0}
+            #agenda .ag-dialog .modal-dialog.ag-reunion-modal{max-width:760px}
+            #agenda .ag-reunion-modal .modal-body{font-size:.9rem;color:#334155;overflow-wrap:anywhere}
+            #agenda .ag-reunion-modal .ag-plan-datos{margin-top:0;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr))}
+            #agenda .ag-reunion-modal .ag-reunion-texto{white-space:pre-wrap}
+            #agenda .ag-reunion-modal textarea{resize:vertical;min-height:96px}
+            #agenda #reuniones-panel .ag-subtabs{margin:0;padding:4px 8px 0}
+            #agenda #reuniones-panel :is(.badge-estado,.ag-meta){white-space:nowrap}
+            #agenda #reuniones-panel .badge-cancelado{background:#f1f5f9;color:#475569}
+            #agenda .ag-plan-enlace{text-align:left;overflow-wrap:anywhere}
+            #agenda .ag-plan-detalle .modal-body{overflow-wrap:anywhere;color:#334155;font-size:.9rem}
+            #agenda .ag-plan-detalle h4{font-size:1rem;color:#0f172a;margin:0}
+            #agenda .ag-plan-detalle p{white-space:pre-wrap;line-height:1.5;margin:6px 0 0}
+            #agenda .ag-plan-datos{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:16px;margin:20px 0}
+            #agenda .ag-plan-datos dt{color:#64748b;font-size:.81rem;margin-bottom:4px}
+            #agenda .ag-plan-datos dd{margin:0;font-weight:500}
+            #agenda .ag-plan-personal{grid-column:1/-1}
+            #agenda .ag-plan-lista{list-style:none;padding:0;margin:10px 0 0}
+            #agenda .ag-plan-lista li{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) auto;align-items:start;gap:16px;padding:14px 0;border-top:1px solid #e2e8f0}
+            #agenda .ag-plan-lista li:last-child{padding-bottom:0}
+            #agenda .ag-plan-lista .ag-meta{margin:0 0 3px}
+            #agenda .ag-plan-lista .badge-estado{white-space:nowrap}
+            @media(max-width:640px){
+                #agenda .ag-plan-lista li{grid-template-columns:minmax(0,1fr) auto;gap:10px}
+                #agenda .ag-plan-lista li>div:first-child{grid-column:1/-1}
+            }
+            #agenda #ag-confirmar{width:min(94vw,440px)}
+            #agenda #ag-confirmar p{font-size:.9rem;line-height:1.6;color:#475569;overflow-wrap:anywhere;margin:0}
+            @media(max-width:640px){
+             #agenda .ag-plan-campos{grid-template-columns:minmax(0,1fr) 40px}
+             #agenda .ag-eliminar-tarea{grid-column:2}
+             #agenda .ag-plan-campos .form-label:not(:first-child){grid-column:1/-1}
+             #agenda :is(.ag-bar,.filters-bar,.ag-pie){padding:12px;gap:9px}
+             #agenda :is(.ag-bar,.filters-bar) :is(input[type=search],.btn-primary){flex:1 0 100%;max-width:none;width:100%;justify-content:center}
+             #agenda :is(.ag-bar,.filters-bar) select{flex:1 1 130px;max-width:100%}
+             #agenda .ag-pie .pagination{gap:3px}
+             #agenda .ag-pie .pagination-item{min-width:26px;padding:4px}
+            }
+            @media(prefers-reduced-motion:reduce){#agenda .ag-skeleton i,#agenda [data-ag-busy]::before{animation:none}}
         </style>
 
-        <div x-data="{ activeTab: 'calendario' }">
+        <div id="agenda" hx-history="false" th:data-inicial="${tabInicial}" x-data="agendaModulo()">
             <div class="config-tabs-container">
-                <div class="config-tabs">
-                    <button class="config-tab-btn" :class="{ 'active': activeTab === 'calendario' }"
-                        @click="activeTab = 'calendario'" hx-get="/agenda/calendario" hx-target="#agenda-content"
-                        hx-indicator="#agenda-loading" hx-swap="innerHTML">
-                        📅 Calendario
-                    </button>
-                    <button class="config-tab-btn" :class="{ 'active': activeTab === 'tareas' }"
-                        @click="activeTab = 'tareas'" hx-get="/agenda/tareas" hx-target="#agenda-content"
-                        hx-swap="innerHTML"
-                        sec:authorize="hasAnyAuthority('ROLE_ADMIN', 'ROLE_DIRECTOR', 'ROLE_DOCENTE')">
-                        ✅ Tareas
-                    </button>
-                    <button class="config-tab-btn" :class="{ 'active': activeTab === 'reuniones' }"
-                        @click="activeTab = 'reuniones'" hx-get="/agenda/reuniones" hx-target="#agenda-content"
-                        hx-indicator="#agenda-loading" hx-swap="innerHTML"
-                        sec:authorize="hasAnyAuthority('ROLE_ADMIN', 'ROLE_DIRECTOR', 'ROLE_DOCENTE', 'ROLE_PADRE')">
-                        🤝 Reuniones
-                    </button>
-                    <button class="config-tab-btn" :class="{ 'active': activeTab === 'recordatorios' }"
-                        @click="activeTab = 'recordatorios'" hx-get="/agenda/recordatorios" hx-target="#agenda-content"
-                        hx-swap="innerHTML"
-                        sec:authorize="hasAnyAuthority('ROLE_ADMIN', 'ROLE_DIRECTOR', 'ROLE_DOCENTE')">
-                        ⏰ Recordatorios
-                    </button>
-                    <button class="config-tab-btn" :class="{ 'active': activeTab === 'actividad' }"
-                        @click="activeTab = 'actividad'" hx-get="/agenda/actividad" hx-target="#agenda-content"
-                        hx-indicator="#agenda-loading" hx-swap="innerHTML"
-                        sec:authorize="hasAnyAuthority('ROLE_ADMIN', 'ROLE_DIRECTOR')">
-                        📋 Actividad Institucional
-                    </button>
-                    <button class="config-tab-btn" :class="{ 'active': activeTab === 'planesTrabajo' }"
-                        @click="activeTab = 'planesTrabajo'" hx-get="/agenda/plan-trabajo" hx-target="#agenda-content"
-                        hx-swap="innerHTML"
-                        sec:authorize="hasAnyAuthority('ROLE_ADMIN', 'ROLE_DIRECTOR', 'ROLE_DOCENTE')">
-                        📁 Plan de trabajo
-                    </button>
-                    <button class="config-tab-btn" :class="{ 'active': activeTab === 'participacion' }"
-                        @click="activeTab = 'participacion'" hx-get="/agenda/participacion" hx-target="#agenda-content"
-                        hx-swap="innerHTML"
-                        sec:authorize="hasAnyAuthority('ROLE_ADMIN', 'ROLE_DIRECTOR', 'ROLE_DOCENTE')">
-                        👥 Participación
-                    </button>
+                <div class="config-tabs" role="tablist" aria-label="Agenda" hx-target="#agenda-content"
+                     hx-sync="#agenda-content:replace" hx-indicator="#agenda-loading" hx-swap="innerHTML">
+                    <a class="config-tab-btn" role="tab" href="/agenda?tab=calendario"
+                       :aria-selected="activeTab === 'calendario'" :class="{ active: activeTab === 'calendario' }"
+                       hx-get="/agenda/calendario" hx-push-url="/agenda?tab=calendario" >Calendario</a>
+                    <a class="config-tab-btn" role="tab" href="/agenda?tab=tareas"
+                       :aria-selected="activeTab === 'tareas'" :class="{ active: activeTab === 'tareas' }"
+                       hx-get="/agenda/tareas" hx-push-url="/agenda?tab=tareas" sec:authorize="hasAnyAuthority('ROLE_ADMIN', 'ROLE_DIRECTOR', 'ROLE_DOCENTE')">Mis tareas</a>
+                    <a class="config-tab-btn" role="tab" href="/agenda?tab=reuniones"
+                       :aria-selected="activeTab === 'reuniones'" :class="{ active: activeTab === 'reuniones' }"
+                       hx-get="/agenda/reuniones" hx-push-url="/agenda?tab=reuniones" sec:authorize="hasAnyAuthority('ROLE_ADMIN', 'ROLE_DIRECTOR', 'ROLE_DOCENTE', 'ROLE_PADRE')">Reuniones</a>
+                    <a class="config-tab-btn" role="tab" href="/agenda?tab=recordatorios"
+                       :aria-selected="activeTab === 'recordatorios'" :class="{ active: activeTab === 'recordatorios' }"
+                       hx-get="/agenda/recordatorios" hx-push-url="/agenda?tab=recordatorios" sec:authorize="hasAnyAuthority('ROLE_ADMIN', 'ROLE_DIRECTOR', 'ROLE_DOCENTE')">Recordatorios</a>
+                    <a class="config-tab-btn" role="tab" href="/agenda?tab=actividad"
+                       :aria-selected="activeTab === 'actividad'" :class="{ active: activeTab === 'actividad' }"
+                       hx-get="/agenda/actividad" hx-push-url="/agenda?tab=actividad" sec:authorize="hasAnyAuthority('ROLE_ADMIN', 'ROLE_DIRECTOR')">Actividad institucional</a>
+                    <a class="config-tab-btn" role="tab" href="/agenda?tab=plan-trabajo"
+                       :aria-selected="activeTab === 'plan-trabajo'" :class="{ active: activeTab === 'plan-trabajo' }"
+                       hx-get="/agenda/plan-trabajo" hx-push-url="/agenda?tab=plan-trabajo" sec:authorize="hasAnyAuthority('ROLE_ADMIN', 'ROLE_DIRECTOR', 'ROLE_DOCENTE')">Plan de trabajo</a>
                 </div>
             </div>
-
-            <!-- Detalle de tarea (modal); lo abren la tabla de tareas y el plan de trabajo -->
-            <div id="tarea-detalle-container" style="display:none;"></div>
-
-            <!-- Contenedor HTMX para el contenido de las pestañas -->
-            <div class="agenda-content-wrapper">
-                <div id="agenda-loading" class="htmx-indicator agenda-loading-overlay">
-                    <div class="spinner"></div>
-                    <span>Cargando...</span>
+            <div class="ag-area">
+                <div id="agenda-loading" class="ag-skeleton" :class="activeTab" role="status" aria-label="Cargando agenda">
+                    <i th:each="n : ${#numbers.sequence(1,7)}" aria-hidden="true"></i>
                 </div>
-                <div id="agenda-content" class="tab-pane" hx-get="/agenda/calendario" hx-trigger="load"
-                    hx-indicator="#agenda-loading" hx-swap="innerHTML">
-                    <!-- El contenido se cargará dinámicamente aquí -->
-                </div>
+                <div id="agenda-content" role="tabpanel" th:hx-get="|/agenda/${tabInicial}|"
+                     hx-trigger="load" hx-sync="this:replace" hx-disinherit="hx-sync hx-indicator"
+                     hx-indicator="#agenda-loading" hx-swap="innerHTML"></div>
             </div>
+            <template id="ag-busqueda">
+                <select aria-label="Buscar en" data-campo><option value="">Todas</option></select>
+                <input type="search" aria-label="Buscar" placeholder="Buscar en todas las columnas" data-buscar>
+            </template>
+            <template id="ag-paginacion">
+                <div class="ag-pie">
+                    <span role="status"></span>
+                    <nav class="pagination" aria-label="Paginación">
+                        <label>Filas <select><option>10</option><option>25</option><option>50</option></select></label>
+                        <div class="ag-paginas"></div>
+                    </nav>
+                </div>
+            </template>
+            <svg aria-hidden="true" width="0" height="0" style="position:absolute">
+                <symbol id="ag-ico-ver" viewBox="0 0 24 24"><path d="M2 12Q12 -3 22 12Q12 27 2 12 M15 12a3 3 0 1 1 -6 0a3 3 0 1 1 6 0"/></symbol>
+                <symbol id="ag-ico-editar" viewBox="0 0 24 24"><path d="M14 5l5 5M4 16L17 3q1 -1 2 0l2 2q1 1 0 2L8 20l-5 1z"/></symbol>
+                <symbol id="ag-ico-eliminar" viewBox="0 0 24 24"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/></symbol>
+                <symbol id="ag-ico-agregar" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></symbol>
+                <symbol id="ag-ico-quitar" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+                <symbol id="ag-ico-estado" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M8 12l3 3 5-6"/></symbol>
+            </svg>
+            <div class="ag-ayuda" role="tooltip" hidden></div>
+            <dialog class="ag-dialog" id="ag-modal" closedby="closerequest" aria-label="Detalle de Agenda"></dialog>
+            <dialog class="ag-dialog" id="ag-confirmar" closedby="closerequest" aria-labelledby="ag-pregunta" aria-describedby="ag-efecto">
+                <form method="dialog">
+                    <div class="modal-header">
+                        <h3 class="modal-title" id="ag-pregunta"></h3>
+                        <button class="close-btn" aria-label="Cerrar" value="cancelar">&times;</button>
+                    </div>
+                    <p class="modal-body" id="ag-efecto"></p>
+                    <div class="modal-footer">
+                        <button class="btn-secondary" value="cancelar" autofocus>Cancelar</button>
+                        <button class="btn-primary" value="aceptar"></button>
+                    </div>
+                </form>
+            </dialog>
         </div>
     </main>
     </th:block>
-
+    <span th:fragment="error-formulario" th:text="${error}"></span>
 </body>
-
 </html>

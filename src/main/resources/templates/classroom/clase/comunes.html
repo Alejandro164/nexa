@@ -4,11 +4,208 @@
     <!-- Respuesta de error (422): htmx no la inserta, solo procesa el HX-Trigger con el mensaje -->
     <th:block th:fragment="vacio"></th:block>
 
+    <!-- Cabecera común de los modales de Classroom. -->
+    <header th:fragment="cabeceraModal(vista, titulo)" class="modal-header"
+            th:with="detalle=${vista == 'detalle'}, conversacion=${vista == 'comentarios'}">
+        <div class="cr-detalle-titulo">
+            <span th:if="${detalle}" th:text="${(esTarea ? 'Tarea' : 'Material') + (pub.tema != null ? ' · ' + pub.tema : '')}"></span>
+            <span th:if="${vista == 'ficha'}">Estudiante</span>
+            <span th:if="${vista == 'revision'}">Revisión de entrega</span>
+            <h3 th:if="${vista == 'confirmacion'}" class="modal-title" id="cr-confirmar-titulo" x-text="titulo"></h3>
+            <h3 th:unless="${vista == 'confirmacion'}" class="modal-title"
+                th:id="${vista == 'revision' ? 'cr-revision-titulo' : 'cr-publicacion-titulo'}" th:text="${titulo}"></h3>
+            <span th:if="${conversacion}" class="cr-meta"
+                  th:text="${#temporals.format(pub.fechaCreacion, 'dd/MM/yyyy HH:mm') + (pub.fechaEdicion != null ? ' · Editado' : '')}"></span>
+            <span th:if="${detalle}" class="cr-meta"
+                  th:text="${pub.autor.nombre + ' · ' + #temporals.format(pub.fechaCreacion, 'dd/MM/yyyy HH:mm') + (pub.fechaEdicion != null ? ' · Editado' : '')}"></span>
+            <p th:unless="${detalle or conversacion or vista == 'confirmacion' or vista == 'revision'}" th:text="|${ctx.clase.materia.nombre} · Sección ${ctx.clase.seccion}|"></p>
+        </div>
+        <div th:if="${vista == 'revision'}" class="cr-estado-revision">
+            <th:block th:replace="~{classroom/clase/tareas/detalle :: estadoEntrega}"></th:block>
+            <time th:if="${enviada}" th:datetime="${f.entrega.fechaEntrega}"
+                  th:text="|Entrega del ${#temporals.format(f.entrega.fechaEntrega, 'dd/MM/yyyy · HH:mm')}|"></time>
+            <span th:unless="${tarea.calificable}">Sin calificación</span>
+        </div>
+        <div class="cr-detalle-acciones">
+            <details th:if="${!conversacion or ctx.rol.docente}" class="cr-menu" @click.outside="$el.open = false"
+                     @focusout="if ($event.relatedTarget && !$el.contains($event.relatedTarget)) $el.open = false">
+                <summary class="cr-icon-btn" th:aria-label="${conversacion ? 'Opciones del anuncio' : 'Más opciones'}">⋮</summary>
+                <div class="cr-menu-list" @click.capture="if ($event.target.closest('button')) cerrarMenu()">
+                    <button th:if="${vista == 'confirmacion'}" type="button" @click="copiarTexto(mensaje, 'Mensaje copiado')">Copiar mensaje</button>
+                    <th:block th:if="${vista == 'revision'}">
+                        <button type="button" th:data-texto="${titulo}" @click="copiarTexto($el.dataset.texto, 'Nombre copiado')">Copiar nombre</button>
+                        <button type="button" @click="copiarTexto(window.location.href, 'Enlace copiado')">Copiar enlace de la tarea</button>
+                    </th:block>
+                    <th:block th:if="${vista == 'ficha'}">
+                        <button type="button" th:data-texto="${titulo}" @click="copiarTexto($el.dataset.texto, 'Nombre copiado')">Copiar nombre</button>
+                        <button th:unless="${#strings.isEmpty(ficha.estudiante.correo)}" type="button" th:data-texto="${ficha.estudiante.correo}"
+                                @click="copiarTexto($el.dataset.texto, 'Correo copiado')">Copiar correo</button>
+                    </th:block>
+                    <th:block th:if="${vista == 'formulario'}">
+                        <button type="button" @click="$refs.selector.click()">Adjuntar archivos</button>
+                        <button type="button" @click="$refs.entradaEnlace.focus()">Agregar enlace</button>
+                    </th:block>
+                    <button th:if="${detalle}" type="button" @click="copiarTexto(window.location.href, 'Enlace copiado')">Copiar enlace</button>
+                    <th:block th:if="${(detalle or conversacion) and ctx.rol.docente}">
+                        <button type="button" aria-haspopup="dialog"
+                                th:hx-get="@{/classroom/clase/{id}/form(id=${ctx.clase.id},publicacionId=${pub.id},origen=${desdeTablon ? 'tablon' : 'listado'})}"
+                                hx-target="#modal-container" hx-swap="innerHTML" hx-sync="this:drop">Editar</button>
+                        <button type="button" class="danger"
+                                th:hx-post="@{/classroom/clase/{id}/publicacion/{pid}/eliminar(id=${ctx.clase.id}, pid=${pub.id})}"
+                                th:hx-target="${panel}" hx-swap="innerHTML"
+                                th:hx-include="${panel == '#tablon-panel'} ? '#cr-orden-tablon' : null"
+                                hx-trigger="crConfirmado" aria-haspopup="dialog" hx-disabled-elt="this"
+                                th:data-cr-confirmar="${conversacion ? 'Eliminar anuncio' : (esTarea ? 'Eliminar tarea' : 'Eliminar material')}"
+                                th:data-cr-mensaje="${conversacion ? '¿Eliminar este anuncio y sus comentarios?' : (esTarea ? '¿Eliminar esta tarea con sus entregas? Si ya tiene calificaciones no se podrá eliminar.' : '¿Eliminar este material?')}"
+                                hx-on::after-request="if (event.detail.successful && !event.detail.xhr.getResponseHeader('HX-Retarget')) cerrarPublicacionClassroom()">Eliminar</button>
+                    </th:block>
+                </div>
+            </details>
+            <button type="button" class="cr-icon-btn close-btn" x-ref="cerrar" aria-label="Cerrar" @click="cerrar()">&times;</button>
+        </div>
+    </header>
+
+    <!-- Se monta junto a la clase para conservar el contenido y el borrador del modal de origen. -->
+    <div th:fragment="confirmacion" class="modal-backdrop cr-modal cr-confirmacion" role="dialog" aria-modal="true"
+         aria-labelledby="cr-confirmar-titulo" aria-describedby="cr-confirmar-mensaje"
+         x-data="confirmacionClassroom()" x-show="origen" x-cloak
+         @click.window="solicitar($event.target.closest?.('[data-cr-confirmar]'))"
+         @popstate.window.capture="cerrar()"
+         @mousedown.self.prevent @keydown.tab="mantenerFoco($event)"
+         @keydown.escape.window.capture="if (origen) { $event.stopImmediatePropagation(); $event.preventDefault(); escapar() }">
+        <div class="modal-dialog cr-publicacion">
+            <header th:replace="~{classroom/clase/comunes :: cabeceraModal('confirmacion', 'Confirmar acción')}"></header>
+            <div class="modal-body">
+                <p id="cr-confirmar-mensaje" class="cr-texto" x-text="mensaje"></p>
+                <blockquote x-show="extracto" x-text="extracto"></blockquote>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn-secondary" x-ref="cancelar" @click="cerrar()">Cancelar</button>
+                <button type="button" class="btn-primary" @click="confirmar()" x-text="accion"></button>
+            </div>
+        </div>
+    </div>
+
     <!-- Avatar con la inicial y un color estable por usuario -->
     <span th:fragment="avatar(usuario, tam)" class="cr-avatar" th:classappend="${tam}"
           th:style="|background: hsl(${(usuario.id * 47) % 360}, 45%, 45%)|"
           th:text="${usuario.nombre != null and !usuario.nombre.isEmpty() ? usuario.nombre.substring(0, 1) : '?'}"
           th:title="${usuario.nombre}">A</span>
+
+    <th:block th:fragment="barraListado(esTarea)">
+        <div class="cr-toolbar cr-listado-barra">
+            <h4 class="module-card-title">
+                <span th:text="${esTarea ? 'Tareas' : 'Materiales'}"></span>
+                <span class="cr-total" aria-live="polite">(<span x-ref="total" th:text="${totalPublicaciones}">0</span>)</span>
+            </h4>
+            <div class="cr-filtros" th:if="${!grupos.empty}">
+                <label class="cr-busqueda">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                        <circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/>
+                    </svg>
+                    <input type="search" th:placeholder="${esTarea ? 'Buscar tarea o tema' : 'Buscar material o tema'}"
+                           th:aria-label="${esTarea ? 'Buscar tarea o tema' : 'Buscar material o tema'}"
+                           x-ref="busqueda" @input="filtrar()">
+                </label>
+                <select th:aria-label="${esTarea ? 'Filtrar tareas' : 'Filtrar materiales'}" x-ref="filtro" @change="filtrar()">
+                    <th:block th:if="${esTarea}">
+                        <option value="">Todas las tareas</option>
+                        <option value="proxima">Próximas</option>
+                        <option value="vencida">Vencidas</option>
+                        <option th:if="${ctx.rol.revision}" value="revision">Por revisar</option>
+                        <option th:if="${ctx.rol.estudiante}" value="pendiente">Sin entregar</option>
+                        <option value="sinNota">Sin nota</option>
+                    </th:block>
+                    <th:block th:unless="${esTarea}">
+                        <option value="">Todos los materiales</option>
+                        <option value="archivos">Con archivos</option>
+                        <option value="enlaces">Con enlaces</option>
+                        <option value="texto">Solo texto</option>
+                    </th:block>
+                </select>
+            </div>
+            <button th:if="${ctx.rol.docente}" type="button" class="btn-primary" aria-haspopup="dialog"
+                    th:hx-get="@{/classroom/clase/{id}/form(id=${ctx.clase.id}, tipo=${esTarea ? 'TAREA' : 'MATERIAL'})}"
+                    hx-target="#modal-container" hx-swap="innerHTML" hx-sync="closest .cr-clase:replace"
+                    th:text="${esTarea ? '+ Crear tarea' : '+ Crear material'}"></button>
+        </div>
+        <div class="cr-panel cr-empty" x-ref="sinResultados" hidden>
+            <p th:text="${esTarea ? 'No hay tareas que coincidan con la búsqueda.' : 'No hay materiales que coincidan con la búsqueda.'}"></p>
+            <button type="button" class="btn-secondary" @click="$refs.busqueda.value = ''; $refs.filtro.value = ''; filtrar()">
+                Limpiar filtros
+            </button>
+        </div>
+    </th:block>
+
+    <th:block th:fragment="existentes(adjuntos, sonEnlaces)">
+        <div th:each="a : ${adjuntos}" th:if="${a.enlace == sonEnlaces}" class="cr-recurso"
+             th:data-id="${a.id}" th:data-url="${a.url}" x-show="!quitados.includes($el.dataset.id)">
+            <span th:text="${a.nombre}" th:title="${a.nombre}"></span>
+            <button type="button" th:value="${a.id}" @click="quitados.push($el.value); error = ''"
+                    th:aria-label="|Quitar ${a.nombre}|">Quitar</button>
+        </div>
+    </th:block>
+
+    <!-- El formulario mantiene una sola selección al combinar el explorador y el arrastre. -->
+    <div th:fragment="recursos(permiteEnlaces, adjuntos)" class="cr-selector">
+        <template x-for="id in quitados" :key="id">
+            <input type="hidden" name="quitarAdjunto" :value="id">
+        </template>
+        <div class="cr-recursos-grupo">
+            <h4 th:if="${permiteEnlaces}">Archivos</h4>
+            <input type="file" multiple hidden x-ref="selector"
+                   @change="agregarArchivos($el.files); $el.value = ''">
+            <input type="file" multiple hidden x-ref="archivosEnvio" name="archivos">
+            <button type="button" class="cr-soltar" :class="{ 'cr-arrastrando': arrastrando }"
+                    @click="$refs.selector.click()" @dragover.prevent="arrastrando = true"
+                    @dragleave="arrastrando = false"
+                    @drop.prevent="arrastrando = false; agregarArchivos($event.dataTransfer.files)">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                     stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M12 16V3m-5 5 5-5 5 5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/>
+                </svg>
+                <span><strong>Selecciona archivos</strong> o arrástralos aquí</span>
+            </button>
+            <template x-for="(archivo, i) in archivos" :key="i">
+                <div class="cr-recurso">
+                    <span x-text="archivo.name" :title="archivo.name"></span>
+                    <small x-text="tamano(archivo.size)"></small>
+                    <button type="button" @click="archivos.splice(i, 1); error = ''"
+                            :aria-label="'Quitar ' + archivo.name">Quitar</button>
+                </div>
+            </template>
+            <th:block th:replace="~{classroom/clase/comunes :: existentes(${adjuntos}, false)}"></th:block>
+        </div>
+        <div th:if="${permiteEnlaces}" class="cr-recursos-grupo">
+            <h4>Enlaces</h4>
+            <div class="cr-agregar-enlace">
+                <div class="cr-prefijos" role="group" aria-label="Prefijo del enlace">
+                    <template x-for="base in ['https://', 'https://www.']" :key="base">
+                        <button type="button" :aria-pressed="prefijo === base" x-text="base"
+                                @click="prefijo = base; error = ''; $refs.entradaEnlace.focus()"></button>
+                    </template>
+                </div>
+                <textarea x-ref="entradaEnlace" rows="1" inputmode="url" enterkeyhint="done"
+                          autocapitalize="off" autocomplete="off" spellcheck="false"
+                          aria-label="Enlace" placeholder="Escribe o pega un enlace"
+                          @input="error = ''" @paste="pegarEnlaces($event)"
+                          @keydown.enter.prevent="if ($el.value.trim()) agregarEnlaces()"></textarea>
+            </div>
+            <div class="cr-enlaces" x-show="enlaces.length" x-cloak aria-live="polite">
+                <template x-for="(url, i) in enlaces" :key="url">
+                    <span class="cr-enlace">
+                        <a :href="url" :title="url" x-text="url"
+                           target="_blank" rel="noopener noreferrer"></a>
+                        <button type="button" @click="enlaces.splice(i, 1); error = ''"
+                                :aria-label="'Quitar ' + url" title="Quitar enlace">×</button>
+                    </span>
+                </template>
+            </div>
+            <input type="hidden" name="enlaces" x-ref="enlacesEnvio">
+            <th:block th:replace="~{classroom/clase/comunes :: existentes(${adjuntos}, true)}"></th:block>
+        </div>
+        <p class="cr-error-adjuntos" x-ref="aviso" role="alert" x-show="error" x-text="error" x-cloak></p>
+    </div>
 
     <!-- Archivos y enlaces adjuntos -->
     <div th:fragment="chips(adjuntos)" th:if="${adjuntos != null and !adjuntos.empty}" class="cr-adjuntos">

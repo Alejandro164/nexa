@@ -53,7 +53,7 @@ public final class AsistenteFormato {
             new ModuloRuta("/agenda", "Agenda", Set.of(ADMIN, DIRECTOR, DOCENTE, ESTUDIANTE, PADRE)),
             new ModuloRuta("/classroom", "Classroom", Set.of(ADMIN, DIRECTOR, DOCENTE, ESTUDIANTE, PADRE)),
             new ModuloRuta("/entregas-academicas", "Entregas Académicas", Set.of(ADMIN, DIRECTOR, DOCENTE)),
-            new ModuloRuta("/comunicacion", "Comunicación", Set.of(ADMIN, DIRECTOR, DOCENTE, ESTUDIANTE, PADRE)),
+            new ModuloRuta("/comunicacion", "Chat", Set.of(ADMIN, DIRECTOR, DOCENTE, ESTUDIANTE, PADRE)),
             new ModuloRuta("/oficios", "Documentos Oficiales", Set.of(ADMIN, DIRECTOR)),
             new ModuloRuta("/nube-nexa", "Nube Nexa", Set.of(ADMIN, DIRECTOR, DOCENTE, ESTUDIANTE, PADRE)),
             new ModuloRuta("/rendimiento-academico", "Rendimiento Académico", Set.of(ADMIN, ESTUDIANTE, PADRE)),

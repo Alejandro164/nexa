@@ -1,0 +1,134 @@
+<th:block xmlns:th="http://www.thymeleaf.org">
+    <!-- Se necesita antes de la primera navegación desde el menú. -->
+    <th:block th:fragment="navegacion">
+        <style>
+            .cr-esqueleto { display: grid; gap: 1rem; min-width: 0; }
+            .cr-esqueleto i {
+                display: block; height: .72rem; width: 72%; border-radius: .45rem; background: #e7edf4;
+            }
+            .cr-esqueleto .cr-sk-titulo { width: 48%; height: 1.05rem; background: #dce5ef; }
+            .cr-esqueleto .cr-sk-corto { width: 32%; }
+            .cr-esqueleto .cr-sk-bloque { width: 100%; height: 2.25rem; }
+            .cr-esqueleto .cr-sk-caja {
+                min-width: 0; display: grid; gap: .85rem; align-content: start;
+                border: 1px solid #e2e8f0; border-radius: 14px; padding: 1.2rem; background: #fff;
+            }
+            .cr-sk-fila { display: flex; align-items: center; gap: .75rem; }
+            .cr-sk-fila > span { flex: 1; display: grid; gap: .45rem; }
+            .cr-sk-fila > i { flex: none; border-radius: 50%; width: 2.25rem; height: 2.25rem; }
+            .cr-sk-tablon { display: grid; grid-template-columns: 230px minmax(0, 1fr); gap: 1.25rem; align-items: start; }
+            .cr-sk-clases { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(270px, 100%), 1fr)); gap: 1.25rem; }
+            .cr-sk-clases .cr-sk-caja { min-height: 230px; padding: 0 0 1rem; overflow: hidden; }
+            .cr-sk-clases .cr-sk-caja i { margin-inline: 1.2rem; }
+            .cr-sk-clases .cr-sk-caja i:first-child { width: 100%; height: 92px; margin: 0; border-radius: 0; }
+            .cr-sk-clases .cr-sk-caja i:last-child { margin-top: 1rem; }
+            .cr-sk-clase > .cr-sk-caja { min-height: 8.5rem; padding: 1.75rem; }
+            .cr-sk-clase > .cr-sk-bloque { height: 3.25rem; background: #e2e8f0; }
+            .content-area:has(> #vista-espera.cr-sk-pagina) > :not(#vista-espera) { display: none !important; }
+            @media (max-width: 900px) {
+                .cr-sk-tablon { grid-template-columns: minmax(0, 1fr); }
+            }
+            @media (prefers-reduced-motion: no-preference) {
+                .cr-esqueleto i { animation: cr-pulso 1.1s ease-in-out infinite alternate; }
+                @keyframes cr-pulso { to { opacity: .48; } }
+            }
+        </style>
+        <template id="cr-espera-clases">
+            <div class="cr-esqueleto" role="status" aria-label="Cargando mis clases">
+                <i class="cr-sk-titulo" style="max-width: 8rem"></i>
+                <div class="cr-sk-clases" aria-hidden="true">
+                    <div th:each="n : ${#numbers.sequence(1, 6)}" class="cr-sk-caja">
+                        <i></i><i class="cr-sk-corto"></i><i></i><i class="cr-sk-titulo"></i>
+                    </div>
+                </div>
+            </div>
+        </template>
+    </th:block>
+
+    <template th:fragment="clase" id="cr-espera-clase">
+        <div class="cr-esqueleto cr-sk-clase" role="status" aria-label="Cargando la clase">
+            <i class="cr-sk-corto" style="max-width: 6rem"></i>
+            <div class="cr-sk-caja"><i class="cr-sk-titulo"></i><i></i></div>
+            <i class="cr-sk-bloque"></i>
+            <div th:replace="~{classroom/espera :: tablon}"></div>
+        </div>
+    </template>
+
+    <span th:fragment="fila" class="cr-sk-fila">
+        <i></i><span><i class="cr-sk-titulo"></i><i class="cr-sk-corto"></i></span>
+    </span>
+
+    <div th:fragment="publicaciones" class="cr-esqueleto">
+        <div th:each="n : ${#numbers.sequence(1, 2)}" class="cr-sk-caja">
+            <div th:replace="~{classroom/espera :: fila}"></div>
+            <i></i><i class="cr-sk-titulo"></i><i class="cr-sk-corto"></i>
+        </div>
+    </div>
+
+    <div th:fragment="tablon" class="cr-sk-tablon" aria-hidden="true">
+        <div class="cr-sk-caja"><i class="cr-sk-titulo"></i><i></i><i class="cr-sk-corto"></i></div>
+        <div th:replace="~{classroom/espera :: publicaciones}"></div>
+    </div>
+
+    <div th:fragment="panel(tab, nombre)" class="cr-esqueleto cr-sk-panel" role="status"
+         th:aria-label="|Cargando ${nombre}|">
+        <th:block th:if="${tab == 'tablon'}">
+            <div th:replace="~{classroom/espera :: tablon}"></div>
+        </th:block>
+        <div th:if="${tab == 'tareas' or tab == 'materiales'}" class="cr-listado cr-esqueleto" aria-hidden="true">
+            <i class="cr-sk-bloque"></i>
+            <div class="cr-tarjetas">
+                <div th:each="n : ${#numbers.sequence(1, 6)}" class="cr-sk-caja">
+                    <i class="cr-sk-corto"></i><i class="cr-sk-titulo"></i><i></i>
+                    <i th:if="${tab == 'materiales'}" class="cr-sk-bloque"></i>
+                    <i th:unless="${tab == 'materiales'}" class="cr-sk-corto"></i>
+                    <i class="cr-sk-titulo"></i>
+                </div>
+            </div>
+        </div>
+        <div th:if="${tab == 'personas'}" class="cr-personas" aria-hidden="true">
+            <div th:each="cantidad : ${#numbers.sequence(1, 5, 4)}" class="cr-sk-caja">
+                <i class="cr-sk-titulo"></i>
+                <th:block th:each="n : ${#numbers.sequence(1, cantidad)}">
+                    <div th:replace="~{classroom/espera :: fila}"></div>
+                </th:block>
+            </div>
+        </div>
+    </div>
+    <!-- Esta capa temporal no sustituye el detalle abierto mientras se solicita la revisión. -->
+    <div th:fragment="modal" class="modal-backdrop cr-modal cr-sk-modal" x-data="esperaModalClassroom()"
+         x-cloak x-show="tipo" role="dialog" aria-modal="true" aria-label="Cargando contenido"
+         @htmx:before-send.window="preparar($event.detail)" @mousedown.self.prevent
+         @keydown.tab.prevent @popstate.window="cancelar()"
+         @keydown.escape.window.capture="if (tipo) { $event.stopImmediatePropagation(); $event.preventDefault(); cancelar() }">
+        <div class="modal-dialog cr-publicacion">
+            <div class="modal-header">
+                <div class="cr-esqueleto" aria-hidden="true"><i class="cr-sk-corto"></i><i class="cr-sk-titulo"></i></div>
+                <button type="button" class="cr-icon-btn close-btn" x-ref="cancelar" @click="cancelar()"
+                        aria-label="Cancelar carga">×</button>
+            </div>
+            <div class="modal-body cr-esqueleto" aria-hidden="true">
+                <div x-show="tipo === 'revision'" class="cr-sk-revision">
+                    <div class="cr-esqueleto">
+                        <i class="cr-sk-titulo"></i><i></i><i class="cr-sk-bloque"></i><i class="cr-sk-corto"></i>
+                        <i class="cr-sk-bloque"></i><i class="cr-sk-campo"></i>
+                    </div>
+                    <i class="cr-sk-documento"></i>
+                </div>
+                <div x-show="tipo === 'form'" class="cr-esqueleto">
+                    <i class="cr-sk-corto"></i><i class="cr-sk-bloque"></i><i class="cr-sk-corto"></i>
+                    <i class="cr-sk-campo"></i><i class="cr-sk-bloque"></i>
+                </div>
+                <div x-show="tipo !== 'revision' && tipo !== 'form'" class="cr-esqueleto">
+                    <i class="cr-sk-titulo"></i><i></i><i class="cr-sk-corto"></i>
+                    <div x-show="tipo === 'tarea' || tipo === 'comentarios'" class="cr-esqueleto">
+                        <th:block th:each="n : ${#numbers.sequence(1, 4)}">
+                            <span th:replace="~{classroom/espera :: fila}"></span>
+                        </th:block>
+                    </div>
+                    <i class="cr-sk-bloque"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+</th:block>

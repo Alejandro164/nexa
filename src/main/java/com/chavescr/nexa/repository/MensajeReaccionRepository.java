@@ -21,10 +21,4 @@ public interface MensajeReaccionRepository extends JpaRepository<MensajeReaccion
             + "AND r.emoji = :emoji")
     Optional<MensajeReaccion> buscar(@Param("mensajeId") Long mensajeId, @Param("usuarioId") Long usuarioId,
             @Param("emoji") String emoji);
-
-    @Query("SELECT COUNT(r) FROM MensajeReaccion r WHERE r.mensaje.conversacion.id = :conversacionId")
-    long contarDeConversacion(@Param("conversacionId") Long conversacionId);
-
-    @Query("SELECT COALESCE(MAX(r.id), 0) FROM MensajeReaccion r WHERE r.mensaje.conversacion.id = :conversacionId")
-    long ultimoIdDeConversacion(@Param("conversacionId") Long conversacionId);
 }

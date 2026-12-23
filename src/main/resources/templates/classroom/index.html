@@ -15,7 +15,8 @@
     <th:block th:fragment="htmx-content">
     <h2 id="topbar-page-title" hx-swap-oob="true">🎓 Classroom</h2>
     <p id="topbar-page-subtitle" hx-swap-oob="true">Tus clases: anuncios, tareas y materiales en un solo lugar</p>
-    <main layout:fragment="content">
+    <main layout:fragment="content" hx-history="false">
+        <th:block th:replace="~{classroom/espera :: clase}"></th:block>
         <style>
             .cr-head {
                 display: flex;
@@ -209,9 +210,9 @@
         </div>
 
         <div th:unless="${tarjetas.empty}" class="cr-grid">
-            <a th:each="t : ${tarjetas}" class="cr-card"
-               th:href="@{/classroom/clase/{id}(id=${t.clase.id})}"
-               th:hx-get="@{/classroom/clase/{id}(id=${t.clase.id})}"
+            <a th:each="t : ${tarjetas}" class="cr-card" data-espera="cr-espera-clase"
+               th:href="@{/classroom/{id}(id=${t.clase.id},tab='tablon')}"
+               th:hx-get="@{/classroom/{id}(id=${t.clase.id},tab='tablon')}"
                hx-target=".content-area" hx-swap="innerHTML" hx-push-url="true"
                th:style="${t.clase.materia.color != null and t.clase.materia.color.matches('^#[0-9a-fA-F]{6}$')} ? '--clase-color: ' + ${t.clase.materia.color} : null">
                 <div class="cr-card-banner">

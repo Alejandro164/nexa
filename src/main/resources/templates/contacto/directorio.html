@@ -1,0 +1,150 @@
+<div th:fragment="content" class="contact-directory" xmlns:th="http://www.thymeleaf.org"
+     x-data="{
+         espera: null, subir: false,
+         buscar(pagina = 1, demora = 0, paginar = false) {
+             clearTimeout(this.espera);
+             const panel = this.$refs.resultados;
+             this.subir = false;
+             if (paginar) {
+                 const area = panel.querySelector('.contact-results').getBoundingClientRect();
+                 const cabecera = document.querySelector('.topbar');
+                 this.subir = area.top < (cabecera?.getBoundingClientRect().bottom ?? 0);
+                 panel.style.setProperty('--contact-alto', area.height + 'px');
+             } else {
+                 panel.style.removeProperty('--contact-alto');
+             }
+             this.$refs.pagina.value = pagina;
+             this.espera = setTimeout(() => htmx.trigger(this.$refs.formulario, 'filtrar'), demora);
+         },
+         limpiar() {
+             const form = this.$refs.formulario;
+             form.querySelectorAll('select').forEach(select => select.selectedIndex = 0);
+             const campo = form.elements.namedItem('campo');
+             if (campo) this.$refs.texto.placeholder = campo.selectedOptions[0].dataset.ayuda;
+             this.$refs.texto.value = '';
+             this.$refs.texto.focus();
+             this.buscar();
+         },
+         destroy() { clearTimeout(this.espera) }
+     }"
+     @htmx:after-settle="if (subir) { subir = false; $el.scrollIntoView({block: 'start'}) }">
+    <span th:replace="~{contacto/directorio :: contador}"></span>
+    <form class="contact-search" x-ref="formulario" th:hx-get="@{/contacto/{tipo}(tipo=${tipo})}"
+          th:hx-target="|#contacto-resultados-${tipo}|" th:hx-indicator="|#contacto-resultados-${tipo}|"
+          hx-trigger="filtrar" hx-sync="this:replace" hx-swap="innerHTML"
+          @submit.prevent="buscar()" @change="if ($event.target.tagName === 'SELECT') buscar()">
+        <input type="hidden" name="soloResultados" value="true">
+        <input type="hidden" name="pagina" value="1" x-ref="pagina">
+        <input type="hidden" name="tamano" th:value="${directorio.tamano()}" x-ref="tamano">
+        <div class="contact-query">
+            <select th:unless="${tipo == 'grupos'}" name="campo" aria-label="Buscar por campo"
+                    @change="$refs.texto.placeholder = $el.selectedOptions[0].dataset.ayuda">
+                <option value="todas" data-ayuda="Nombre, cédula, correo o teléfono">Todas</option>
+                <option value="nombre" data-ayuda="Buscar por nombre">Nombre</option>
+                <option value="cedula" data-ayuda="Buscar por cédula">Cédula</option>
+                <option value="correo" data-ayuda="Buscar por correo">Correo</option>
+                <option value="telefono" data-ayuda="Buscar por teléfono">Teléfono</option>
+            </select>
+            <svg th:replace="~{contacto/directorio :: lupa}"></svg>
+            <input type="search" name="q" x-ref="texto" th:value="${filtros.q()}"
+                   th:placeholder="${tipo == 'grupos'} ? 'Buscar grupo' : 'Nombre, cédula, correo o teléfono'"
+                   th:aria-label="|Buscar en ${tipo}|" @input="buscar(1, 320)">
+        </div>
+        <th:block th:unless="${tipo == 'personal'}">
+            <select name="grado" aria-label="Grado">
+                <option value="">Grado</option>
+                <option th:each="grado : ${grados}" th:value="${grado}" th:text="|Grado ${grado}|"></option>
+            </select>
+            <select name="seccion" aria-label="Sección">
+                <option value="">Sección</option>
+                <option th:each="seccion : ${secciones}" th:value="${seccion}" th:text="|Sección ${seccion}|"></option>
+            </select>
+        </th:block>
+        <select th:if="${tipo == 'personal'}" name="rol" aria-label="Rol">
+            <option value="">Rol</option>
+            <option value="ROLE_ADMIN">Administración</option>
+            <option value="ROLE_DIRECTOR">Dirección</option>
+            <option value="ROLE_DOCENTE">Docentes</option>
+        </select>
+        <select th:unless="${tipo == 'grupos'}" name="medio" aria-label="Medio de contacto">
+            <option value="">Medio de contacto</option>
+            <option value="correo">Con correo</option>
+            <option value="telefono">Con teléfono</option>
+            <option value="sinTelefono">Sin teléfono</option>
+        </select>
+        <button type="button" class="contact-clear" @click="limpiar()" aria-label="Limpiar filtros">Limpiar</button>
+    </form>
+    <div th:id="|contacto-resultados-${tipo}|" class="contact-listado" x-ref="resultados">
+        <th:block th:replace="~{contacto/directorio :: resultados}"></th:block>
+    </div>
+</div>
+
+<span th:fragment="contador" xmlns:th="http://www.thymeleaf.org" class="contact-total"
+      th:id="|contacto-total-${tipo}|" th:attr="hx-swap-oob=${soloResultados} ? 'true' : null"
+      th:with="unidad=${tipo == 'personal' ? 'miembros' : (tipo == 'padres' ? 'contactos' : tipo)}"
+      th:text="${directorio.total() + ' ' + (directorio.total() == 1 ? unidad.substring(0, unidad.length() - 1) : unidad)}"></span>
+
+<th:block th:fragment="resultados" xmlns:th="http://www.thymeleaf.org">
+    <th:block th:if="${soloResultados}">
+        <span th:replace="~{contacto/directorio :: contador}"></span>
+    </th:block>
+    <div class="contact-loading" role="status">Cargando contactos…</div>
+    <div class="contact-results">
+        <p th:if="${directorio.total() == 0}" class="table-empty" role="status"
+           th:text="${filtros.activos()} ? 'No se encontraron coincidencias con los filtros aplicados.' : 'Aún no hay registros.'"></p>
+        <div class="contact-grid" th:if="${directorio.total() > 0}" th:switch="${tipo}">
+            <th:block th:case="'estudiantes'"><th:block th:replace="~{contacto/estudiantes/estudiantes :: content}"></th:block></th:block>
+            <th:block th:case="'personal'"><th:block th:replace="~{contacto/personal/personal :: content}"></th:block></th:block>
+            <th:block th:case="'padres'"><th:block th:replace="~{contacto/padres/padres :: content}"></th:block></th:block>
+            <th:block th:case="'grupos'"><th:block th:replace="~{contacto/grupos/grupos :: content}"></th:block></th:block>
+        </div>
+    </div>
+    <footer class="contact-page" th:if="${directorio.total() > 0}"
+            th:with="actual=${directorio.pagina()},tamano=${directorio.tamano()},inicio=${(actual - 1) * tamano}">
+        <span role="status" th:text="|Mostrando ${inicio + 1}–${inicio + directorio.filas().size()} de ${directorio.total()}|"></span>
+        <label>Filas
+            <select aria-label="Tarjetas por página" @change="$refs.tamano.value = $el.value; buscar()">
+                <option value="10" th:selected="${tamano == 10}">10</option>
+                <option value="25" th:selected="${tamano == 25}">25</option>
+                <option value="50" th:selected="${tamano == 50}">50</option>
+            </select>
+        </label>
+        <nav th:if="${directorio.paginas() > 1}" class="pagination" th:aria-label="|Paginación de ${tipo}|"
+             @click="if ($event.target.matches('button:not(:disabled):not(.active)')) buscar($event.target.value, 0, true)">
+            <button type="button" class="pagination-item" aria-label="Página anterior"
+                    th:disabled="${actual == 1}" th:value="${actual - 1}">‹</button>
+            <th:block th:each="n : ${directorio.numeros()}">
+                <span th:if="${n == -1}" aria-hidden="true">…</span>
+                <button type="button" th:unless="${n == -1}" class="pagination-item" th:classappend="${n == actual} ? 'active'"
+                        th:value="${n}" th:text="${n}" th:aria-label="|Página ${n}|" th:attr="aria-current=${n == actual} ? 'page' : null"></button>
+            </th:block>
+            <button type="button" class="pagination-item" aria-label="Página siguiente"
+                    th:disabled="${actual == directorio.paginas()}" th:value="${actual + 1}">›</button>
+        </nav>
+    </footer>
+</th:block>
+
+<svg th:fragment="lupa" xmlns:th="http://www.thymeleaf.org" width="16" height="16" viewBox="0 0 24 24"
+     fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+    <circle cx="10.5" cy="10.5" r="7.5"></circle>
+    <path d="m16 16 5 5"></path>
+</svg>
+
+<div th:fragment="acciones(nombre, correo, telefono)" class="contact-actions" xmlns:th="http://www.thymeleaf.org"
+     th:if="${!#strings.isEmpty(correo) or !#strings.isEmpty(telefono)}">
+    <a th:if="${!#strings.isEmpty(correo)}" th:href="|mailto:${correo}|"
+       th:aria-label="|Enviar correo a ${nombre}|" data-ayuda="Enviar correo">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+             stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3" y="5" width="18" height="14" rx="2"></rect>
+            <path d="m4 7 8 6 8-6"></path>
+        </svg>
+    </a>
+    <a th:if="${!#strings.isEmpty(telefono)}" th:href="|tel:${telefono}|"
+       th:aria-label="|Llamar a ${nombre}|" data-ayuda="Llamar">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+             stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M6 3H4.5A1.5 1.5 0 0 0 3 4.5 16.5 16.5 0 0 0 19.5 21a1.5 1.5 0 0 0 1.5-1.5V17a1.5 1.5 0 0 0-1.1-1.45l-3.5-1a1.5 1.5 0 0 0-1.5.4L13.5 16A12.5 12.5 0 0 1 8 10.5l1.1-1.4a1.5 1.5 0 0 0 .4-1.5l-1-3.5A1.5 1.5 0 0 0 7 3Z"></path>
+        </svg>
+    </a>
+</div>

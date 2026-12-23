@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org" xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{index}">
+<head>
+    <title>Comunicados — Nexa</title>
+</head>
+<body>
+    <h2 layout:fragment="page-title">Comunicados</h2>
+    <p layout:fragment="page-subtitle">Oficios de la institución</p>
+
+    <th:block th:fragment="htmx-content">
+        <h2 id="topbar-page-title" hx-swap-oob="true">Comunicados</h2>
+        <p id="topbar-page-subtitle" hx-swap-oob="true">Oficios de la institución</p>
+        <main layout:fragment="content" hx-history="false">
+            <div th:replace="~{comunicacion/comunicados/comunicados :: content}"></div>
+        </main>
+    </th:block>
+</body>
+</html>

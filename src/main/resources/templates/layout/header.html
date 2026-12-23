@@ -32,15 +32,57 @@
                 <polyline points="12 7 12 12 15.5 14" />
             </svg>
         </button>
-        <div class="topbar-profile" x-data="{ open: false }" @click.outside="open = false">
+        <div class="ms-cabecera" x-data="mensajesCabecera()" th:data-ws="@{/comunicacion/ws}"
+             th:if="${session.SESSION_DIRECCION_ID != null}"
+             sec:authorize="hasAnyAuthority('ROLE_ADMIN', 'ROLE_DIRECTOR', 'ROLE_DOCENTE', 'ROLE_PADRE', 'ROLE_ESTUDIANTE')"
+             @click.outside="abierta = false" @keydown.escape="abierta = false; $refs.acceso.focus()"
+             @focusin.window="if (!$el.contains($event.target)) abierta = false">
+            <button id="ms-acceso" class="topbar-icon-btn" type="button" title="Mensajes" x-ref="acceso"
+                    :class="{ 'is-active': abierta }" :aria-expanded="abierta" aria-controls="ms-burbuja"
+                    @click="abierta = !abierta; if (abierta) cargarRecientes()">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                     stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
+                    <path d="M8 8h8M8 12h5"/>
+                </svg>
+                <span class="mensajes-etiqueta">Mensajes</span>
+                <span th:fragment="contador" id="ms-contador" class="mensajes-contador" role="status"
+                      th:hx-get="@{/comunicacion/mensajeria/contador}" hx-trigger="msRespaldo"
+                      hx-target="this" hx-swap="outerHTML" hx-push-url="false"
+                      th:with="total=${mensajesNoLeidos ?: 0}"
+                      th:data-total="${total}" th:attr="hidden=${total == 0} ? 'hidden' : null,aria-label=|${total} sin leer|"
+                      th:text="${total > 99 ? '99+' : total}"></span>
+            </button>
+            <section id="ms-burbuja" class="profile-dropdown ms-burbuja" aria-label="Mensajes recientes"
+                     x-show="abierta" x-cloak x-transition.opacity.duration.120ms>
+                <div class="dropdown-header dropdown-user-name">Mensajes</div>
+                <div class="ms-burbuja-estado" role="status" x-show="cargando">Cargando mensajes…</div>
+                <div class="ms-burbuja-estado" role="alert" x-show="errorCarga">
+                    No se pudieron cargar los mensajes.
+                    <button type="button" @click="cargarRecientes()">Reintentar</button>
+                </div>
+                <div class="ms-burbuja-lista" x-ref="recientes" x-show="!cargando && !errorCarga"
+                     th:hx-get="@{/comunicacion/mensajeria/recientes}" hx-trigger="msRecientes"
+                     hx-swap="innerHTML" hx-sync="this:replace" hx-disinherit="hx-sync" hx-push-url="false"
+                     @htmx:after-request.self="cargando = false; errorCarga = !$event.detail.successful"></div>
+                <a class="ms-burbuja-todos" th:href="@{/comunicacion}" th:hx-get="@{/comunicacion}"
+                   hx-target=".content-area" hx-swap="innerHTML" hx-push-url="true" @click="abierta = false">
+                    Ver todos los mensajes
+                </a>
+            </section>
+        </div>
+        <div class="topbar-profile" x-data="campanaCabecera()" @click.outside="open = false"
+             @keydown.escape="open = false" @click.window.capture="sonidoAvisos.activar()"
+             @keydown.window.capture="sonidoAvisos.activar()">
             <button class="topbar-icon-btn" type="button"
+                    title="Notificaciones" aria-label="Notificaciones" :aria-expanded="open" aria-controls="notif-dropdown"
                     @click="open = !open; if (open) htmx.ajax('GET', '/notificaciones', { target: '#notif-dropdown', swap: 'innerHTML' })">
                 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
                     stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                     <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
                     <path d="M13.73 21a2 2 0 0 1-3.46 0" />
                 </svg>
-                <span th:replace="~{layout/notificaciones-dropdown :: punto(${notificacionesNoLeidas != null and notificacionesNoLeidas > 0}, false)}"></span>
+                <span th:replace="~{layout/notificaciones-dropdown :: punto(${ultimoAvisoNoLeido > 0}, false)}"></span>
             </button>
             <div id="notif-dropdown" class="profile-dropdown notif-dropdown" x-show="open" x-cloak
                  x-transition:enter="dropdown-enter" x-transition:enter-start="dropdown-enter-start"

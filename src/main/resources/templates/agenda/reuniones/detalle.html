@@ -1,0 +1,72 @@
+<div th:fragment="content" class="modal-dialog ag-reunion-modal">
+    <div class="modal-header">
+        <h3 class="modal-title">Detalle de reunión</h3>
+        <button type="button" class="close-btn" aria-label="Cerrar" onclick="this.closest('dialog').close()">&times;</button>
+    </div>
+    <div th:if="${error != null}" class="modal-body" role="alert" th:text="${error}"></div>
+    <th:block th:if="${vista != null}" th:with="r=${vista.reunion}, otro=${vista.solicitante ? r.feedbackInvitado : r.feedbackSolicitante}">
+        <div class="modal-body">
+            <div id="agenda-form-error" role="alert"></div>
+            <dl class="ag-plan-datos">
+                <div>
+                    <dt>Solicitante</dt>
+                    <dd th:text="${r.solicitante.nombre}"></dd>
+                </div>
+                <div>
+                    <dt>Persona invitada</dt>
+                    <dd th:text="${r.invitado.nombre}"></dd>
+                </div>
+                <div>
+                    <dt>Estudiante</dt>
+                    <dd th:text="${r.estudiante.nombre}"></dd>
+                </div>
+                <div>
+                    <dt>Fecha y hora</dt>
+                    <dd th:text="|${#temporals.format(r.inicio, 'dd/MM/yyyy · HH:mm')} – ${#temporals.format(r.fin, 'HH:mm')}|"></dd>
+                </div>
+                <div>
+                    <dt>Modalidad</dt>
+                    <dd th:text="${r.virtual ? 'Virtual' : 'Presencial'}"></dd>
+                </div>
+                <div>
+                    <dt>Estado</dt>
+                    <dd th:text="${vista.estado}"></dd>
+                </div>
+                <div class="ag-plan-personal">
+                    <dt th:text="${r.virtual ? 'Enlace' : 'Lugar'}"></dt>
+                    <dd th:unless="${r.virtual}" th:text="${r.ubicacion}"></dd>
+                    <dd th:if="${r.virtual}">
+                        <a class="ag-link" th:href="${r.ubicacion}" target="_blank" rel="noopener noreferrer" th:text="${r.ubicacion}"></a>
+                    </dd>
+                </div>
+                <div class="ag-plan-personal">
+                    <dt>Motivo</dt>
+                    <dd class="ag-reunion-texto" th:text="${r.motivo}"></dd>
+                </div>
+                <div class="ag-plan-personal" th:if="${!#strings.isEmpty(otro)}">
+                    <dt th:text="|Feedback de ${vista.otraPersona.nombre}|"></dt>
+                    <dd class="ag-reunion-texto" th:text="${otro}"></dd>
+                </div>
+            </dl>
+            <input type="hidden" id="reunion-revision" name="revision" th:value="${r.revision}">
+            <label class="form-label" for="reunion-feedback">Feedback</label>
+            <textarea id="reunion-feedback" class="form-textarea" name="feedback" rows="4" maxlength="1000"
+                      aria-describedby="reunion-visibilidad" placeholder="Escribe tus comentarios o acuerdos"
+                      th:text="${vista.solicitante ? r.feedbackSolicitante : r.feedbackInvitado}"></textarea>
+            <span class="ag-meta" id="reunion-visibilidad">Solo ustedes dos verán el feedback. También se guarda al responder o cancelar.</span>
+        </div>
+        <div class="modal-footer" hx-target="#reuniones-tabs" hx-include="#reunion-feedback, #reunion-revision" hx-sync="this:drop"
+             hx-on:htmx:after-request="if (event.detail.successful && !event.detail.xhr.getResponseHeader('HX-Retarget')) this.closest('dialog').close()">
+            <button type="button" class="btn-secondary" th:if="${vista.cancelable}"
+                    data-ag-confirmar="Cancelar reunión" th:data-delete-message="|La reunión con ${vista.otraPersona.nombre} del ${#temporals.format(r.inicio, 'dd/MM/yyyy HH:mm')} pasará al historial de ambos participantes.|"
+                    th:hx-post="|/agenda/reuniones/${r.id}?accion=cancelar|">Cancelar reunión</button>
+            <button type="button" th:class="${vista.porResponder ? 'btn-secondary' : 'btn-primary'}"
+                    th:hx-post="|/agenda/reuniones/${r.id}?accion=feedback|">Guardar feedback</button>
+            <button type="button" class="btn-secondary" th:if="${vista.porResponder}"
+                    data-ag-confirmar="Rechazar solicitud" th:data-delete-message="|La solicitud del ${#temporals.format(r.inicio, 'dd/MM/yyyy HH:mm')} pasará al historial y se avisará a ${vista.otraPersona.nombre}.|"
+                    th:hx-post="|/agenda/reuniones/${r.id}?accion=rechazar|">Rechazar</button>
+            <button type="button" class="btn-primary" th:if="${vista.porResponder}"
+                    th:hx-post="|/agenda/reuniones/${r.id}?accion=confirmar|">Confirmar reunión</button>
+        </div>
+    </th:block>
+</div>

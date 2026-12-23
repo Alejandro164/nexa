@@ -1,0 +1,77 @@
+<div th:fragment="content" xmlns:th="http://www.thymeleaf.org"
+     class="modal-backdrop cr-modal cr-modal-revision" role="dialog" aria-modal="true" aria-labelledby="cr-revision-titulo"
+     th:data-fila="|cr-entrega-${f.estudiante.id}|"
+     th:with="enviada=${f.entrega != null and f.entrega.fechaEntrega != null},
+              revisada=${f.estado.name() == 'DEVUELTA'},
+              archivos=${enviada ? f.entrega.adjuntos.size() : 0}"
+     x-data="modalRevisionClassroom()" @marcas-cambiadas="actualizarMarcas($event.detail)" @mousedown.self.prevent
+     @keydown.escape.window.capture.stop.prevent="escapar()" @keydown.tab="mantenerFoco($event)">
+    <div class="modal-dialog cr-publicacion"
+         th:style="${ctx.clase.materia.color != null and ctx.clase.materia.color.matches('^#[0-9a-fA-F]{6}$')} ? '--clase-color: ' + ${ctx.clase.materia.color} : null">
+        <header th:replace="~{classroom/clase/comunes :: cabeceraModal('revision', ${f.estudiante.nombre})}"></header>
+        <div class="modal-body">
+            <div class="cr-revision-contenido">
+                <section class="cr-trabajo-entregado" :inert="guardando">
+                    <h4>Trabajo del estudiante</h4>
+                    <p th:unless="${enviada}" class="cr-meta">El estudiante aún no ha enviado su trabajo.</p>
+                    <p th:if="${enviada and f.entrega.texto != null}" class="cr-texto" th:text="${f.entrega.texto}"></p>
+                    <th:block th:if="${archivos > 0}">
+                        <div th:replace="~{classroom/clase/tareas/visor :: archivos(${f.entrega}, ${ctx.rol.docente and tarea.calificable})}"></div>
+                    </th:block>
+                </section>
+
+                <form th:if="${ctx.rol.docente}" id="cr-form-revision" class="cr-calificar"
+                      th:hx-post="@{/classroom/clase/{id}/tarea/{tid}/calificar(id=${ctx.clase.id}, tid=${tarea.id})}"
+                      th:hx-target="|#cr-entrega-${f.estudiante.id}|" th:hx-select="|#cr-entrega-${f.estudiante.id}|"
+                      hx-swap="outerHTML" hx-sync="this:drop"
+                      @htmx:before-request="guardando = true"
+                      @htmx:after-request="finalizar($event.detail)">
+                    <input type="hidden" name="estudianteId" th:value="${f.estudiante.id}">
+                    <input type="hidden" name="marcas" :value="marcasJson">
+                    <input type="hidden" name="reparto" :value="repartoJson">
+                    <label th:if="${tarea.calificable}" class="cr-puntos">
+                        <span>Puntos</span>
+                        <span class="cr-puntos-campo" :class="{ 'cr-invalido': error }">
+                            <input type="number" name="puntos" x-ref="puntos" :readonly="porMarcas" min="0" step="1" inputmode="numeric"
+                                   th:max="${maximoPuntos}" th:value="${f.puntos}" placeholder="—" required
+                                   th:aria-label="|Puntos de ${f.estudiante.nombre} sobre ${maximoPuntos}|"
+                                   th:aria-describedby="|cr-error-${f.estudiante.id}|" :aria-invalid="!!error"
+                                   th:data-peso="${pesoTarea}" th:data-nota="${f.calificacion}"
+                                   x-init="calcular($el, $el.dataset.nota)" @input="calcular($el)">
+                            <span th:text="|/ ${maximoPuntos}|"></span>
+                        </span>
+                    </label>
+                    <div th:if="${tarea.calificable}" class="cr-porcentaje">
+                        <span>Aporte final</span>
+                        <output aria-live="polite" th:aria-label="|Aporte a la nota final de ${f.estudiante.nombre}|"
+                                x-text="aporte">—</output>
+                    </div>
+                    <div th:if="${tarea.calificable}" class="cr-resumen-marcas" x-show="porMarcas" x-cloak aria-live="polite">
+                        <strong x-text="resumen"></strong>
+                        <span>Los puntos se calculan con las marcas de todos los archivos.</span>
+                    </div>
+                    <label class="cr-comentario-nota">
+                        <span>Comentario privado</span>
+                        <textarea name="comentario" maxlength="500" rows="5" placeholder="Opcional"
+                                  th:text="${f.entrega != null ? f.entrega.comentarioDocente : null}"></textarea>
+                    </label>
+                    <span th:if="${tarea.calificable}" class="cr-error-nota" role="alert" x-show="error" x-cloak
+                          th:id="|cr-error-${f.estudiante.id}|" x-text="error"></span>
+                </form>
+                <section th:if="${ctx.rol.supervisor}" class="cr-calificar">
+                    <th:block th:replace="~{classroom/clase/tareas/detalle :: notasEntrega}"></th:block>
+                    <div class="cr-comentario-nota">
+                        <h4>Comentario privado</h4>
+                        <p class="cr-texto" th:text="${f.entrega != null and f.entrega.comentarioDocente != null ? f.entrega.comentarioDocente : '—'}"></p>
+                    </div>
+                </section>
+            </div>
+        </div>
+        <div class="modal-footer">
+            <button type="button" class="btn-secondary" @click="cerrar()" :disabled="guardando"
+                    th:text="${ctx.rol.docente ? 'Cancelar' : 'Cerrar'}"></button>
+            <button th:if="${ctx.rol.docente}" type="submit" form="cr-form-revision" class="btn-primary"
+                    :disabled="guardando || !valida || !repartoValido" th:text="${revisada ? 'Guardar cambios' : 'Guardar revisión'}"></button>
+        </div>
+    </div>
+</div>

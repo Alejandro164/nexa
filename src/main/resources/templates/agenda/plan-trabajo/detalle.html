@@ -1,0 +1,51 @@
+<div th:fragment="content" class="modal-dialog ag-plan-detalle">
+    <div class="modal-header">
+        <h3 class="modal-title">Detalle del plan de trabajo</h3>
+        <button type="button" class="close-btn" aria-label="Cerrar" onclick="this.closest('dialog').close()">&times;</button>
+    </div>
+    <div class="modal-body">
+        <h4 th:text="${planTrabajo.nombre}"></h4>
+        <p th:if="${!#strings.isEmpty(planTrabajo.descripcion)}" th:text="${planTrabajo.descripcion}"></p>
+        <dl class="ag-plan-datos">
+            <div>
+                <dt>Fecha de inicio</dt>
+                <dd th:text="${#temporals.format(planTrabajo.fechaInicio, 'dd/MM/yyyy')}"></dd>
+            </div>
+            <div>
+                <dt>Fecha de fin</dt>
+                <dd th:text="${#temporals.format(planTrabajo.fechaFin, 'dd/MM/yyyy')}"></dd>
+            </div>
+            <div>
+                <dt>Estado del plan</dt>
+                <dd th:text="${planTrabajo.estado.etiqueta}"></dd>
+            </div>
+            <div class="ag-plan-personal">
+                <dt>Personal asignado</dt>
+                <dd th:if="${planTrabajo.miembros.empty}">Sin personal asignado</dd>
+                <dd th:unless="${planTrabajo.miembros.empty}">
+                    <span th:each="m, iter : ${planTrabajo.miembros}"
+                          th:text="${m.usuario.nombre + (iter.last ? '' : ', ')}"></span>
+                </dd>
+            </div>
+        </dl>
+        <h4 th:text="|Tareas (${tareas.size()})|">Tareas</h4>
+        <p th:if="${tareas.empty}">Este plan aún no tiene tareas.</p>
+        <ul class="ag-plan-lista" th:unless="${tareas.empty}">
+            <li th:each="t : ${tareas}">
+                <div>
+                    <strong th:text="${t.titulo}"></strong>
+                    <p th:if="${!#strings.isEmpty(t.descripcion)}" th:text="${t.descripcion}"></p>
+                </div>
+                <div>
+                    <span class="ag-meta">Responsable</span>
+                    <span th:text="${t.responsable?.nombre ?: 'Sin responsable'}"></span>
+                </div>
+                <span class="badge-estado" th:text="${t.estado.etiqueta}"
+                      th:classappend="${t.estado.name() == 'FINALIZADO' ? 'badge-completado' : (t.estado.name() == 'EN_PROCESO' ? 'badge-en-progreso' : 'badge-pendiente')}"></span>
+            </li>
+        </ul>
+    </div>
+    <div class="modal-footer">
+        <button type="button" class="btn-secondary" onclick="this.closest('dialog').close()">Cerrar</button>
+    </div>
+</div>

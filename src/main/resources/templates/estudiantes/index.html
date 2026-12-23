@@ -1331,35 +1331,7 @@
 
             <!-- Relaciones Familiares -->
             <div x-show="activeTab === 'familiares'" class="tab-pane" x-cloak>
-                <div class="card">
-                    <div class="card-header">
-                        <h3 class="card-title">Asociación Estudiante - Encargado</h3>
-                    </div>
-                    <div style="padding: 1.5rem;">
-                        <div class="table-container">
-                            <table class="table">
-                                <thead>
-                                    <tr>
-                                        <th>Estudiante</th>
-                                        <th>Padre / Encargado Legal</th>
-                                        <th>Parentesco</th>
-                                        <th>Teléfono Emergencia</th>
-                                        <th>Acción</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    <tr>
-                                        <td style="font-weight:600;">Sofia Alpizar Soto</td>
-                                        <td>Laura Soto Monge</td>
-                                        <td>Madre</td>
-                                        <td>+506 8899-4455</td>
-                                        <td><button class="btn btn-secondary" style="padding:4px 8px;">Editar Enlace</button></td>
-                                    </tr>
-                                </tbody>
-                            </table>
-                        </div>
-                    </div>
-                </div>
+                <div th:replace="~{estudiantes/familiares/directorio :: content}"></div>
             </div>
 
             <!-- Adecuaciones -->

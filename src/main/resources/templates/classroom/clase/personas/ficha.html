@@ -1,0 +1,49 @@
+<div th:fragment="content" xmlns:th="http://www.thymeleaf.org"
+     class="modal-backdrop cr-modal" role="dialog" aria-modal="true" aria-labelledby="cr-publicacion-titulo"
+     x-data="modalClassroom()" @mousedown.self.prevent
+     @keydown.escape.window.capture.stop.prevent="escapar()" @keydown.tab="mantenerFoco($event)">
+    <div class="modal-dialog cr-publicacion"
+         th:style="${ctx.clase.materia.color != null and ctx.clase.materia.color.matches('^#[0-9a-fA-F]{6}$')} ? '--clase-color: ' + ${ctx.clase.materia.color} : null">
+        <header th:replace="~{classroom/clase/comunes :: cabeceraModal('ficha', ${ficha.estudiante.nombre})}"></header>
+        <div class="modal-body">
+            <dl class="cr-ficha-datos">
+                <div>
+                    <dt>Edad</dt>
+                    <dd th:text="${ficha.edad == null ? 'Sin registrar' : ficha.edad + (ficha.edad == 1 ? ' año' : ' años')}"></dd>
+                </div>
+                <th:block th:replace="~{classroom/clase/personas/ficha :: contacto(${ficha.estudiante})}"></th:block>
+            </dl>
+            <details class="cr-encargados">
+                <summary>
+                    <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                         stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <circle cx="9" cy="7" r="4"/><path d="M2 21v-2a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v2M16 3.3a4 4 0 0 1 0 7.4M18 14a5 5 0 0 1 4 5v2"/>
+                    </svg>
+                    <span th:text="|Encargados (${ficha.encargados.size()})|">Encargados</span>
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                        <path d="m6 9 6 6 6-6"/>
+                    </svg>
+                </summary>
+                <p th:if="${ficha.encargados.empty}" class="cr-meta">No hay encargados activos vinculados en esta sede.</p>
+                <dl th:each="persona : ${ficha.encargados}" class="cr-ficha-datos">
+                    <div>
+                        <dt>Nombre</dt>
+                        <dd th:text="${persona.nombre}"></dd>
+                    </div>
+                    <th:block th:replace="~{classroom/clase/personas/ficha :: contacto(${persona})}"></th:block>
+                </dl>
+            </details>
+        </div>
+    </div>
+</div>
+
+<th:block th:fragment="contacto(persona)" xmlns:th="http://www.thymeleaf.org">
+    <div>
+        <dt>Correo electrónico</dt>
+        <dd th:text="${#strings.isEmpty(persona.correo) ? 'Sin registrar' : persona.correo}"></dd>
+    </div>
+    <div>
+        <dt th:text="${persona.telefonos.size() > 1 ? 'Teléfonos' : 'Teléfono'}"></dt>
+        <dd th:text="${persona.telefonos.empty ? 'Sin registrar' : #strings.listJoin(persona.telefonos, ' · ')}"></dd>
+    </div>
+</th:block>

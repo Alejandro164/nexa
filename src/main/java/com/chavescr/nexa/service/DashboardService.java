@@ -268,7 +268,7 @@ public class DashboardService {
                     "/entregas-academicas", vencida ? "danger" : "warning");
         }
         agregar(pendientes, "Comunicados sin leer", "Oficios y avisos de la dirección",
-                comunicadoService.sinLeer(direccionId, docenteId), "/comunicacion", "info");
+                comunicadoService.sinLeer(direccionId, docenteId), "/comunicacion?tab=comunicados", "info");
 
         List<SeccionGuia> guia = new ArrayList<>();
         for (NivelAcademico nivel : docenteGuiaService.listarSecciones(direccionId, docenteId)) {
@@ -340,7 +340,7 @@ public class DashboardService {
         List<PanelInicio.Estudiante> tarjetas = resumenEstudiantes(direccionId, estudiantes);
         List<Pendiente> pendientes = new ArrayList<>();
         agregar(pendientes, "Comunicados sin leer", "Avisos de la institución",
-                comunicadoService.sinLeer(direccionId, usuarioId), "/comunicacion", "info");
+                comunicadoService.sinLeer(direccionId, usuarioId), "/comunicacion?tab=comunicados", "info");
         return new PanelInicio.Familia(tarjetas, pendientes, periodo(periodoVigente(direccionId)),
                 agenda(direccionId, usuarioId, false), esEstudiante);
     }
@@ -593,6 +593,7 @@ public class DashboardService {
         eventos.forEach((fecha, lista) -> {
             for (EventoCalendarioDTO ev : lista) {
                 String clave = ev.getTipo() + "|" + ev.getTitulo() + "|" + (ev.isMultiDia() ? "" : fecha);
+                if (ev.getTipo() == EventoCalendarioDTO.Tipo.REUNION) clave += "|" + ev.getHora();
                 if (unicos.containsKey(clave)) {
                     continue;
                 }

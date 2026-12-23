@@ -59,6 +59,7 @@ public class MenuController {
     @GetMapping("/gestion-academica")
     public String gestionAcademica(@RequestHeader(value = "HX-Request", required = false) boolean htmxRequest,
             @RequestParam(required = false) Long materiaId, @RequestParam(required = false) Long nivelId,
+            @RequestParam(required = false) Long componenteId,
             @RequestParam(required = false) String tab,
             Model model, HttpSession session, HttpServletRequest request) {
         Long direccionId = (Long) session.getAttribute("SESSION_DIRECCION_ID");
@@ -88,6 +89,7 @@ public class MenuController {
         model.addAttribute("nivelId", seccionElegida);
         model.addAttribute("pestanas", pestanas);
         model.addAttribute("tabInicial", tabValida ? tab : "asistencia");
+        model.addAttribute("componenteDestacado", componenteId);
         return htmxRequest ? "gestion-academica/index :: htmx-content" : "gestion-academica/index";
     }
 
@@ -189,7 +191,17 @@ public class MenuController {
     }
 
     @GetMapping("/agenda")
-    public String agenda(@RequestHeader(value = "HX-Request", required = false) boolean htmxRequest) {
+    public String agenda(@RequestHeader(value = "HX-Request", required = false) boolean htmxRequest,
+            @RequestParam(defaultValue = "calendario") String tab, HttpServletRequest request, Model model) {
+        boolean gestion = request.isUserInRole("ROLE_ADMIN") || request.isUserInRole("ROLE_DIRECTOR");
+        boolean personal = gestion || request.isUserInRole("ROLE_DOCENTE");
+        boolean permitida = switch (tab) {
+            case "actividad" -> gestion;
+            case "reuniones" -> personal || request.isUserInRole("ROLE_PADRE");
+            case "tareas", "recordatorios", "plan-trabajo" -> personal;
+            default -> false;
+        };
+        model.addAttribute("tabInicial", permitida ? tab : "calendario");
         return htmxRequest ? "agenda/index :: htmx-content" : "agenda/index";
     }
 

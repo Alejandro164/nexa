@@ -62,31 +62,14 @@ public class NotificacionService {
         notificacionRepository.saveAll(lote);
     }
 
-    @Transactional(readOnly = true)
+    @Transactional(readOnly = true, rollbackFor = Exception.class)
     public List<Notificacion> listarNoLeidas(Long usuarioId) {
-        return notificacionRepository.findByUsuarioIdAndLeidaFalseOrderByFechaDesc(usuarioId);
+        return notificacionRepository.pendientesCampana(usuarioId);
     }
 
-    @Transactional(readOnly = true)
-    public long contarNoLeidas(Long usuarioId) {
-        return notificacionRepository.countByUsuarioIdAndLeidaFalse(usuarioId);
-    }
-
-    /**
-     * Deja una sola notificación sin leer por enlace: la anterior se marca como leída y se crea una
-     * nueva con el texto actualizado. Así una ráfaga de mensajes no llena la campanita de avisos.
-     */
-    public void reemplazarPorEnlace(Usuario usuario, String mensaje, String enlace) {
-        notificacionRepository.findFirstByUsuarioIdAndEnlaceAndLeidaFalse(usuario.getId(), enlace)
-                .ifPresent(anterior -> {
-                    anterior.setLeida(true);
-                    notificacionRepository.save(anterior);
-                });
-        notificacionRepository.save(nueva(usuario, mensaje, enlace));
-    }
-
-    public void marcarLeidasPorEnlace(Long usuarioId, String enlace) {
-        notificacionRepository.marcarLeidasPorEnlace(usuarioId, enlace);
+    @Transactional(readOnly = true, rollbackFor = Exception.class)
+    public long ultimoAvisoNoLeido(Long usuarioId) {
+        return notificacionRepository.ultimoAvisoNoLeido(usuarioId);
     }
 
     public void marcarLeida(Long notificacionId) {

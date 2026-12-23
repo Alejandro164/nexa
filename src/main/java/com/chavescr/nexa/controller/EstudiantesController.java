@@ -52,6 +52,7 @@ import com.chavescr.nexa.repository.UsuarioRepository;
 import com.chavescr.nexa.service.DocumentoEstudianteService;
 import com.chavescr.nexa.service.EstudiantePeriodoService;
 import com.chavescr.nexa.service.ExpedientePdfService;
+import com.chavescr.nexa.service.FamiliaresService;
 import com.chavescr.nexa.service.HaciendaService;
 import com.chavescr.nexa.service.MatriculaEstudianteService;
 import com.chavescr.nexa.service.NotificacionMatriculaService;
@@ -93,6 +94,50 @@ public class EstudiantesController {
 
     @Autowired
     private ExpedientePdfService expedientePdfService;
+
+    @Autowired
+    private FamiliaresService familiaresService;
+
+    @GetMapping("/familiares")
+    public String familiares(@RequestParam(defaultValue = "") String q,
+            @RequestParam(defaultValue = "1") int pagina, @RequestParam(required = false) Integer tamano,
+            Model model, HttpSession session) {
+        int filas = normalizarTamanoPagina(tamano);
+        var resultado = familiaresService.listar(requerirDireccion(session), q, Math.max(1, pagina), filas);
+        model.addAttribute("encargados", resultado);
+        model.addAttribute("pagina", resultado.getNumber() + 1);
+        model.addAttribute("tamano", filas);
+        model.addAttribute("paginasVisibles", construirPaginasVisibles(resultado.getNumber() + 1, resultado.getTotalPages()));
+        model.addAttribute("hayFiltros", !q.isBlank());
+        return "estudiantes/familiares/lista :: content";
+    }
+
+    @GetMapping("/familiares/{padreId}/disponibles")
+    public String estudiantesDisponibles(@PathVariable Long padreId, @RequestParam(defaultValue = "") String buscar,
+            Model model, HttpSession session) {
+        var opciones = familiaresService.buscarDisponibles(requerirDireccion(session), padreId, buscar);
+        model.addAttribute("busquedaCorta", buscar.strip().length() < 2);
+        model.addAttribute("opciones", opciones.stream().limit(10).toList());
+        model.addAttribute("hayMas", opciones.size() > 10);
+        return "estudiantes/familiares/cambio :: opciones";
+    }
+
+    @PostMapping("/familiares/{padreId}/cambiar")
+    public String cambiarEstudiante(@PathVariable Long padreId,
+            @RequestParam(required = false) Long actualId, @RequestParam(required = false) Long nuevoId,
+            @RequestParam(defaultValue = "") String q, @RequestParam(defaultValue = "1") int pagina,
+            @RequestParam(required = false) Integer tamano, Model model, HttpSession session,
+            HttpServletResponse response) {
+        try {
+            familiaresService.cambiarEstudiante(requerirDireccion(session), padreId, actualId, nuevoId);
+        } catch (IllegalArgumentException ex) {
+            responderErrorEnModal(response, "#familia-error-" + padreId, ex.getMessage());
+            model.addAttribute("error", ex.getMessage());
+            return "estudiantes/familiares/cambio :: error";
+        }
+        notificar(response, "success", "Estudiante vinculado actualizado.");
+        return familiares(q, pagina, tamano, model, session);
+    }
 
     // ─── EXPEDIENTES ─────────────────────────────────────────────
 

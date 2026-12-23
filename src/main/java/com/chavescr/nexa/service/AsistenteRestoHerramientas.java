@@ -21,7 +21,7 @@ import com.chavescr.nexa.entity.Visita;
 import com.chavescr.nexa.service.EntregaAcademicaService.FiltroEntregas;
 
 /**
- * Entregas, comunicación, oficios, personal, contacto, régimen, solicitudes, portería y Nube.
+ * Entregas, chat, oficios, personal, contacto, régimen, solicitudes, portería y Nube.
  * Cada herramienta usa el servicio de esa pantalla y el mismo rol.
  */
 @Service
@@ -90,7 +90,7 @@ public class AsistenteRestoHerramientas implements ProveedorHerramientasAsistent
 
     private HerramientaAsistente mensajes() {
         return AsistenteApoyo.lectura("mensajes",
-                "Conversaciones de Comunicación: con quién, el anticipo y los no leídos. "
+                "Conversaciones del chat con el contacto, el último mensaje y la cantidad de mensajes sin leer. "
                         + "Con conversacion_id devuelve el texto de los mensajes, no los archivos.",
                 Map.of("conversacion_id", AsistenteApoyo.prop("integer", "Id de la conversación, si ya se conoce.")),
                 List.of(),

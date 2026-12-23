@@ -11,25 +11,18 @@ import com.chavescr.nexa.entity.TareaPlanTrabajo;
 
 public interface TareaPlanTrabajoRepository extends JpaRepository<TareaPlanTrabajo, Long> {
 
-    List<TareaPlanTrabajo> findByMiembroIdOrderByFechaLimiteAsc(Long miembroId);
+    List<TareaPlanTrabajo> findByDireccionIdAndPlanTrabajoIdOrderById(Long direccionId, Long planTrabajoId);
 
-    List<TareaPlanTrabajo> findByPlanTrabajoIdOrderByFechaLimiteAsc(Long planTrabajoId);
+    @Query("""
+            select t from TareaPlanTrabajo t
+            left join fetch t.planTrabajo p
+            left join t.miembro m
+            where t.direccion.id = :direccionId
+              and ((p.direccion.id = :direccionId and m.planTrabajo = p and m.usuario.id = :usuarioId)
+                or (p is null and t.responsableIndependiente.id = :usuarioId))
+            order by t.id desc
+            """)
+    List<TareaPlanTrabajo> asignadas(@Param("direccionId") Long direccionId, @Param("usuarioId") Long usuarioId);
 
-    Optional<TareaPlanTrabajo> findByIdAndPlanTrabajoId(Long id, Long planTrabajoId);
-
-    void deleteByMiembroId(Long miembroId);
-
-    @Query("SELECT t FROM TareaPlanTrabajo t JOIN t.planTrabajo p WHERE p.direccion.id = :direccionId ORDER BY t.fechaLimite ASC")
-    List<TareaPlanTrabajo> findByDireccionIdOrderByFechaLimiteAsc(@Param("direccionId") Long direccionId);
-
-    Optional<TareaPlanTrabajo> findByIdAndPlanTrabajo_Direccion_Id(Long id, Long direccionId);
-
-    List<TareaPlanTrabajo> findByEtiquetas_Id(Long etiquetaId);
-
-    /** Tareas abiertas con un recordatorio configurado que todavía no se ha enviado. */
-    @Query("SELECT t FROM TareaPlanTrabajo t WHERE t.recordatorio <> :ninguno AND t.recordatorioEnviado = false "
-            + "AND t.estado <> :finalizado")
-    List<TareaPlanTrabajo> findConRecordatorioPendiente(
-            @Param("ninguno") TareaPlanTrabajo.RecordatorioTarea ninguno,
-            @Param("finalizado") TareaPlanTrabajo.EstadoTarea finalizado);
+    Optional<TareaPlanTrabajo> findByIdAndDireccionId(Long id, Long direccionId);
 }

@@ -80,7 +80,7 @@ Roles en `Rol.nombre` y en `DataInitializer`:
 | `ROLE_ADMIN` | Operación de la dirección y los módulos marcados solo para administración. Puede entrar sin dirección elegida. |
 | `ROLE_DIRECTOR` | Operación de su dirección, incluida la configuración académica e institucional. |
 | `ROLE_DOCENTE` | Aula: gestión académica de sus materias, conducta, notas, classroom, contacto. |
-| `ROLE_ESTUDIANTE` | Consulta: horario, classroom, rendimiento, comunicación, nube, comedor, impresiones. |
+| `ROLE_ESTUDIANTE` | Consulta: horario, classroom, rendimiento, chat, nube, comedor, impresiones. |
 | `ROLE_PADRE` | Lo mismo que el estudiante en consulta, más reuniones. |
 
 La matriz exacta está en `SecurityConfig.filterChain`. Reglas para tocarla:
@@ -151,6 +151,23 @@ No hay subpaquetes de service ni de controller. Un módulo nuevo no crea un paqu
 
 ## 6. Frontend
 
+### Cómo evitar patrones genéricos de interfaces generadas con IA
+
+Antes de crear o modificar una vista, identifica quién la usa, qué necesita hacer y qué pantalla de Nexa ya resuelve una tarea similar. Reutiliza sus componentes, la tipografía heredada y las variables de [estilos globales](src/main/resources/static/css/style.css). Aplica estas pautas a la parte que estás cambiando.
+
+| Evita | En Nexa |
+|---|---|
+| Una portada con saludo, título repetido y texto promocional antes de cada listado | Aprovecha el título de la barra superior. Empieza con la búsqueda, los filtros y los datos. En Classroom, la materia y la sección sí ayudan a identificar dónde se va a publicar. |
+| Tarjetas dentro de tarjetas o tres columnas idénticas para cualquier contenido | Para comparar estudiantes usa la [tabla de Expedientes](src/main/resources/templates/estudiantes/expedientes/lista.html). En el tablón cada anuncio puede tener su propia tarjeta. Agrupa autor, adjuntos y reacciones con espacio y divisores. |
+| Degradados decorativos, brillos, sombras intensas y un color distinto para cada dato | Reserva `var(--primary)` para la acción principal y usa el color de la materia para identificar la clase. Acompaña los estados con texto legible, como «Entregada» o «Pendiente». |
+| Botones, etiquetas redondeadas e íconos llamativos con el mismo peso visual | Destaca «Publicar». Mantén «Cancelar» en segundo plano. Sigue el [selector de orden del tablón](src/main/resources/templates/classroom/clase/tablon/tablon.html) para acciones auxiliares discretas. Conserva el valor elegido, la flecha, el nombre accesible y el foco visible. |
+| Frases de relleno, instrucciones que repiten el botón y menús con opciones de adorno | Usa verbos concretos como «Ver detalles» o «Guardar cambios». Explica solo lo que afecta a la decisión, como quién verá un anuncio o qué se perderá al eliminarlo. Muestra acciones disponibles para el rol actual. |
+| Cifras de ejemplo, gráficos sin datos y animaciones para llenar espacios vacíos | Muestra datos reales. Distingue entre carga, ausencia de registros, filtros sin coincidencias y error. Indica cómo continuar cuando haya una acción posible. |
+
+**Revisión antes de entregar.** ¿Se distingue la acción principal? ¿Cada bloque ayuda a identificar, comparar o actuar sobre los datos? ¿Siguen siendo legibles los nombres largos y accesibles los controles en un ancho reducido? Al simplificar, conserva las etiquetas de los campos, el contraste y el foco de teclado.
+
+Estas pautas adaptan las guías de [OpenAI sobre interfaces de trabajo](https://developers.openai.com/api/docs/guides/frontend-prompt) y [Anthropic sobre patrones visuales repetitivos](https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices#frontend-design). En [un estudio con 92 participantes](https://arxiv.org/abs/2605.15124), los prototipos generados con IA recibieron buenas valoraciones de usabilidad y eficiencia, pero valoraciones neutras o negativas de originalidad e innovación.
+
 ### Árbol
 
 ```
@@ -219,11 +236,86 @@ Nivel 2, dentro del fragmento (`personal/regimen/index.html`):
 - El primer panel entra con `th:replace`. Los siguientes, con `hx-get` al endpoint del sub-tab.
 - No se anida otro `x-data`: el interno no ve las funciones del padre.
 
+### Tablas de datos
+
+Para crear o modificar una tabla de listado, sigue el patrón de `/estudiantes`. Consulta [la barra de filtros de Expedientes](src/main/resources/templates/estudiantes/expedientes/directorio.html), [la tabla y el paginador de Expedientes](src/main/resources/templates/estudiantes/expedientes/lista.html), [las acciones de Matrícula](src/main/resources/templates/estudiantes/matricula/lista.html) y [las filas de Relaciones Familiares](src/main/resources/templates/estudiantes/familiares/lista.html).
+
+#### Estructura y diseño
+
+Dentro de `.module-card`, coloca primero la barra de filtros, luego la tabla y al final la paginación. Reutiliza las clases globales de Nexa. Los estilos `.est-*` de [Estudiantes](src/main/resources/templates/estudiantes/index.html) son locales al módulo. En otros módulos adapta esos estilos dentro del HTML de la pantalla.
+
+| Elemento | Regla |
+|---|---|
+| Barra y pie | Fondo `#f8fafc`, separadores de 1 px `#e2e8f0` y controles que puedan pasar a otra línea. Buscador y filtros de al menos 40 px de alto, con foco visible en `var(--primary)`. Acción principal a la derecha. |
+| Tabla | Usa `.table-container` con `<table class="table">`, `<thead>`, `<th scope="col">` y `<tbody>`. Ocupa el ancho disponible. Mantén la barra y el pie fuera del desplazamiento horizontal. |
+| Filas | Encabezados breves de `0.75rem`, texto de `0.875rem`, divisores sutiles y resaltado suave al pasar el puntero. Destaca el nombre en la primera columna. Usa texto secundario para datos complementarios y «—» para valores ausentes. |
+| Estados y relaciones | Usa etiquetas compactas con texto legible, como «Activo» o «Inactivo». Si una celda contiene muchos vínculos, muestra los dos primeros y permite desplegar «Ver N más» y «Ver menos». |
+| Acciones | Última columna alineada a la derecha con `.table-actions`. Coloca primero la consulta y al final las acciones destructivas. Cada botón de ícono lleva `aria-label` y una ayuda visible al pasar el puntero o recibir foco. |
+
+#### Búsqueda, actualización y permisos
+
+- Busca en todo el conjunto autorizado antes de paginar. Si hay varias columnas de búsqueda, ofrece «Todas» y adapta el texto de ayuda al campo elegido. Permite borrar la consulta y limpiar los filtros activos.
+- Para búsquedas remotas, espera 300–350 ms tras la última pulsación. Al presionar Enter, busca de inmediato. Mantén el formulario fuera del fragmento que HTMX sustituye para conservar el foco. Usa `hx-indicator` en los resultados y `hx-sync` con `replace` si pueden solaparse solicitudes.
+- Distingue «Cargando…», «Aún no hay registros» y «No se encontraron coincidencias con los filtros aplicados». Para una tabla vacía, usa una celda `.table-empty` con `colspan` igual al número de columnas visibles.
+- Muestra solo acciones autorizadas y valida rol y dirección en el servidor. Si el estado se puede cambiar, usa un botón. Antes de eliminar o desactivar, confirma el registro y explica el efecto sobre sus datos.
+
+#### Paginación
+
+- En listados que pueden crecer, empieza con **10 filas** y ofrece **10, 25 y 50** en el selector «Filas». Muestra a la izquierda el intervalo y el total filtrado («Mostrando 11–20 de 36 estudiantes»). Con una sola página conserva el intervalo y el selector. Sin resultados oculta el pie.
+- A la derecha usa `<nav>` con nombre accesible, `.pagination` y botones `.pagination-item`. Deshabilita «Anterior» y «Siguiente» en los extremos. Marca la página actual con `.active` y `aria-current="page"`. Hasta siete páginas muestra todas. Con más, muestra la primera, la última, la actual y sus vecinas con «…» en los saltos.
+- Al cambiar la búsqueda, un filtro o el tamaño, vuelve a la página 1. Al paginar, cerrar una ficha o actualizar una fila, conserva filtros y tamaño. Mantén la página actual tras una edición y vuelve a la última válida si desaparece la última fila de una página.
+
+#### Pantallas pequeñas
+
+A 640 px o menos, deja que el buscador y la acción principal ocupen todo el ancho. Ajusta filtros y paginación en varias líneas. Si las columnas deben conservarse juntas, limita el desplazamiento horizontal a `.table-container`. Para filas con datos agrupados, sigue [Relaciones Familiares](src/main/resources/templates/estudiantes/familiares/directorio.html), que a 760 px o menos apila los datos, mantiene los encabezados accesibles y deja las acciones a la vista.
+
 ### Modales
+
+**Todo modal de Nexa debe usar el diseño del sistema**, incluidas las confirmaciones de eliminación, desactivación y anulación. No uses los diálogos nativos del navegador (`alert()`, `confirm()`, `prompt()`), `hx-confirm` ni la presentación predeterminada de `<dialog>`. Para avisos informativos usa el toast del sistema.
+
+Antes de una acción destructiva, identifica el registro y explica la consecuencia en español. Ofrece una X, **Cancelar** con el foco inicial y un botón principal con el verbo de la acción, como **Eliminar**. Solo ese botón envía la solicitud. Escape, Cancelar y la X descartan la confirmación y devuelven el foco al origen. El clic en el fondo también la descarta salvo en Classroom y Agenda. En Agenda, todos los modales permanecen abiertos al tocar o hacer clic fuera de ellos. Si se abrió desde otro modal, conserva su contenido, el desplazamiento y lo escrito. El foco y el teclado deben actuar solo sobre el diálogo superior.
 
 El botón pide `hx-get="/ruta/form"` hacia `#modal-container` y abre el flag de Alpine (solo si `event.detail.successful`). El contenedor escucha `@close-modal.window` y Escape. El fragmento del formulario es `form-content`. Al guardar, el controller devuelve la lista actualizada o, si hay error de validación, reescribe el modal con `HX-Retarget` y `HX-Reswap` (comprobar `!event.detail.xhr.getResponseHeader('HX-Retarget')` antes de cerrar el modal).
 
 Estilo obligatorio de modales: **minimalistas**, sin fondos de color ni elementos visuales innecesarios. Superficie blanca (`#ffffff`), borde fino (`#e2e8f0`), divisores sutiles, tipografía limpia y botones sobrios usando el azul del sistema (`var(--primary)`) para la acción principal (evitar franjas rojas superiores, cajas con relleno de color o íconos decorativos llamativos). Referencia: `templates/estudiantes/components/confirmar-desactivar.html` y `templates/estudiantes/expedientes/ficha.html`.
+
+#### Modales de Classroom
+
+Estas reglas aplican a todos los roles y a todos los modales de Classroom, incluidos los de creación, edición y detalle. El redactor de anuncios del tablón sigue integrado en la página.
+
+- Reutiliza `.modal-backdrop.cr-modal`, `.modal-dialog.cr-publicacion` y `modalClassroom()` de `templates/classroom/clase/index.html`. El diálogo ocupa el **95 % del ancho disponible, con un máximo de 1100 px**. El fondo no lleva relleno horizontal. No definas anchos propios por tipo de publicación.
+- La altura máxima es `calc(100dvh - 2rem)`. Mantén visibles el encabezado y el pie de acciones cuando exista. El cuerpo se desplaza verticalmente. Usa `@container` para reorganizar campos, adjuntos, filtros y entregas según el ancho real. En pantallas estrechas, apila los campos y conserva las etiquetas de calificación. Los títulos largos deben ajustarse sin desplazar los controles.
+- Usa `classroom/clase/comunes :: cabeceraModal(vista, titulo)` con `'detalle'`, `'formulario'`, `'ficha'`, `'comentarios'`, `'revision'` o `'confirmacion'` según corresponda. Siempre muestra el título, el **menú de tres puntos (⋮)** y una **X independiente** con nombre accesible. En formularios el menú permite adjuntar archivos y agregar enlaces. En detalles permite copiar el enlace. Solo `ctx.rol.docente` puede editar y eliminar desde el detalle. Confirma antes de eliminar y conserva los permisos del servicio.
+- Reutiliza `classroom/clase/comunes :: confirmacion` y `confirmacionClassroom()` para confirmar acciones. En el botón de origen define `data-cr-confirmar` con el título, `data-cr-mensaje` con la pregunta, `aria-haspopup="dialog"` y `hx-trigger="crConfirmado"`. Mantén en ese botón la URL y el destino HTMX. La confirmación se monta junto a la clase para mantener abierto el modal de origen.
+- Cada comentario tiene un menú ⋮ para copiar el texto. Solo el docente o el estudiante autor puede eliminarlo. La confirmación muestra un extracto del comentario y conserva el borrador de la conversación.
+- En el tablón, muestra los contadores de «Me gusta» y comentarios de cada anuncio. Abre la conversación en un modal con desplazamiento interno y mantén el campo de escritura en el pie. Docentes y estudiantes pueden participar. El tablón y la conversación cargan de 10 en 10 con «Ver más», desde lo más reciente por defecto.
+- El selector del tablón ofrece «Más recientes», «Más antiguas» y «Más reacciones». Cuenta los «Me gusta» y desempata por fecha más reciente. Aplica el orden antes de paginar, consérvalo al cargar más publicaciones y actualiza solo la lista al cambiarlo para mantener el borrador del anuncio.
+- Al crear o editar anuncios, reutiliza `adjuntosClassroom()` y `classroom/clase/comunes :: recursos` para seleccionar o arrastrar archivos y agregar enlaces. Admite hasta 10 adjuntos en total y muestra el progreso del envío.
+- Guarda los archivos nuevos de anuncios en Cloudflare R2 bajo el prefijo de la dirección y `classroom/{claseId}/anuncios/{publicacionId}/`. Regístralos únicamente en `ClassroomAdjunto`. Nunca crees un `NubeNodo` ni los indexes en el explorador de Nube Nexa. Valida el acceso a la clase antes de firmar la descarga y conserva la lectura de archivos locales anteriores.
+- En la cabecera de la conversación usa el nombre del autor y la fecha del anuncio. Omite el título genérico «Comentarios». El menú ⋮ de la cabecera ofrece al docente **Editar** y **Eliminar** el anuncio. Ocúltalo para quienes carezcan de esas acciones y conserva la X para todos. Al eliminar el anuncio, advierte que se borrarán también sus comentarios.
+- En Personas, solo quien imparte la clase puede abrir **Ver detalles**. La ficha de estudiante es de solo lectura. Valida sede, sección y subgrupo en el servicio. El menú permite copiar el nombre o el correo del estudiante. El control con el ícono de personas despliega los encargados activos de la sede dentro del mismo modal.
+- Solicita el fragmento con `aria-haspopup="dialog"`, `hx-target="#modal-container"` y `hx-swap="innerHTML"`. Abre al montar el contenido recibido. Conserva la pestaña de origen (`origen=tablon` desde el tablón) y el historial de los detalles con `?tarea=` o `?material=`.
+- Usa `role="dialog"`, `aria-modal="true"` y `aria-labelledby` con el ID del título de cada diálogo. Usa `cr-publicacion-titulo` en el principal, `cr-revision-titulo` en la revisión y `cr-confirmar-titulo` en la confirmación. Enfoca el primer campo del formulario o la X en el detalle. Tab y Mayús+Tab mantienen el foco dentro del diálogo. Escape cierra primero el menú abierto y después el modal. La X y los botones Cancelar o Cerrar devuelven el foco al control de origen o a la pestaña activa.
+- **En Classroom, tocar o hacer clic fuera del diálogo lo mantiene abierto.** Aplica esta regla también a revisiones y confirmaciones superpuestas. Conserva los cambios sin guardar y el desplazamiento. Usa `@mousedown.self.prevent` en el fondo para mantener el foco dentro del modal. Un clic fuera del menú de tres puntos puede cerrar el menú.
+- Al guardar una publicación, muestra el progreso y evita envíos duplicados. Actualiza el panel de origen y cierra solo si la respuesta fue exitosa y no incluye `HX-Retarget`. Los errores de negocio usan HTTP 422 y `classroomError` para conservar lo escrito. Al calificar o gestionar entregas, actualiza la fila o el cuerpo dentro del detalle y mantén el modal abierto.
+- La lista de entregas muestra **Estudiante**, **Estado**, **Puntos**, **Aporte final**, **Fecha de entrega** y una única acción. La fecha corresponde al envío de cada estudiante. El plazo de la tarea se indica en la cabecera. Muestra «Sin calificar» cuando falte la nota y respeta el cero como nota válida. Omite las columnas de calificación en actividades sin nota.
+- **Revisar** carga [el modal de revisión](src/main/resources/templates/classroom/clase/tareas/revision.html) en `#cr-revision-modal`. Muestra allí la respuesta, el visor de adjuntos, los puntos, el aporte calculado y el comentario privado. Solo el docente puede guardar. Supervisión abre **Ver detalle** en modo de consulta. Valida la clase, la sección y el subgrupo en el servicio. Mientras se revisa, la lista permanece inactiva. Al guardar, actualiza la fila y los contadores. Al cerrar, conserva búsqueda y filtros y devuelve el foco al botón de origen o al filtro activo si la fila ya no está visible.
+- El visor admite imágenes y PDF. Para entregas DOC, DOCX, PPT y PPTX, `ClassroomPdfService` prepara un PDF con LibreOffice tras confirmar la entrega. El visor solicita `?revision=true` y genera la copia si falta. La descarga normal conserva el original. La copia privada se guarda junto al original y se elimina con él. Las marcas y los puntos usan el ID del adjunto original.
+- Ofrece **Modificar entrega** en la tarjeta y en **Tu trabajo** solo para entregas propias en estado `ENTREGADA`. El estudiante puede editar la respuesta, agregar archivos y marcar adjuntos para quitar. Conserva la entrega original hasta que se guarden los cambios. Al guardar, actualiza la fecha de envío y avisa previamente si el plazo ya venció y la entrega quedará marcada como tardía. Las entregas revisadas (`DEVUELTA`) son de solo lectura para el estudiante.
+
+### Chat en tiempo real
+
+El encabezado mantiene un único WebSocket de mismo origen en `/comunicacion/ws` por pestaña visible con acceso a Chat y dirección activa. La identidad procede de la sesión autenticada de Spring Security. El contador de mensajes sin leer se recibe al conectar y tras los envíos y lecturas que pueden cambiarlo. Incluye todas las conversaciones del usuario, independientemente de la paginación. Si el canal falla, el encabezado consulta `/comunicacion/mensajeria/contador` mientras se recupera.
+
+El módulo Chat se suscribe a esa misma conexión mientras está abierto. Solo el servidor envía avisos, dirigidos a los participantes del hilo después de confirmar la transacción. El canal transmite el tipo de cambio y los identificadores del hilo y del mensaje. Los textos, las fotos, los archivos y las mutaciones siguen en las rutas MVC protegidas de `/comunicacion/mensajeria`.
+
+El cliente agrupa avisos y solicita fragmentos HTMX. En un hilo visible pide los mensajes posteriores al último ID mostrado, actualiza las reacciones por mensaje y aplica las confirmaciones de lectura sin volver a pedir el historial. La bandeja conserva sus filtros. Con el socket activo, el cliente evita procesar dos veces los avisos de envío y reacción que también devuelve el POST.
+
+La bandeja se carga en bloques de 30 conversaciones. La búsqueda y el filtro de no leídos se aplican antes de paginar. Al abrir un hilo, la vista previa conserva el último mensaje. El historial muestra primero los 50 mensajes más recientes. «Cargar mensajes anteriores» usa el ID del primer mensaje visible, conserva la posición de lectura y no emite avisos de lectura.
+
+El HTML inicial y los avisos del socket incluyen una versión por usuario. Al conectar o volver a la pestaña, si la versión coincide se omite la consulta de sincronización. Si cambió o se perdió la secuencia, se vuelven a pedir las páginas cargadas, con un máximo por sincronización de 100 páginas de conversaciones y 1000 mensajes. Las páginas anteriores siguen disponibles bajo demanda. Si el socket falla, el cliente reintenta con espera progresiva y comprueba la versión por HTTP cada 30 segundos. Sin cambios, el servidor responde 204 antes de consultar el historial o la lista.
+
+El despliegue actual usa una instancia de la aplicación. El registro de conexiones reside en esa instancia. Para desplegar varias réplicas hay que distribuir los eventos entre ellas. El proxy de producción debe permitir el cambio de protocolo a WebSocket en `/comunicacion/ws` y conservar el host y el protocolo de origen.
 
 ### Avisos
 
@@ -238,7 +330,7 @@ La mayoría de los módulos disparan un evento propio (`academicoGuardado`, `usu
 - No se agrega un CSS por página en `static/css/`.
 - JS de un tab: dentro del fragmento, en `<script>` o en el `x-data`.
 - JS del módulo decorado que Alpine necesita en la carga completa: `layout:fragment="head-extra"`.
-- `static/js/componentes.js` se carga con `defer` antes de Alpine. Ahí viven funciones globales que el primer pintado ya referencia (`nubeNexaComponente`, `planTrabajoComponente`). Solo se añade algo ahí cuando el shell lo necesita antes de Alpine.
+- `static/js/componentes.js` se carga con `defer` antes de Alpine. Ahí viven funciones globales que el primer pintado ya referencia (`nubeNexaComponente`, `agendaModulo`). Solo se añade algo ahí cuando el shell lo necesita antes de Alpine.
 - `static/js/configuracion/**` es legado de esas pantallas. Se edita el archivo existente; no se crea otro.
 - `const` por defecto, `let` si la variable se reasigna. Las funciones que sobreviven a un swap se declaran `function nombre() {}`.
 
@@ -307,7 +399,7 @@ La columna “quién” resume `SecurityConfig`. El matcher exacto manda sobre e
 | `/horario` | `horario/` | `HorarioController` | Admin, director, docente, estudiante, padre |
 | `/horario-periferica` | `horario-periferica/` | `HorarioPerifericaController` | Admin, director, docente |
 | `/entregas-academicas` | `entregas-academicas/` | `EntregasAcademicasController` | Staff. Mantenimiento: admin, director |
-| `/agenda` | `agenda/` | `MenuController` + `AgendaController` + `TareaController` | Calendario: todos. Reuniones: staff y padre. Actividad: admin, director. Resto: staff |
+| `/agenda` | `agenda/` | `MenuController` + `AgendaController` | Calendario: todos. Reuniones: staff y padre. Actividad: admin, director. Resto: staff |
 | `/comunicacion` | `comunicacion/` | `ComunicacionController` | Todos los roles |
 | `/comedor` | `comedor/` | `MenuController` | Todos los roles de la comunidad |
 | `/impresiones` | `impresiones/` | `ImpresionesController` | Comunidad. La cola de imprimir: admin, director |
@@ -337,7 +429,7 @@ La columna “quién” resume `SecurityConfig`. El matcher exacto manda sobre e
 4. DTO solo en los casos de la sección 2.
 5. Controller `@Controller` con `@Autowired`. El `GET` de la página distingue `HX-Request`. Tabs y modales devuelven `:: content` o `:: form-content`.
 6. `requestMatchers` en `SecurityConfig` antes de `anyRequest`, con `hasAnyAuthority` y el rol completo.
-7. Templates como en la sección 6, copiando una página del mismo tipo (`personal/index.html` si tiene tabs). Título OOB incluido.
+7. Templates como en la sección 6, copiando una página del mismo tipo (`personal/index.html` si tiene tabs). Título OOB incluido. Revisa las [pautas para evitar interfaces genéricas](#cómo-evitar-patrones-genéricos-de-interfaces-generadas-con-ia). Si hay listados, aplica las [reglas de tablas de datos](#tablas-de-datos).
 8. Ítem en `layout/sidebar.html` con `sec:authorize` y `x-show="ve(...)"`, más `hx-push-url="true"`.
 9. `./mvnw compile`. No ejecutar pruebas automatizadas (`./mvnw test`) salvo que el usuario las solicite explícitamente.
 

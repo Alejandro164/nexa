@@ -6,7 +6,6 @@ import static org.mockito.Mockito.when;
 
 import java.util.HashSet;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
 
 import org.junit.jupiter.api.Test;
@@ -19,6 +18,7 @@ import com.chavescr.nexa.entity.Rol;
 import com.chavescr.nexa.entity.Usuario;
 import com.chavescr.nexa.repository.DireccionRepository;
 import com.chavescr.nexa.repository.MiembroPlanTrabajoRepository;
+import com.chavescr.nexa.repository.PlanTrabajoRepository;
 import com.chavescr.nexa.repository.RolRepository;
 import com.chavescr.nexa.repository.TareaPlanTrabajoRepository;
 import com.chavescr.nexa.repository.UsuarioRepository;
@@ -35,6 +35,8 @@ class UsuarioCorreoOpcionalTest {
     private DireccionRepository direccionRepository;
     @Mock
     private PasswordEncoder passwordEncoder;
+    @Mock
+    private PlanTrabajoRepository planTrabajoRepository;
     @Mock
     private MiembroPlanTrabajoRepository miembroPlanTrabajoRepository;
     @Mock
@@ -71,19 +73,18 @@ class UsuarioCorreoOpcionalTest {
     }
 
     @Test
-    void participacionServiceFiltrarParticipantesNoFallaConUsuariosSinCorreo() {
-        Usuario sinCorreo = usuarioSinCorreo(10L, "Camila Herrera", "camila.herrera", "123456789", "ROLE_ESTUDIANTE");
+    void planDeTrabajoIncluyePersonalSinCorreo() {
+        Usuario sinCorreo = usuarioSinCorreo(10L, "Camila Herrera", "camila.herrera", "123456789", "ROLE_DOCENTE");
+        when(usuarioRepository.findActivosByDireccionIdAndRolIn(1L,
+                List.of("ROLE_ADMIN", "ROLE_DIRECTOR", "ROLE_DOCENTE"))).thenReturn(List.of(sinCorreo));
 
-        when(usuarioRepository.findActivosByDireccionId(1L)).thenReturn(List.of(sinCorreo));
-        when(miembroPlanTrabajoRepository.findByUsuarioId(10L)).thenReturn(List.of());
+        PlanTrabajoService service = new PlanTrabajoService(planTrabajoRepository, miembroPlanTrabajoRepository,
+                tareaPlanTrabajoRepository, direccionRepository, usuarioRepository);
 
-        ParticipacionService service = new ParticipacionService(
-                usuarioRepository, miembroPlanTrabajoRepository, tareaPlanTrabajoRepository);
-
-        List<Map<String, Object>> resultado = service.listarParticipantes(1L, "camila", null, null);
-        assertEquals(1, resultado.size());
-        assertEquals("Camila Herrera", resultado.get(0).get("nombre"));
-        assertNull(resultado.get(0).get("email"));
+        List<Usuario> personal = service.listarPersonalActivo(1L);
+        assertEquals(1, personal.size());
+        assertEquals("Camila Herrera", personal.get(0).getNombre());
+        assertNull(personal.get(0).getEmail());
     }
 
     private static Usuario usuarioSinCorreo(Long id, String nombre, String handle, String cedula, String rolNombre) {

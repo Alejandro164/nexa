@@ -1,0 +1,23 @@
+<th:block th:fragment="content" xmlns:th="http://www.thymeleaf.org"
+          th:with="esTarea=${pub.tipo.name() == 'TAREA'}">
+<div th:with="panel=${desdeTablon ? '#tablon-panel' : (esTarea ? '#tareas-panel' : '#materiales-panel')}"
+     class="modal-backdrop cr-modal" role="dialog" aria-modal="true" aria-labelledby="cr-publicacion-titulo"
+     x-data="modalClassroom()" @mousedown.self.prevent
+     @keydown.escape.window.capture.stop.prevent="escapar()" @keydown.tab="mantenerFoco($event)"
+     th:data-tipo="${esTarea ? 'tarea' : 'material'}" th:data-id="${pub.id}">
+    <div class="modal-dialog cr-publicacion cr-modal-detalle"
+         th:style="${ctx.clase.materia.color != null and ctx.clase.materia.color.matches('^#[0-9a-fA-F]{6}$')} ? '--clase-color: ' + ${ctx.clase.materia.color} : null">
+        <header th:replace="~{classroom/clase/comunes :: cabeceraModal('detalle', ${pub.titulo})}"></header>
+        <div th:if="${esTarea}" class="modal-body" id="cr-detalle-tarea"
+             th:data-panel="${panel}" @htmx:after-swap="actualizarEntrega($el.dataset.panel, $event.target)">
+            <div th:replace="~{classroom/clase/tareas/detalle :: content}"></div>
+        </div>
+        <div th:unless="${esTarea}" class="modal-body">
+            <p th:if="${pub.contenido != null}" class="cr-texto" th:text="${pub.contenido}"></p>
+            <div th:replace="~{classroom/clase/comunes :: chips(${pub.adjuntos})}"></div>
+            <p th:if="${pub.contenido == null and pub.adjuntos.empty}" class="cr-meta">Sin descripción ni adjuntos.</p>
+        </div>
+    </div>
+</div>
+<div th:if="${esTarea and ctx.rol.revision}" id="cr-revision-modal"></div>
+</th:block>
