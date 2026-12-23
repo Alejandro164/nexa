@@ -6,6 +6,7 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.http.server.ServerHttpRequest;
 import org.springframework.http.server.ServerHttpResponse;
 import org.springframework.http.server.ServletServerHttpRequest;
+import org.springframework.scheduling.annotation.EnableScheduling;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.socket.WebSocketHandler;
 import org.springframework.web.socket.config.annotation.EnableWebSocket;
@@ -17,6 +18,7 @@ import com.chavescr.nexa.security.CustomUserDetails;
 
 @Configuration
 @EnableWebSocket
+@EnableScheduling
 public class MensajeriaWebSocketConfig implements WebSocketConfigurer, HandshakeInterceptor {
 
     private final MensajeriaSocket socket;
