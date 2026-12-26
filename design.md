@@ -151,6 +151,49 @@ No hay subpaquetes de service ni de controller. Un módulo nuevo no crea un paqu
 
 ## 6. Frontend
 
+### Diseño responsive y espaciado
+
+El bloque «Espaciado responsive de Nexa» de [style.css](src/main/resources/static/css/style.css) define los rangos y las medidas compartidas en `:root`. Están disponibles en todas las páginas que cargan esa hoja, incluidos los fragmentos HTMX del layout principal. **La adopción es por pantalla.** Las vistas existentes conservan sus estilos hasta que usen estas variables.
+
+| Rango | Ancho del viewport en píxeles CSS | `--nexa-breakpoint` |
+|---|---|---|
+| Móvil | Menos de 768 px | `mobile` |
+| Tablet | Desde 768 px hasta menos de 1024 px | `tablet` |
+| PC | Desde 1024 px | `pc` |
+
+La base es móvil. Cada `@media (min-width: …)` cambia solo los valores que difieren del rango anterior. Para cambiar un corte global, edita su `min-width` en ese bloque. CSS no admite `var()` en las condiciones de `@media`. Las vistas que usan las medidas compartidas reciben los cambios sin repetir esos cortes. Si JavaScript necesita consultar el rango activo, usa `getComputedStyle(document.documentElement).getPropertyValue('--nexa-breakpoint').trim()`.
+
+#### Medidas compartidas
+
+El CSS usa `rem` para que las medidas acompañen el tamaño de letra raíz. La tabla muestra el equivalente en píxeles con una raíz de 16 px. Los valores horizontales y verticales se aplican **por lado**.
+
+| Variable | Uso | Móvil | Tablet | PC |
+|---|---|---:|---:|---:|
+| `--nexa-page-x` | Relleno horizontal del área de contenido y alineación de la barra superior | 12 | 20 | 24 |
+| `--nexa-page-y` | Relleno superior e inferior del área de contenido | 12 | 16 | 16 |
+| `--nexa-section-gap` | Separación entre secciones o margen entre pestañas y panel | 16 | 20 | 24 |
+| `--nexa-panel-padding` | Relleno interior de tarjetas y cuerpos de modal | 12 | 16 | 24 |
+| `--nexa-header-y` | Relleno vertical de encabezados de tarjetas y modales | 12 | 16 | 20 |
+| `--nexa-field-gap` | Separación entre campos de formulario | 12 | 16 | 16 |
+| `--nexa-action-gap` | Separación entre botones o filtros relacionados | 8 | 10 | 12 |
+| `--nexa-control-min-height` | Altura mínima de campos, filtros y botones de acción | 44 | 44 | 40 |
+| `--nexa-cell-x` | Relleno horizontal de celdas y encabezados de tabla | 12 | 16 | 24 |
+| `--nexa-cell-y` | Relleno vertical de celdas y encabezados de tabla | 10 | 12 | 16 |
+| `--nexa-modal-margin` | Distancia mínima al borde de la ventana mediante el relleno del fondo del modal | 8 | 16 | 16 |
+
+En un móvil de 360 px, los márgenes de página dejan 336 px de ancho. Una tarjeta con el relleno estándar deja 312 px interiores antes de descontar bordes. Para aprovechar ese espacio, aplica el relleno de página una sola vez en el contenedor exterior. En móvil y tablet conserva la altura de los controles aunque los botones pasen a otra línea. En PC mantén la separación vertical moderada para que quepan más filas.
+
+Al adoptar las variables, elige `gap` en un contenedor flex o grid, o un margen entre bloques en flujo normal. Evita sumar ambos en la misma separación.
+
+```css
+.secciones { display: grid; gap: var(--nexa-section-gap); }
+.panel { padding: var(--nexa-panel-padding); }
+.acciones { display: flex; flex-wrap: wrap; gap: var(--nexa-action-gap); }
+.pestanas + .panel { margin-block-start: var(--nexa-section-gap); }
+```
+
+Si el diseño depende del ancho disponible dentro de un panel, usa `@container`. La barra lateral puede reducir ese ancho incluso en PC. Los cortes de 640 y 760 px de [tablas en pantallas pequeñas](#pantallas-pequeñas) son ajustes locales. Los modales de Classroom mantienen sus [reglas específicas](#modales-de-classroom).
+
 ### Cómo evitar patrones genéricos de interfaces generadas con IA
 
 Antes de crear o modificar una vista, identifica quién la usa, qué necesita hacer y qué pantalla de Nexa ya resuelve una tarea similar. Reutiliza sus componentes, la tipografía heredada y las variables de [estilos globales](src/main/resources/static/css/style.css). Aplica estas pautas a la parte que estás cambiando.
