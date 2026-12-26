@@ -800,9 +800,14 @@ function agendaModulo() {
                     const tab = elt.getAttribute('hx-get').split('?')[0].split('/').pop();
                     this.activeTab = tab;
                 }
+                if (target.id === 'calendario-content') {
+                    const carga = raiz.querySelector('#agenda-loading');
+                    carga.dataset.vista = new URL(elt.getAttribute('hx-get'), location.href).searchParams.get('vista') || 'mes';
+                    xhr.addEventListener('loadend', () => delete carga.dataset.vista, {once:true});
+                }
                 if (['calendario-content','actividad-subcontent',
                      'actividad-institucion-tabla','actividad-mep-tabla'].includes(target.id)) {
-                    target.dataset.agBusy = '';
+                    if (target.id.endsWith('-tabla')) target.dataset.agBusy = '';
                     target.setAttribute('aria-busy', 'true');
                     xhr.addEventListener('loadend', () => {
                         delete target.dataset.agBusy;

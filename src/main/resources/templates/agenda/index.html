@@ -92,7 +92,6 @@
             #agenda .ag-dialog .modal-footer{flex-wrap:wrap}
             #agenda .ag-dialog button.htmx-request,#agenda form.htmx-request button[type=submit],
             #agenda .ag-icon.htmx-request{pointer-events:none;opacity:.6;cursor:progress}
-            #agenda #calendario-content[data-ag-busy]::before{mask-image:repeating-linear-gradient(to bottom,black 0 48px,transparent 48px 65px)}
             #agenda .ag-selector{min-width:0}
             #agenda .config-tab-btn{min-height:42px;transition:background-color .15s,color .15s}
             #agenda :is(button,a,input,select,textarea):focus-visible{outline:2px solid var(--primary);outline-offset:2px}
@@ -164,13 +163,98 @@
             #agenda .ag-subtabs{display:flex;gap:6px;align-items:center;flex-wrap:wrap;border-bottom:1px solid #e2e8f0;margin-bottom:16px}
             #agenda .ag-subtabs button{background:none;border:0;border-radius:0;border-bottom:2px solid transparent;box-shadow:none!important;padding:10px 14px;font-weight:600;font-size:.875rem;cursor:pointer;color:#64748b}
             #agenda .ag-subtabs button.active{color:var(--primary)!important;background:transparent!important;border-color:var(--primary)}
-            #agenda .ag-skeleton{display:none;position:absolute;inset:0 0 auto;padding:20px;background:white;border:1px solid #e2e8f0;border-radius:14px;z-index:2}
-            #agenda .ag-skeleton.htmx-request{display:grid;gap:20px}
-            #agenda .ag-skeleton.htmx-request + #agenda-content{visibility:hidden}
-            #agenda .ag-skeleton i,[data-ag-busy]::before{display:block;border-radius:7px;background:linear-gradient(100deg,#eef2f7 25%,#f8fafc 45%,#eef2f7 65%);background-size:240% 100%;animation:ag-carga 1.5s linear infinite;min-height:24px}
-            #agenda .ag-skeleton i:first-child{width:38%;height:38px}
-            #agenda .ag-skeleton i:not(:first-child){mask-image:linear-gradient(to right,black 28%,transparent 28% 34%,black 34% 58%,transparent 58% 66%,black 66% 79%,transparent 79% 89%,black 89%)}
-            #agenda .ag-skeleton.calendario i:not(:first-child){height:52px;mask-image:repeating-linear-gradient(to right,black 0 13.4%,transparent 13.4% 14.28%)}
+            /* La espera ocupa el lugar del panel que se está solicitando. */
+            #agenda .ag-skeleton,
+            #agenda .ag-skeleton.htmx-request + :is(#agenda-content,#actividad-subcontent),
+            #agenda .ag-skeleton[data-tab=calendario] .ag-sk-listado,
+            #agenda .ag-skeleton:not([data-tab=calendario]) .ag-sk-calendario,
+            #agenda .ag-skeleton:not([data-tab=actividad]) .ag-sk-actividad,
+            #agenda .ag-skeleton:not([data-tab=reuniones]) .ag-sk-reuniones,
+            #agenda .ag-skeleton:not(.ag-sk-mep) .ag-sk-nota{display:none}
+            #agenda .ag-skeleton.htmx-request{display:block}
+            #agenda :where(.ag-skeleton i){height:14px}
+            #agenda :where(.ag-skeleton i),#agenda [data-ag-busy]::before{
+                display:block;border-radius:7px;
+                background:linear-gradient(100deg,#e9eef5 25%,#f8fafc 45%,#e9eef5 65%);
+                background-size:240% 100%;animation:ag-carga 1.5s linear infinite
+            }
+            #agenda .ag-skeleton .ag-subtabs i{width:82px;margin:12px 14px}
+            #agenda .ag-skeleton .ag-subtabs i:first-child{width:94px}
+            #agenda .ag-skeleton .ag-sk-reuniones{margin:0;padding:4px 8px 0}
+            #agenda .ag-sk-nota{padding:4px 0 16px;width:78%}
+
+            /* Los selectores de columna y búsqueda se insertan también en listadoAgenda. */
+            #agenda .ag-sk-listado .ag-bar :where(i){height:40px;max-width:100%;border-radius:9px}
+            #agenda .ag-sk-campo{width:144px}
+            #agenda .ag-sk-listado .ag-sk-buscar{flex:1 1 210px;max-width:420px}
+            #agenda .ag-sk-plan{width:200px}
+            #agenda .ag-sk-estado{width:176px}
+            #agenda .ag-sk-crear{width:168px;margin-left:auto}
+            #agenda [data-tab=plan-trabajo] .ag-sk-crear{width:196px}
+            #agenda [data-tab=recordatorios] .ag-sk-crear{width:184px}
+            #agenda [data-tab=actividad] .ag-sk-campo,
+            #agenda .ag-skeleton:not([data-tab=tareas],[data-tab=actividad]) .ag-sk-plan,
+            #agenda :is([data-tab=reuniones],[data-tab=plan-trabajo]) .ag-sk-estado,
+            #agenda :is([data-tab=tareas],.ag-sk-mep) .ag-sk-crear{display:none}
+            #agenda [data-tab=actividad] .ag-sk-plan{width:162px}
+
+            #agenda .ag-sk-tabla{min-width:600px;--columnas: minmax(160px,1fr) 24% 21% 160px}
+            #agenda [data-tab=tareas] .ag-sk-tabla{min-width:660px;--columnas: 24% 1fr 21% 187px}
+            #agenda [data-tab=reuniones] .ag-sk-tabla{min-width:820px;--columnas: 1.2fr 1fr 1.1fr 1fr 1fr 140px}
+            #agenda [data-tab=plan-trabajo] .ag-sk-tabla{min-width:calc(36rem + 160px);--columnas: 1fr 8rem 8rem 9rem 160px}
+            #agenda .ag-sk-fila{display:grid;grid-template-columns:var(--columnas);align-items:center;height:61px;border-bottom:1px solid #e2e8f0}
+            #agenda .ag-sk-fila:first-child{height:44px}
+            #agenda .ag-sk-fila i{margin-inline:16px;width:calc(78% - 32px)}
+            #agenda .ag-sk-fila:first-child i{height:12px;width:min(64%,80px)}
+            #agenda .ag-sk-fila:nth-child(odd):not(:first-child) i:first-child{width:58%}
+            #agenda .ag-skeleton:not([data-tab=reuniones],[data-tab=plan-trabajo]) .ag-sk-fila i:nth-child(4),
+            #agenda .ag-skeleton:not([data-tab=reuniones]) .ag-sk-fila i:nth-child(5){display:none}
+            #agenda .ag-sk-fila i:last-child{justify-self:end}
+            #agenda [data-tab=reuniones] .ag-sk-fila:not(:first-child) i:nth-child(3),
+            #agenda [data-tab=recordatorios] .ag-sk-fila:not(:first-child) i:first-child{
+                height:32px;mask-image:linear-gradient(black 12px,transparent 12px 21px,black 21px)
+            }
+            #agenda [data-tab=reuniones] .ag-sk-fila:not(:first-child) i:nth-child(5),
+            #agenda [data-tab=plan-trabajo] .ag-sk-fila:not(:first-child) i:nth-child(4),
+            #agenda [data-tab=recordatorios] .ag-sk-fila:not(:first-child) i:nth-child(3),
+            #agenda [data-tab=actividad] .ag-sk-fila:not(:first-child) i:nth-child(2){height:23px;border-radius:12px}
+            #agenda .ag-sk-fila:not(:first-child) i:last-child{height:20px;width:100px;mask-image:repeating-linear-gradient(90deg,black 0 20px,transparent 20px 40px)}
+            #agenda [data-tab=reuniones] .ag-sk-fila:not(:first-child) i:last-child{width:60px}
+            #agenda [data-tab=tareas] .ag-sk-fila:not(:first-child){height:67px}
+            #agenda [data-tab=tareas] .ag-sk-fila i:last-child{justify-self:start}
+            #agenda [data-tab=tareas] .ag-sk-fila:not(:first-child) i:last-child{width:155px;height:40px;mask-image:none}
+            #agenda .ag-sk-listado .ag-pie i:first-child{width:175px}
+            #agenda .ag-sk-listado .ag-pie i:last-child{width:208px;height:34px}
+
+            /* El calendario y su skeleton comparten el ancho lateral y la separación. */
+            #agenda .cal-wrapper{display:flex;gap:1.5rem;min-height:750px}
+            #agenda .cal-sidebar{width:280px;display:flex;flex-direction:column;gap:1.5rem;flex-shrink:0}
+            #agenda .ag-sk-calendario>.module-card{flex:1}
+            #agenda .ag-sk-calendario .cal-sidebar .module-card{padding:1.25rem}
+            #agenda .ag-sk-mes,#agenda .ag-sk-toolbar{display:flex;gap:1rem;align-items:center;justify-content:space-between}
+            #agenda .ag-sk-mes{height:26px;margin-bottom:1.25rem}
+            #agenda .ag-sk-mes i:first-child,#agenda .ag-sk-titulo{width:56%}
+            #agenda .ag-sk-mes i:last-child{width:56px}
+            #agenda .ag-sk-semana{height:16px;margin:14px 0 0;mask-image:repeating-linear-gradient(90deg,transparent 0 3%,black 3% 11.28%,transparent 11.28% calc(100% / 7))}
+            #agenda .ag-sk-filtro{width:86%;margin:24px 0 12px;mask-image:linear-gradient(90deg,black 16px,transparent 16px 26px,black 26px)}
+            #agenda .ag-sk-toolbar{padding:1.25rem 1.5rem;border-bottom:1px solid var(--border)}
+            #agenda .ag-sk-toolbar i{width:72px;height:38px}
+            #agenda .ag-sk-toolbar i:nth-child(2){width:190px;height:26px}
+            #agenda .ag-sk-toolbar i:last-child{width:254px;margin-left:auto}
+            #agenda .ag-sk-cuadricula .ag-sk-semana{margin:19px 0}
+            #agenda .ag-sk-dias{display:grid;grid-template-columns:repeat(7,1fr);height:132px;border-top:1px solid var(--border)}
+            #agenda .ag-sk-dias span{min-width:0;padding:8px;border-right:1px solid var(--border)}
+            #agenda .ag-sk-dias i{width:min(28px,100%);height:auto;aspect-ratio:1;border-radius:50%}
+            #agenda .ag-sk-eventos,#agenda [data-vista=semana] .ag-sk-dias ~ .ag-sk-dias,
+            #agenda :is([data-vista=dia],[data-vista=agenda]) .ag-sk-cuadricula{display:none}
+            #agenda [data-vista=semana] .ag-sk-dias{height:400px}
+            #agenda :is([data-vista=dia],[data-vista=agenda]) .ag-sk-eventos{display:block}
+            #agenda .ag-sk-eventos div{padding:1.5rem;display:grid;grid-template-columns:12% 60%;gap:1.5rem;border-bottom:1px solid var(--border)}
+            @media(max-width:640px){
+                #agenda .ag-sk-toolbar{gap:8px;padding:12px}
+                #agenda .ag-sk-listado .ag-bar :is(.ag-sk-buscar,.ag-sk-crear){flex:1 0 100%;max-width:none}
+                #agenda .ag-sk-listado .ag-bar :is(.ag-sk-campo,.ag-sk-plan,.ag-sk-estado){flex:1 1 130px}
+            }
             #agenda [data-ag-busy]{min-height:128px;position:relative}
             #agenda [data-ag-busy]::before{content:"";position:absolute;inset:8px 14px;mask-image:repeating-linear-gradient(to bottom,black 0 22px,transparent 22px 44px)}
             #agenda [data-ag-busy]>*{visibility:hidden}
@@ -291,8 +375,11 @@
                 </div>
             </div>
             <div class="ag-area">
-                <div id="agenda-loading" class="ag-skeleton" :class="activeTab" role="status" aria-label="Cargando agenda">
-                    <i th:each="n : ${#numbers.sequence(1,7)}" aria-hidden="true"></i>
+                <div id="agenda-loading" class="ag-skeleton" th:data-tab="${tabInicial}" :data-tab="activeTab"
+                     role="status" aria-label="Cargando agenda">
+                    <div th:replace="~{agenda/espera :: calendario}"></div>
+                    <div class="ag-subtabs ag-sk-actividad" aria-hidden="true"><i></i><i></i></div>
+                    <div th:replace="~{agenda/espera :: listado}"></div>
                 </div>
                 <div id="agenda-content" role="tabpanel" th:hx-get="|/agenda/${tabInicial}|"
                      hx-trigger="load" hx-sync="this:replace" hx-disinherit="hx-sync hx-indicator"

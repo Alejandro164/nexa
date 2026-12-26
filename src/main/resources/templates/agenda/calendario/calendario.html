@@ -1,21 +1,5 @@
-<div th:fragment="content" id="calendario-content" class="tab-pane" hx-sync="this:replace">
+<div th:fragment="content" id="calendario-content" class="tab-pane" hx-sync="this:replace" hx-indicator="#agenda-loading">
     <style>
-        /* Modern Calendar Styles */
-        .cal-wrapper {
-            display: flex;
-            gap: 1.5rem;
-            min-height: 750px;
-        }
-
-        /* Sidebar for filters & mini-cal */
-        .cal-sidebar {
-            width: 280px;
-            display: flex;
-            flex-direction: column;
-            gap: 1.5rem;
-            flex-shrink: 0;
-        }
-
         /* Main Calendar Area */
         .cal-main {
             flex: 1;
