@@ -746,14 +746,6 @@
                 }
             }
 
-            @media (max-width: 640px) {
-                .inicio-superior:has(.inicio-grid) .inicio-chat,
-                .inicio-chat {
-                    height: clamp(400px, 66vh, 470px);
-                    max-height: clamp(400px, 66vh, 470px);
-                }
-            }
-
             .inicio-card {
                 background: #fff;
                 border: 1px solid var(--border-solid);
@@ -1830,7 +1822,7 @@
             .chat-form {
                 display: flex;
                 gap: 0.5rem;
-                align-items: flex-end;
+                align-items: center;
                 padding: 0.7rem 1.05rem 0.35rem;
                 border-top: 1px solid #f1f5f9;
                 background: #fff;
@@ -1849,11 +1841,11 @@
                 width: 100%;
                 box-sizing: border-box;
                 resize: none;
-                min-height: 2.45rem;
+                min-height: var(--inicio-alto-campo);
                 max-height: 6.5rem;
                 border: 1px solid var(--border-solid);
                 border-radius: 11px;
-                padding: 0.55rem 0.78rem;
+                padding: 1.0625rem 0.78rem;
                 font: inherit;
                 font-size: 0.86rem;
                 line-height: 1.4;
@@ -1963,7 +1955,65 @@
                 color: #94a3b8;
                 font-size: 0.7rem;
             }
+
+            /* Móvil y tablet mantienen el mismo chat al girar la pantalla o ampliar la ventana. */
+            @media (width < 1024px) {
+                .inicio-hero,
+                .inicio-vista-previa,
+                .inicio-superior > .inicio-tablero,
+                .inicio-superior:has(.inicio-grid) > .inicio-tablero {
+                    display: none;
+                }
+
+                .inicio-superior,
+                .inicio-superior > #inicio-chat {
+                    height: 100%;
+                    max-height: none;
+                    margin-bottom: 0;
+                }
+
+                .inicio-chat .chat-cabecera {
+                    padding: var(--nexa-header-y) var(--nexa-panel-padding);
+                }
+
+                .inicio-chat .chat-historial {
+                    padding: var(--nexa-panel-padding);
+                }
+
+                .inicio-chat :is(.chat-aviso-rol, .chat-motivo, .chat-form, .chat-pie) {
+                    padding-inline: var(--nexa-panel-padding);
+                }
+
+                .inicio-chat .chat-form {
+                    gap: var(--nexa-action-gap);
+                }
+
+                .inicio-chat .chat-form textarea {
+                    padding-block: .85rem;
+                    font-size: 1rem;
+                }
+
+                .inicio-chat :is(.chat-enviar, .chat-detener) {
+                    width: var(--nexa-control-min-height);
+                    height: var(--nexa-control-min-height);
+                }
+
+                .inicio-chat .chat-cargar-mas { min-height: var(--nexa-control-min-height); }
+                .inicio-chat .chat-burbuja { max-width: 100%; }
+                .inicio-chat .chat-copiar { opacity: 1; }
+            }
         </style>
+
+        <script th:inline="none">
+            // En la carga completa, muestra la misma espera hasta que se monte el chat.
+            // Las navegaciones HTMX ya la muestran mientras llega la respuesta.
+            if (document.readyState === 'loading') {
+                const plantilla = document.getElementById('inicio-espera');
+                const espera = plantilla.content.firstElementChild.cloneNode(true);
+                document.currentScript.before(espera);
+                document.addEventListener('DOMContentLoaded', () => espera.remove(), { once: true });
+            }
+        </script>
 
         <!-- Saludo, fecha y dirección actual -->
         <section class="inicio-hero">

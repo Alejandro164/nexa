@@ -1,0 +1,105 @@
+<th:block xmlns:th="http://www.thymeleaf.org" th:fragment="navegacion">
+    <style>
+        /* El shell y el primer render de Inicio comparten la misma plantilla de carga. */
+        .content-area .inicio-espera ~ :is(.inicio-hero, .inicio-vista-previa, .inicio-superior) { display: none; }
+        .inicio-espera {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 1.25rem;
+        }
+        .inicio-sk-saludo, .inicio-sk-resumen { grid-column: 1 / -1; }
+        .inicio-sk-saludo { min-height: 6.5rem; }
+        .inicio-sk-saludo .cr-sk-titulo { max-width: 15rem; }
+        .inicio-sk-saludo .cr-sk-corto { max-width: 20rem; }
+        .inicio-espera .inicio-sk-chat {
+            height: clamp(460px, 62vh, 560px);
+            grid-template-rows: auto minmax(0, 1fr) auto;
+            padding: 0;
+            overflow: hidden;
+            gap: 0;
+        }
+        .inicio-sk-chat .cr-sk-fila { padding: .85rem 1.05rem; border-bottom: 1px solid #f1f5f9; }
+        .inicio-sk-chat .cr-sk-fila span { max-width: 14rem; }
+        .inicio-sk-chat .inicio-sk-mensajes {
+            display: flex;
+            flex-direction: column;
+            gap: 1rem;
+            padding: 1rem 1.05rem;
+            overflow: hidden;
+        }
+        .inicio-sk-mensajes i { flex: none; height: 3.5rem; border-radius: .875rem; }
+        .inicio-sk-mensajes i:nth-child(even) { width: 46%; height: 2.5rem; align-self: flex-end; }
+        .content-area:has(.inicio-superior, .inicio-espera) { --inicio-alto-campo: 3.5rem; }
+        .inicio-sk-chat .inicio-sk-form {
+            display: flex;
+            align-items: center;
+            gap: .5rem;
+            padding: .7rem 1.05rem 1.9rem;
+            border-top: 1px solid #f1f5f9;
+        }
+        .inicio-sk-form i { height: 2.45rem; border-radius: .7rem; }
+        .inicio-sk-form i:first-child { flex: 1; height: var(--inicio-alto-campo); }
+        .inicio-sk-form i:last-child { width: 2.4rem; }
+        .inicio-sk-paneles, .inicio-sk-resumen { display: grid; gap: 1.25rem; }
+        .inicio-sk-resumen { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+
+        @media (max-width: 1100px) {
+            .inicio-espera, .inicio-sk-resumen { grid-template-columns: minmax(0, 1fr); }
+            .inicio-espera .inicio-sk-chat { height: 460px; }
+        }
+        @media (width < 1024px) {
+            body:has(.inicio-superior, .inicio-espera) { min-height: 100dvh; }
+            /* La primera fila mide la barra real, incluso si el título ocupa dos líneas. */
+            .main-wrapper:has(.inicio-superior, .inicio-espera) {
+                display: grid;
+                grid-template-rows: auto minmax(14rem, 1fr);
+                grid-template-columns: minmax(0, 1fr);
+                min-width: 0;
+                min-height: 0;
+                height: 100vh;
+                height: 100dvh;
+            }
+            .content-area:has(.inicio-superior, .inicio-espera) {
+                --inicio-alto-campo: calc(var(--nexa-control-min-height) + .5rem);
+                padding: var(--nexa-page-y) var(--nexa-page-x);
+            }
+            /* En un swap HTMX hay un main adicional dentro del área de contenido. */
+            .content-area > main:has(> .inicio-superior),
+            #vista-espera:has(> .inicio-espera),
+            .inicio-espera, .inicio-espera .inicio-sk-chat { height: 100%; }
+            .inicio-espera { display: block; }
+            .inicio-espera > :not(.inicio-sk-chat) { display: none; }
+            .inicio-sk-chat .cr-sk-fila { padding: var(--nexa-header-y) var(--nexa-panel-padding); }
+            .inicio-sk-chat .inicio-sk-mensajes { padding: var(--nexa-panel-padding); }
+            .inicio-sk-chat .inicio-sk-form {
+                padding-inline: var(--nexa-panel-padding);
+                gap: var(--nexa-action-gap);
+            }
+            .inicio-sk-form i:last-child {
+                width: var(--nexa-control-min-height);
+                height: var(--nexa-control-min-height);
+            }
+        }
+    </style>
+    <template id="inicio-espera">
+        <div class="cr-esqueleto inicio-espera" role="status" aria-label="Cargando Inicio">
+            <div class="cr-sk-caja inicio-sk-saludo" aria-hidden="true">
+                <i class="cr-sk-titulo"></i><i class="cr-sk-corto"></i>
+            </div>
+            <div class="cr-sk-caja inicio-sk-chat" aria-hidden="true">
+                <div class="cr-sk-fila"><i></i><span><i class="cr-sk-titulo"></i><i class="cr-sk-corto"></i></span></div>
+                <div class="inicio-sk-mensajes"><i></i><i></i><i></i></div>
+                <div class="inicio-sk-form"><i></i><i></i></div>
+            </div>
+            <div class="inicio-sk-paneles" aria-hidden="true">
+                <div class="cr-sk-caja" th:each="n : ${#numbers.sequence(1, 2)}">
+                    <i class="cr-sk-titulo"></i><i></i><i class="cr-sk-bloque"></i><i></i>
+                </div>
+            </div>
+            <div class="inicio-sk-resumen" aria-hidden="true">
+                <div class="cr-sk-caja" th:each="n : ${#numbers.sequence(1, 3)}">
+                    <i class="cr-sk-titulo"></i><i></i><i class="cr-sk-corto"></i>
+                </div>
+            </div>
+        </div>
+    </template>
+</th:block>

@@ -163,13 +163,13 @@
                 activarEstilos(document.body);
             });
 
-            function mostrarEspera(enlace, xhr) {
+            function mostrarEspera(enlace, xhr, plantillaId = enlace.dataset.espera) {
                 var area = document.querySelector('.content-area');
                 if (!area) return;
                 quitarEspera();
                 var capa = document.createElement('div');
                 capa.id = 'vista-espera';
-                const plantilla = enlace.dataset.espera && document.getElementById(enlace.dataset.espera);
+                const plantilla = plantillaId && document.getElementById(plantillaId);
                 if (plantilla instanceof HTMLTemplateElement) {
                     capa.className = 'cr-sk-pagina';
                     capa.append(plantilla.content.cloneNode(true));
@@ -198,6 +198,13 @@
             document.addEventListener('htmx:beforeRequest', function (evt) {
                 var enlace = evt.detail && evt.detail.elt;
                 if (!enlace || !enlace.closest) return;
+                // Inicio también se solicita al cambiar de modo o de dirección (HX-Retarget).
+                const ruta = evt.detail.requestConfig?.path?.split('?')[0];
+                if (ruta === '/inicio/cambiar-direccion' ||
+                    (ruta === '/inicio' && evt.detail.target?.classList.contains('content-area'))) {
+                    mostrarEspera(enlace, evt.detail.xhr, 'inicio-espera');
+                    return;
+                }
                 if (!enlace.dataset.espera && !enlace.matches('.sidebar-nav .nav-item')) return;
                 if (enlace.getAttribute('hx-target') !== '.content-area') return;
                 mostrarEspera(enlace, evt.detail.xhr);
@@ -1929,6 +1936,7 @@
 
     <th:block th:replace="~{layout/aside :: aside}" />
     <th:block th:replace="~{classroom/espera :: navegacion}"></th:block>
+    <th:block th:replace="~{inicio/espera :: navegacion}"></th:block>
     <template id="ag-espera">
         <div class="cr-esqueleto" role="status" aria-label="Cargando agenda">
             <i class="cr-sk-bloque"></i>
