@@ -1,7 +1,7 @@
 <th:block xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
     <div th:fragment="calendario" class="ag-sk-calendario cal-wrapper" aria-hidden="true">
         <div class="cal-sidebar">
-            <div class="module-card">
+            <div class="module-card cal-miniatura">
                 <div class="ag-sk-mes"><i></i><i></i></div>
                 <i class="ag-sk-semana" th:each="n : ${#numbers.sequence(1,6)}"></i>
             </div>
