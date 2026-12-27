@@ -172,6 +172,7 @@
                 const plantilla = plantillaId && document.getElementById(plantillaId);
                 if (plantilla instanceof HTMLTemplateElement) {
                     capa.className = 'cr-sk-pagina';
+                    if (enlace.matches('.ms-burbuja-fila')) capa.classList.add('nx-sk-conversacion');
                     capa.append(plantilla.content.cloneNode(true));
                     area.append(capa);
                     xhr.addEventListener('loadend', () => capa.remove(), {once: true});
@@ -205,9 +206,16 @@
                     mostrarEspera(enlace, evt.detail.xhr, 'inicio-espera');
                     return;
                 }
-                if (!enlace.dataset.espera && !enlace.matches('.sidebar-nav .nav-item')) return;
-                if (enlace.getAttribute('hx-target') !== '.content-area') return;
-                mostrarEspera(enlace, evt.detail.xhr);
+                if (!evt.detail.target?.classList.contains('content-area')) return;
+                if (enlace.dataset.espera || enlace.matches('.sidebar-nav .nav-item')) {
+                    mostrarEspera(enlace, evt.detail.xhr);
+                    return;
+                }
+                // Los accesos desde Inicio y la cabecera usan la misma plantilla que el menú.
+                if (!enlace.matches('a') || enlace.closest('[hx-indicator]')) return;
+                const destino = Array.from(document.querySelectorAll('.sidebar-nav a[data-espera]'))
+                    .find(item => item.getAttribute('hx-get') === ruta);
+                if (destino) mostrarEspera(enlace, evt.detail.xhr, destino.dataset.espera);
             });
 
             document.addEventListener('htmx:beforeSwap', function (evt) {
@@ -1937,15 +1945,9 @@
     <th:block th:replace="~{layout/aside :: aside}" />
     <th:block th:replace="~{classroom/espera :: navegacion}"></th:block>
     <th:block th:replace="~{inicio/espera :: navegacion}"></th:block>
-    <template id="ag-espera">
-        <div class="cr-esqueleto" role="status" aria-label="Cargando agenda">
-            <i class="cr-sk-bloque"></i>
-            <div class="cr-sk-caja">
-                <i class="cr-sk-titulo"></i>
-                <i class="cr-sk-bloque" th:each="n : ${#numbers.sequence(1,6)}"></i>
-            </div>
-        </div>
-    </template>
+    <th:block th:replace="~{layout/espera-vistas :: navegacion}"></th:block>
+    <th:block th:replace="~{layout/adaptable :: estilos}"></th:block>
+    <th:block th:replace="~{classroom/espera :: clase}"></th:block>
 
     <div class="main-wrapper">
         <th:block th:replace="~{layout/header :: header}" />

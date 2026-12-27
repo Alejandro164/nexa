@@ -16,6 +16,7 @@
     <p id="topbar-page-subtitle" hx-swap-oob="true"
        th:text="${ctx.clase.materia.nombre + ' · Sección ' + ctx.clase.seccion}">Clase</p>
     <main layout:fragment="content" hx-history="false">
+        <th:block th:replace="~{layout/espera-vistas :: inicial('cr-espera-clase')}"></th:block>
         <style>
             /* ════════ Estructura de la clase ════════ */
             /* El modal se monta fuera de la clase, en el contenedor global. */
@@ -1121,12 +1122,44 @@
             @media (max-width: 600px) {
                 .cr-hero h3 { font-size: 1.3rem; }
             }
+            @media (width < 1024px) {
+                .cr-back { min-height: var(--nexa-control-min-height); margin-bottom: .25rem; }
+                .cr-hero { padding: var(--nexa-section-gap); margin-bottom: var(--nexa-section-gap); }
+                .cr-stream, .cr-feed { gap: var(--nexa-section-gap); }
+                .cr-side { min-width: 0; top: calc(var(--topbar-height) + var(--nexa-page-y)); }
+                .cr-side-item strong, .cr-post-mini strong { white-space: normal; }
+                .cr-clase :is(.cr-side,.cr-composer,.cr-post,.cr-post-mini,.cr-tarjeta,.cr-personas-grupo) {
+                    padding-inline: var(--nexa-panel-padding);
+                }
+                .cr-clase :is(.cr-side-item,.cr-interaccion,.cr-ver-mas,.cr-icon-btn,.cr-busqueda,.cr-filtros select),
+                .cr-publicacion :is(.cr-icon-btn,.cr-btn,.cr-busqueda) { min-height: var(--nexa-control-min-height); }
+                :is(.cr-clase,.cr-publicacion) :is(input:not([type=checkbox],[type=radio]),textarea,select) {
+                    max-width: 100%; min-width: 0; font-size: 1rem;
+                }
+                .cr-publicacion :is(.modal-header,.modal-footer) { gap: var(--nexa-action-gap); }
+                .cr-publicacion .modal-body { overscroll-behavior: contain; }
+                .cr-publicacion :is(.cr-texto,.cr-chip,.modal-title) { overflow-wrap: anywhere; }
+                .cr-paginacion .pagination { flex-wrap: wrap; gap: .25rem; }
+                .cr-paginacion .pagination-item { min-width: 2.25rem; min-height: 2.5rem; }
+            }
+            @media (width < 768px) {
+                .cr-stream { grid-template-columns: minmax(0,1fr); }
+                .cr-clase .cr-post-mini { flex-wrap: wrap; gap: .6rem; }
+                .cr-post-mini .cr-post-resumen { flex-basis: 60%; }
+                .cr-interacciones { gap: .25rem; }
+                .cr-interacciones .cr-interaccion { padding-inline: .4rem; }
+                .cr-filtros, .cr-toolbar, .cr-composer-actions, .cr-quick { flex-wrap: wrap; min-width: 0; }
+                .cr-filtros .cr-busqueda { flex-basis: 100%; }
+                .cr-filtros select { max-width: 100%; }
+                .cr-publicacion > .modal-header, .cr-publicacion > .modal-body,
+                .modal-dialog.cr-publicacion > .modal-footer { padding: var(--nexa-panel-padding); }
+            }
         </style>
 
         <div th:replace="~{classroom/clase/comunes :: confirmacion}"></div>
         <div th:replace="~{classroom/espera :: modal}"></div>
 
-        <div class="cr-clase"
+        <div data-nexa-adaptable class="cr-clase"
              th:data-tab-inicial="${tabInicial}"
              th:data-base="@{/classroom/clase/{id}(id=${ctx.clase.id})}"
              x-data="{

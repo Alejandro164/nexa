@@ -15,6 +15,7 @@
     <h2 id="topbar-page-title" hx-swap-oob="true">Rendimiento Académico</h2>
     <p id="topbar-page-subtitle" hx-swap-oob="true">Seguimiento escolar por período</p>
     <main layout:fragment="content" hx-history="false">
+        <th:block th:replace="~{layout/espera-vistas :: inicial('rend-espera')}"></th:block>
         <style>
             .rendimiento [x-cloak] { display: none !important; }
 
@@ -77,29 +78,6 @@
                 position: relative;
                 min-height: 220px;
             }
-            .rend-cargando {
-                display: flex;
-                align-items: center;
-                justify-content: center;
-                gap: 10px;
-                padding: 3rem 1.5rem;
-                background: #fff;
-                border: 1px solid var(--border, #e2e8f0);
-                border-radius: 12px;
-                color: var(--text-secondary);
-                font-size: 0.86rem;
-                font-weight: 500;
-            }
-            .rend-spinner {
-                width: 18px;
-                height: 18px;
-                border: 2.5px solid rgba(45, 90, 135, 0.2);
-                border-top-color: var(--primary);
-                border-radius: 50%;
-                animation: rend-spin 0.75s linear infinite;
-            }
-            @keyframes rend-spin { to { transform: rotate(360deg); } }
-
             /* Tarjeta y encabezado comunes */
             .rend-card {
                 background: #fff;
@@ -635,12 +613,52 @@
                     border-bottom: 1px solid #e2e8f0;
                 }
             }
+            @media (width < 1024px) {
+                .rendimiento-menu {
+                    display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
+                    margin-bottom: var(--nexa-section-gap);
+                }
+                .rendimiento-tab {
+                    padding: .45rem; white-space: normal; text-align: center; line-height: 1.25;
+                }
+                .rendimiento :is(.rendimiento-tab,.rend-periodo-btn,.rend-nota-btn,.rend-btn-cerrar,.rend-modal-close) {
+                    min-height: var(--nexa-control-min-height);
+                }
+                .rend-modal-close { flex: none; min-width: var(--nexa-control-min-height); }
+                .rendimiento :is(.rend-toolbar,.rend-cuerpo,.rend-modal-body,.rend-modal-header,.rend-modal-footer) {
+                    padding: var(--nexa-panel-padding);
+                }
+                .rend-toolbar, .rend-periodos-wrap { gap: var(--nexa-action-gap); }
+                .rend-periodos-wrap { min-width: 0; flex-wrap: wrap; }
+                .rend-periodos { max-width: 100%; flex-wrap: wrap; }
+                .rend-periodo-btn { flex: 1; white-space: normal; overflow-wrap: anywhere; }
+                .rend-modal-backdrop { padding: var(--nexa-modal-margin); }
+                .rend-modal-dialog { max-height: calc(100dvh - 2 * var(--nexa-modal-margin)); }
+                .rend-modal-body { min-height: 0; overscroll-behavior: contain; }
+                .rend-tabla-wrap, #rend-rubros-cuerpo .notas-mat-tabla-wrap { max-width: 100%; }
+                .rend-tabla, .rend-tabla--notas { min-width: 0; }
+                .rend-tabla :is(th,td) { padding: var(--nexa-cell-y) .5rem; }
+                .rend-tabla th { white-space: normal; }
+            }
+            @media (width < 768px) {
+                .rendimiento-menu, .rend-kpis, #rend-rubros-cuerpo .notas-mat-kpis {
+                    grid-template-columns: repeat(2,minmax(0,1fr));
+                }
+                .rend-periodos-wrap, .rend-periodos { width: 100%; }
+                .rend-kpi, #rend-rubros-cuerpo .notas-mat-kpi { min-width: 0; padding: .65rem; }
+                .rend-kpi strong, #rend-rubros-cuerpo .notas-mat-kpi strong { font-size: 1rem; }
+                .rendimiento :is(.rend-pill,.notas-pill,.notas-mat-pill,.rend-nota-btn) {
+                    max-width: 100%; white-space: normal; flex-wrap: wrap;
+                }
+                .rend-tabla td.final { border-radius: .5rem; }
+            }
         </style>
 
-        <div class="rendimiento"
+        <div data-nexa-adaptable class="rendimiento"
              th:data-tab-inicial="${tabInicial != null ? tabInicial : 'conducta'}"
              th:data-periodo-inicial="${periodoInicial != null ? periodoInicial : ''}"
              @keydown.escape.window="cerrarRubros()"
+             @htmx:after-request="if ($event.detail.failed && $event.detail.target?.matches('#rendimiento-panel-host, #rend-rubros-cuerpo')) $event.detail.target.textContent = 'No se pudo cargar la información. Vuelve a intentarlo.'"
              x-data="{
                  tab: $el.dataset.tabInicial || 'conducta',
                  periodoId: $el.dataset.periodoInicial || '',
@@ -676,10 +694,16 @@
                      if (this._onPopState) window.removeEventListener('popstate', this._onPopState);
                      if (this._onEstudiante) document.removeEventListener('estudianteCambiado', this._onEstudiante);
                  },
+                 cargarContenido(destino, url) {
+                     const panel = document.getElementById(destino);
+                     const espera = document.getElementById('rend-espera-panel').content.cloneNode(true);
+                     panel.replaceChildren(espera);
+                     window.htmx.ajax('GET', url, { source: panel, target: panel, swap: 'innerHTML' });
+                 },
                  cargarTab() {
                      const url = '/rendimiento-academico/' + encodeURIComponent(this.tab)
                          + (this.periodoId ? '?periodoId=' + encodeURIComponent(this.periodoId) : '');
-                     window.htmx.ajax('GET', url, { target: '#rendimiento-panel-host', swap: 'innerHTML' });
+                     this.cargarContenido('rendimiento-panel-host', url);
                  },
                  ir(id) {
                      if (!this.tabs.includes(id)) return;
@@ -703,15 +727,11 @@
                      this.rubrosTitulo = (d.rubro || 'Detalle') + ' · ' + (d.materia || '');
                      this.rubrosSubtitulo = d.docente ? d.docente : '';
                      this.rubrosAbierto = true;
-                     const cuerpo = document.getElementById('rend-rubros-cuerpo');
-                     if (cuerpo) {
-                         cuerpo.innerHTML = '<div class=\'rend-cargando\' style=\'border:none;padding:2rem;\'><span class=\'rend-spinner\'></span><span>Cargando…</span></div>';
-                     }
                      const pid = d.periodoId || this.periodoId || '';
                      const url = '/rendimiento-academico/notas/detalle?materiaId=' + encodeURIComponent(d.materiaId)
                          + '&clave=' + encodeURIComponent(d.clave)
                          + (pid ? '&periodoId=' + encodeURIComponent(pid) : '');
-                     window.htmx.ajax('GET', url, { target: '#rend-rubros-cuerpo', swap: 'innerHTML' });
+                     this.cargarContenido('rend-rubros-cuerpo', url);
                  },
                  abrirPromedioMateria(btn) {
                      if (!btn) return;
@@ -719,14 +739,10 @@
                      this.rubrosTitulo = 'Promedio final · ' + (d.materia || '');
                      this.rubrosSubtitulo = d.docente ? d.docente : '';
                      this.rubrosAbierto = true;
-                     const cuerpo = document.getElementById('rend-rubros-cuerpo');
-                     if (cuerpo) {
-                         cuerpo.innerHTML = '<div class=\'rend-cargando\' style=\'border:none;padding:2rem;\'><span class=\'rend-spinner\'></span><span>Cargando…</span></div>';
-                     }
                      const pid = d.periodoId || this.periodoId || '';
                      const url = '/rendimiento-academico/notas/promedio-materia?materiaId=' + encodeURIComponent(d.materiaId)
                          + (pid ? '&periodoId=' + encodeURIComponent(pid) : '');
-                     window.htmx.ajax('GET', url, { target: '#rend-rubros-cuerpo', swap: 'innerHTML' });
+                     this.cargarContenido('rend-rubros-cuerpo', url);
                  },
                  abrirPromedioGeneral(btn) {
                      if (!btn) return;
@@ -734,14 +750,10 @@
                      this.rubrosTitulo = 'Promedio general del período';
                      this.rubrosSubtitulo = 'Desglose por materias evaluadas';
                      this.rubrosAbierto = true;
-                     const cuerpo = document.getElementById('rend-rubros-cuerpo');
-                     if (cuerpo) {
-                         cuerpo.innerHTML = '<div class=\'rend-cargando\' style=\'border:none;padding:2rem;\'><span class=\'rend-spinner\'></span><span>Cargando…</span></div>';
-                     }
                      const pid = d.periodoId || this.periodoId || '';
                      const url = '/rendimiento-academico/notas/promedio-general'
                          + (pid ? '?periodoId=' + encodeURIComponent(pid) : '');
-                     window.htmx.ajax('GET', url, { target: '#rend-rubros-cuerpo', swap: 'innerHTML' });
+                     this.cargarContenido('rend-rubros-cuerpo', url);
                  },
                  cerrarRubros() {
                      this.rubrosAbierto = false;
@@ -837,12 +849,12 @@
                 </a>
             </div>
 
-            <div id="rendimiento-panel-host" class="rend-panel-host" role="tabpanel">
-                <div class="rend-cargando">
-                    <span class="rend-spinner"></span>
-                    <span>Cargando…</span>
+            <template id="rend-espera-panel">
+                <div class="cr-esqueleto" role="status" aria-label="Cargando información académica">
+                    <div th:replace="~{layout/espera-vistas :: rendimiento}"></div>
                 </div>
-            </div>
+            </template>
+            <div id="rendimiento-panel-host" class="rend-panel-host" role="tabpanel" hx-sync="this:replace"></div>
 
             <!-- Modal minimalista de desglose de rubros por materia/componente -->
             <div class="rend-modal-backdrop" x-show="rubrosAbierto" x-cloak
@@ -856,7 +868,7 @@
                         <button type="button" class="rend-modal-close" aria-label="Cerrar" @click="cerrarRubros()">&times;</button>
                     </div>
                     <div class="rend-modal-body">
-                        <div id="rend-rubros-cuerpo"></div>
+                        <div id="rend-rubros-cuerpo" hx-sync="this:replace"></div>
                     </div>
                     <div class="rend-modal-footer">
                         <button type="button" class="rend-btn-cerrar" @click="cerrarRubros()">Cerrar</button>

@@ -1,0 +1,96 @@
+<th:block xmlns:th="http://www.thymeleaf.org" th:fragment="estilos">
+    <style>
+        @media (width < 1024px) {
+            /* El marcador viaja dentro del contenido y se elimina al cambiar de módulo. */
+            .main-wrapper:has([data-nexa-adaptable], #vista-espera.cr-sk-pagina) { min-width: 0; }
+            .content-area:has([data-nexa-adaptable], #vista-espera.cr-sk-pagina) {
+                padding: var(--nexa-page-y) var(--nexa-page-x);
+            }
+            [data-nexa-adaptable] { min-width: 0; overflow-wrap: anywhere; }
+            [data-nexa-adaptable] .config-tabs-container { margin-bottom: var(--nexa-section-gap); }
+            [data-nexa-adaptable] .config-tab-btn {
+                min-height: var(--nexa-control-min-height);
+                padding-inline: var(--nexa-panel-padding);
+                text-align: center;
+            }
+            .nx-servicio .card-header {
+                gap: var(--nexa-action-gap);
+                padding: var(--nexa-header-y) var(--nexa-panel-padding);
+            }
+            .nx-servicio .card-title { font-size: 1.05rem; }
+            .nx-servicio :is(.btn, .form-input, .menu-select, .menu-opcion, .menu-alcance button) {
+                min-height: var(--nexa-control-min-height);
+                max-width: 100%;
+            }
+            .nx-servicio .form-input { font-size: 1rem; }
+            .nx-servicio .table :is(th, td) { padding: var(--nexa-cell-y) var(--nexa-cell-x); }
+            .nx-servicio .table-empty { white-space: normal; }
+        }
+        @media (width < 768px) {
+            [data-nexa-adaptable] .config-tabs {
+                display: grid;
+                grid-template-columns: repeat(2, minmax(0,1fr));
+            }
+            [data-nexa-adaptable] .config-tab-btn { min-width: 0; white-space: normal; padding: .5rem; }
+            [data-nexa-adaptable] .config-tab-btn:last-child:nth-child(odd) { grid-column: 1/-1; }
+            .nx-servicio .card-header > * { width: 100%; min-width: 0; }
+
+            /* La fila conserva el orden original. Los encabezados siguen disponibles
+               para lectores de pantalla y para el buscador de Agenda. */
+            :is(#agenda, .nx-servicio, .rendimiento) table[data-fichas] {
+                display: block; width: 100%; min-width: 0 !important;
+            }
+            table[data-fichas] thead {
+                position: absolute; width: 1px; height: 1px; overflow: hidden;
+                clip-path: inset(50%); white-space: nowrap;
+            }
+            table[data-fichas] tbody { display: block; }
+            table[data-fichas] tbody tr:not([hidden]) {
+                display: grid; grid-template-columns: repeat(2, minmax(0,1fr));
+                gap: var(--nexa-field-gap); padding: var(--nexa-panel-padding);
+            }
+            table[data-fichas] tbody tr + tr { border-top: 1px solid var(--border); }
+            :is(#agenda, .nx-servicio, .rendimiento, #rend-rubros-cuerpo) table[data-fichas] tbody td {
+                display: block; min-width: 0; max-width: none; padding: 0; border: 0;
+                white-space: normal; text-align: left; overflow-wrap: anywhere;
+            }
+            table[data-fichas] td[data-campo-movil]::before {
+                content: attr(data-campo-movil); display: block; margin-bottom: .2rem;
+                font-size: .72rem; font-weight: 600; line-height: 1.4; color: #64748b;
+            }
+            table[data-fichas] td:is(:first-child,[colspan],.rend-desc,.final,.notas-mat-obs,.ag-tarea-texto,:has(.table-actions)) {
+                grid-column: 1/-1;
+            }
+            table[data-fichas] td:empty::after { content: '—'; }
+            table[data-fichas] td:is(.final,.rend-desc), table[data-fichas] td .badge {
+                white-space: normal; max-width: 100%;
+            }
+            table[data-fichas] td:has(.table-actions)::before { content: none; }
+        }
+    </style>
+    <script th:inline="none">
+        (() => {
+            const movil = matchMedia('(width < 768px)');
+            const selector = '.rendimiento .rend-tabla, #rend-rubros-cuerpo .notas-mat-tabla, .nx-servicio .table, #agenda [data-ag-lista] .table';
+            function prepararFilas() {
+                if (!movil.matches) return;
+                for (const tabla of document.querySelectorAll(selector)) {
+                    if (tabla.hasAttribute('data-fichas')) continue;
+                    const titulos = tabla.tHead?.rows[0]?.cells;
+                    if (!titulos?.length || !tabla.tBodies.length) continue;
+                    for (const fila of tabla.tBodies[0].rows) {
+                        for (const celda of fila.cells) {
+                            if (celda.colSpan !== 1) continue;
+                            celda.dataset.campoMovil = titulos[celda.cellIndex]?.textContent.trim() || '';
+                        }
+                    }
+                    tabla.setAttribute('data-fichas', '');
+                }
+            }
+            movil.addEventListener('change', prepararFilas);
+            document.addEventListener('DOMContentLoaded', prepararFilas);
+            document.addEventListener('htmx:afterSettle', prepararFilas);
+            document.addEventListener('htmx:historyRestore', prepararFilas);
+        })();
+    </script>
+</th:block>

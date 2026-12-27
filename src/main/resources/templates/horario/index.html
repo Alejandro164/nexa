@@ -15,6 +15,7 @@
     <h2 id="topbar-page-title" hx-swap-oob="true">Horario</h2>
     <p id="topbar-page-subtitle" hx-swap-oob="true">Semana de clases de docentes y de las secciones de estudiantes</p>
     <main layout:fragment="content">
+        <th:block th:replace="~{layout/espera-vistas :: inicial('hr-espera')}"></th:block>
         <style>
             .hr-page { position: relative; }
 
@@ -292,15 +293,61 @@
                 .hr-head-side { justify-content: flex-start; }
                 .hr-scroll { max-height: calc(100dvh - 12rem); }
             }
+            .hr-dias, #horario-loading:not(.htmx-request) { display: none; }
+            #horario-loading.htmx-request ~ .hr-card { display: none; }
+            @media (width < 1024px) {
+                .hr-head, .hr-filters { padding: var(--nexa-panel-padding); gap: var(--nexa-field-gap); }
+                .hr-head { flex-wrap: wrap; }
+                .hr-head-side { max-width: 100%; }
+                .hr-vistas { flex-wrap: wrap; }
+                .hr-vistas a, .hr-filters select.form-input, .hr-filters .academic-select-trigger {
+                    min-height: var(--nexa-control-min-height);
+                }
+                .hr-filters { grid-template-columns: repeat(auto-fit,minmax(min(100%, 14rem),1fr)); }
+                .hr-filters .form-group, .hr-filters .academic-select { min-width: 0; }
+                .hr-filters select.form-input { font-size: 1rem; }
+                .hr-empty { margin: var(--nexa-section-gap); padding: var(--nexa-panel-padding); }
+                .hr-scroll { max-height: max(16rem, calc(100dvh - 17rem)); }
+                .hr-grid { min-width: 0; grid-template-columns: 6rem repeat(var(--hr-days),minmax(7.5rem,1fr)); }
+                .hr-item strong, .hr-item span { white-space: normal; overflow-wrap: anywhere; }
+                .hr-hour small { color: #64748b; }
+                .hr-break-copy { flex-wrap: wrap; justify-content: center; gap: .2rem .5rem; }
+            }
+            @media (width < 768px) {
+                .hr-dias {
+                    display: flex; flex-wrap: wrap; padding: var(--nexa-panel-padding);
+                    gap: var(--nexa-action-gap); border-bottom: 1px solid var(--border);
+                }
+                .hr-dias button {
+                    flex: 1 1 4.6rem; padding: .25rem; min-height: var(--nexa-control-min-height);
+                    font: inherit; font-weight: 600; font-size: .8rem; color: var(--text-secondary);
+                    border: 1px solid var(--border); border-radius: 8px; background: white; cursor: pointer;
+                }
+                .hr-dias button[aria-pressed=true] { color: white; background: var(--primary); }
+                .hr-dias small { display: block; }
+                .hr-scroll { max-height: none; }
+                .hr-grid { grid-template-columns: 5.5rem minmax(0,1fr); }
+                .hr-day, .hr-corner, .hr-cell.hr-otro-dia { display: none; }
+                .hr-hour, .hr-stack, .hr-cell { min-height: 4.75rem; }
+                .hr-hour { position: static; }
+                .hr-item span, .hr-item strong { font-size: .8rem; }
+                .hr-break { padding: .45rem; }
+                .hr-cell.is-empty::after {
+                    content: 'Sin lección'; display: grid; place-items: center; height: 100%;
+                    color: var(--text-secondary); font-size: .8rem;
+                }
+            }
         </style>
 
-        <div class="hr-page">
-            <div id="horario-loading" class="htmx-indicator panel-loading-overlay">
-                <div class="spinner"></div>
-                <span>Cargando horario...</span>
-            </div>
-
-            <section class="hr-card">
+        <div data-nexa-adaptable class="hr-page">
+            <div id="horario-loading" x-data x-init="$el.replaceChildren(document.getElementById('hr-espera').content.cloneNode(true))"></div>
+            <section class="hr-card" x-data="{
+                dia: null,
+                init() {
+                    const hoy = this.$el.querySelector('.hr-day.is-hoy') || this.$el.querySelector('.hr-day');
+                    this.dia = hoy?.dataset.dia;
+                }
+            }">
                 <header class="hr-head">
                     <div>
                         <h3 th:text="${consulta.titular}">Tu horario</h3>
@@ -367,10 +414,17 @@
                     <span th:text="${consulta.mensaje}">No hay un período activo.</span>
                 </div>
 
+                <nav class="hr-dias" aria-label="Día del horario" th:if="${consulta.mensaje == null}">
+                    <button th:each="dia : ${consulta.dias}" type="button" th:data-dia="${dia}"
+                            :aria-pressed="dia === $el.dataset.dia" @click="dia = $el.dataset.dia">
+                        <span th:text="${T(com.chavescr.nexa.entity.DiaLaboral).etiqueta(dia)}"></span>
+                        <small th:if="${dia == consulta.diaHoy}">Hoy</small>
+                    </button>
+                </nav>
                 <div class="hr-scroll" th:if="${consulta.mensaje == null}">
                     <div class="hr-grid" th:style="|--hr-days:${#lists.size(consulta.dias)}|">
                         <div class="hr-hour hr-corner">Lección</div>
-                        <div class="hr-day" th:each="dia : ${consulta.dias}"
+                        <div class="hr-day" th:data-dia="${dia}" th:each="dia : ${consulta.dias}"
                              th:classappend="${dia == consulta.diaHoy} ? ' is-hoy' : ''">
                             <span th:text="${T(com.chavescr.nexa.entity.DiaLaboral).etiqueta(dia)}">Lunes</span>
                             <small th:if="${dia == consulta.diaHoy}">Hoy</small>
@@ -384,8 +438,10 @@
                             <th:block th:each="dia : ${consulta.dias}"
                                       th:with="items=${consulta.horario.get(numero + '-' + dia)}">
                                 <div th:if="${items == null or items.empty}" class="hr-cell is-empty"
+                                     th:data-dia="${dia}" :class="{ 'hr-otro-dia': dia !== $el.dataset.dia }"
                                      th:classappend="${dia == consulta.diaHoy} ? ' is-hoy' : ''"></div>
                                 <div th:if="${items != null and !items.empty}" class="hr-cell"
+                                     th:data-dia="${dia}" :class="{ 'hr-otro-dia': dia !== $el.dataset.dia }"
                                      th:classappend="${dia == consulta.diaHoy} ? ' is-hoy' : ''">
                                     <div class="hr-stack">
                                         <div class="hr-item" th:each="item : ${items}"

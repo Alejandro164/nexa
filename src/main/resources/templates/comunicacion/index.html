@@ -12,6 +12,7 @@
         <h2 id="topbar-page-title" hx-swap-oob="true">Chat</h2>
         <p id="topbar-page-subtitle" hx-swap-oob="true">Mensajes directos</p>
         <main layout:fragment="content" hx-history="false">
+            <th:block th:replace="~{layout/espera-vistas :: inicial('ms-espera')}"></th:block>
             <div th:replace="~{comunicacion/mensajeria/mensajeria :: content}"></div>
         </main>
     </th:block>

@@ -18,6 +18,7 @@
     <h2 id="topbar-page-title" hx-swap-oob="true">Agenda y Actividades</h2>
     <p id="topbar-page-subtitle" hx-swap-oob="true">Consulta el calendario y organiza las actividades de tu institución</p>
     <main layout:fragment="content">
+        <th:block th:replace="~{layout/espera-vistas :: inicial('ag-espera')}"></th:block>
         <style>
             .config-tabs-container {
                 margin-bottom: 2rem;
@@ -348,9 +349,72 @@
              #agenda .ag-pie .pagination-item{min-width:26px;padding:4px}
             }
             @media(prefers-reduced-motion:reduce){#agenda .ag-skeleton i,#agenda [data-ag-busy]::before{animation:none}}
+            @media (width < 1024px) {
+                #agenda .config-tabs-container { margin-bottom: var(--nexa-section-gap); }
+                #agenda .config-tabs { min-width: 0; display: flex; flex-wrap: wrap; }
+                #agenda .config-tab-btn { white-space: normal; min-height: var(--nexa-control-min-height); }
+                #agenda .cal-wrapper { flex-direction: column; gap: var(--nexa-section-gap); min-height: 0; }
+                #agenda .cal-sidebar {
+                    order: 1; width: 100%; display: grid; gap: var(--nexa-section-gap);
+                    grid-template-columns: repeat(2,minmax(0,1fr));
+                }
+                #agenda .cal-sidebar > :is(.card,.module-card) { padding: var(--nexa-panel-padding) !important; }
+                #agenda .ag-sk-toolbar { flex-wrap: wrap; padding: var(--nexa-panel-padding); }
+                #agenda .ag-sk-toolbar i:nth-child(2) { flex: 1; }
+                #agenda .ag-sk-dias { height: 6.5rem; }
+                #agenda :is(.ag-bar,.filters-bar,.ag-pie) { padding: var(--nexa-panel-padding); gap: var(--nexa-action-gap); }
+                #agenda .ag-pie nav { max-width: 100%; }
+                #agenda .ag-pie .pagination-item { min-width: 2.25rem; height: 2.5rem; }
+                #agenda :is(.ag-dialog,.ag-bar,.filters-bar,.ag-pie) :is(input:not([type=checkbox]), select, textarea),
+                #agenda .ag-selector { min-height: var(--nexa-control-min-height); min-width: 0; font-size: 1rem; }
+                #agenda :is(.ag-icon,.ag-subtabs button,.btn-primary,.btn-secondary,.close-btn) {
+                    min-height: var(--nexa-control-min-height);
+                }
+                #agenda .ag-dialog :is(.modal-header,.modal-body,.modal-footer) {
+                    padding: var(--nexa-panel-padding); gap: var(--nexa-action-gap);
+                }
+                #agenda .ag-dialog .modal-header { flex-shrink: 0; }
+                #agenda .ag-dialog .modal-body { overflow-wrap: anywhere; }
+                #agenda .ag-dialog .modal-footer { margin: 0; flex-wrap: wrap; }
+                #agenda .ag-dialog .modal-footer button { max-width: 100%; white-space: normal; }
+                #agenda .ag-subtabs button { flex: 1 1 auto; }
+                #agenda .ag-plan-nombre strong { white-space: normal; }
+                #agenda .table :is(th,td) { padding: var(--nexa-cell-y) var(--nexa-cell-x); }
+            }
+            @media (width < 768px) {
+                #agenda .config-tabs { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); }
+                #agenda .cal-sidebar { grid-template-columns: minmax(0,1fr); }
+                #agenda .ag-sk-toolbar i:last-child { flex-basis: 100%; }
+                #agenda .ag-sk-dias { height: 3.5rem; }
+                #agenda [data-vista=semana] .ag-sk-cuadricula { display: none; }
+                #agenda [data-vista=semana] .ag-sk-eventos { display: block; }
+                #agenda .ag-skeleton .ag-sk-tabla { min-width: 0; }
+                #agenda .ag-skeleton .ag-sk-fila:not(:first-child) {
+                    grid-template-columns: repeat(2,minmax(0,1fr)); height: auto;
+                    padding: var(--nexa-panel-padding); gap: 1rem;
+                }
+                #agenda .ag-skeleton .ag-sk-fila i { max-width: 100%; margin: 0; }
+                #agenda .ag-sk-fila:first-child { display: none; }
+                #agenda .ag-pie .pagination, #agenda .ag-paginas { width: 100%; }
+                #agenda .ag-pie .ag-paginas { justify-content: center; }
+                #agenda :is(.ag-bar,.filters-bar) :is(input[type=search],.btn-primary) {
+                    width: 100%; max-width: none; flex-basis: 100%; justify-content: center;
+                }
+                #agenda .ag-dialog .form-row { gap: 0; }
+                #agenda .ag-dialog .form-row > .form-group { flex-basis: 100%; }
+                #agenda .ag-dialog .modal-footer button { flex: 1 1 8rem; }
+                #agenda .ag-dialog .ag-plan-datos { gap: var(--nexa-field-gap); }
+                #agenda .ag-subtabs button { padding: .5rem; }
+                #agenda .table-actions { flex-wrap: wrap; }
+                #agenda :is(#reuniones-panel,#tabla-planes-trabajo-container) .table :is(.ag-meta,.badge-estado) {
+                    max-width: 100%; white-space: normal; overflow-wrap: anywhere;
+                }
+                #agenda .ag-icon { min-width: var(--nexa-control-min-height); }
+                #agenda table[data-fichas] td:has(.ag-tarea-estado) { grid-column: 1/-1; }
+            }
         </style>
 
-        <div id="agenda" hx-history="false" th:data-inicial="${tabInicial}" x-data="agendaModulo()">
+        <div data-nexa-adaptable id="agenda" hx-history="false" th:data-inicial="${tabInicial}" x-data="agendaModulo()">
             <div class="config-tabs-container">
                 <div class="config-tabs" role="tablist" aria-label="Agenda" hx-target="#agenda-content"
                      hx-sync="#agenda-content:replace" hx-indicator="#agenda-loading" hx-swap="innerHTML">
