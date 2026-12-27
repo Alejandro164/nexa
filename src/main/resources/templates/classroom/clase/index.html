@@ -1123,7 +1123,7 @@
                 .cr-hero h3 { font-size: 1.3rem; }
             }
             @media (width < 1024px) {
-                .cr-back { min-height: var(--nexa-control-min-height); margin-bottom: .25rem; }
+                .cr-back { margin-bottom: var(--nexa-panel-padding); }
                 .cr-hero { padding: var(--nexa-section-gap); margin-bottom: var(--nexa-section-gap); }
                 .cr-stream, .cr-feed { gap: var(--nexa-section-gap); }
                 .cr-side { min-width: 0; top: calc(var(--topbar-height) + var(--nexa-page-y)); }
@@ -1189,8 +1189,11 @@
              @htmx:after-request="activarPestana($event)"
              th:style="${ctx.clase.materia.color != null and ctx.clase.materia.color.matches('^#[0-9a-fA-F]{6}$')} ? '--clase-color: ' + ${ctx.clase.materia.color} : null">
 
-            <a class="cr-back" href="/classroom" hx-get="/classroom" hx-target=".content-area" hx-swap="innerHTML"
-               hx-push-url="true" data-espera="cr-espera-clases">← Mis clases</a>
+            <a class="cr-back nx-atras" href="/classroom" hx-get="/classroom" hx-target=".content-area" hx-swap="innerHTML"
+               hx-push-url="true" data-espera="cr-espera-clases" aria-label="Atrás, volver a Mis clases">
+                <span class="nx-atras-pc">← Mis clases</span>
+                <span class="nx-atras-texto">Atrás</span>
+            </a>
 
             <div class="cr-hero">
                 <h3 th:text="${ctx.clase.materia.nombre}">Matemáticas</h3>

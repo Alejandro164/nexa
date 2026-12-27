@@ -1,5 +1,6 @@
 <th:block xmlns:th="http://www.thymeleaf.org" th:fragment="estilos">
     <style>
+        .nx-atras > .nx-atras-texto { display: none; }
         @media (width < 1024px) {
             /* El marcador viaja dentro del contenido y se elimina al cambiar de módulo. */
             .main-wrapper:has([data-nexa-adaptable], #vista-espera.cr-sk-pagina) { min-width: 0; }
@@ -7,6 +8,33 @@
                 padding: var(--nexa-page-y) var(--nexa-page-x);
             }
             [data-nexa-adaptable] { min-width: 0; overflow-wrap: anywhere; }
+            /* La vista decide cuándo mostrar el control, por ejemplo en el chat de un solo panel. */
+            [data-nexa-adaptable] .nx-atras {
+                justify-content: center;
+                min-height: max(44px, var(--nexa-control-min-height));
+                min-width: max(44px, var(--nexa-control-min-height));
+                width: auto;
+                height: auto;
+                padding: .5rem 1rem;
+                border: 1px solid var(--text-secondary);
+                border-radius: 10px;
+                background: var(--surface-solid);
+                color: var(--primary);
+                font-size: .9375rem;
+                font-weight: 600;
+                line-height: 1.25;
+                white-space: nowrap;
+            }
+            .nx-atras > .nx-atras-pc { display: none; }
+            .nx-atras > .nx-atras-texto { display: inline; }
+            [data-nexa-adaptable] .nx-atras:is(:hover, :active) {
+                background: var(--input-bg);
+                border-color: var(--primary);
+            }
+            [data-nexa-adaptable] .nx-atras:focus-visible {
+                outline: 3px solid var(--primary);
+                outline-offset: 3px;
+            }
             [data-nexa-adaptable] .config-tabs-container { margin-bottom: var(--nexa-section-gap); }
             [data-nexa-adaptable] .config-tab-btn {
                 min-height: var(--nexa-control-min-height);

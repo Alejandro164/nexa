@@ -584,7 +584,7 @@
             .ms :is(.btn,.ms-buscar input,.ms-filtro,.ms-cargar,.ms-menu-item) {
                 min-height: var(--nexa-control-min-height);
             }
-            .ms :is(.ms-adjuntar,.ms-icono-btn,.ms-volver,.ms-opciones-btn) {
+            .ms :is(.ms-adjuntar,.ms-icono-btn,.ms-opciones-btn) {
                 width: var(--nexa-control-min-height); height: var(--nexa-control-min-height); flex: none;
             }
             .ms .ms-barra { align-items: center; }
@@ -1299,8 +1299,9 @@
 
 <section th:fragment="hilo" id="ms-hilo" class="ms-hilo" th:data-id="${hilo.id()}" xmlns:th="http://www.thymeleaf.org">
     <header class="ms-cabecera">
-        <button type="button" class="ms-volver" title="Conversaciones" aria-label="Volver a las conversaciones" onclick="msVolver()">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <button type="button" class="ms-volver nx-atras" title="Conversaciones" aria-label="Atrás, volver a las conversaciones" onclick="msVolver()">
+            <span class="nx-atras-texto">Atrás</span>
+            <svg class="nx-atras-pc" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <polyline points="15 18 9 12 15 6"></polyline>
             </svg>
         </button>
