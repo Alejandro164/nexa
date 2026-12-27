@@ -1,7 +1,11 @@
 <header class="topbar" th:fragment="header" xmlns:th="http://www.thymeleaf.org"
     xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout">
     <div class="topbar-left">
-        <button class="mobile-menu-btn" @click="mobileMenuOpen = !mobileMenuOpen">
+        <button class="mobile-menu-btn" type="button" aria-label="Abrir menú" aria-controls="menu-principal"
+                :aria-expanded="mobileMenuOpen"
+                @click="mobileMenuOpen = !mobileMenuOpen;
+                        if (mobileMenuOpen && window.matchMedia('(width &lt; 768px)').matches)
+                            $nextTick(() => document.querySelector('.sidebar-cerrar').focus())">
             <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
                 stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                 <line x1="3" y1="12" x2="21" y2="12" />
@@ -15,17 +19,17 @@
         </div>
     </div>
     <div class="topbar-right" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
-        <button class="topbar-icon-btn">
+        <button class="topbar-icon-btn topbar-secundario">
             <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
                 stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                 <circle cx="11" cy="11" r="8" />
                 <line x1="21" y1="21" x2="16.65" y2="16.65" />
             </svg>
         </button>
-        <button class="topbar-icon-btn" type="button" title="Bitácora"
+        <button class="topbar-icon-btn topbar-secundario" type="button" title="Bitácora"
                 sec:authorize="hasAnyAuthority('ROLE_ADMIN', 'ROLE_DIRECTOR', 'ROLE_DOCENTE')"
                 :class="{ 'is-active': bitacoraOpen }"
-                @click="bitacoraOpen = true; $nextTick(function () { if (window.cargarBitacoraPanel) window.cargarBitacoraPanel(); })">
+                @click="abrirBitacora()">
             <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
                 stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                 <circle cx="12" cy="12" r="9" />
@@ -92,8 +96,11 @@
         </div>
 
         <!-- Perfil con menú desplegable -->
-        <div class="topbar-profile" x-data="{ open: false }" @click.outside="open = false">
-            <button class="profile-btn" @click="open = !open">
+        <div class="topbar-profile" x-data="{ open: false }" @click.outside="open = false"
+             @keydown.escape="open = false; $refs.perfil.focus()">
+            <button class="profile-btn" type="button" x-ref="perfil" @click="open = !open"
+                    th:aria-label="|Perfil de ${#authentication.principal.nombre}|"
+                    :aria-expanded="open" aria-controls="perfil-desplegable">
                 <div class="profile-avatar"
                     th:text="${#strings.substring(#authentication.principal.nombre, 0, 1).toUpperCase()}">U</div>
                 <span class="profile-name" th:text="${#authentication.principal.nombre}">Usuario</span>
@@ -103,7 +110,7 @@
                     <polyline points="6 9 12 15 18 9" />
                 </svg>
             </button>
-            <div class="profile-dropdown" x-show="open" x-cloak style="display: none;"
+            <div id="perfil-desplegable" class="profile-dropdown" x-show="open" x-cloak style="display: none;"
                  x-transition:enter="dropdown-enter"
                  x-transition:enter-start="dropdown-enter-start"
                  x-transition:enter-end="dropdown-enter-end"

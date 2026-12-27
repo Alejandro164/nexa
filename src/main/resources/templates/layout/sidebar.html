@@ -1,4 +1,5 @@
-<nav class="sidebar-nav" @click="if ($event.target.closest('a[data-espera]') && window.matchMedia('(width &lt; 1024px)').matches) mobileMenuOpen = false" th:fragment="sidebar" xmlns:th="http://www.thymeleaf.org"
+<nav class="sidebar-nav" th:fragment="sidebar" xmlns:th="http://www.thymeleaf.org"
+    @click="if (mobileMenuOpen && $event.target.closest(window.matchMedia('(width &lt; 768px)').matches ? 'a[hx-get]' : 'a[data-espera]')) mobileMenuOpen = false"
     xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
 
     <div class="nav-section" x-show="modo !== 'system'">
