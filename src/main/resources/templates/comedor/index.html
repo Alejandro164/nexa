@@ -188,7 +188,7 @@
             @media (width < 768px) {
                 .comedor .comedor-cuerpo:has(> .table-container) { padding: 0 !important; }
                 .comedor .menu-acciones .btn { width: 100%; }
-                .comedor .table td:last-child { grid-column: 1/-1; }
+                .comedor .table td:last-child:nth-child(4) { grid-column: 1/-1; }
             }
         </style>
 
@@ -290,7 +290,7 @@
                     </div>
                     <div class="comedor-cuerpo" style="padding: 1.5rem;">
                         <div class="table-container">
-                            <table class="table">
+                            <table class="table" data-pares>
                                 <thead>
                                     <tr>
                                         <th>Ticket</th>

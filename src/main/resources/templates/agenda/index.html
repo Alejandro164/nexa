@@ -116,6 +116,7 @@
             #agenda #tabla-planes-trabajo-container th:nth-child(4){width:9rem}
             #agenda #tabla-planes-trabajo-container th[data-acciones]{width:160px}
             #agenda .ag-plan-nombre strong{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+            #agenda .table .ag-plan-fecha{font-size:.85rem;color:#64748b;white-space:nowrap}
             #agenda .ag-plan-nombre strong:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
             #agenda #tabla-planes-trabajo-container .badge-estado{white-space:nowrap}
             #agenda .table .table-empty{padding:36px 14px;text-align:center;font-weight:400;color:#64748b}
@@ -130,7 +131,7 @@
             .ag-ayuda.ag-texto-completo{width:max-content;max-width:min(32rem,calc(100vw - 24px));white-space:normal;overflow-wrap:anywhere;line-height:1.5}
             #agenda [hidden]{display:none!important}
             #agenda .ag-pie{justify-content:space-between;border-bottom:none;font-size:.83rem;color:#52657b;padding:12px 18px}
-            #agenda .ag-pie :is(label,nav,.ag-paginas){display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:0}
+            #agenda .ag-pie :is(label,.pagination,.ag-paginas){display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:0}
             #agenda .ag-pie select{min-height:34px;padding:6px}
             #agenda select:not([multiple]){
                 appearance:none; -webkit-appearance:none; padding-right:36px; text-overflow:ellipsis;
@@ -363,7 +364,7 @@
                 #agenda .ag-sk-toolbar i:nth-child(2) { flex: 1; }
                 #agenda .ag-sk-dias { height: 6.5rem; }
                 #agenda :is(.ag-bar,.filters-bar,.ag-pie) { padding: var(--nexa-panel-padding); gap: var(--nexa-action-gap); }
-                #agenda .ag-pie nav { max-width: 100%; }
+                #agenda .ag-pie .pagination { max-width: 100%; }
                 #agenda .ag-pie .pagination-item { min-width: 2.25rem; height: 2.5rem; }
                 #agenda :is(.ag-dialog,.ag-bar,.filters-bar,.ag-pie) :is(input:not([type=checkbox]), select, textarea),
                 #agenda .ag-selector { min-height: var(--nexa-control-min-height); min-width: 0; font-size: 1rem; }
@@ -388,15 +389,57 @@
                 #agenda .ag-sk-dias { height: 3.5rem; }
                 #agenda [data-vista=semana] .ag-sk-cuadricula { display: none; }
                 #agenda [data-vista=semana] .ag-sk-eventos { display: block; }
-                #agenda .ag-skeleton .ag-sk-tabla { min-width: 0; }
+                #agenda .ag-skeleton .ag-sk-tabla {
+                    min-width: 0; padding: var(--nexa-action-gap); display: grid;
+                    gap: var(--nexa-action-gap); background: var(--input-bg);
+                }
                 #agenda .ag-skeleton .ag-sk-fila:not(:first-child) {
                     grid-template-columns: repeat(2,minmax(0,1fr)); height: auto;
-                    padding: var(--nexa-panel-padding); gap: 1rem;
+                    padding: var(--nexa-panel-padding); gap: var(--nexa-field-gap);
+                    background: var(--surface-solid); border: 1px solid var(--border); border-radius: var(--radius);
                 }
+                #agenda .ag-skeleton .ag-sk-fila i:first-child { grid-column: 1/-1; }
                 #agenda .ag-skeleton .ag-sk-fila i { max-width: 100%; margin: 0; }
                 #agenda .ag-sk-fila:first-child { display: none; }
-                #agenda .ag-pie .pagination, #agenda .ag-paginas { width: 100%; }
-                #agenda .ag-pie .ag-paginas { justify-content: center; }
+                /* Resumen y tamaño de página en la misma línea. La navegación ocupa la siguiente. */
+                #agenda .ag-pie {
+                    container: paginacion / inline-size;
+                    display: grid; grid-template-columns: minmax(0,1fr) auto;
+                    gap: var(--nexa-panel-padding); border-top: 1px solid var(--border);
+                }
+                #agenda .ag-pie .pagination { display: contents; }
+                #agenda .ag-pie label { flex-wrap: nowrap; justify-self: end; }
+                #agenda .ag-pie [role=status] { line-height: 1.4; text-wrap: balance; }
+                #agenda .ag-pie .ag-paginas {
+                    grid-column: 1/-1; justify-content: center; flex-wrap: nowrap;
+                    gap: var(--nexa-action-gap);
+                }
+                #agenda .ag-pie .ag-paginas:empty { display: none; }
+                #agenda .ag-pie .pagination-item {
+                    min-width: var(--nexa-control-min-height); height: var(--nexa-control-min-height);
+                    padding: 0 .25rem; font-variant-numeric: tabular-nums;
+                }
+                #agenda .ag-sk-listado .ag-pie i:first-child { width: min(100%, 11rem); }
+                #agenda .ag-sk-listado .ag-pie i:last-child { width: 6rem; height: var(--nexa-control-min-height); }
+                #agenda .ag-sk-listado .ag-pie::after {
+                    content: ''; grid-column: 1/-1; justify-self: center; width: min(100%, 19rem);
+                    height: var(--nexa-control-min-height); border-radius: 7px; background: #e2e8f0;
+                }
+                /* En listas largas se conservan las flechas, la página actual y sus vecinas. */
+                @container paginacion (width < 30rem) {
+                    #agenda .ag-paginas:has(> :nth-child(7)) > :not(:first-child,:last-child,.active,:has(+ .active),.active + *) {
+                        display: none;
+                    }
+                }
+                @container paginacion (width < 19rem) {
+                    #agenda .ag-pie .ag-paginas { gap: .25rem; }
+                    #agenda .ag-paginas:has(> :nth-child(6)) > :not(:first-child,:last-child,.active,:has(+ .active),.active + *) {
+                        display: none;
+                    }
+                }
+                @container paginacion (width < 15rem) {
+                    #agenda .ag-paginas > :not(:first-child,:last-child,.active) { display: none; }
+                }
                 #agenda :is(.ag-bar,.filters-bar) :is(input[type=search],.btn-primary) {
                     width: 100%; max-width: none; flex-basis: 100%; justify-content: center;
                 }
@@ -405,12 +448,56 @@
                 #agenda .ag-dialog .modal-footer button { flex: 1 1 8rem; }
                 #agenda .ag-dialog .ag-plan-datos { gap: var(--nexa-field-gap); }
                 #agenda .ag-subtabs button { padding: .5rem; }
-                #agenda .table-actions { flex-wrap: wrap; }
+                #agenda [data-ag-lista]:not([data-ag-lista=reuniones]) table[data-fichas] td:first-child::before { content: none; }
+                #agenda table[data-fichas] td:first-child:not([colspan]) {
+                    font-size: .9375rem; line-height: 1.35;
+                }
+                /* Las fechas y el estado comparten los ejes de las tres acciones. */
+                #agenda [data-ag-lista=planes] table[data-fichas] tr:not([hidden]),
+                #agenda .ag-skeleton[data-tab=plan-trabajo] .ag-sk-fila:not(:first-child) {
+                    grid-template-columns: repeat(3, minmax(0,1fr));
+                    gap: var(--nexa-panel-padding) var(--nexa-action-gap);
+                }
+                #agenda table[data-fichas] .ag-plan-fecha {
+                    color: var(--text-primary); font-variant-numeric: tabular-nums; white-space: normal;
+                }
+                #agenda .ag-skeleton:not([data-tab=tareas]) .ag-sk-fila:not(:first-child) i:last-child {
+                    grid-column: 1/-1; width: 100%; height: var(--nexa-control-min-height);
+                    mask-image: repeating-linear-gradient(90deg,black 0 calc(33.333% - .25rem),transparent 0 33.333%);
+                }
+                #agenda table[data-fichas] .table-actions {
+                    display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0,1fr);
+                    align-items: stretch; gap: var(--nexa-action-gap);
+                    border-top: 1px solid var(--border); padding-top: var(--nexa-panel-padding);
+                }
+                #agenda .table-actions .ag-icon {
+                    display: flex; align-items: center; justify-content: center;
+                    gap: .375rem; padding: .375rem .25rem; border-color: var(--border);
+                    font: inherit; font-size: .8125rem; font-weight: 600; white-space: normal; text-align: center;
+                }
+                #agenda .table-actions .ag-icon svg { flex: none; }
+                #agenda .table-actions .ag-icon::after { content: attr(data-ayuda); }
+                #agenda .table-actions .ag-icon[data-accion-movil]::after { content: attr(data-accion-movil); }
+                #agenda :is([data-ag-lista=actividades],[data-ag-lista=recordatorios]) table[data-fichas] td[style] {
+                    white-space: normal !important;
+                }
                 #agenda :is(#reuniones-panel,#tabla-planes-trabajo-container) .table :is(.ag-meta,.badge-estado) {
                     max-width: 100%; white-space: normal; overflow-wrap: anywhere;
                 }
                 #agenda .ag-icon { min-width: var(--nexa-control-min-height); }
-                #agenda table[data-fichas] td:has(.ag-tarea-estado) { grid-column: 1/-1; }
+                #agenda table[data-fichas] .ag-tarea-estado { width: 100%; min-width: 0; }
+                @container ficha (width < 24rem) {
+                    #agenda [data-ag-lista=tareas] table[data-fichas] td { grid-column: 1/-1; }
+                    #agenda .table-actions .ag-icon svg { display: none; }
+                    #agenda [data-ag-lista=planes] .badge-estado { padding-inline: .375rem; }
+                }
+                @container ficha (width < 20rem) {
+                    #agenda [data-ag-lista=planes] table[data-fichas] tr:not([hidden]) {
+                        grid-template-columns: repeat(2,minmax(0,1fr));
+                    }
+                    #agenda table[data-fichas] .ag-plan-estado { grid-column: 1/-1; }
+                    #agenda table[data-fichas] .ag-plan-estado::before { content: none; }
+                }
             }
         </style>
 
@@ -456,10 +543,10 @@
             <template id="ag-paginacion">
                 <div class="ag-pie">
                     <span role="status"></span>
-                    <nav class="pagination" aria-label="Paginación">
+                    <div class="pagination">
                         <label>Filas <select><option>10</option><option>25</option><option>50</option></select></label>
-                        <div class="ag-paginas"></div>
-                    </nav>
+                        <nav class="ag-paginas" aria-label="Paginación"></nav>
+                    </div>
                 </div>
             </template>
             <svg aria-hidden="true" width="0" height="0" style="position:absolute">

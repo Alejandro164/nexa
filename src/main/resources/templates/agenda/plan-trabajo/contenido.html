@@ -29,9 +29,9 @@
                 <td class="ag-plan-nombre">
                     <strong data-ayuda-recorte tabindex="0" th:text="${p.nombre}"></strong>
                 </td>
-                <td th:text="${#temporals.format(p.fechaInicio, 'dd/MM/yyyy')}" style="font-size:0.85rem; color:#64748b; white-space:nowrap;">01/01/2026</td>
-                <td th:text="${#temporals.format(p.fechaFin, 'dd/MM/yyyy')}" style="font-size:0.85rem; color:#64748b; white-space:nowrap;">31/12/2026</td>
-                <td>
+                <td class="ag-plan-fecha" th:text="${#temporals.format(p.fechaInicio, 'dd/MM/yyyy')}">01/01/2026</td>
+                <td class="ag-plan-fecha" th:text="${#temporals.format(p.fechaFin, 'dd/MM/yyyy')}">31/12/2026</td>
+                <td class="ag-plan-estado">
                     <span class="badge-estado"
                           th:classappend="${'badge-' + p.estado.name().toLowerCase().replace('_','-')}"
                           th:text="${p.estado.etiqueta}">
@@ -40,12 +40,12 @@
                 </td>
                 <td>
                     <div class="table-actions">
-                        <button type="button" class="ag-icon" aria-label="Ver detalle del plan" data-ayuda="Ver detalle del plan"
+                        <button type="button" class="ag-icon" aria-label="Ver detalle del plan" data-ayuda="Ver detalle del plan" data-accion-movil="Ver"
                                 aria-haspopup="dialog" th:hx-get="|/agenda/plan-trabajo/${p.id}/detalle|"
                                 hx-target="#ag-modal" hx-sync="#ag-modal:replace">
                             <svg aria-hidden="true"><use href="#ag-ico-ver"/></svg>
                         </button>
-                        <button class="ag-icon" aria-label="Editar plan y tareas" data-ayuda="Editar plan y tareas"
+                        <button class="ag-icon" aria-label="Editar plan y tareas" data-ayuda="Editar plan y tareas" data-accion-movil="Editar"
                                 th:attr="hx-get='/agenda/plan-trabajo/form/' + ${p.id}"
                                 hx-target="#ag-modal" hx-sync="#ag-modal:replace" hx-swap="innerHTML"><svg aria-hidden="true"><use href="#ag-ico-editar"/></svg></button>
                         <button class="ag-icon" aria-label="Eliminar" data-ayuda="Eliminar"

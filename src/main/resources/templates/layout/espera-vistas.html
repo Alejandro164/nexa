@@ -62,6 +62,10 @@
                 .nx-sk-tabs, .nx-sk-indicadores, .nx-sk-fila {
                     grid-auto-flow: row; grid-template-columns: repeat(2,minmax(0,1fr));
                 }
+                .nx-sk-fila {
+                    padding: var(--nexa-panel-padding); border: 1px solid var(--border);
+                    border-radius: var(--radius); gap: var(--nexa-field-gap);
+                }
                 .nx-sk-fila i:first-child { grid-column: 1/-1; }
                 .nx-sk-mes i { height: 3rem; }
             }

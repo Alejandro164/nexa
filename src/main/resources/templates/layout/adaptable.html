@@ -67,28 +67,42 @@
                para lectores de pantalla y para el buscador de Agenda. */
             :is(#agenda, .nx-servicio, .rendimiento) table[data-fichas] {
                 display: block; width: 100%; min-width: 0 !important;
+                container: ficha / inline-size;
             }
             table[data-fichas] thead {
                 position: absolute; width: 1px; height: 1px; overflow: hidden;
                 clip-path: inset(50%); white-space: nowrap;
             }
-            table[data-fichas] tbody { display: block; }
+            table[data-fichas] tbody {
+                display: grid; grid-template-columns: minmax(0,1fr);
+                gap: var(--nexa-action-gap); padding: var(--nexa-action-gap);
+                background: var(--input-bg);
+            }
             table[data-fichas] tbody tr:not([hidden]) {
                 display: grid; grid-template-columns: repeat(2, minmax(0,1fr));
-                gap: var(--nexa-field-gap); padding: var(--nexa-panel-padding);
+                gap: var(--nexa-action-gap) var(--nexa-field-gap); padding: var(--nexa-panel-padding);
+                border: 1px solid var(--border); border-radius: var(--radius);
+                background: var(--surface-solid);
             }
-            table[data-fichas] tbody tr + tr { border-top: 1px solid var(--border); }
+            @container ficha (width < 18rem) {
+                table[data-fichas] tbody tr:not([hidden]) { grid-template-columns: minmax(0,1fr); }
+            }
+            /* La fila no es interactiva. En táctil el hover puede persistir tras pulsar un botón. */
+            :is(#agenda, .nx-servicio, .rendimiento) table[data-fichas] tbody tr:hover:not(.rend-fila-final) td:not(.final) {
+                background: transparent;
+            }
             :is(#agenda, .nx-servicio, .rendimiento, #rend-rubros-cuerpo) table[data-fichas] tbody td {
                 display: block; min-width: 0; max-width: none; padding: 0; border: 0;
                 white-space: normal; text-align: left; overflow-wrap: anywhere;
             }
             table[data-fichas] td[data-campo-movil]::before {
-                content: attr(data-campo-movil); display: block; margin-bottom: .2rem;
-                font-size: .72rem; font-weight: 600; line-height: 1.4; color: #64748b;
+                content: attr(data-campo-movil); display: block; margin-bottom: .125rem;
+                font-size: .75rem; font-weight: 600; line-height: 1.35; color: var(--text-secondary);
             }
             table[data-fichas] td:is(:first-child,[colspan],.rend-desc,.final,.notas-mat-obs,.ag-tarea-texto,:has(.table-actions)) {
                 grid-column: 1/-1;
             }
+            table[data-fichas][data-pares] td:first-child:not([colspan]) { grid-column: auto; }
             table[data-fichas] td:empty::after { content: '—'; }
             table[data-fichas] td:is(.final,.rend-desc), table[data-fichas] td .badge {
                 white-space: normal; max-width: 100%;

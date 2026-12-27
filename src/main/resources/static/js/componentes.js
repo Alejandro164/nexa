@@ -671,7 +671,12 @@ function listadoAgenda(contenedor) {
         let anterior = 0;
         for (let i = 1; i <= paginas; i++) {
             if (paginas > 7 && i !== 1 && i !== paginas && Math.abs(i - pagina) > 1) continue;
-            if (i > anterior + 1) nav.append('…');
+            if (i > anterior + 1) {
+                const separador = document.createElement('span');
+                separador.textContent = '…';
+                separador.setAttribute('aria-hidden', 'true');
+                nav.append(separador);
+            }
             boton(i, i, false);
             anterior = i;
         }
