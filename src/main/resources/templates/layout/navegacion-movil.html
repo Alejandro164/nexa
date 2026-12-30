@@ -40,7 +40,6 @@
                 grid-template-rows: minmax(0, 1fr);
             }
             .nx-barra .nx-acceso {
-                position: relative;
                 display: flex;
                 flex-direction: column;
                 justify-content: center;
@@ -59,10 +58,14 @@
                 line-height: 1.25;
                 text-decoration: none;
                 cursor: pointer;
+                -webkit-tap-highlight-color: transparent;
             }
             .nx-barra .nx-acceso:focus-visible {
+                outline: none;
+            }
+            .nx-barra .nx-acceso:focus-visible .nx-icono {
                 outline: 2px solid var(--primary);
-                outline-offset: -3px;
+                outline-offset: 2px;
             }
             .nx-acceso .nx-icono {
                 position: relative;
@@ -70,7 +73,7 @@
                 place-items: center;
                 width: 2.875rem;
                 height: 2.125rem;
-                border-radius: 2rem;
+                border-radius: .625rem;
             }
             .nx-acceso svg {
                 width: 1.4375rem;
@@ -81,37 +84,31 @@
                 stroke-linecap: round;
                 stroke-linejoin: round;
             }
-            .nx-barra .nx-acceso::before {
-                content: "";
-                position: absolute;
-                top: -1px;
-                inset-inline: 0;
-                margin-inline: auto;
-                width: min(45%, 2.25rem);
-                height: 3px;
-                border-radius: 0 0 3px 3px;
-                background: var(--primary);
-                transform: scaleX(0);
+            .nx-acceso:active .nx-icono {
+                background-color: color-mix(in srgb, var(--primary) 6%, transparent);
             }
-            .nx-barra .nx-acceso:is([aria-current="page"], :active) {
+            .nx-barra .nx-acceso[aria-current="page"] {
                 color: var(--primary);
+                font-weight: 600;
             }
-            .nx-acceso[aria-current="page"]::before { transform: scaleX(1); }
-            .nx-barra .nx-acceso[aria-current="page"] { font-weight: 600; }
+            .nx-acceso[aria-current="page"] .nx-icono {
+                background-color: color-mix(in srgb, var(--primary) 10%, transparent);
+            }
             .nx-acceso[aria-current="page"] svg { stroke-width: 2.1; }
             @media (prefers-reduced-motion: no-preference) {
                 .nx-barra .nx-acceso { transition: color 150ms ease; }
-                .nx-barra .nx-acceso::before { transition: transform 150ms ease; }
+                .nx-acceso .nx-icono { transition: background-color 150ms ease; }
             }
             .nx-barra .nx-inicio .nx-icono {
                 margin-top: -.5rem;
                 width: 2.625rem;
                 height: 2.625rem;
+                border-radius: 50%;
                 color: #fff;
                 background: var(--primary);
                 box-shadow: 0 3px 8px rgb(45 90 135 / 22%);
             }
-            .nx-inicio[aria-current="page"] svg { fill: currentColor; }
+            .nx-barra .nx-inicio svg { stroke-width: 2; }
             .nx-icono .mensajes-contador { top: -.25rem; right: -.375rem; }
             #nx-cuenta-menu[open] {
                 display: flex;
@@ -208,7 +205,10 @@
            hx-target=".content-area" hx-swap="innerHTML show:window:top" hx-push-url="true">
             <span class="nx-icono">
                 <svg viewBox="0 0 24 24" aria-hidden="true">
-                    <path d="M3 10 12 2.5 21 10v10a1 1 0 0 1-1 1h-5.5v-7H9.5v7H4a1 1 0 0 1-1-1z"/>
+                    <rect x="3" y="3" width="7" height="7" rx="1" />
+                    <rect x="14" y="3" width="7" height="7" rx="1" />
+                    <rect x="3" y="14" width="7" height="7" rx="1" />
+                    <rect x="14" y="14" width="7" height="7" rx="1" />
                 </svg>
             </span>
             Inicio
