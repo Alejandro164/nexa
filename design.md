@@ -27,6 +27,10 @@ Los textos de la interfaz y los mensajes de validación están en español.
 
 Cada pantalla es una vista Thymeleaf. HTMX pide el mismo `GET` con el header `HX-Request: true` y el controller devuelve un fragmento. El sidebar usa `hx-get`, `hx-target=".content-area"`, `hx-swap="innerHTML"` y `hx-push-url="true"`.
 
+El contenedor `.content-area` envuelve el `main` del módulo tanto en la carga inicial como en la navegación HTMX. Su atributo `hx-history-elt` limita la restauración con Atrás y Adelante al módulo. La cabecera y los menús permanecen montados. El historial guarda también el título y subtítulo para sincronizar la cabecera. Las copias se descartan al cargar un documento completo o cambiar de dirección o estudiante.
+
+Cuando se inicia otra navegación, el shell cancela el GET pendiente que apunta a `.content-area`. Las escrituras y las solicitudes a paneles internos siguen su curso.
+
 ### Layout Dialect
 
 `templates/index.html` es el shell: CSS global, HTMX, Alpine, meta CSRF, sidebar, topbar y toast. Las páginas hijas declaran `layout:decorate="~{index}"` e inyectan `page-title`, `page-subtitle`, `content` y, cuando hace falta, `head-extra`.

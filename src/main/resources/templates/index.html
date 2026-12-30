@@ -30,9 +30,7 @@
         // porque la función ya existía. Asentar al instante y enlazar Alpine después de los scripts.
         if (window.htmx) {
             htmx.config.defaultSettleDelay = 0;
-            // Las vistas con hx-history="false" (p. ej. Gestión Académica, que depende de datos que cambian en
-            // otras pantallas) no guardan copia en el historial. Al volver con "Atrás" htmx no tiene copia: sin
-            // esto pediría la URL como fragmento y lo metería en <body>; con esto recarga la página completa.
+            // Las vistas con hx-history="false" necesitan datos actuales al volver con Atrás.
             htmx.config.refreshOnHistoryMiss = true;
         }
 
@@ -130,6 +128,8 @@
 
             document.addEventListener('htmx:afterSwap', function (evt) {
                 activarEstilos(evt.target);
+                // HTMX guarda la vista de la dirección anterior justo antes del cambio.
+                if (evt.detail.pathInfo?.requestPath === '/inicio/cambiar-direccion') invalidarVistas();
             });
 
             document.addEventListener('htmx:afterSettle', function (evt) {
@@ -159,8 +159,31 @@
             });
 
             document.addEventListener('htmx:swapError', programarCierre);
-            document.addEventListener('htmx:historyRestore', function () {
-                activarEstilos(document.body);
+
+            // HTMX 1.9 guarda instantáneas por URL. Un documento nuevo puede corresponder
+            // a otra sesión o contener copias antiguas de todo el body.
+            function invalidarVistas() {
+                try {
+                    localStorage.removeItem('htmx-history-cache');
+                } catch {
+                    // HTMX también funciona cuando el navegador bloquea el almacenamiento.
+                }
+            }
+            invalidarVistas();
+            document.addEventListener('estudianteCambiado', invalidarVistas);
+
+            // El historial solo sustituye el módulo. La cabecera queda fuera de esa zona.
+            document.addEventListener('htmx:historyItemCreated', function ({detail}) {
+                detail.item.tituloNexa = document.getElementById('topbar-page-title').textContent;
+                detail.item.subtituloNexa = document.getElementById('topbar-page-subtitle').textContent;
+            });
+            document.addEventListener('htmx:historyRestore', function ({detail}) {
+                const vista = detail.item;
+                if (vista?.tituloNexa != null) {
+                    document.getElementById('topbar-page-title').textContent = vista.tituloNexa;
+                    document.getElementById('topbar-page-subtitle').textContent = vista.subtituloNexa;
+                }
+                activarEstilos(document.querySelector('.content-area'));
             });
 
             function mostrarEspera(enlace, xhr, plantillaId = enlace.dataset.espera) {
@@ -169,13 +192,13 @@
                 quitarEspera();
                 var capa = document.createElement('div');
                 capa.id = 'vista-espera';
+                xhr.addEventListener('loadend', () => capa.remove(), {once: true});
                 const plantilla = plantillaId && document.getElementById(plantillaId);
                 if (plantilla instanceof HTMLTemplateElement) {
                     capa.className = 'cr-sk-pagina';
                     if (enlace.matches('.ms-burbuja-fila')) capa.classList.add('nx-sk-conversacion');
                     capa.append(plantilla.content.cloneNode(true));
                     area.append(capa);
-                    xhr.addEventListener('loadend', () => capa.remove(), {once: true});
                     return;
                 }
                 capa.className = 'vista-espera';
@@ -195,6 +218,27 @@
                 var capa = document.getElementById('vista-espera');
                 if (capa) capa.remove();
             }
+
+            // Los enlaces del menú, Inicio y las barras comparten un único destino.
+            // Cancelar solo lecturas de página, nunca escrituras ni cargas de paneles.
+            let lecturaPagina;
+            function cancelarLectura() {
+                if (lecturaPagina && lecturaPagina.readyState !== XMLHttpRequest.DONE) lecturaPagina.abort();
+            }
+            document.addEventListener('htmx:beforeSend', function ({detail}) {
+                const {target, requestConfig, xhr} = detail;
+                if (!target?.classList.contains('content-area')) return;
+                cancelarLectura();
+                if (requestConfig.verb !== 'get') return;
+                lecturaPagina = xhr;
+                xhr.addEventListener('loadend', () => {
+                    if (lecturaPagina === xhr) lecturaPagina = null;
+                }, {once: true});
+            });
+            window.addEventListener('popstate', () => {
+                cancelarLectura();
+                quitarEspera();
+            }, {capture: true});
 
             document.addEventListener('htmx:beforeRequest', function (evt) {
                 var enlace = evt.detail && evt.detail.elt;
@@ -2048,7 +2092,9 @@
 
     <div class="main-wrapper" :inert="mobileMenuOpen && nexaVistaCompacta() ? true : null">
         <th:block th:replace="~{layout/header :: header}" />
-        <main class="content-area" layout:fragment="content"></main>
+        <div class="content-area" hx-history-elt>
+            <main layout:fragment="content"></main>
+        </div>
     </div>
 
     <th:block th:replace="~{layout/navegacion-movil :: barra}" />

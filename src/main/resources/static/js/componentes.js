@@ -199,7 +199,7 @@ function mensajesCabecera() {
         },
         init() {
             enlace = this.$el;
-            // El historial HTMX guarda también el encabezado, incluso con la burbuja oculta.
+            // La cabecera permanece montada al cambiar de módulo.
             document.addEventListener('htmx:beforeHistorySave', () => {
                 this.abierta = false;
                 this.$refs.recientes.replaceChildren();

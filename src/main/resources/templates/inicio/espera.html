@@ -62,7 +62,7 @@
                 --inicio-alto-campo: calc(var(--nexa-control-min-height) + .5rem);
                 padding: var(--nexa-page-y) var(--nexa-page-x);
             }
-            /* En un swap HTMX hay un main adicional dentro del área de contenido. */
+            /* La carga inicial y los cambios de módulo comparten el mismo contenedor. */
             .content-area > main:has(> .inicio-superior),
             #vista-espera:has(> .inicio-espera),
             .inicio-espera, .inicio-espera .inicio-sk-chat { height: 100%; }
