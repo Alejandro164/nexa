@@ -1,0 +1,14 @@
+<th:block th:fragment="instalacion" xmlns:th="http://www.thymeleaf.org">
+    <link rel="manifest" th:href="@{/manifest.webmanifest}">
+    <meta name="theme-color" content="#2d5a87">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-title" content="Nexa">
+    <link rel="apple-touch-icon" sizes="180x180" th:href="@{/images/nexa-180.png}">
+    <script th:inline="javascript">
+        if (window.isSecureContext && 'serviceWorker' in navigator) {
+            navigator.serviceWorker.register(/*[[@{/sw.js}]]*/ '/sw.js', {updateViaCache: 'none'})
+                .catch(error => console.warn('No se pudo registrar el servicio de Nexa.', error));
+        }
+    </script>
+</th:block>

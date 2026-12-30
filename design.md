@@ -31,6 +31,14 @@ El contenedor `.content-area` envuelve el `main` del módulo tanto en la carga i
 
 Cuando se inicia otra navegación, el shell cancela el GET pendiente que apunta a `.content-area`. Las escrituras y las solicitudes a paneles internos siguen su curso.
 
+### Instalación como PWA
+
+El login y el shell incluyen `layout/pwa :: instalacion`. El manifiesto público `/manifest.webmanifest` define los iconos y abre Nexa en una ventana independiente desde `/` para conservar la resolución de sesión y dirección. `PwaConfig` registra el tipo MIME del manifiesto.
+
+El navegador requiere HTTPS para ofrecer la instalación, con la excepción de desarrollo en `localhost` o la dirección de loopback. Para acceder desde otro dispositivo se necesita HTTPS con un certificado válido para ese dispositivo.
+
+El servicio `/sw.js` muestra un aviso con la opción de reintentar si falla la conexión al abrir una página. No almacena datos escolares ni intercepta solicitudes HTMX o escrituras. Nexa requiere conexión para consultar y editar información.
+
 ### Layout Dialect
 
 `templates/index.html` es el shell: CSS global, HTMX, Alpine, meta CSRF, sidebar, topbar y toast. Las páginas hijas declaran `layout:decorate="~{index}"` e inyectan `page-title`, `page-subtitle`, `content` y, cuando hace falta, `head-extra`.

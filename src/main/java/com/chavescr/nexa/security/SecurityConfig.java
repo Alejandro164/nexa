@@ -94,6 +94,7 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         // Recursos públicos
                         .requestMatchers("/login", "/css/**", "/js/**", "/images/**", "/data/**").permitAll()
+                        .requestMatchers("/manifest.webmanifest", "/sw.js").permitAll()
 
                         // ── Administración: Config. Académica e Institucional para ADMIN y DIRECTOR.
                         //    Configuración, Usuarios, Seguridad e Instituciones solo para System Config. ──
