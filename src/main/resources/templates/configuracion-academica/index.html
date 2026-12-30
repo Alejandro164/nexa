@@ -1009,11 +1009,24 @@
         <style>
             @media (width < 1024px) {
                 .schedule-filters, .academic-form-grid { gap: var(--nexa-field-gap); }
-                .schedule-scroll .schedule-grid { min-width: 0; grid-template-columns: 5rem repeat(var(--schedule-days,5), minmax(9rem,1fr)); }
+                .schedule-scroll .schedule-grid {
+                    min-width: calc(5rem + var(--schedule-days,5) * 9rem) !important;
+                    grid-template-columns: 5rem repeat(var(--schedule-days,5), minmax(9rem,1fr));
+                }
                 .schedule-grid .schedule-hour { position: sticky; left: 0; z-index: 2; background-color: var(--input-bg); }
                 .schedule-grid .schedule-hour.schedule-head { z-index: 3; }
-                .subgrupo-head, .subgrupo-body, .horario-copiar-head { flex-wrap: wrap; gap: var(--nexa-action-gap); }
+                .schedule-slot-multi { flex-direction: column; }
+                .schedule-slot-multi .schedule-slot-item { flex: 1 0 auto; padding-right: 44px; }
+                .schedule-slot-multi .schedule-slot-item :is(strong,span,small) { white-space: normal; overflow-wrap: anywhere; }
+                .schedule-slot-multi .schedule-remove { width: 44px; height: 44px; top: 0; right: 0; }
+                .schedule-slot-multi .schedule-slot-add { width: 100%; }
+                .subgrupo-head, .subgrupo-head-side, .horario-copiar-head { flex-wrap: wrap; gap: var(--nexa-action-gap); }
                 .subgrupo-body { padding: var(--nexa-panel-padding); }
+                #subgrupos-panel .subgrupo-estudiante { flex-direction: column; align-items: stretch; gap: var(--nexa-action-gap); }
+                #subgrupos-panel .subgrupo-nombre { white-space: normal; overflow-wrap: anywhere; }
+                #subgrupos-panel .subgrupo-mover { width: 100%; }
+                #subgrupos-panel .subgrupo-agarre { display: none; }
+                .schedule-slot-add, .horario-copiar-btn, .academic-color-trigger { min-height: var(--nexa-control-min-height); }
             }
 
             @media (width < 768px) {
@@ -1021,6 +1034,7 @@
                 .schedule-filters > * { grid-column: 1/-1; min-width: 0; }
                 .subgrupo-body { flex-direction: column; grid-template-columns: minmax(0,1fr); }
                 .subgrupo-body > * { min-width: 0; max-width: 100%; flex-basis: auto; }
+                #subgrupos-panel .subgrupo-columna { min-width: 0; flex-basis: auto; }
             }
         </style>
     </main>

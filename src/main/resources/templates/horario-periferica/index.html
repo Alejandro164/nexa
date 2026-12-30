@@ -617,7 +617,7 @@
             @media (width < 1024px) {
                 .hp-card .hp-head, .hp-card .hp-leyenda { padding: var(--nexa-panel-padding); gap: var(--nexa-action-gap); flex-wrap: wrap; }
                 .hp-card .hp-scroll { max-height: calc(100dvh - var(--topbar-height) - 8rem); }
-                .hp-card .hp-grid { min-width: 0; grid-template-columns: 5.25rem repeat(5,minmax(9.5rem,1fr)); }
+                .hp-card .hp-grid { min-width: min-content; grid-template-columns: 5.25rem repeat(5,minmax(9.5rem,1fr)); }
                 .hp-card .hp-hora, .hp-card .hp-cell { padding: var(--nexa-action-gap); }
                 .hp-card .hp-persona { min-width: 0; }
             }

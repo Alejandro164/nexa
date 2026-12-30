@@ -739,14 +739,15 @@ function listadoAgenda(contenedor) {
 }
 
 function nexaVistaCompacta() {
-    return getComputedStyle(document.documentElement).getPropertyValue('--nexa-breakpoint').trim() !== 'pc';
+    const rango = getComputedStyle(document.documentElement).getPropertyValue('--nexa-breakpoint').trim();
+    return rango === 'mobile' || rango === 'tablet';
 }
 
 // En una cuadrícula se difieren solo los GET iniciales de paneles marcados.
 // Los formularios y las solicitudes de actualización mantienen sus disparadores.
 document.addEventListener('htmx:beforeRequest', e => {
     const panel = e.detail.elt;
-    if (!panel.hasAttribute('data-nx-carga') || !nexaVistaCompacta()) return;
+    if (!panel?.hasAttribute('data-nx-carga') || !nexaVistaCompacta()) return;
     const tipo = e.detail.requestConfig.triggeringEvent?.type;
     if (tipo && tipo !== 'load') return;
     panel.dataset.nxPendiente = '';
@@ -792,7 +793,9 @@ function selectorSecciones() {
     };
     const eventos = new AbortController();
     const {signal} = eventos;
-    let raiz, ruta, actual, solicitud;
+    let raiz, ruta, actual;
+    const solicitudes = new Map();
+    const fallos = new Map();
     const claveUrl = () => {
         const clave = new URLSearchParams(location.search).get('tab')?.trim();
         return ruta === '/estudiantes' && clave === 'prematricula' ? 'matricula' : clave;
@@ -806,13 +809,17 @@ function selectorSecciones() {
         }
     };
     return {
-        opciones: [], tituloSeccion: '', cargando: false,
+        opciones: [], tituloSeccion: '', cargando: false, errorCarga: false,
+        actualizarEstado() {
+            this.cargando = solicitudes.has(actual?.clave);
+            this.errorCarga = fallos.has(actual?.clave);
+        },
         init() {
             const selector = this.$el;
             raiz = selector.parentElement;
             ruta = location.pathname;
             const tabs = selector.nextElementSibling;
-            const iniciar = () => {
+            const iniciar = (cambioDeAncho = false) => {
                 if (signal.aborted) return;
                 if (!nexaVistaCompacta()) {
                     this.opciones = [];
@@ -827,28 +834,46 @@ function selectorSecciones() {
                     const nombre = etiqueta.textContent.replace(/^[^\p{L}\p{N}]+/u, '').trim();
                     return {clave, nombre, boton, url:url.href, trazo:trazos[boton.dataset.nxIcono]};
                 });
-                const clave = claveUrl() || actual?.clave;
+                // Al girar la pantalla, el panel visible ya está montado. Repetir
+                // el clic descartaría sus filtros y cualquier edición en curso.
+                const clave = cambioDeAncho ? this.activeTab : claveUrl();
                 const inicial = this.opciones.find(o => o.clave === clave);
-                if (inicial) this.abrir(inicial, false);
-                else this.menu();
+                if (!inicial) return this.menu();
+                if (!cambioDeAncho) return this.abrir(inicial, false);
+                actual = inicial;
+                this.tituloSeccion = inicial.nombre;
+                this.actualizarEstado();
+                if (claveUrl() && claveUrl() !== clave) history.replaceState(history.state, '', inicial.url);
             };
             raiz.addEventListener('htmx:beforeRequest', e => {
                 const {elt, target, xhr, requestConfig} = e.detail;
                 if (!nexaVistaCompacta() || !actual || requestConfig.verb !== 'get') return;
-                if (elt !== actual.boton && requestConfig.triggeringEvent?.type !== 'nx-cargar') return;
-                // En Personal todas las opciones sustituyen el mismo panel.
-                delete target.dataset.nxPendiente;
-                if (solicitud && solicitud.target === target) solicitud.xhr.abort();
-                solicitud = {xhr, target};
-                this.cargando = true;
+                const clave = actual.clave;
+                if (elt !== actual.boton && requestConfig.triggeringEvent?.type !== 'nx-cargar'
+                    && elt !== fallos.get(clave)?.elt) return;
+                // Personal y Entregas comparten destino. Otros módulos pueden
+                // terminar de cargar un panel oculto sin afectar al visible.
+                if (target.hasAttribute('data-nx-pendiente')) {
+                    delete target.dataset.nxPendiente;
+                    delete target.dataset.nxCarga;
+                }
+                for (const [id, anterior] of solicitudes) {
+                    if (anterior.target !== target) continue;
+                    solicitudes.delete(id);
+                    anterior.xhr.abort();
+                }
+                solicitudes.set(clave, {xhr, target});
+                fallos.delete(clave);
+                this.actualizarEstado();
                 xhr.addEventListener('loadend', () => {
-                    if (signal.aborted || solicitud?.xhr !== xhr) return;
-                    this.cargando = false;
-                    solicitud = null;
+                    if (signal.aborted || solicitudes.get(clave)?.xhr !== xhr) return;
+                    solicitudes.delete(clave);
+                    if (!xhr.status || xhr.status >= 400) fallos.set(clave, {elt, target, url:requestConfig.path});
+                    this.actualizarEstado();
                 }, {once:true});
             }, {signal});
-            this.$nextTick(iniciar);
-            matchMedia('(width < 1024px)').addEventListener('change', iniciar, {signal});
+            this.$nextTick(() => iniciar());
+            matchMedia('(width < 1024px)').addEventListener('change', () => iniciar(true), {signal});
             window.addEventListener('popstate', e => {
                 if (location.pathname !== ruta || !nexaVistaCompacta()) return;
                 const destino = this.opciones.find(o => o.clave === claveUrl());
@@ -867,6 +892,7 @@ function selectorSecciones() {
                 if (!opcion) return;
                 actual = opcion;
                 this.tituloSeccion = opcion.nombre;
+                this.actualizarEstado();
                 history.replaceState(history.state, '', opcion.url);
                 cargar(clave);
             });
@@ -880,14 +906,21 @@ function selectorSecciones() {
         abrir(opcion, enfocar) {
             actual = opcion;
             this.tituloSeccion = opcion.nombre;
+            this.actualizarEstado();
             opcion.boton.click();
             if (!opcion.boton.hasAttribute('hx-get')) cargar(opcion.clave);
             if (enfocar) this.$nextTick(() => raiz.querySelector('.nx-seccion-cabecera h2').focus({preventScroll:true}));
         },
+        reintentar() {
+            // Los botones con "click once" ya consumieron su primer clic.
+            const fallo = fallos.get(actual?.clave);
+            if (!fallo) return;
+            htmx.ajax('GET', fallo.url, {source:fallo.elt, target:fallo.target, swap:'innerHTML'});
+        },
         menu() {
             const anterior = actual;
             actual = null;
-            this.cargando = false;
+            this.actualizarEstado();
             this.tituloSeccion = '';
             if (!anterior) return;
             this.$nextTick(() => raiz.querySelectorAll('a[data-seccion]').forEach(a => {

@@ -257,13 +257,14 @@
             }
         </style>
 
+        <th:block th:replace="~{fragments/secciones :: selector('Gestión Documental')}"></th:block>
         <div class="config-tabs-container" data-nexa-adaptable data-nx-pagina="oficios">
             <div class="config-tabs">
-                <button type="button" class="config-tab-btn" :class="{ 'active': activeTab === 'circulares' }"
+                <button type="button" data-nx-icono="aviso" data-nx-tab="circulares" class="config-tab-btn" :class="{ 'active': activeTab === 'circulares' }"
                         @click="activeTab = 'circulares'">
                     Circulares
                 </button>
-                <button type="button" class="config-tab-btn" :class="{ 'active': activeTab === 'oficios' }"
+                <button type="button" data-nx-icono="documento" data-nx-tab="oficios" class="config-tab-btn" :class="{ 'active': activeTab === 'oficios' }"
                         @click="activeTab = 'oficios'">
                     Oficios
                 </button>
@@ -332,12 +333,20 @@
                 .oficios-toolbar { padding: var(--nexa-panel-padding); flex-wrap: wrap; gap: var(--nexa-action-gap); }
                 .oficios-toolbar .search-bar { min-width: 0; flex: 1 1 16rem; max-width: 100%; }
                 .oficios-toolbar .search-bar input { width: 100%; min-width: 0; }
-                .oficios-toolbar .filters { flex-wrap: wrap; min-width: 0; gap: var(--nexa-action-gap); }
-                .oficios-table :is(button,a) { min-height: 44px; }
+                .oficios-container { gap: var(--nexa-section-gap); min-height: 0; }
+                .oficios-table :is(button,a), #oficios-modal-container :is(.dest-check,.dest-pastilla,summary,.dest-resultado,button) {
+                    min-height: var(--nexa-control-min-height);
+                }
+                #oficios-modal-container .dest-chip { max-width: 100%; }
+                #oficios-modal-container .dest-chip button { min-width: var(--nexa-control-min-height); }
+                .oficios-table .col-doc > div { flex-wrap: wrap; }
+                .oficios-table .btn-view { min-width: var(--nexa-control-min-height); justify-content: center; }
             }
 
             @media (width < 768px) {
-                .oficios-toolbar > *, .oficios-toolbar .filters > * { flex-basis: 100%; width: 100%; }
+                .oficios-toolbar > * { flex-basis: 100%; width: 100%; justify-content: center; }
+                .oficios-table[data-fichas] :is(.col-asunto,.col-destinatario,.col-doc) { grid-column: 1/-1; }
+                .oficios-table[data-fichas] .btn-view[title]::after { content: attr(title); }
                 .oficios-table[data-fichas] td > div { max-width: 100%; flex-wrap: wrap; min-width: 0; }
             }
         </style>

@@ -472,13 +472,23 @@
                 }
                 .conducta-toolbar :is(.filter-input,.conducta-search,select) { min-width: 0; max-width: 100%; }
                 .conducta-table .actions-cell { flex-wrap: wrap; }
+                #conducta-detalle-cuerpo { flex: none; }
+                #conducta-detalle-modal :is(.con-det-estudiante,.modal-body) { padding: var(--nexa-panel-padding); }
+                #conducta-detalle-modal :is(.con-det-periodo-acciones,.con-det-periodos,.con-det-periodo-head) {
+                    flex-wrap: wrap; max-width: 100%; gap: var(--nexa-action-gap);
+                }
+                #conducta-detalle-modal .con-det-periodo-btn { min-height: var(--nexa-control-min-height); }
+                #conducta-detalle-modal .con-det-lista { min-width: 52rem; }
+                #conducta-detalle-modal .con-det-conceptos { grid-template-columns: repeat(3,minmax(0,1fr)); }
+                #conducta-detalle-modal .con-det-concepto-linea { white-space: normal; }
             }
 
             @media (width < 768px) {
                 .conducta-toolbar :is(.conducta-search,.conducta-actions,.conducta-filters-row > *, .conducta-btn) {
                     flex: 1 1 100%; width: 100%; max-width: 100%; min-width: 0;
                 }
-                .conducta-stats, .con-det-conceptos { grid-template-columns: repeat(2,minmax(0,1fr)); }
+                .conducta-stats, #conducta-detalle-modal .con-det-conceptos { grid-template-columns: repeat(2,minmax(0,1fr)); }
+                .conducta-table[data-fichas] td:has(.student-cell) { grid-column: 1/-1; }
             }
         </style>
     </main>

@@ -193,18 +193,19 @@
         </style>
 
         <div data-nexa-adaptable class="nx-servicio comedor" x-data="{ activeTab: 'registro' }">
+            <th:block th:replace="~{fragments/secciones :: selector('Comedor')}"></th:block>
             <div class="config-tabs-container">
                 <div class="config-tabs">
-                    <button type="button" class="config-tab-btn" :class="{ 'active': activeTab === 'registro' }" @click="activeTab = 'registro'">
+                    <button type="button" data-nx-icono="lista" data-nx-tab="registro" class="config-tab-btn" :class="{ 'active': activeTab === 'registro' }" @click="activeTab = 'registro'">
                         📋 Registro Diario
                     </button>
-                    <button type="button" class="config-tab-btn" :class="{ 'active': activeTab === 'tickets' }" @click="activeTab = 'tickets'">
+                    <button type="button" data-nx-icono="documento" data-nx-tab="tickets" class="config-tab-btn" :class="{ 'active': activeTab === 'tickets' }" @click="activeTab = 'tickets'">
                         🎟️ Tickets de almuerzo
                     </button>
-                    <button type="button" class="config-tab-btn" :class="{ 'active': activeTab === 'menu' }" @click="activeTab = 'menu'">
+                    <button type="button" data-nx-icono="calendario" data-nx-tab="menu" class="config-tab-btn" :class="{ 'active': activeTab === 'menu' }" @click="activeTab = 'menu'">
                         🍽️ Menú del Comedor
                     </button>
-                    <button type="button" class="config-tab-btn" :class="{ 'active': activeTab === 'restricciones' }" @click="activeTab = 'restricciones'">
+                    <button type="button" data-nx-icono="apoyo" data-nx-tab="restricciones" class="config-tab-btn" :class="{ 'active': activeTab === 'restricciones' }" @click="activeTab = 'restricciones'">
                         ⚠️ Restricciones Alimentarias
                     </button>
                 </div>

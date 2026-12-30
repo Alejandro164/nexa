@@ -17,7 +17,8 @@
     <!-- Los módulos con paneles Alpine conservan sus botones, sus permisos y su carga HTMX. -->
     <div th:fragment="selector(nombre)" class="nx-selector" data-nexa-adaptable
          x-data="selectorSecciones()" :aria-busy="cargando ? 'true' : 'false'" :hx-history="opciones.length ? 'false' : null"
-         data-nx-secciones="menu" :data-nx-secciones="tituloSeccion ? 'detalle' : 'menu'">
+         data-nx-secciones="menu" :data-nx-secciones="tituloSeccion ? 'detalle' : 'menu'"
+         :data-nx-error="errorCarga ? 'true' : null">
         <div class="nx-seccion-menu">
             <nav class="config-tabs" th:aria-label="${nombre}">
                 <template x-for="opcion in opciones" :key="opcion.clave">
@@ -34,6 +35,10 @@
         </div>
         <div class="nx-seccion-panel">
             <th:block th:replace="~{fragments/secciones :: cabecera(${nombre})}"></th:block>
+            <div class="nx-seccion-error" x-show="errorCarga" x-cloak role="alert">
+                <p>No se pudo cargar la sección.</p>
+                <button type="button" class="btn btn-primary" @click="reintentar()">Reintentar</button>
+            </div>
             <div class="cr-esqueleto nx-seccion-espera" x-show="cargando" x-cloak role="status" aria-label="Cargando sección">
                 <div class="cr-sk-caja" aria-hidden="true">
                     <i class="cr-sk-titulo"></i><i class="cr-sk-bloque"></i><i></i><i class="cr-sk-corto"></i>
@@ -48,6 +53,7 @@
             @media (width < 1024px) {
                 .nx-selector { display: block; }
                 .nx-selector + .config-tabs-container,
+                .nx-selector[data-nx-error] ~ :is(.tab-pane, #configuracion-content),
                 .nx-selector[aria-busy="true"] ~ :is(.tab-pane, #configuracion-content),
                 .nx-selector[data-nx-secciones="menu"] ~ :is(.tab-pane, #configuracion-content) {
                     display: none !important;
@@ -62,6 +68,10 @@
                     margin: 0; text-transform: none; letter-spacing: normal;
                 }
                 .nx-selector .nx-seccion-menu a:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+                .nx-seccion-error {
+                    display: flex; align-items: center; flex-wrap: wrap; gap: var(--nexa-action-gap);
+                    background: var(--surface-solid); padding: var(--nexa-panel-padding); border-radius: var(--radius);
+                }
                 [data-nx-secciones="menu"] > .nx-seccion-panel,
                 [data-nx-secciones="detalle"] > .nx-seccion-menu { display: none; }
                 [data-nx-secciones] > .nx-seccion-menu {

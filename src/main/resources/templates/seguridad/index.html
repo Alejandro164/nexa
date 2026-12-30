@@ -74,12 +74,15 @@
         </style>
 
         <div x-data="{ activeTab: 'sesiones' }">
+            <th:block th:replace="~{fragments/secciones :: selector('Seguridad')}"></th:block>
             <div class="config-tabs-container" data-nexa-adaptable data-nx-pagina="seguridad">
                 <div class="config-tabs">
-                    <button class="config-tab-btn" :class="{ 'active': activeTab === 'sesiones' }" @click="activeTab = 'sesiones'">
+                    <button class="config-tab-btn" data-nx-icono="escudo" data-nx-tab="sesiones"
+                            :class="{ 'active': activeTab === 'sesiones' }" @click="activeTab = 'sesiones'">
                         🔒 Sesiones Activas
                     </button>
-                    <button class="config-tab-btn" :class="{ 'active': activeTab === 'accesos' }" @click="activeTab = 'accesos'">
+                    <button class="config-tab-btn" data-nx-icono="lista" data-nx-tab="accesos"
+                            :class="{ 'active': activeTab === 'accesos' }" @click="activeTab = 'accesos'">
                         📝 Bitácora de Accesos
                     </button>
                 </div>

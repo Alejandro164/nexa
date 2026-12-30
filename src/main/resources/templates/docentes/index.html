@@ -265,12 +265,18 @@
             @media (width < 1024px) {
                 .dir-header, .dir-filters, .disp-docente-wrap, .dir-card-header { flex-wrap: wrap; gap: var(--nexa-action-gap); min-width: 0; }
                 .dir-search, .disp-docente-wrap { max-width: 100%; }
-                :is(#docentes-disponibilidad-container,#docentes-asignaciones-container) .filters-bar .academic-select {
+                :is(#docentes-disponibilidad-container,#docentes-asignaciones-container) .filters-bar .disp-docente-wrap .academic-select,
+                :is(#docentes-disponibilidad-container,#docentes-asignaciones-container) form.filters-bar > .academic-select {
                     width: 100%; min-width: 0; max-width: 100%;
                 }
-                #docentes-disponibilidad-container .schedule-scroll { padding: var(--nexa-panel-padding); }
+                #docentes-disponibilidad-container .card .schedule-scroll { padding: var(--nexa-panel-padding); }
                 #docentes-disponibilidad-container .disp-grid { min-width: 39rem; }
-                .docente-materias-grid { grid-template-columns: repeat(auto-fit,minmax(min(100%,14rem),1fr)); }
+                #docentes-dir-content { max-width: 100%; overflow-x: auto; }
+                .docente-materias-grid {
+                    display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,14rem),1fr));
+                    gap: var(--nexa-action-gap);
+                }
+                .docente-materias-grid .docente-materia-chip { min-height: var(--nexa-control-min-height); }
             }
 
             @media (width < 768px) {

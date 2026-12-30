@@ -1654,7 +1654,7 @@
                 .comp-section :is(.comp-row,.comp-card-actions,.tab-demo-bar) { flex-wrap: wrap; gap: var(--nexa-action-gap); }
                 .comp-section :is(.tab-demo-btn,.comp-row button) { min-height: 44px; }
                 .comp-section :is(pre,.comp-card,.comp-grid > *) { max-width: 100%; min-width: 0; }
-                .comp-section pre { overflow-x: auto; }
+                .comp-section :is(pre,.comp-table-wrap) { max-width: 100%; overflow-x: auto; }
             }
 
             @media (width < 768px) {

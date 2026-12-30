@@ -290,7 +290,7 @@
             </div>
             
             <!-- Pagination Mock -->
-            <div style="display: flex; justify-content: space-between; align-items: center; padding: 0.5rem 1rem;">
+            <div class="archivo-paginacion" style="display: flex; justify-content: space-between; align-items: center; padding: 0.5rem 1rem;">
                 <div style="font-size: 0.85rem; color: var(--text-secondary);">Mostrando 1 a 3 de 1,240 registros</div>
                 <div style="display: flex; gap: 4px;">
                     <button class="filter-select" style="padding: 6px 12px;" disabled>Anterior</button>
@@ -309,7 +309,12 @@
                 .archivo-toolbar .search-bar { min-width: 0; flex: 1 1 16rem; max-width: 100%; }
                 .archivo-toolbar .search-bar input { width: 100%; min-width: 0; }
                 .archivo-toolbar .filters { flex-wrap: wrap; min-width: 0; gap: var(--nexa-action-gap); }
-                .archivo-table :is(button,a) { min-height: 44px; }
+                .archivo-container :is(button,a) { min-height: var(--nexa-control-min-height); }
+                .archivo-paginacion, .archivo-paginacion > div {
+                    flex-wrap: wrap; gap: var(--nexa-action-gap); max-width: 100%;
+                }
+                .archivo-paginacion { padding: var(--nexa-panel-padding) !important; }
+                .archivo-paginacion button { min-width: var(--nexa-control-min-height); }
             }
 
             @media (width < 768px) {

@@ -177,6 +177,17 @@
         @media (max-width: 800px) {
             .rpt-meta { grid-template-columns: 1fr 1fr; }
         }
+        @media screen and (width < 1024px) {
+            .rpt-toolbar, .rpt-brand, .rpt-legend { flex-wrap: wrap; gap: var(--nexa-field-gap); }
+            .rpt-toolbar button { min-height: var(--nexa-control-min-height); }
+            .rpt-sheet { margin-block: var(--nexa-section-gap); padding: var(--nexa-panel-padding); overflow-wrap: anywhere; }
+            .rpt-grid { overflow-x: auto; }
+            .rpt-head:not(:first-child), .rpt-cell:not(.rpt-time) { min-width: 6.5rem; }
+        }
+        @media screen and (width < 768px) {
+            .rpt-meta { grid-template-columns: minmax(0, 1fr); }
+            .rpt-signs { gap: 1rem; }
+        }
         @media print {
             @page { size: landscape A4; margin: 10mm; }
             body { background: #fff; }

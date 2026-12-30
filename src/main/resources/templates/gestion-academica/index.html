@@ -276,7 +276,7 @@
             .ga-evaluacion-tabla .calificacion-calculada { font-size: .9rem; font-variant-numeric: tabular-nums; }
             .ga-evaluacion-etiqueta { display: none; }
 
-            @media (max-width: 680px) {
+            @media (width < 768px) {
                 .ga-rubro-editor { grid-template-columns: minmax(0, 1fr); gap: .5rem; }
                 .ga-rubro-dialog .form-input, .ga-rubro-dialog .form-textarea { font-size: 1rem; }
                 .ga-evaluacion-tabla, .ga-evaluacion-tabla tbody { display: block; }
@@ -589,13 +589,31 @@
         <style>
             @media (width < 1024px) {
                 .ga-materia-bar { margin-bottom: var(--nexa-section-gap); padding: var(--nexa-panel-padding); }
-                .ga-materia-fila, .asist-acciones-lista, .pasar-lista-acciones, .ga-rubro-pie {
+                .ga-materia-fila, .asist-acciones-lista, .ga-rubro-pie {
                     gap: var(--nexa-action-gap); flex-wrap: wrap;
                 }
                 main:has(.nx-selector[data-nx-secciones="menu"]) .ga-materia-accion { display: none; }
                 .ga-rubro-editor, .ga-rubro-datos { gap: var(--nexa-field-gap); }
+                .ga-rubro-contenido { grid-template-columns: minmax(0,1fr); }
+                .ga-rubro-encabezado, .ga-rubro-pie { padding: var(--nexa-header-y) var(--nexa-panel-padding); }
+                .ga-rubro-cuerpo { padding-inline: var(--nexa-panel-padding); }
                 .asist-estados, .asist-justificacion { flex-wrap: wrap; }
-                .asist-estados button, .asist-doc-btn, .asist-pendientes, .asist-nombre { min-height: 44px; }
+                .asist-estados button, .asist-doc-btn, .asist-pendientes, .asist-nombre, .asist-pasar,
+                #detalle-asistencia-modal .asist-det-periodo-btn { min-height: var(--nexa-control-min-height); }
+                #detalle-asistencia-cuerpo { flex: none; }
+                #detalle-asistencia-modal :is(.asist-det-estudiante, .modal-body) { padding: var(--nexa-panel-padding); }
+                #detalle-asistencia-modal .asist-det-periodos { flex-wrap: wrap; max-width: 100%; }
+                #detalle-asistencia-modal .asist-det-historial { min-width: 58rem; }
+                .asist-pasar-wrap .pasar-lista { padding: var(--nexa-modal-margin); }
+                .pasar-lista .pasar-lista-card {
+                    max-height: calc(100dvh - 2 * var(--nexa-modal-margin)); overflow-y: auto;
+                }
+                .pasar-lista .pasar-lista-foto { flex: none; height: clamp(14rem, 60dvh, 28rem); }
+                .pasar-lista .pasar-lista-identidad h3 { font-size: clamp(1.15rem, 5vw, 1.7rem); overflow-wrap: anywhere; }
+                .pasar-lista .pasar-lista-inicial { font-size: clamp(4rem, 13dvh, 7.5rem); }
+                .pasar-lista :is(.pasar-lista-acciones, .pasar-lista-cerrar-barra) { min-height: 5rem; flex-shrink: 0; }
+                .pasar-lista .pasar-lista-accion { padding: var(--nexa-action-gap); }
+                .pasar-lista .pasar-lista-cerrar { width: var(--nexa-control-min-height); height: var(--nexa-control-min-height); }
                 #tabla-asistencia[data-fichas] td { grid-column: 1/-1; }
             }
 
@@ -606,6 +624,10 @@
                 .ga-rubro-editor, .ga-rubro-datos { grid-template-columns: minmax(0,1fr); }
                 .ga-rubro-editor > *, .ga-rubro-datos > * { min-width: 0; grid-column: 1/-1; }
                 .asist-acciones-lista { width: 100%; justify-content: flex-start; }
+                #tabla-asistencia .asist-nombre { padding: 0; }
+                #tabla-asistencia .asist-estados { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); }
+                #tabla-asistencia .asist-sep { display: none; }
+                #tabla-asistencia .asist-motivo { flex-basis: 100%; }
             }
         </style>
     </main>

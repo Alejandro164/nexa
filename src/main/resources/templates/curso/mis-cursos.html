@@ -695,7 +695,12 @@
             @media (width < 1024px) {
                 .cursos-grid { grid-template-columns: repeat(auto-fill,minmax(min(100%,19rem),1fr)); gap: var(--nexa-section-gap); }
                 .cursos-header, .cursos-filter-container, .curso-card-footer { max-width: 100%; flex-wrap: wrap; gap: var(--nexa-action-gap); }
-                .cursos-filter-container .filter-pill { min-height: var(--nexa-control-min-height); }
+                .cursos-header { margin-bottom: var(--nexa-section-gap); padding-bottom: var(--nexa-panel-padding); }
+                .cursos-filter-container .filter-pill, .cursos-grid .curso-action {
+                    min-height: var(--nexa-control-min-height); min-width: 0;
+                }
+                .cursos-grid .curso-card-footer { padding: var(--nexa-panel-padding); }
+                .cursos-grid .curso-card-header { padding: var(--nexa-panel-padding) var(--nexa-panel-padding) 0; }
                 .cursos-grid .curso-card-body { padding: var(--nexa-panel-padding); }
             }
 

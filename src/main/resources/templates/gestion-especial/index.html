@@ -386,7 +386,7 @@
                         </div>
 
                         <div style="margin-bottom: 2rem;">
-                            <div style="border: 2px dashed var(--border); border-radius: 12px; padding: 2.5rem; text-align: center; background: var(--input-bg);">
+                            <div class="especial-importar" style="border: 2px dashed var(--border); border-radius: 12px; padding: 2.5rem; text-align: center; background: var(--input-bg);">
                                 <div style="font-size: 2.5rem; margin-bottom: 0.75rem; color: var(--text-light);">📁</div>
                                 <h4 style="margin-bottom: 0.5rem; color: var(--text-primary);">Arrastre el archivo aquí o haga clic para seleccionar</h4>
                                 <p style="color: var(--text-secondary); font-size: 0.85rem; margin-bottom: 0.5rem;">Archivos .xlsx o .csv de la plantilla SEA del MEP</p>
@@ -473,14 +473,14 @@
 
         <style>
             @media (width < 1024px) {
-                .filter-bar { padding: var(--nexa-panel-padding); }
-                .filter-bar > * { min-width: 0; }
+                [data-nx-pagina="gestion-especial"] ~ .tab-pane .filter-bar { padding: var(--nexa-panel-padding); }
+                [data-nx-pagina="gestion-especial"] ~ .tab-pane .filter-bar > .form-group { min-width: 0 !important; }
+                .especial-importar { padding: var(--nexa-panel-padding) !important; }
                 .especial-highlight { padding: var(--nexa-panel-padding); margin-bottom: var(--nexa-section-gap); }
             }
 
             @media (width < 768px) {
-                .filter-bar > * { width: 100%; flex-basis: 100%; }
-                .tab-pane .card [style*="display: flex"] { flex-wrap: wrap; }
+                [data-nx-pagina="gestion-especial"] ~ .tab-pane td > div:has(> .btn) { flex-wrap: wrap; }
             }
         </style>
     </main>

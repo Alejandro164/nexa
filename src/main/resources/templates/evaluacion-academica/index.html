@@ -250,7 +250,7 @@
                                 <h3 style="margin: 0; font-weight: 700;">Boleta de Calificaciones</h3>
                                 <p style="margin: 4px 0 0; opacity: 0.85; font-size: 0.85rem;">Dirección Educativa Nexa</p>
                             </div>
-                            <div style="padding: 1.5rem;">
+                            <div class="eval-boleta" style="padding: 1.5rem;">
                                 <div style="display: flex; justify-content: space-between; flex-wrap: wrap; gap: 1rem; margin-bottom: 1.5rem; font-size: 0.9rem;">
                                     <div><strong>Estudiante:</strong> Sofía Alpízar Soto</div>
                                     <div><strong>Nivel:</strong> 7° - 1</div>
@@ -514,12 +514,17 @@
         <style>
             @media (width < 1024px) {
                 .eval-stats-grid { grid-template-columns: repeat(2,minmax(0,1fr)); gap: var(--nexa-field-gap); }
-                .tab-pane .card-header select { flex: 1 1 9rem; }
+                .eval-stat-card, .honor-item { padding: var(--nexa-panel-padding); overflow-wrap: anywhere; }
+                .honor-item { gap: var(--nexa-action-gap); }
+                .honor-item .honor-avg { flex: none; }
+                .eval-boleta { padding: var(--nexa-panel-padding) !important; }
+                .eval-boleta > table { display: block; overflow-x: auto; max-width: 100%; }
+                [data-nx-pagina="evaluacion-academica"] ~ .tab-pane .card-header select { flex: 1 1 9rem; }
             }
 
             @media (width < 768px) {
-                .tab-pane .card-header > div { gap: var(--nexa-action-gap) !important; }
-                .tab-pane .card [style*="display: flex"] { flex-wrap: wrap; }
+                [data-nx-pagina="evaluacion-academica"] ~ .tab-pane .card-header > div { gap: var(--nexa-action-gap) !important; }
+                [data-nx-pagina="evaluacion-academica"] ~ .tab-pane td > div:has(> .btn) { flex-wrap: wrap; }
             }
         </style>
     </main>

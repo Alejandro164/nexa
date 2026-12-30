@@ -21,7 +21,7 @@
         .fam-opcion input { accent-color: var(--primary); }
         .fam-opcion:has(:checked) { color: var(--primary); font-weight: 600; }
         .fam-opciones:empty, .fam-error:empty { display: none; }
-        @media(max-width: 760px) {
+        @media (width < 768px) {
             .fam-tabla, .fam-tabla tbody { display: block; }
             .fam-tabla thead { position: absolute; clip-path: inset(50%); width: 1px; overflow: hidden; }
             .fam-tabla tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .6rem;

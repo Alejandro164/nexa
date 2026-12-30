@@ -396,14 +396,21 @@
         <style>
             @media (width < 1024px) {
                 .stats-row { gap: var(--nexa-field-gap); margin-bottom: var(--nexa-section-gap); }
+                .stats-row .stat-card { padding: var(--nexa-panel-padding); gap: var(--nexa-action-gap); }
                 .search-card { max-width: 100%; padding: var(--nexa-panel-padding); }
                 .search-input-group, .visita-acciones { flex-wrap: wrap; gap: var(--nexa-action-gap); }
                 .search-input-group > * { min-width: 0; }
-                .visita-acciones button { min-width: 44px; min-height: 44px; }
+                .resultado-visita { flex-wrap: wrap; padding: var(--nexa-panel-padding); gap: var(--nexa-action-gap); }
+                .visita-acciones { max-width: 100%; }
+                .visita-acciones button { min-width: 44px; min-height: 44px; max-width: 100%; }
             }
 
             @media (width < 768px) {
                 .stats-row { grid-template-columns: repeat(2,minmax(0,1fr)); }
+                .stats-row .stat-card { flex-direction: column; text-align: center; }
+                .visita-acciones { flex-basis: 100%; }
+                .visita-acciones form { flex: 1 1 7rem; }
+                .visita-acciones button { width: 100%; }
                 .search-input-group > :is(input,button) { flex-basis: 100%; }
                 .tab-pane > .card > form, .tab-pane form[style*="flex"] { flex-wrap: wrap; gap: var(--nexa-field-gap) !important; }
                 .tab-pane form .form-group { flex: 1 1 100% !important; min-width: 0 !important; }

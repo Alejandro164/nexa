@@ -1791,11 +1791,24 @@
         <style>
             @media (width < 1024px) {
                 .jornada-body, .jornada-fields, .institucional-grid, .escala-politicas { gap: var(--nexa-field-gap); }
-                .jornada-bloque-head, .escala-barra, .escala-pie, .carga-header-actions, .carga-file-actions,
+                #institucional-componentes-panel .comp-eval-lista {
+                    grid-template-columns: minmax(0,1fr); padding: var(--nexa-panel-padding); gap: var(--nexa-field-gap);
+                }
+                #institucional-componentes-panel .comp-eval-meta,
+                .nube-perm-rol-name { flex-wrap: wrap; white-space: normal; gap: var(--nexa-action-gap); }
+                .jornada-bloque-head, .escala-pie, .carga-header-actions, .carga-file-actions,
                 .carga-min-footer, .carga-min-footer-actions, .nube-perm-footer { flex-wrap: wrap; gap: var(--nexa-action-gap); }
                 .nube-perm-table-wrap, .table-container:has(.escala-tabla) { max-width: 100%; overflow-x: auto; }
+                .nube-perm-table :is(th,td):first-child {
+                    position: sticky; left: 0; z-index: 1; background: var(--surface-solid);
+                    width: min(40vw, 15rem); padding-inline: var(--nexa-cell-x);
+                }
+                .nube-perm-header, .nube-perm-footer, .nube-perm-bloqueo { padding: var(--nexa-panel-padding); }
+                .nube-perm-switch, .carga-min-close, .carga-file-clear-btn {
+                    min-width: var(--nexa-control-min-height); min-height: var(--nexa-control-min-height);
+                }
                 .carga-min-body, .carga-min-footer, .jornada-bloque-body { padding: var(--nexa-panel-padding); }
-                :is(.carga-btn-outline,.carga-btn-solid,.escala-pie button,.nube-perm-footer button,.carga-paginacion button) {
+                :is(.carga-btn-outline,.carga-btn-solid,.carga-file-change-btn,.escala-pie button,.nube-perm-footer button,.carga-paginacion button) {
                     min-height: var(--nexa-control-min-height); white-space: normal; max-width: 100%;
                 }
             }
@@ -1809,6 +1822,10 @@
                 }
                 .carga-header-actions > * { flex: 1 1 10rem; justify-content: center; }
                 .carga-filename { max-width: 100%; white-space: normal; }
+                .carga-file-selected { flex-wrap: wrap; }
+                .carga-file-selected .carga-file-actions { flex-basis: 100%; justify-content: flex-end; }
+                #institucional-escala-notas-panel .escala-ciclos { margin-inline: var(--nexa-panel-padding); }
+                #institucional-escala-notas-panel .escala-tabla .escala-input-nombre { min-width: 9rem; }
             }
         </style>
     </main>

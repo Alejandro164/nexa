@@ -165,9 +165,10 @@
         </style>
 
         <div x-data="{ activeTab: 'pendientes' }">
+            <th:block th:replace="~{fragments/secciones :: selector('Entregas académicas')}"></th:block>
             <div class="config-tabs-container" data-nexa-adaptable data-nx-pagina="entregas-academicas">
                 <div class="config-tabs">
-                    <button class="config-tab-btn" :class="{ 'active': activeTab === 'pendientes' }"
+                    <button data-nx-icono="reloj" data-nx-tab="pendientes" class="config-tab-btn" :class="{ 'active': activeTab === 'pendientes' }"
                             @click="activeTab = 'pendientes'" hx-get="/entregas-academicas/pendientes"
                             hx-target="#entregas-content" hx-swap="innerHTML">
                         Pendientes
@@ -175,12 +176,12 @@
                               th:classappend="${pendientesCount == 0} ? 'oculto'"
                               th:title="${pendientesCount} + ' pendientes'"></span>
                     </button>
-                    <button class="config-tab-btn" :class="{ 'active': activeTab === 'realizadas' }"
+                    <button data-nx-icono="lista" data-nx-tab="realizadas" class="config-tab-btn" :class="{ 'active': activeTab === 'realizadas' }"
                             @click="activeTab = 'realizadas'" hx-get="/entregas-academicas/realizadas"
                             hx-target="#entregas-content" hx-swap="innerHTML">
                         Realizadas
                     </button>
-                    <button class="config-tab-btn" :class="{ 'active': activeTab === 'mantenimiento' }"
+                    <button data-nx-icono="ajustes" data-nx-tab="mantenimiento" class="config-tab-btn" :class="{ 'active': activeTab === 'mantenimiento' }"
                             @click="activeTab = 'mantenimiento'" hx-get="/entregas-academicas/mantenimiento"
                             hx-target="#entregas-content" hx-swap="innerHTML"
                             sec:authorize="hasAnyAuthority('ROLE_ADMIN', 'ROLE_DIRECTOR')">
@@ -190,7 +191,7 @@
             </div>
 
             <div id="entregas-content" class="tab-pane" hx-get="/entregas-academicas/pendientes"
-                 hx-trigger="load" hx-swap="innerHTML">
+                 data-nx-carga="pendientes" hx-trigger="load, nx-cargar" hx-swap="innerHTML">
                 <!-- El contenido de la pestaña se carga aquí -->
             </div>
 
@@ -200,8 +201,17 @@
 
         <style>
             @media (width < 1024px) {
+                /* El contador se actualiza por HTMX incluso cuando las pestañas están ocultas. */
+                .nx-selector:has(+ .config-tabs-container #entregas-pendientes-dot:not(.oculto)) [data-seccion="pendientes"] span::after {
+                    content: ""; display: inline-block; width: 9px; height: 9px;
+                    margin-left: .4rem; border-radius: 50%; background: #c2185b;
+                }
                 .entregas-filtros, .ed-acciones { flex-wrap: wrap; gap: var(--nexa-action-gap); }
-                .entregas-filtros { padding: var(--nexa-panel-padding); }
+                .entregas-filtros, .entregas-paginacion, .entregas-aviso { padding: var(--nexa-panel-padding); }
+                .entregas-paginacion { flex-wrap: wrap; gap: var(--nexa-action-gap); }
+                .entregas-paginacion button, .entregas-btn-accion, .ed-adjunto .ed-x {
+                    min-width: var(--nexa-control-min-height); min-height: var(--nexa-control-min-height);
+                }
                 .ed-panel { min-width: 0; max-width: 100%; }
             }
 

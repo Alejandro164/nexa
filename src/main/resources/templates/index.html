@@ -1978,6 +1978,14 @@
             color: var(--text-secondary);
             line-height: 1.45;
         }
+        @media (width < 1024px) {
+            .bitacora-drawer { height: 100dvh; overflow-wrap: anywhere; }
+            .bitacora-header, .bitacora-scroll { padding: var(--nexa-panel-padding); }
+            .bitacora-close, .bitacora-chip {
+                min-width: var(--nexa-control-min-height); min-height: var(--nexa-control-min-height);
+            }
+            .bitacora-alcance, .bitacora-filtros { gap: var(--nexa-action-gap); }
+        }
     </style>
 
     <th:block layout:fragment="head-extra"></th:block>

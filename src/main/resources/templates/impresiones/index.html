@@ -147,15 +147,18 @@
             }
         </style>
 
-        <div data-nexa-adaptable class="nx-servicio impresiones" x-data>
+        <div data-nexa-adaptable class="nx-servicio impresiones" x-data="{ get activeTab() { return this.$store.impresiones.activeTab } }">
+            <th:block sec:authorize="hasAnyAuthority('ROLE_ADMIN', 'ROLE_DIRECTOR')">
+                <th:block th:replace="~{fragments/secciones :: selector('Impresiones')}"></th:block>
+            </th:block>
             <div class="config-tabs-container">
                 <div class="config-tabs">
-                    <button type="button" class="config-tab-btn" :class="{ 'active': $store.impresiones.activeTab === 'imprimir' }"
+                    <button type="button" data-nx-icono="documento" data-nx-tab="imprimir" class="config-tab-btn" :class="{ 'active': $store.impresiones.activeTab === 'imprimir' }"
                             @click="$store.impresiones.activeTab = 'imprimir'"
                             sec:authorize="hasAnyAuthority('ROLE_ADMIN', 'ROLE_DIRECTOR')">
                         Imprimir
                     </button>
-                    <button type="button" class="config-tab-btn" :class="{ 'active': $store.impresiones.activeTab === 'solicitudes' }"
+                    <button type="button" data-nx-icono="lista" data-nx-tab="solicitudes" class="config-tab-btn" :class="{ 'active': $store.impresiones.activeTab === 'solicitudes' }"
                             @click="$store.impresiones.activeTab = 'solicitudes'">
                         Solicitudes
                     </button>

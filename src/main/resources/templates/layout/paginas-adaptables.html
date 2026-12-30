@@ -3,6 +3,13 @@
 <th:block xmlns:th="http://www.thymeleaf.org" th:fragment="estilos">
     <style>
         @media (width < 1024px) {
+            /* Alpine monta las listas desplegables fuera de la vista. */
+            body:has(.content-area [data-nx-pagina]) > .multiselect-panel .multiselect-option {
+                min-height: var(--nexa-control-min-height);
+            }
+            body:has(.content-area [data-nx-pagina]) > .multiselect-panel .multiselect-option-label {
+                white-space: normal; overflow-wrap: anywhere;
+            }
             .content-area:has([data-nx-pagina]) {
                 min-width: 0;
                 overflow-wrap: anywhere;
@@ -47,46 +54,46 @@
                 min-width: var(--nexa-control-min-height); min-height: var(--nexa-control-min-height); padding-inline: .375rem;
             }
             /* Algunos formularios se insertan en el contenedor de modales del shell. */
-            body:has(.content-area [data-nx-pagina]) :is(.content-area, #modal-container)
+            body:has(.content-area [data-nx-pagina]) :is(.content-area, #modal-container, #academic-delete-modal)
                 :is(.btn, .btn-primary, .btn-secondary, .btn-destructive, .btn-xs, .btn-icon, .close-btn, .modal-close,
                     .academic-select-trigger, .academic-select-option, .multiselect-trigger, .conducta-btn,
                     .table-actions button, .table-actions a, button.badge-xs, .acciones button, .actions-cell button) {
                 min-height: var(--nexa-control-min-height);
                 max-width: 100%; white-space: normal; line-height: 1.3;
             }
-            body:has(.content-area [data-nx-pagina]) :is(.content-area, #modal-container)
+            body:has(.content-area [data-nx-pagina]) :is(.content-area, #modal-container, #academic-delete-modal)
                 :is(.btn-xs, .btn-icon, .close-btn, .modal-close, .table-actions button, .actions-cell button) {
                 min-width: var(--nexa-control-min-height);
             }
-            body:has(.content-area [data-nx-pagina]) :is(.content-area, #modal-container)
+            body:has(.content-area [data-nx-pagina]) :is(.content-area, #modal-container, #academic-delete-modal)
                 :is(input:not([type="checkbox"],[type="radio"],[type="hidden"],[type="range"],[type="color"]), select, textarea) {
                 min-height: var(--nexa-control-min-height);
                 min-width: 0; max-width: 100%; font-size: 1rem;
             }
-            body:has(.content-area [data-nx-pagina]) :is(.content-area, #modal-container) .modal-backdrop {
+            body:has(.content-area [data-nx-pagina]) :is(.content-area .modal-backdrop, #modal-container .modal-backdrop, #academic-delete-modal) {
                 padding: var(--nexa-modal-margin) !important;
                 height: 100dvh; overflow-y: auto; overscroll-behavior: contain;
             }
-            body:has(.content-area [data-nx-pagina]) :is(.content-area, #modal-container) .modal-dialog {
+            body:has(.content-area [data-nx-pagina]) :is(.content-area, #modal-container, #academic-delete-modal) .modal-dialog {
                 min-width: 0 !important;
                 width: 100% !important;
                 max-height: calc(100dvh - 2 * var(--nexa-modal-margin)) !important;
                 overflow-y: auto; overflow-wrap: anywhere;
             }
-            body:has(.content-area [data-nx-pagina]) :is(.content-area, #modal-container)
+            body:has(.content-area [data-nx-pagina]) :is(.content-area, #modal-container, #academic-delete-modal)
                 :is(.modal-header, .modal-footer, .modal-form-footer) {
                 padding: var(--nexa-header-y) var(--nexa-panel-padding);
                 gap: var(--nexa-action-gap); flex-shrink: 0;
             }
-            body:has(.content-area [data-nx-pagina]) :is(.content-area, #modal-container)
+            body:has(.content-area [data-nx-pagina]) :is(.content-area, #modal-container, #academic-delete-modal)
                 :is(.modal-footer, .modal-form-footer) {
                 flex-wrap: wrap; margin: 0;
             }
-            body:has(.content-area [data-nx-pagina]) :is(.content-area, #modal-container)
+            body:has(.content-area [data-nx-pagina]) :is(.content-area, #modal-container, #academic-delete-modal)
                 .modal-body :is(.modal-footer, .modal-form-footer) {
                 margin: var(--nexa-panel-padding) calc(-1 * var(--nexa-panel-padding)) calc(-1 * var(--nexa-panel-padding));
             }
-            body:has(.content-area [data-nx-pagina]) :is(.content-area, #modal-container) .modal-body {
+            body:has(.content-area [data-nx-pagina]) :is(.content-area, #modal-container, #academic-delete-modal) .modal-body {
                 padding: var(--nexa-panel-padding); min-height: 0; overflow-y: auto;
             }
             .content-area:has([data-nx-pagina]) :is(.table-container, .archivo-table-container,
@@ -103,12 +110,12 @@
             .content-area:has([data-nx-pagina]) :is(.card, .module-card, .table-card, .reg-card):has(> table) {
                 overflow-x: auto;
             }
-            .content-area:has([data-nx-pagina]) .academic-delete-dialog { border: 1px solid var(--border); }
-            .content-area:has([data-nx-pagina]) .academic-delete-message {
+            body:has(.content-area [data-nx-pagina]) #academic-delete-modal .academic-delete-dialog { border: 1px solid var(--border); }
+            body:has(.content-area [data-nx-pagina]) #academic-delete-modal .academic-delete-message {
                 background: transparent; border: 0; color: var(--text-primary); padding: 0;
             }
-            .content-area:has([data-nx-pagina]) .academic-delete-icon { display: none; }
-            .content-area:has([data-nx-pagina]) .academic-delete-dialog .btn-destructive {
+            body:has(.content-area [data-nx-pagina]) #academic-delete-modal .academic-delete-icon { display: none; }
+            body:has(.content-area [data-nx-pagina]) #academic-delete-modal .academic-delete-dialog .btn-destructive {
                 background: var(--primary); color: white;
             }
             .content-area:has([data-nx-pagina]) .config-tabs-container:not(:has([data-nx-icono])) {
@@ -130,12 +137,12 @@
             .content-area:has([data-nx-pagina]) :is(.card-header, .module-card-header) > div > :is(input, select, .btn, .search-box) {
                 flex: 1 1 10rem; max-width: 100% !important;
             }
-            body:has(.content-area [data-nx-pagina]) :is(.content-area, #modal-container)
+            body:has(.content-area [data-nx-pagina]) :is(.content-area, #modal-container, #academic-delete-modal)
                 :is(.form-row, .academic-form-grid, .est-min-form-grid, .est-detail-grid, .regional-circuito-grid,
                     .ubicacion-grid, .entregas-grid, .config-form-grid, .correo-form-grid, .whatsapp-form-grid) {
                 flex-direction: column; grid-template-columns: minmax(0, 1fr) !important; gap: var(--nexa-field-gap);
             }
-            body:has(.content-area [data-nx-pagina]) :is(.content-area, #modal-container)
+            body:has(.content-area [data-nx-pagina]) :is(.content-area, #modal-container, #academic-delete-modal)
                 :is(.form-row, .academic-form-grid, .est-min-form-grid, .est-detail-grid, .entregas-grid) > * {
                 grid-column: 1/-1 !important; min-width: 0; max-width: 100%; flex: 0 1 auto;
             }

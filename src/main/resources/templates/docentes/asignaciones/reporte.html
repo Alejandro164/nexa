@@ -103,6 +103,18 @@
         @media (max-width: 800px) {
             .rpt-meta { grid-template-columns: 1fr 1fr; }
         }
+        @media screen and (width < 1024px) {
+            .rpt-toolbar, .rpt-brand { flex-wrap: wrap; gap: var(--nexa-field-gap); }
+            .rpt-toolbar button { min-height: var(--nexa-control-min-height); }
+            .rpt-sheet { margin-block: var(--nexa-section-gap); padding: var(--nexa-panel-padding); overflow-wrap: anywhere; }
+        }
+        @media screen and (width < 768px) {
+            .rpt-table { display: block; overflow-x: auto; }
+            .rpt-table th { min-width: 7rem; }
+            .rpt-table th:is(:first-child,:last-child) { min-width: 11rem; }
+            .rpt-meta { grid-template-columns: minmax(0, 1fr); }
+            .rpt-signs { gap: 1rem; }
+        }
         @media print {
             @page { size: portrait A4; margin: 12mm; }
             body { background: #fff; }

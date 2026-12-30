@@ -195,7 +195,12 @@
                 #personal-content .reg-card-header, #personal-content .reg-tabs, #personal-content .actions-cell {
                     flex-wrap: wrap; gap: var(--nexa-action-gap);
                 }
-                #personal-content .reg-tabs button { min-height: var(--nexa-control-min-height); }
+                #personal-content .reg-tabs button {
+                    min-height: var(--nexa-control-min-height); min-width: 0; white-space: normal;
+                }
+                #personal-content .modal-body .modal-footer {
+                    margin: var(--nexa-panel-padding) calc(-1 * var(--nexa-panel-padding)) calc(-1 * var(--nexa-panel-padding)) !important;
+                }
                 #personal-content :is(.reg-card-header,.module-card-header) { padding: var(--nexa-header-y) var(--nexa-panel-padding); }
                 #personal-content :is(.reg-card,.module-card):has(> table) { overflow-x: auto; }
                 #personal-content.htmx-request { opacity: .55; pointer-events: none; }

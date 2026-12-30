@@ -294,7 +294,7 @@
                                 </div>
                                 <div style="display:flex;flex-direction:column;gap:0.45rem;margin-top:4px;">
                                     <template x-for="(tel, idx) in telefonosNuevo" :key="'ptn-' + idx">
-                                        <div style="display:flex;gap:0.45rem;align-items:center;">
+                                        <div class="est-telefono-fila" style="display:flex;gap:0.45rem;align-items:center;">
                                             <select class="est-min-input" name="etiquetasTelefono" x-model="tel.etiqueta" style="width:128px;flex-shrink:0;">
                                                 <option value="Celular">Celular</option>
                                                 <option value="Trabajo">Trabajo</option>
@@ -424,7 +424,7 @@
                                     </div>
                                     <div style="display:flex;flex-direction:column;gap:0.45rem;margin-top:4px;">
                                         <template x-for="(tel, idx) in editTelefonos" :key="'pte-' + idx">
-                                            <div style="display:flex;gap:0.45rem;align-items:center;">
+                                            <div class="est-telefono-fila" style="display:flex;gap:0.45rem;align-items:center;">
                                                 <select class="est-min-input" name="etiquetasTelefono" x-model="tel.etiqueta" style="width:128px;flex-shrink:0;">
                                                     <option value="Celular">Celular</option>
                                                     <option value="Trabajo">Trabajo</option>

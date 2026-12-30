@@ -87,6 +87,14 @@
         a.btn:hover {
             background: #1e3a5f;
         }
+        @media (width < 1024px) {
+            body { min-height: 100dvh; padding: 1rem 1.25rem; }
+            .card { padding: 1rem; overflow-wrap: anywhere; }
+            a.btn { min-height: 2.75rem; }
+        }
+        @media (width < 768px) {
+            body, .card { padding: .75rem; }
+        }
     </style>
 </head>
 
