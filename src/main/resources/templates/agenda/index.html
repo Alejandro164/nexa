@@ -86,15 +86,17 @@
 
 
             .ag-area {position:relative;min-width:0}
-            #agenda .config-tabs-container{margin-bottom:1.25rem;scrollbar-width:thin}
-            #agenda .config-tabs{min-width:max-content}
+            @media (width >= 1024px) {
+                #agenda .config-tabs-container{margin-bottom:1.25rem;scrollbar-width:thin}
+                #agenda .config-tabs{min-width:max-content}
+                #agenda .config-tab-btn{min-height:42px;transition:background-color .15s,color .15s}
+            }
             #agenda .ag-dialog .detalle-card{border:0;border-radius:0}
             #agenda .ag-dialog .modal-title{overflow-wrap:anywhere}
             #agenda .ag-dialog .modal-footer{flex-wrap:wrap}
             #agenda .ag-dialog button.htmx-request,#agenda form.htmx-request button[type=submit],
             #agenda .ag-icon.htmx-request{pointer-events:none;opacity:.6;cursor:progress}
             #agenda .ag-selector{min-width:0}
-            #agenda .config-tab-btn{min-height:42px;transition:background-color .15s,color .15s}
             #agenda :is(button,a,input,select,textarea):focus-visible{outline:2px solid var(--primary);outline-offset:2px}
             #agenda .module-card{padding:0;background:#fff;border:1px solid #e2e8f0;border-radius:14px;box-shadow:var(--shadow-sm);overflow:hidden;min-width:0}
             #agenda :is(.ag-bar,.filters-bar,.ag-pie,.module-card-header,.card-header){display:flex;align-items:center;flex-wrap:wrap;gap:12px;padding:16px 20px;margin:0;background:#f8fafc;border:0;border-bottom:1px solid #e2e8f0}
@@ -351,9 +353,8 @@
             }
             @media(prefers-reduced-motion:reduce){#agenda .ag-skeleton i,#agenda [data-ag-busy]::before{animation:none}}
             @media (width < 1024px) {
-                #agenda .config-tabs-container { margin-bottom: var(--nexa-section-gap); }
-                #agenda .config-tabs { min-width: 0; display: flex; flex-wrap: wrap; }
-                #agenda .config-tab-btn { white-space: normal; min-height: var(--nexa-control-min-height); }
+                /* El panel completo ya tiene su transición al abrir la sección. */
+                #agenda-content > .tab-pane { animation: none; }
                 #agenda .cal-wrapper { flex-direction: column; gap: var(--nexa-section-gap); min-height: 0; }
                 #agenda .cal-sidebar {
                     order: 1; width: 100%; display: grid; gap: var(--nexa-section-gap);
@@ -383,7 +384,6 @@
                 #agenda .table :is(th,td) { padding: var(--nexa-cell-y) var(--nexa-cell-x); }
             }
             @media (width < 768px) {
-                #agenda .config-tabs { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); }
                 #agenda .cal-sidebar { grid-template-columns: minmax(0,1fr); }
                 #agenda .cal-sidebar > .cal-miniatura { display: none; }
                 #agenda .ag-sk-toolbar i:last-child { flex-basis: 100%; }
@@ -502,39 +502,46 @@
             }
         </style>
 
-        <div data-nexa-adaptable id="agenda" hx-history="false" th:data-inicial="${tabInicial}" x-data="agendaModulo()">
-            <div class="config-tabs-container">
-                <div class="config-tabs" role="tablist" aria-label="Agenda" hx-target="#agenda-content"
+        <div data-nexa-adaptable id="agenda" hx-history="false" th:data-inicial="${tabInicial}" x-data="agendaModulo()"
+             data-nx-secciones="menu" :data-nx-secciones="activeTab ? 'detalle' : 'menu'">
+            <div class="config-tabs-container nx-seccion-menu">
+                <div class="config-tabs" :role="compacta ? 'navigation' : 'tablist'" aria-label="Agenda" hx-target="#agenda-content"
                      hx-sync="#agenda-content:replace" hx-indicator="#agenda-loading" hx-swap="innerHTML">
-                    <a class="config-tab-btn" role="tab" href="/agenda?tab=calendario"
-                       :aria-selected="activeTab === 'calendario'" :class="{ active: activeTab === 'calendario' }"
-                       hx-get="/agenda/calendario" hx-push-url="/agenda?tab=calendario" >Calendario</a>
-                    <a class="config-tab-btn" role="tab" href="/agenda?tab=tareas"
-                       :aria-selected="activeTab === 'tareas'" :class="{ active: activeTab === 'tareas' }"
-                       hx-get="/agenda/tareas" hx-push-url="/agenda?tab=tareas" sec:authorize="hasAnyAuthority('ROLE_ADMIN', 'ROLE_DIRECTOR', 'ROLE_DOCENTE')">Mis tareas</a>
-                    <a class="config-tab-btn" role="tab" href="/agenda?tab=reuniones"
-                       :aria-selected="activeTab === 'reuniones'" :class="{ active: activeTab === 'reuniones' }"
-                       hx-get="/agenda/reuniones" hx-push-url="/agenda?tab=reuniones" sec:authorize="hasAnyAuthority('ROLE_ADMIN', 'ROLE_DIRECTOR', 'ROLE_DOCENTE', 'ROLE_PADRE')">Reuniones</a>
-                    <a class="config-tab-btn" role="tab" href="/agenda?tab=recordatorios"
-                       :aria-selected="activeTab === 'recordatorios'" :class="{ active: activeTab === 'recordatorios' }"
-                       hx-get="/agenda/recordatorios" hx-push-url="/agenda?tab=recordatorios" sec:authorize="hasAnyAuthority('ROLE_ADMIN', 'ROLE_DIRECTOR', 'ROLE_DOCENTE')">Recordatorios</a>
-                    <a class="config-tab-btn" role="tab" href="/agenda?tab=actividad"
-                       :aria-selected="activeTab === 'actividad'" :class="{ active: activeTab === 'actividad' }"
-                       hx-get="/agenda/actividad" hx-push-url="/agenda?tab=actividad" sec:authorize="hasAnyAuthority('ROLE_ADMIN', 'ROLE_DIRECTOR')">Actividad institucional</a>
-                    <a class="config-tab-btn" role="tab" href="/agenda?tab=plan-trabajo"
-                       :aria-selected="activeTab === 'plan-trabajo'" :class="{ active: activeTab === 'plan-trabajo' }"
-                       hx-get="/agenda/plan-trabajo" hx-push-url="/agenda?tab=plan-trabajo" sec:authorize="hasAnyAuthority('ROLE_ADMIN', 'ROLE_DIRECTOR', 'ROLE_DOCENTE')">Plan de trabajo</a>
+                    <th:block th:replace="~{fragments/secciones :: opcion('/agenda', 'calendario', 'Calendario',
+                        'M5 5h14q2 0 2 2v12q0 2-2 2H5q-2 0-2-2V7q0-2 2-2ZM7 3v4m10-4v4M3 10h18M7 14h1m4 0h1m4 0h.1M7 17h1m4 0h1')}"></th:block>
+                    <th:block sec:authorize="hasAnyAuthority('ROLE_ADMIN', 'ROLE_DIRECTOR', 'ROLE_DOCENTE')">
+                        <th:block th:replace="~{fragments/secciones :: opcion('/agenda', 'tareas', 'Mis tareas',
+                            'M9 5H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-3M9 3h6v4H9zM8 14l3 3 5-6')}"></th:block>
+                    </th:block>
+                    <th:block sec:authorize="hasAnyAuthority('ROLE_ADMIN', 'ROLE_DIRECTOR', 'ROLE_DOCENTE', 'ROLE_PADRE')">
+                        <th:block th:replace="~{fragments/secciones :: opcion('/agenda', 'reuniones', 'Reuniones',
+                            'M13 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0ZM2 20v-1a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v1M17 4a4 4 0 0 1 0 8m1 2a5 5 0 0 1 4 5v1')}"></th:block>
+                    </th:block>
+                    <th:block sec:authorize="hasAnyAuthority('ROLE_ADMIN', 'ROLE_DIRECTOR', 'ROLE_DOCENTE')">
+                        <th:block th:replace="~{fragments/secciones :: opcion('/agenda', 'recordatorios', 'Recordatorios',
+                            'M12 3V2m6 8a6 6 0 0 0-12 0c0 5-2 5-2 7h16c0-2-2-2-2-7ZM10 20a2.5 2.5 0 0 0 4 0')}"></th:block>
+                    </th:block>
+                    <th:block sec:authorize="hasAnyAuthority('ROLE_ADMIN', 'ROLE_DIRECTOR')">
+                        <th:block th:replace="~{fragments/secciones :: opcion('/agenda', 'actividad', 'Actividad institucional',
+                            'M2 9l10-6 10 6H2Zm3 3v6m5-6v6m4-6v6m5-6v6M2 21h20')}"></th:block>
+                    </th:block>
+                    <th:block sec:authorize="hasAnyAuthority('ROLE_ADMIN', 'ROLE_DIRECTOR', 'ROLE_DOCENTE')">
+                        <th:block th:replace="~{fragments/secciones :: opcion('/agenda', 'plan-trabajo', 'Plan de trabajo',
+                            'M5 3h10l4 4v14H5zM14 3v5h5M9 12h6m-6 4h4')}"></th:block>
+                    </th:block>
                 </div>
             </div>
-            <div class="ag-area">
+            <div class="ag-area nx-seccion-panel">
+                <th:block th:replace="~{fragments/secciones :: cabecera('Agenda')}"></th:block>
                 <div id="agenda-loading" class="ag-skeleton" th:data-tab="${tabInicial}" :data-tab="activeTab"
                      role="status" aria-label="Cargando agenda">
                     <div th:replace="~{agenda/espera :: calendario}"></div>
                     <div class="ag-subtabs ag-sk-actividad" aria-hidden="true"><i></i><i></i></div>
                     <div th:replace="~{agenda/espera :: listado}"></div>
                 </div>
-                <div id="agenda-content" role="tabpanel" th:hx-get="|/agenda/${tabInicial}|"
-                     hx-trigger="load" hx-sync="this:replace" hx-disinherit="hx-sync hx-indicator"
+                <div id="agenda-content" :role="compacta ? 'region' : 'tabpanel'" :aria-label="compacta ? tituloSeccion : null"
+                     th:hx-get="|/agenda/${tabInicial}|"
+                     hx-trigger="cargarSeccion" hx-sync="this:replace" hx-disinherit="hx-sync hx-indicator"
                      hx-indicator="#agenda-loading" hx-swap="innerHTML"></div>
             </div>
             <template id="ag-busqueda">

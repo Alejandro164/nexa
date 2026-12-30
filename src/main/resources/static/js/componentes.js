@@ -738,23 +738,107 @@ function listadoAgenda(contenedor) {
     };
 }
 
+// Complemento de fragments/secciones. HTMX conserva los enlaces y el historial
+// de pestañas del módulo. Solo intervenimos en el regreso a su cuadrícula.
+function navegacionSecciones() {
+    const esCompacta = () => getComputedStyle(document.documentElement)
+        .getPropertyValue('--nexa-breakpoint').trim() !== 'pc';
+    let mostrarMenu;
+    return {
+        activeTab: '',
+        compacta: esCompacta(),
+        tituloSeccion: '',
+        iniciarSecciones(panel, signal) {
+            const raiz = this.$el;
+            const opciones = [...raiz.querySelectorAll('.nx-seccion-menu [data-seccion]')];
+            const ruta = opciones[0].pathname;
+            const opcion = clave => opciones.find(a => a.dataset.seccion === clave);
+            const tabUrl = () => new URLSearchParams(location.search).get('tab');
+            const seleccionar = clave => {
+                this.activeTab = clave;
+                this.tituloSeccion = opcion(clave)?.textContent.trim() || '';
+            };
+            const cargarInicial = () => {
+                seleccionar(raiz.dataset.inicial);
+                if (location.pathname === ruta) {
+                    const url = new URL(location.href);
+                    url.searchParams.set('tab', this.activeTab);
+                    history.replaceState(history.state, '', url);
+                }
+                this.$nextTick(() => {
+                    if (!signal.aborted && this.activeTab === raiz.dataset.inicial) htmx.trigger(panel, 'cargarSeccion');
+                });
+            };
+            mostrarMenu = () => {
+                const anterior = opcion(this.activeTab);
+                seleccionar('');
+                htmx.trigger(panel, 'htmx:abort');
+                this.$nextTick(() => anterior?.focus({preventScroll:true}));
+            };
+            // En el menú no se solicita el contenido de la primera pestaña.
+            if (!this.compacta || tabUrl()) cargarInicial();
+
+            window.matchMedia('(width < 1024px)').addEventListener('change', () => {
+                this.compacta = esCompacta();
+                if (!this.compacta && !this.activeTab) cargarInicial();
+            }, {signal});
+            window.addEventListener('popstate', e => {
+                if (!this.compacta || location.pathname !== ruta || tabUrl() || !this.activeTab) return;
+                e.stopImmediatePropagation();
+                mostrarMenu();
+            }, {capture:true, signal});
+            let desdeMenu = false;
+            raiz.addEventListener('htmx:beforeRequest', e => {
+                const {target, elt, xhr} = e.detail;
+                if (target !== panel || !opciones.includes(elt)) return;
+                desdeMenu = this.compacta && !this.activeTab;
+                seleccionar(elt.dataset.seccion);
+                xhr.addEventListener('loadend', () => {
+                    // Si falló la carga, HTMX dejó la URL anterior.
+                    if (signal.aborted || this.activeTab !== elt.dataset.seccion || tabUrl() === this.activeTab) return;
+                    if (this.compacta && !tabUrl()) mostrarMenu();
+                    else seleccionar(tabUrl() || raiz.dataset.inicial);
+                }, {once:true});
+            }, {signal});
+            panel.addEventListener('htmx:afterSwap', e => {
+                if (e.target !== panel) return;
+                const enlace = opcion(tabUrl()) || opcion(raiz.dataset.inicial);
+                seleccionar(enlace.dataset.seccion);
+                if (!this.compacta) {
+                    enlace.scrollIntoView({block:'nearest', inline:'nearest'});
+                } else if (desdeMenu) {
+                    history.replaceState({...history.state, desdeCuadricula:true}, '', location.href);
+                    raiz.querySelector('.nx-seccion-cabecera h2').focus({preventScroll:true});
+                }
+                desdeMenu = false;
+            }, {signal});
+        },
+        volverAlMenu() {
+            if (history.state?.desdeCuadricula) {
+                history.back();
+                return;
+            }
+            // Un enlace directo puede ser la primera entrada del historial.
+            const url = new URL(location.href);
+            url.searchParams.delete('tab');
+            history.replaceState(history.state, '', url);
+            mostrarMenu();
+        }
+    };
+}
+
 function agendaModulo() {
     const eventos = new AbortController();
     const tablas = new WeakMap();
     return {
-        activeTab: '',
+        ...navegacionSecciones(),
         init() {
             const raiz = this.$el;
             const modal = raiz.querySelector('#ag-modal');
             const confirmar = raiz.querySelector('#ag-confirmar');
             const ayuda = raiz.querySelector('.ag-ayuda');
             const escuchar = (evento, fn) => raiz.addEventListener(evento, fn, {signal:eventos.signal});
-            this.activeTab = raiz.dataset.inicial;
-            if (location.pathname === '/agenda') {
-                const url = new URL(location.href);
-                url.searchParams.set('tab', this.activeTab);
-                history.replaceState(history.state, '', url);
-            }
+            this.iniciarSecciones(raiz.querySelector('#agenda-content'), eventos.signal);
             modal.addEventListener('close', () => modal.replaceChildren());
             escuchar('htmx:confirm', e => {
                 const origen = e.detail.elt;
@@ -801,10 +885,6 @@ function agendaModulo() {
             });
             escuchar('htmx:beforeRequest', e => {
                 const {target, elt, xhr} = e.detail;
-                if (target.id === 'agenda-content') {
-                    const tab = elt.getAttribute('hx-get').split('?')[0].split('/').pop();
-                    this.activeTab = tab;
-                }
                 if (target.id === 'calendario-content') {
                     const carga = raiz.querySelector('#agenda-loading');
                     carga.dataset.vista = new URL(elt.getAttribute('hx-get'), location.href).searchParams.get('vista') || 'mes';
@@ -838,17 +918,11 @@ function agendaModulo() {
                     const foco = modal.querySelector('.modal-body input:not([type=hidden]),.modal-body textarea') || modal.querySelector('.close-btn');
                     foco?.focus({preventScroll:true});
                 }
-                if (e.target.id === 'agenda-content') {
-                    const tab = new URLSearchParams(location.search).get('tab');
-                    this.activeTab = [...raiz.querySelectorAll('[role=tab][href]')].find(a => a.href.endsWith('?tab=' + tab)) ? tab : raiz.dataset.inicial;
-                    raiz.querySelector('[role=tab][href="/agenda?tab=' + this.activeTab + '"]')?.scrollIntoView({block:'nearest', inline:'nearest'});
-                }
                 if (modal.open && e.detail.requestConfig?.verb === 'delete' && e.target.id === 'actividad-institucion-tabla') modal.close();
                 prepararTablas();
                 ayuda.hidden = true;
             });
-            escuchar('htmx:responseError', e => {
-                if (e.detail.target.id === 'agenda-content') this.activeTab = new URLSearchParams(location.search).get('tab') || raiz.dataset.inicial;
+            escuchar('htmx:responseError', () => {
                 window.dispatchEvent(new CustomEvent('notify', { detail:{type:'error',message:'No se pudo completar la solicitud de Agenda. Inténtalo de nuevo.'} }));
             });
             const pista = e => {
