@@ -246,6 +246,16 @@
                     item.classList.remove('active');
                 }
             });
+            const barra = document.getElementById('navegacion-movil');
+            if (!barra) return;
+            const destino = path === '/' ? '/inicio' : path;
+            const enlace = [...barra.querySelectorAll('a.nx-acceso')].find(a => a.pathname === destino);
+            const perfil = destino === '/perfil' || destino === '/configuracion-cuenta';
+            const activo = enlace || barra.querySelector(perfil ? '#nx-perfil' : '#nx-menu');
+            const anterior = barra.querySelector('[aria-current="page"]');
+            if (anterior === activo) return;
+            anterior?.removeAttribute('aria-current');
+            activo?.setAttribute('aria-current', 'page');
         }
 
         function sincronizarTituloPestana() {
@@ -1260,6 +1270,8 @@
             }
             #perfil-desplegable { max-width: 16rem; overflow-y: auto; }
             #perfil-desplegable .dropdown-item { min-height: var(--nexa-control-min-height); }
+        }
+        @media (width < 1024px) {
             .sidebar { height: 100dvh; max-width: 100vw; }
             .sidebar:not(.mobile-open) {
                 visibility: hidden; transition: transform .3s, visibility 0s .3s;
@@ -1270,7 +1282,10 @@
                 background: transparent; color: var(--sidebar-text); border: 0;
                 cursor: pointer; font-family: inherit;
             }
-            .sidebar-cerrar { margin-left: auto; }
+            .sidebar-cerrar {
+                margin-left: auto; align-items: center; justify-content: center;
+                width: var(--nexa-control-min-height); height: var(--nexa-control-min-height);
+            }
             .sidebar-nav { min-height: 0; overscroll-behavior: contain; }
             .sidebar-footer { padding: var(--nexa-action-gap) var(--nexa-panel-padding); }
             .sidebar-bitacora, .sidebar .user-dropdown-item {
@@ -1287,7 +1302,7 @@
             }
             .bitacora-drawer { height: 100dvh; }
         }
-        @media (width < 768px) and (height < 32rem) {
+        @media (width < 1024px) and (height < 32rem) {
             .sidebar { overflow-y: auto; overscroll-behavior: contain; }
             .sidebar > * { flex-shrink: 0; }
             .sidebar-nav { flex: none; overflow: visible; }
@@ -1993,10 +2008,11 @@
 
 <body x-data="{
           sidebarCollapsed: false, mobileMenuOpen: false, userMenuOpen: false, bitacoraOpen: false,
+          accesosMoviles: false,
           cerrarMenuMovil() {
               this.userMenuOpen = false;
               this.mobileMenuOpen = false;
-              document.querySelector('.mobile-menu-btn').focus({ preventScroll: true });
+              this.$nextTick(() => document.querySelector(nexaVistaCompacta() ? '#nx-menu' : '.mobile-menu-btn')?.focus({ preventScroll: true }));
           },
           abrirBitacora() {
               this.bitacoraOpen = true;
@@ -2015,11 +2031,12 @@
     <th:block th:replace="~{layout/adaptable :: estilos}"></th:block>
     <th:block th:replace="~{classroom/espera :: clase}"></th:block>
 
-    <div class="main-wrapper">
+    <div class="main-wrapper" :inert="mobileMenuOpen && nexaVistaCompacta() ? true : null">
         <th:block th:replace="~{layout/header :: header}" />
         <main class="content-area" layout:fragment="content"></main>
     </div>
 
+    <th:block th:replace="~{layout/navegacion-movil :: barra}" />
     <th:block th:replace="~{layout/toast :: toast}" />
 
     <div id="modal-container" class="modal-overlay"></div>

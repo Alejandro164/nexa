@@ -1,0 +1,188 @@
+<th:block th:fragment="barra" xmlns:th="http://www.thymeleaf.org"
+          xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+    <style>
+        .nx-barra { display: none; }
+
+        @media screen and (width < 1024px) {
+            :root {
+                --nx-barra-alto: calc(4.5rem + env(safe-area-inset-bottom, 0px));
+                scroll-padding-bottom: var(--nx-barra-alto);
+            }
+            body > .main-wrapper { min-width: 0; padding-bottom: var(--nx-barra-alto); }
+            body:has(.sidebar.mobile-open) { overflow: hidden; }
+            .sidebar-nav .nav-item { min-height: var(--nexa-control-min-height); }
+            .topbar .mobile-menu-btn, .topbar .ms-cabecera,
+            .topbar .topbar-profile:has(> .profile-btn), .topbar .topbar-secundario,
+            .sidebar-nav .nav-section:has(> a[href="/inicio"], > a[href="/agenda"]) { display: none; }
+            body > .toast, #toast-preview-container {
+                bottom: calc(var(--nx-barra-alto) + var(--nexa-page-y)) !important;
+                right: var(--nexa-page-x) !important;
+                max-width: calc(100% - 2 * var(--nexa-page-x));
+            }
+            #notif-dropdown {
+                max-height: calc(100dvh - var(--topbar-height) - var(--nx-barra-alto) - 1rem);
+                overflow-y: auto;
+            }
+
+            .nx-barra {
+                position: fixed;
+                inset: auto 0 0;
+                z-index: 48;
+                height: var(--nx-barra-alto);
+                padding: 0 max(.25rem, 50% - 21rem) env(safe-area-inset-bottom, 0px);
+                background: var(--surface-solid);
+                border-top: 1px solid var(--border);
+                box-shadow: 0 -4px 16px rgb(15 23 42 / 5%);
+                display: grid;
+                /* Se reparten por igual los accesos visibles según el rol y la dirección. */
+                grid-auto-flow: column;
+                grid-auto-columns: minmax(0, 1fr);
+                grid-template-rows: minmax(0, 1fr);
+            }
+            .nx-barra .nx-acceso {
+                display: flex;
+                flex-direction: column;
+                justify-content: center;
+                align-items: center;
+                gap: .125rem;
+                width: 100%;
+                height: 100%;
+                padding: 0;
+                background: transparent;
+                border: 0;
+                border-radius: var(--radius);
+                color: var(--text-secondary);
+                font-family: inherit;
+                font-size: .75rem;
+                font-weight: 500;
+                line-height: 1.25;
+                text-decoration: none;
+                cursor: pointer;
+            }
+            .nx-barra .nx-acceso:focus-visible {
+                outline: 2px solid var(--primary);
+                outline-offset: -3px;
+            }
+            .nx-acceso .nx-icono {
+                position: relative;
+                display: grid;
+                place-items: center;
+                width: 2.875rem;
+                height: 2.125rem;
+                border-radius: 2rem;
+            }
+            .nx-acceso svg {
+                width: 1.4375rem;
+                height: 1.4375rem;
+                fill: none;
+                stroke: currentColor;
+                stroke-width: 1.85;
+                stroke-linecap: round;
+                stroke-linejoin: round;
+            }
+            .nx-barra .nx-acceso:is([aria-current="page"], [aria-expanded="true"], :active) {
+                color: var(--primary);
+                font-weight: 600;
+            }
+            .nx-acceso:is([aria-current="page"], [aria-expanded="true"], :active) .nx-icono {
+                background: #eaf2fb;
+            }
+            .nx-barra .nx-inicio .nx-icono {
+                margin-top: -.5rem;
+                width: 2.625rem;
+                height: 2.625rem;
+                color: #fff;
+                background: var(--primary);
+                box-shadow: 0 3px 8px rgb(45 90 135 / 22%);
+            }
+            .nx-inicio[aria-current="page"] svg { fill: currentColor; }
+            .nx-icono .mensajes-contador { top: -.25rem; right: -.375rem; }
+            .nx-cuenta { position: relative; }
+            .nx-cuenta .profile-dropdown {
+                top: auto;
+                bottom: calc(100% + .5rem);
+                right: .5rem;
+                width: min(18rem, calc(100vw - 2 * var(--nexa-page-x)));
+                max-height: calc(100dvh - var(--nx-barra-alto) - var(--topbar-height) - 1rem);
+                overflow-y: auto;
+                overscroll-behavior: contain;
+                overflow-wrap: anywhere;
+            }
+            .nx-cuenta .dropdown-item { min-height: var(--nexa-control-min-height); }
+            @media (prefers-reduced-motion: reduce) {
+                .sidebar, .nx-cuenta .profile-dropdown { transition: none !important; }
+            }
+        }
+    </style>
+
+    <nav id="navegacion-movil" class="nx-barra" aria-label="Navegación principal"
+         :inert="mobileMenuOpen ? true : null">
+        <button id="nx-menu" type="button" class="nx-acceso" aria-controls="menu-principal"
+                :aria-expanded="mobileMenuOpen"
+                @click="mobileMenuOpen = true; $nextTick(() => document.querySelector('.sidebar-cerrar').focus({ preventScroll: true }))">
+            <span class="nx-icono">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+            </span>
+            Menú
+        </button>
+
+        <a class="nx-acceso" href="/agenda" hx-get="/agenda" data-espera="ag-espera"
+           hx-target=".content-area" hx-swap="innerHTML show:window:top" hx-push-url="true"
+           sec:authorize="hasAnyAuthority('ROLE_ADMIN','ROLE_DIRECTOR','ROLE_DOCENTE','ROLE_ESTUDIANTE','ROLE_PADRE')"
+           th:unless="${sinDireccionAdmin}" x-show="accesosMoviles" x-cloak>
+            <span class="nx-icono">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <rect x="3" y="4.5" width="18" height="17" rx="2.5"/>
+                    <path d="M8 2.5v4m8-4v4M3 10h18M8 14h2m4 0h2m-8 4h2"/>
+                </svg>
+            </span>
+            Agenda
+        </a>
+
+        <a class="nx-acceso nx-inicio" href="/inicio" hx-get="/inicio" @click="$dispatch('nx-inicio')"
+           hx-target=".content-area" hx-swap="innerHTML show:window:top" hx-push-url="true">
+            <span class="nx-icono">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M3 10 12 2.5 21 10v10a1 1 0 0 1-1 1h-5.5v-7H9.5v7H4a1 1 0 0 1-1-1z"/>
+                </svg>
+            </span>
+            Inicio
+        </a>
+
+        <a class="nx-acceso" href="/comunicacion" hx-get="/comunicacion" data-espera="ms-espera"
+           hx-target=".content-area" hx-swap="innerHTML show:window:top" hx-push-url="true"
+           sec:authorize="hasAnyAuthority('ROLE_ADMIN','ROLE_DIRECTOR','ROLE_DOCENTE','ROLE_ESTUDIANTE','ROLE_PADRE')"
+           th:unless="${sinDireccionAdmin}" x-show="accesosMoviles" x-cloak>
+            <span class="nx-icono">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2zM8 8h8M8 12h5"/>
+                </svg>
+                <span id="nx-chat-contador" class="mensajes-contador" role="status"
+                      th:with="total=${mensajesNoLeidos ?: 0}"
+                      th:attr="hidden=${total == 0} ? 'hidden' : null,aria-label=|${total} sin leer|"
+                      th:text="${total > 99 ? '99+' : total}"></span>
+            </span>
+            Chat
+        </a>
+
+        <div class="nx-cuenta" x-data="{ open: false }" @click.outside="open = false"
+             @keydown.escape.stop="open = false; $refs.perfil.focus()"
+             @focusin.window="if (!$el.contains($event.target)) open = false"
+             @resize.window="if (!nexaVistaCompacta()) open = false">
+            <button id="nx-perfil" type="button" class="nx-acceso" x-ref="perfil" @click="open = !open"
+                    :aria-expanded="open" aria-controls="nx-cuenta-menu">
+                <span class="nx-icono">
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                        <circle cx="12" cy="7" r="4"/>
+                        <path d="M4 21v-2a4 4 0 0 1 4-4h8a4 4 0 0 1 4 4v2"/>
+                    </svg>
+                </span>
+                Perfil
+            </button>
+            <div id="nx-cuenta-menu" class="profile-dropdown" x-show="open" x-cloak
+                 x-transition.opacity.duration.150ms>
+                <th:block th:replace="~{layout/header :: opcionesPerfil}"></th:block>
+            </div>
+        </div>
+    </nav>
+</th:block>

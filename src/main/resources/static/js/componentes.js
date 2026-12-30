@@ -66,6 +66,12 @@ function mensajesCabecera() {
 
     function registrarTotal(total, avisar) {
         const actual = Number(total);
+        const movil = document.getElementById('nx-chat-contador');
+        if (movil) {
+            movil.hidden = actual === 0;
+            movil.textContent = actual > 99 ? '99+' : String(actual);
+            movil.setAttribute('aria-label', actual + ' sin leer');
+        }
         if (avisar && totalAnterior !== undefined && actual > totalAnterior) sonidoAvisos.sonar();
         totalAnterior = actual;
     }

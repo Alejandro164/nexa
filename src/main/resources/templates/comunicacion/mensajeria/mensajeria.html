@@ -576,7 +576,8 @@
             .main-wrapper:has(#comunicacion-content.ms) {
                 display: grid; grid-template-columns: minmax(0,1fr);
                 grid-template-rows: auto minmax(17rem,1fr);
-                height: 100dvh; min-height: 0;
+                height: 100dvh;
+                min-height: calc(var(--topbar-height) + var(--nx-barra-alto, 0px) + 17rem);
             }
             .content-area > main:has(> .ms), #comunicacion-content.ms { min-height: 0; height: 100%; }
             .ms :is(.ms-buscar input,.ms-redactor textarea) { font-size: 1rem; }

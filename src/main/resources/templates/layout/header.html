@@ -117,6 +117,7 @@
                  x-transition:leave="dropdown-leave"
                  x-transition:leave-start="dropdown-leave-start"
                  x-transition:leave-end="dropdown-leave-end">
+                <th:block th:fragment="opcionesPerfil">
                 <div class="dropdown-header">
                     <div class="dropdown-user-name" th:text="${#authentication.principal.nombre}">Usuario</div>
                     <div class="dropdown-user-role"
@@ -174,6 +175,7 @@
                         Cerrar Sesión
                     </button>
                 </form>
+                </th:block>
             </div>
         </div>
     </div>

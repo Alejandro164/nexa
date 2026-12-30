@@ -1,5 +1,8 @@
 <nav class="sidebar-nav" th:fragment="sidebar" xmlns:th="http://www.thymeleaf.org"
-    @click="if (mobileMenuOpen && $event.target.closest(window.matchMedia('(width &lt; 768px)').matches ? 'a[hx-get]' : 'a[data-espera]')) mobileMenuOpen = false"
+    @click="if (mobileMenuOpen && $event.target.closest('a[hx-get]')) {
+                if (nexaVistaCompacta()) cerrarMenuMovil();
+                else if ($event.target.closest('a[data-espera]')) mobileMenuOpen = false;
+            }"
     xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
 
     <div class="nav-section" x-show="modo !== 'system'">

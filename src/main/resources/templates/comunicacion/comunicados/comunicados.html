@@ -343,7 +343,7 @@
         .cm-lectura .pendiente { color: #b45309; font-weight: 600; }
 
         @media (width < 1024px) {
-            .cm { height: calc(100dvh - var(--topbar-height) - 2 * var(--nexa-page-y)); min-height: 24rem; }
+            .cm { height: calc(100dvh - var(--topbar-height) - var(--nx-barra-alto, 0px) - 2 * var(--nexa-page-y)); min-height: 24rem; }
             .cm-side { width: 100%; min-width: 0; max-width: none; border-right: none; }
             .cm:not(.abierta) .cm-stage, .cm.abierta .cm-side { display: none; }
             .cm.solo .cm-stage { display: flex; }
