@@ -291,12 +291,18 @@
                     item.classList.remove('active');
                 }
             });
+            actualizarBarraMovil();
+        }
+
+        function actualizarBarraMovil() {
             const barra = document.getElementById('navegacion-movil');
             if (!barra) return;
+            const path = window.location.pathname;
             const destino = path === '/' ? '/inicio' : path;
             const enlace = [...barra.querySelectorAll('a.nx-acceso')].find(a => a.pathname === destino);
             const perfil = destino === '/perfil' || destino === '/configuracion-cuenta';
-            const activo = enlace || barra.querySelector(perfil ? '#nx-perfil' : '#nx-menu');
+            const activo = barra.querySelector('.nx-acceso[aria-expanded="true"]')
+                || enlace || barra.querySelector(perfil ? '#nx-perfil' : '#nx-menu');
             const anterior = barra.querySelector('[aria-current="page"]');
             if (anterior === activo) return;
             anterior?.removeAttribute('aria-current');
@@ -324,10 +330,9 @@
             if (path !== '/inicio/cambiar-direccion' || !window.Alpine) {
                 return;
             }
-            var slot = document.getElementById('dir-switcher-slot');
-            if (slot) {
+            document.querySelectorAll('#dir-switcher-slot, #nx-direccion-perfil').forEach(slot => {
                 Alpine.initTree(slot);
-            }
+            });
         });
         document.addEventListener('direccionCambiada', function () {
             var modal = document.getElementById('modal-container');
@@ -1325,10 +1330,11 @@
                 :root { --nx-menu-duracion: 0s; }
             }
             .sidebar, .sidebar.collapsed, #nx-cuenta-menu {
-                position: fixed; inset: 0; width: 100%; height: 100dvh;
+                position: fixed; inset: 0 0 var(--nx-barra-alto); width: 100%;
+                height: calc(100dvh - var(--nx-barra-alto));
                 max-width: none; max-height: none; margin: 0; border: 0;
                 padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px)
-                         env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+                         0 env(safe-area-inset-left, 0px);
                 background: var(--surface-solid); overscroll-behavior: contain;
             }
             .sidebar {
@@ -2087,7 +2093,7 @@
     <th:block th:replace="~{layout/adaptable :: estilos}"></th:block>
     <th:block th:replace="~{classroom/espera :: clase}"></th:block>
 
-    <div class="main-wrapper" :inert="mobileMenuOpen && nexaVistaCompacta() ? true : null">
+    <div class="main-wrapper" x-ref="contenidoPrincipal">
         <th:block th:replace="~{layout/header :: header}" />
         <div class="content-area" hx-history-elt>
             <main layout:fragment="content"></main>

@@ -117,12 +117,12 @@
                  x-transition:leave="dropdown-leave"
                  x-transition:leave-start="dropdown-leave-start"
                  x-transition:leave-end="dropdown-leave-end">
-                <th:block th:fragment="opcionesPerfil">
-                <div class="dropdown-header">
+                <div class="dropdown-header" th:fragment="datosPerfil">
                     <div class="dropdown-user-name" th:text="${#authentication.principal.nombre}">Usuario</div>
                     <div class="dropdown-user-role"
                         th:text="${#authorization.expression('hasAuthority(''ROLE_ADMIN'')') ? 'ADMIN' : (#authorization.expression('hasAuthority(''ROLE_SYSTEM_CONFIG'')') ? 'SYSTEM_CONFIG' : #authentication.principal.authorities[0].authority.replace('ROLE_', ''))}">Admin</div>
                 </div>
+                <th:block th:fragment="opcionesPerfil">
                 <div class="dropdown-divider"></div>
                 <button class="dropdown-item"
                         hx-get="/perfil" hx-target=".content-area" hx-swap="innerHTML" hx-push-url="true"

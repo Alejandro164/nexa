@@ -10,6 +10,7 @@
             }
             body > .main-wrapper { min-width: 0; padding-bottom: var(--nx-barra-alto); }
             body:has(.sidebar.mobile-open, #nx-cuenta-menu[open]) { overflow: hidden; }
+            body:has(.sidebar.mobile-open, #nx-cuenta-menu[open]) .nx-barra { z-index: 101; }
             .sidebar-nav .nav-item { min-height: var(--nexa-control-min-height); }
             .topbar .mobile-menu-btn, .topbar .ms-cabecera,
             .topbar .topbar-profile:has(> .profile-btn), .topbar .topbar-secundario,
@@ -120,7 +121,6 @@
             @keyframes nx-abrir-perfil {
                 from { transform: translateX(-100%); }
             }
-            #nx-cuenta-menu::backdrop { background: transparent; }
             .nx-perfil-opciones {
                 width: min(100%, 36rem);
                 margin-inline: auto;
@@ -141,6 +141,13 @@
                 font-weight: 600;
             }
             .nx-perfil-opciones .dropdown-header { text-align: center; }
+            .nx-perfil-opciones .dir-switcher { padding-inline: 0; }
+            .nx-perfil-opciones .dir-switcher-menu {
+                position: static;
+                margin-top: .375rem;
+                box-shadow: none;
+            }
+            .nx-perfil-opciones .dir-switcher-option { min-height: var(--nexa-control-min-height); }
             .nx-perfil-opciones .dropdown-user-name { font-size: 1.125rem; }
             .nx-perfil-opciones .dropdown-user-role { font-size: .875rem; }
             .nx-perfil-opciones .dropdown-item {
@@ -155,10 +162,29 @@
     </style>
 
     <nav id="navegacion-movil" class="nx-barra" aria-label="Navegación principal"
-         :inert="mobileMenuOpen ? true : null">
-        <div x-data="{ open: false }" @popstate.window="open = false"
-             @resize.window="if (open && !nexaVistaCompacta()) open = false">
-            <button id="nx-perfil" type="button" class="nx-acceso" @click="open = true"
+         x-data="{
+             open: false,
+             cerrarPaneles() {
+                 this.open = false;
+                 this.userMenuOpen = false;
+                 this.mobileMenuOpen = false;
+             },
+             alternarMenu() {
+                 if (this.mobileMenuOpen) return this.cerrarMenuMovil();
+                 this.open = false;
+                 this.mobileMenuOpen = true;
+                 this.$nextTick(() => document.querySelector('#menu-principal .sidebar-cerrar').focus({ preventScroll: true }));
+             }
+         }"
+         x-effect="$refs.contenidoPrincipal.inert = (open || mobileMenuOpen) && nexaVistaCompacta();
+                   $nextTick(actualizarBarraMovil)"
+         @click="if ($event.target.closest('a.nx-acceso')) cerrarPaneles()"
+         @popstate.window="open = false"
+         @keydown.escape.window="open = false"
+         @resize.window="if ((open || mobileMenuOpen) && !nexaVistaCompacta()) cerrarPaneles()">
+        <div>
+            <button id="nx-perfil" type="button" class="nx-acceso"
+                    @click="mobileMenuOpen = false; userMenuOpen = false; open = !open"
                     :aria-expanded="open" aria-controls="nx-cuenta-menu" aria-haspopup="dialog">
                 <span class="nx-icono">
                     <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -169,7 +195,7 @@
                 Perfil
             </button>
             <dialog id="nx-cuenta-menu" aria-labelledby="nx-perfil-titulo"
-                    x-effect="open ? $el.showModal() : $el.close()" @close="open = false">
+                    x-effect="open ? $el.show() : $el.close()" @close="if (!$el.open) open = false">
                 <header class="sidebar-header">
                     <button type="button" class="sidebar-cerrar" aria-label="Atrás, cerrar perfil"
                             autofocus @click="open = false">
@@ -183,6 +209,31 @@
                 <div class="nx-perfil-opciones">
                     <span class="nx-perfil-avatar" aria-hidden="true"
                           th:text="${#strings.substring(#authentication.principal.nombre, 0, 1).toUpperCase()}"></span>
+                    <th:block th:replace="~{layout/header :: datosPerfil}"></th:block>
+                    <div sec:authorize="hasAnyAuthority('ROLE_ADMIN', 'ROLE_DIRECTOR', 'ROLE_SYSTEM_CONFIG')"
+                         @submit="open = false" @modo-elegido="open = false">
+                        <div x-data="{
+                            menu: Alpine.$data(document.getElementById('menu-principal')),
+                            open: false,
+                            get modo() { return this.menu.modo; },
+                            get modos() { return this.menu.modos; },
+                            nombre() { return this.menu.nombre(); },
+                            inicial() { return this.menu.inicial(); },
+                            nota() { return this.menu.nota(); },
+                            elegir(id) {
+                                this.open = false;
+                                this.menu.elegir(id);
+                                this.$dispatch('modo-elegido');
+                            }
+                        }">
+                            <div id="nx-direccion-perfil" th:fragment="direccionPerfil"
+                                 th:attr="hx-swap-oob=${sincronizarSwitcher} ? 'outerHTML' : null"
+                                 x-show="modo !== 'system'">
+                                <th:block th:replace="~{layout/aside :: selectorDireccion}"></th:block>
+                            </div>
+                            <th:block th:replace="~{layout/aside :: selectorModo}"></th:block>
+                        </div>
+                    </div>
                     <th:block th:replace="~{layout/header :: opcionesPerfil}"></th:block>
                 </div>
             </dialog>
@@ -231,8 +282,7 @@
         </a>
 
         <button id="nx-menu" type="button" class="nx-acceso" aria-controls="menu-principal" aria-haspopup="dialog"
-                :aria-expanded="mobileMenuOpen"
-                @click="mobileMenuOpen = true; $nextTick(() => document.querySelector('#menu-principal .sidebar-cerrar').focus({ preventScroll: true }))">
+                :aria-expanded="mobileMenuOpen" @click="alternarMenu()">
             <span class="nx-icono">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
             </span>

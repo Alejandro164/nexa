@@ -5,7 +5,6 @@
        x-data="modoMenu()"
        x-effect="accesosMoviles = ve('admin director docente estudiante padre')"
        :role="mobileMenuOpen && nexaVistaCompacta() ? 'dialog' : null"
-       :aria-modal="mobileMenuOpen && nexaVistaCompacta() ? 'true' : null"
        :aria-label="mobileMenuOpen && nexaVistaCompacta() ? 'Menú' : null"
        @popstate.window="if (mobileMenuOpen && nexaVistaCompacta()) cerrarMenuMovil()"
        @nx-inicio.window="if (modo === 'system' && esAdmin) elegir('admin', false)"
@@ -41,7 +40,7 @@
     <div id="dir-switcher-slot" th:fragment="switcher"
          th:attr="hx-swap-oob=${sincronizarSwitcher} ? 'outerHTML' : null"
          x-show="modo !== 'system'">
-        <div class="dir-switcher"
+        <div class="dir-switcher" th:fragment="selectorDireccion"
              sec:authorize="hasAnyAuthority('ROLE_ADMIN', 'ROLE_DIRECTOR')"
              th:if="${menuDireccion != null and menuDireccion.visible}"
              x-data="{ open: false }"
@@ -90,9 +89,9 @@
         </div>
     </div>
 
-    <div class="dir-switcher modo-switcher" sec:authorize="hasAuthority('ROLE_SYSTEM_CONFIG')"
+    <div class="dir-switcher modo-switcher" th:fragment="selectorModo" sec:authorize="hasAuthority('ROLE_SYSTEM_CONFIG')"
          @click.outside="open = false">
-        <button type="button" class="dir-switcher-btn" @click="open = !open" :title="nombre()">
+        <button type="button" class="dir-switcher-btn" @click="open = !open" :aria-expanded="open" :title="nombre()">
             <span class="dir-switcher-mark" :class="{ 'dir-switcher-mark-alt': modo !== 'admin' }" x-text="inicial()">A</span>
             <span class="dir-switcher-copy">
                 <span class="dir-switcher-kicker">Modo</span>
