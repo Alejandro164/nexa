@@ -602,7 +602,6 @@
             #rend-rubros-cuerpo .notas-mat-pill.tardia { background: #ffedd5; color: #9a3412; }
 
             @media (max-width: 720px) {
-                .rendimiento-tab { flex: 0 0 auto; }
                 .rend-kpis,
                 #rend-rubros-cuerpo .notas-mat-kpis { grid-template-columns: repeat(2, 1fr); }
                 .rend-kpi:nth-child(2),
@@ -614,14 +613,11 @@
                 }
             }
             @media (width < 1024px) {
-                .rendimiento-menu {
-                    display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
-                    margin-bottom: var(--nexa-section-gap);
+                .rendimiento-menu,
+                .nx-selector[data-nx-secciones="menu"] ~ .rend-panel-host {
+                    display: none;
                 }
-                .rendimiento-tab {
-                    padding: .45rem; white-space: normal; text-align: center; line-height: 1.25;
-                }
-                .rendimiento :is(.rendimiento-tab,.rend-periodo-btn,.rend-nota-btn,.rend-btn-cerrar,.rend-modal-close) {
+                .rendimiento :is(.rend-periodo-btn,.rend-nota-btn,.rend-btn-cerrar,.rend-modal-close) {
                     min-height: var(--nexa-control-min-height);
                 }
                 .rend-modal-close { flex: none; min-width: var(--nexa-control-min-height); }
@@ -645,7 +641,7 @@
                 .rendimiento :is(.rend-pill,.notas-pill,.notas-mat-pill) { max-width: 100%; white-space: normal; }
             }
             @media (width < 768px) {
-                .rendimiento-menu, .rend-kpis, #rend-rubros-cuerpo .notas-mat-kpis {
+                .rend-kpis, #rend-rubros-cuerpo .notas-mat-kpis {
                     grid-template-columns: repeat(2,minmax(0,1fr));
                 }
                 .rend-periodos-wrap, .rend-periodos { width: 100%; }
@@ -659,9 +655,12 @@
              th:data-tab-inicial="${tabInicial != null ? tabInicial : 'conducta'}"
              th:data-periodo-inicial="${periodoInicial != null ? periodoInicial : ''}"
              @keydown.escape.window="cerrarRubros()"
+             @nx-volver-secciones="tab = ''; cerrarRubros()"
+             @nx-escritorio="if (!tab) { tab = $el.dataset.tabInicial; cargarTab() }"
              @htmx:after-request="if ($event.detail.failed && $event.detail.target?.matches('#rendimiento-panel-host, #rend-rubros-cuerpo')) $event.detail.target.textContent = 'No se pudo cargar la información. Vuelve a intentarlo.'"
              x-data="{
-                 tab: $el.dataset.tabInicial || 'conducta',
+                 tab: nexaVistaCompacta() ? '' : $el.dataset.tabInicial,
+                 get activeTab() { return this.tab; },
                  periodoId: $el.dataset.periodoInicial || '',
                  tabs: ['conducta', 'notas', 'asistencia', 'llamadas', 'boletas', 'apelaciones'],
                  rubrosAbierto: false,
@@ -671,11 +670,11 @@
                  _onEstudiante: null,
                  init() {
                      const params = new URLSearchParams(window.location.search);
-                     if (window.location.pathname === '/rendimiento-academico' && !params.has('tab')) {
+                     if (this.tab && window.location.pathname === '/rendimiento-academico' && !params.has('tab')) {
                          window.history.replaceState(window.history.state, '', '/rendimiento-academico?tab=' + encodeURIComponent(this.tab));
                      }
                      this._onPopState = () => {
-                         if (window.location.pathname !== '/rendimiento-academico') return;
+                         if (nexaVistaCompacta() || window.location.pathname !== '/rendimiento-academico') return;
                          const solicitada = (new URLSearchParams(window.location.search).get('tab') || 'conducta').trim().toLowerCase();
                          const siguiente = this.tabs.includes(solicitada) ? solicitada : 'conducta';
                          if (siguiente !== this.tab) {
@@ -702,6 +701,7 @@
                      window.htmx.ajax('GET', url, { source: panel, target: panel, swap: 'innerHTML' });
                  },
                  cargarTab() {
+                     if (!this.tab) return;
                      const url = '/rendimiento-academico/' + encodeURIComponent(this.tab)
                          + (this.periodoId ? '?periodoId=' + encodeURIComponent(this.periodoId) : '');
                      this.cargarContenido('rendimiento-panel-host', url);
@@ -711,7 +711,7 @@
                      if (this.tab === id) return;
                      this.tab = id;
                      const url = '/rendimiento-academico?tab=' + encodeURIComponent(id);
-                     if (window.location.pathname + window.location.search !== url) {
+                     if (!nexaVistaCompacta() && window.location.pathname + window.location.search !== url) {
                          window.history.pushState({ rendimientoAcademicoTab: id }, '', url);
                      }
                      this.cargarTab();
@@ -771,8 +771,10 @@
                      });
                  }
              }">
+            <th:block th:replace="~{fragments/secciones :: selector('Rendimiento académico')}"></th:block>
             <div class="rendimiento-menu" role="tablist" aria-label="Rendimiento académico" @keydown="mover($event)">
                 <a href="/rendimiento-academico?tab=conducta" class="rendimiento-tab" role="tab" id="tab-conducta"
+                   data-nx-tab="conducta" data-nx-icono="escudo"
                    :class="{ 'is-active': tab === 'conducta' }"
                    :aria-selected="tab === 'conducta'"
                    :tabindex="tab === 'conducta' ? 0 : -1"
@@ -784,6 +786,7 @@
                     Conducta
                 </a>
                 <a href="/rendimiento-academico?tab=notas" class="rendimiento-tab" role="tab" id="tab-notas"
+                   data-nx-tab="notas" data-nx-icono="libreta"
                    :class="{ 'is-active': tab === 'notas' }"
                    :aria-selected="tab === 'notas'"
                    :tabindex="tab === 'notas' ? 0 : -1"
@@ -797,6 +800,7 @@
                     Notas
                 </a>
                 <a href="/rendimiento-academico?tab=asistencia" class="rendimiento-tab" role="tab" id="tab-asistencia"
+                   data-nx-tab="asistencia" data-nx-icono="calendario"
                    :class="{ 'is-active': tab === 'asistencia' }"
                    :aria-selected="tab === 'asistencia'"
                    :tabindex="tab === 'asistencia' ? 0 : -1"
@@ -811,6 +815,7 @@
                     Asistencia
                 </a>
                 <a href="/rendimiento-academico?tab=llamadas" class="rendimiento-tab" role="tab" id="tab-llamadas"
+                   data-nx-tab="llamadas" data-nx-icono="aviso"
                    :class="{ 'is-active': tab === 'llamadas' }"
                    :aria-selected="tab === 'llamadas'"
                    :tabindex="tab === 'llamadas' ? 0 : -1"
@@ -821,6 +826,7 @@
                     Llamadas de atención
                 </a>
                 <a href="/rendimiento-academico?tab=boletas" class="rendimiento-tab" role="tab" id="tab-boletas"
+                   data-nx-tab="boletas" data-nx-icono="documento"
                    :class="{ 'is-active': tab === 'boletas' }"
                    :aria-selected="tab === 'boletas'"
                    :tabindex="tab === 'boletas' ? 0 : -1"
@@ -834,6 +840,7 @@
                     Boletas
                 </a>
                 <a href="/rendimiento-academico?tab=apelaciones" class="rendimiento-tab" role="tab" id="tab-apelaciones"
+                   data-nx-tab="apelaciones" data-nx-icono="balanza"
                    :class="{ 'is-active': tab === 'apelaciones' }"
                    :aria-selected="tab === 'apelaciones'"
                    :tabindex="tab === 'apelaciones' ? 0 : -1"

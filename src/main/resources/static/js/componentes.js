@@ -825,16 +825,21 @@ function selectorSecciones() {
             raiz = selector.parentElement;
             ruta = location.pathname;
             const tabs = selector.nextElementSibling;
+            const detalles = raiz.dataset.nxDetalle?.split(' ') || [];
             const iniciar = (cambioDeAncho = false) => {
                 if (signal.aborted) return;
                 if (!nexaVistaCompacta()) {
                     this.opciones = [];
                     cargar();
+                    if (cambioDeAncho) this.$dispatch('nx-escritorio');
                     return;
                 }
+                const base = new URL(location.href);
+                const conDetalle = detalles.some(nombre => base.searchParams.has(nombre));
+                detalles.forEach(nombre => base.searchParams.delete(nombre));
                 this.opciones = [...tabs.querySelectorAll('[data-nx-icono]')].map(boton => {
                     const clave = boton.dataset.nxTab || boton.dataset.tab;
-                    const url = new URL(location.href);
+                    const url = new URL(base);
                     url.searchParams.set('tab', clave);
                     const etiqueta = boton.querySelector('.item-title') || boton;
                     const nombre = etiqueta.textContent.replace(/^[^\p{L}\p{N}]+/u, '').trim();
@@ -842,7 +847,7 @@ function selectorSecciones() {
                 });
                 // Al girar la pantalla, el panel visible ya está montado. Repetir
                 // el clic descartaría sus filtros y cualquier edición en curso.
-                const clave = cambioDeAncho ? this.activeTab : claveUrl();
+                const clave = cambioDeAncho ? this.activeTab : (conDetalle ? raiz.dataset.tabInicial : claveUrl());
                 const inicial = this.opciones.find(o => o.clave === clave);
                 if (!inicial) return this.menu();
                 if (!cambioDeAncho) return this.abrir(inicial, false);
@@ -929,6 +934,7 @@ function selectorSecciones() {
             this.actualizarEstado();
             this.tituloSeccion = '';
             if (!anterior) return;
+            this.$dispatch('nx-volver-secciones');
             this.$nextTick(() => raiz.querySelectorAll('a[data-seccion]').forEach(a => {
                 if (a.dataset.seccion === anterior.clave) a.focus({preventScroll:true});
             }));

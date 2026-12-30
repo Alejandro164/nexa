@@ -40,6 +40,7 @@
                 grid-template-rows: minmax(0, 1fr);
             }
             .nx-barra .nx-acceso {
+                position: relative;
                 display: flex;
                 flex-direction: column;
                 justify-content: center;
@@ -80,12 +81,27 @@
                 stroke-linecap: round;
                 stroke-linejoin: round;
             }
-            .nx-barra .nx-acceso:is([aria-current="page"], [aria-expanded="true"], :active) {
-                color: var(--primary);
-                font-weight: 600;
+            .nx-barra .nx-acceso::before {
+                content: "";
+                position: absolute;
+                top: -1px;
+                inset-inline: 0;
+                margin-inline: auto;
+                width: min(45%, 2.25rem);
+                height: 3px;
+                border-radius: 0 0 3px 3px;
+                background: var(--primary);
+                transform: scaleX(0);
             }
-            .nx-acceso:is([aria-current="page"], [aria-expanded="true"], :active) .nx-icono {
-                background: #eaf2fb;
+            .nx-barra .nx-acceso:is([aria-current="page"], :active) {
+                color: var(--primary);
+            }
+            .nx-acceso[aria-current="page"]::before { transform: scaleX(1); }
+            .nx-barra .nx-acceso[aria-current="page"] { font-weight: 600; }
+            .nx-acceso[aria-current="page"] svg { stroke-width: 2.1; }
+            @media (prefers-reduced-motion: no-preference) {
+                .nx-barra .nx-acceso { transition: color 150ms ease; }
+                .nx-barra .nx-acceso::before { transition: transform 150ms ease; }
             }
             .nx-barra .nx-inicio .nx-icono {
                 margin-top: -.5rem;
