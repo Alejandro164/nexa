@@ -101,7 +101,8 @@
             .nx-cuenta .profile-dropdown {
                 top: auto;
                 bottom: calc(100% + .5rem);
-                right: .5rem;
+                left: .5rem;
+                right: auto;
                 width: min(18rem, calc(100vw - 2 * var(--nexa-page-x)));
                 max-height: calc(100dvh - var(--nx-barra-alto) - var(--topbar-height) - 1rem);
                 overflow-y: auto;
@@ -117,14 +118,25 @@
 
     <nav id="navegacion-movil" class="nx-barra" aria-label="Navegación principal"
          :inert="mobileMenuOpen ? true : null">
-        <button id="nx-menu" type="button" class="nx-acceso" aria-controls="menu-principal"
-                :aria-expanded="mobileMenuOpen"
-                @click="mobileMenuOpen = true; $nextTick(() => document.querySelector('.sidebar-cerrar').focus({ preventScroll: true }))">
-            <span class="nx-icono">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
-            </span>
-            Menú
-        </button>
+        <div class="nx-cuenta" x-data="{ open: false }" @click.outside="open = false"
+             @keydown.escape.stop="open = false; $refs.perfil.focus()"
+             @focusin.window="if (!$el.contains($event.target)) open = false"
+             @resize.window="if (!nexaVistaCompacta()) open = false">
+            <button id="nx-perfil" type="button" class="nx-acceso" x-ref="perfil" @click="open = !open"
+                    :aria-expanded="open" aria-controls="nx-cuenta-menu">
+                <span class="nx-icono">
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                        <circle cx="12" cy="7" r="4"/>
+                        <path d="M4 21v-2a4 4 0 0 1 4-4h8a4 4 0 0 1 4 4v2"/>
+                    </svg>
+                </span>
+                Perfil
+            </button>
+            <div id="nx-cuenta-menu" class="profile-dropdown" x-show="open" x-cloak
+                 x-transition.opacity.duration.150ms>
+                <th:block th:replace="~{layout/header :: opcionesPerfil}"></th:block>
+            </div>
+        </div>
 
         <a class="nx-acceso" href="/agenda" hx-get="/agenda" data-espera="ag-espera"
            hx-target=".content-area" hx-swap="innerHTML show:window:top" hx-push-url="true"
@@ -165,24 +177,13 @@
             Chat
         </a>
 
-        <div class="nx-cuenta" x-data="{ open: false }" @click.outside="open = false"
-             @keydown.escape.stop="open = false; $refs.perfil.focus()"
-             @focusin.window="if (!$el.contains($event.target)) open = false"
-             @resize.window="if (!nexaVistaCompacta()) open = false">
-            <button id="nx-perfil" type="button" class="nx-acceso" x-ref="perfil" @click="open = !open"
-                    :aria-expanded="open" aria-controls="nx-cuenta-menu">
-                <span class="nx-icono">
-                    <svg viewBox="0 0 24 24" aria-hidden="true">
-                        <circle cx="12" cy="7" r="4"/>
-                        <path d="M4 21v-2a4 4 0 0 1 4-4h8a4 4 0 0 1 4 4v2"/>
-                    </svg>
-                </span>
-                Perfil
-            </button>
-            <div id="nx-cuenta-menu" class="profile-dropdown" x-show="open" x-cloak
-                 x-transition.opacity.duration.150ms>
-                <th:block th:replace="~{layout/header :: opcionesPerfil}"></th:block>
-            </div>
-        </div>
+        <button id="nx-menu" type="button" class="nx-acceso" aria-controls="menu-principal"
+                :aria-expanded="mobileMenuOpen"
+                @click="mobileMenuOpen = true; $nextTick(() => document.querySelector('.sidebar-cerrar').focus({ preventScroll: true }))">
+            <span class="nx-icono">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+            </span>
+            Menú
+        </button>
     </nav>
 </th:block>

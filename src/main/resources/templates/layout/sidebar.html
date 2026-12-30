@@ -34,6 +34,18 @@
             <span class="nav-item-text">Contacto</span>
         </a>
 
+        <button class="sidebar-movil sidebar-bitacora nav-item" type="button" aria-controls="bitacora-drawer"
+                x-show="ve('admin director docente')"
+                sec:authorize="hasAnyAuthority('ROLE_ADMIN', 'ROLE_DIRECTOR', 'ROLE_DOCENTE')"
+                @click="mobileMenuOpen = false; abrirBitacora()">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                 stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="9"/>
+                <path d="M12 7v5l3 3"/>
+            </svg>
+            <span class="nav-item-text">Bitácora</span>
+        </button>
+
         <a href="/estudiantes" class="nav-item" x-show="ve('director')" hx-get="/estudiantes" hx-target=".content-area" hx-swap="innerHTML"
             hx-push-url="true" sec:authorize="hasAnyAuthority('ROLE_ADMIN', 'ROLE_DIRECTOR')">
             <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
