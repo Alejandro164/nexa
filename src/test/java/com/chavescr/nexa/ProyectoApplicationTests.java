@@ -70,6 +70,12 @@ class ProyectoApplicationTests {
 	@Autowired
 	private MockMvc mockMvc;
 
+	private static WebContext contextoWeb() {
+		MockServletContext servletContext = new MockServletContext();
+		return new WebContext(JakartaServletWebApplication.buildApplication(servletContext)
+				.buildExchange(new MockHttpServletRequest(servletContext), new MockHttpServletResponse()));
+	}
+
 	@Test
 	void contextLoads() {
 	}
@@ -381,9 +387,7 @@ class ProyectoApplicationTests {
 		ciencias.setId(7L);
 		ciencias.setNombre("Ciencias");
 
-		WebContext context = new WebContext(
-				JakartaServletWebApplication.buildApplication(new MockServletContext())
-						.buildExchange(new MockHttpServletRequest(), new MockHttpServletResponse()));
+		WebContext context = contextoWeb();
 		context.setVariable("materias", List.of(matematica, ciencias));
 		context.setVariable("materiaId", 7L);
 		context.setVariable("nivelId", 10L);
@@ -571,7 +575,8 @@ class ProyectoApplicationTests {
 		String htmlVacio = templateEngine.process(
 				new TemplateSpec("agenda/actividad/mep/mep", Set.of("tabla"),
 						(org.thymeleaf.templatemode.TemplateMode) null, null), context);
-		assertTrue(htmlVacio.contains("No se encontraron actividades del MEP"));
+		assertTrue(htmlVacio.contains("Aún no hay actividades del MEP."));
+		assertFalse(htmlVacio.contains("Ver detalles"));
 	}
 
 	@Test
@@ -674,7 +679,7 @@ class ProyectoApplicationTests {
 
 		com.chavescr.nexa.dto.SemanaCalendarioDTO semana = new com.chavescr.nexa.dto.SemanaCalendarioDTO(dias);
 
-		Context context = new Context();
+		WebContext context = contextoWeb();
 		context.setVariable("vista", "mes");
 		context.setVariable("semanas", List.of(semana));
 		context.setVariable("miniSemanas", List.of(dias));
