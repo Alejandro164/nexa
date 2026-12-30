@@ -20,21 +20,22 @@
     </button>
 
     <div class="sidebar-header">
-        <div class="sidebar-logo">
+        <div class="sidebar-logo sidebar-pc">
             <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
                 stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M22 10v6M2 10l10-5 10 5-10 5z" />
                 <path d="M6 12v5c3 3 9 3 12 0v-5" />
             </svg>
         </div>
-        <span class="sidebar-brand">Nexa</span>
-        <button type="button" class="sidebar-movil sidebar-cerrar" aria-label="Cerrar menú"
+        <span class="sidebar-brand sidebar-pc">Nexa</span>
+        <button type="button" class="sidebar-movil sidebar-cerrar" aria-label="Atrás, cerrar menú"
                 @click="cerrarMenuMovil()">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                 stroke-width="2" stroke-linecap="round" aria-hidden="true">
-                <path d="M6 6l12 12M6 18L18 6"/>
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                 stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M15 18 9 12l6-6"/>
             </svg>
         </button>
+        <h2 class="sidebar-movil sidebar-brand">Menú</h2>
     </div>
 
     <div id="dir-switcher-slot" th:fragment="switcher"

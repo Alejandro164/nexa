@@ -1341,14 +1341,15 @@
             }
             .sidebar-overlay.show { display: none; }
             .main-wrapper[inert] { isolation: isolate; }
-            .sidebar-header { padding: 0 var(--nexa-panel-padding); gap: .75rem; }
+            .sidebar-header { padding: 0 var(--nexa-panel-padding); gap: .375rem; }
+            .sidebar-header .sidebar-pc { display: none; }
             .sidebar .sidebar-movil { display: flex; }
             .sidebar-cerrar, .sidebar-bitacora {
                 background: transparent; color: var(--sidebar-text); border: 0;
                 cursor: pointer; font-family: inherit;
             }
             .sidebar-cerrar {
-                display: flex; margin-left: auto; align-items: center; justify-content: center;
+                display: flex; margin-left: -.5rem; align-items: center; justify-content: center;
                 width: var(--nexa-control-min-height); height: var(--nexa-control-min-height);
             }
             .sidebar-nav { min-height: 0; overscroll-behavior: contain; }

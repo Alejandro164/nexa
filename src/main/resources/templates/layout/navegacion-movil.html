@@ -171,14 +171,14 @@
             <dialog id="nx-cuenta-menu" aria-labelledby="nx-perfil-titulo"
                     x-effect="open ? $el.showModal() : $el.close()" @close="open = false">
                 <header class="sidebar-header">
-                    <h2 id="nx-perfil-titulo" class="sidebar-brand">Perfil</h2>
-                    <button type="button" class="sidebar-cerrar" aria-label="Cerrar perfil"
+                    <button type="button" class="sidebar-cerrar" aria-label="Atrás, cerrar perfil"
                             autofocus @click="open = false">
-                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                             stroke-width="2" stroke-linecap="round" aria-hidden="true">
-                            <path d="M6 6l12 12M6 18L18 6"/>
+                        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                             stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M15 18 9 12l6-6"/>
                         </svg>
                     </button>
+                    <h2 id="nx-perfil-titulo" class="sidebar-brand">Perfil</h2>
                 </header>
                 <div class="nx-perfil-opciones">
                     <span class="nx-perfil-avatar" aria-hidden="true"
