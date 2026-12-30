@@ -45,7 +45,7 @@
             .cuenta-theme-label { font-size: 0.82rem; font-weight: 600; color: var(--text-primary); margin-top: 10px; text-align: center; pointer-events: none; }
         </style>
 
-        <div id="cuenta-content" th:fragment="content">
+        <div id="cuenta-content" data-nexa-adaptable data-nx-pagina="configuracion-cuenta" th:fragment="content">
         <form th:action="@{/configuracion-cuenta}" method="post"
               hx-post="/configuracion-cuenta" hx-target="#cuenta-content" hx-swap="outerHTML"
               th:attr="data-tema-inicial=${preferencia.tema}"
@@ -221,6 +221,21 @@
                 window.cuentaEventsRegistrados = true;
             }
         </script>
+
+        <style>
+            @media (width < 1024px) {
+                #cuenta-content > form { gap: var(--nexa-section-gap) !important; }
+                #cuenta-content .card > div[style*="padding:"] { padding: var(--nexa-panel-padding) !important; }
+                .cuenta-pref-row { gap: var(--nexa-field-gap); }
+                .cuenta-pref-row > div { min-width: 0; }
+                .cuenta-theme-card { min-width: 0; }
+            }
+
+            @media (width < 768px) {
+                #cuenta-content .card > div[style*="grid-template-columns"] { grid-template-columns: minmax(0,1fr) !important; gap: var(--nexa-field-gap) !important; }
+                #cuenta-content .card select { max-width: 100%; }
+            }
+        </style>
     </main>
     </th:block>
 

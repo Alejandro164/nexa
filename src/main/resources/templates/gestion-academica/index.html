@@ -298,7 +298,7 @@
             }
         </style>
 
-        <div class="ga-materia-bar">
+        <div class="ga-materia-bar" data-nexa-adaptable data-nx-pagina="gestion-academica">
             <div class="ga-materia-fila">
                 <div class="ga-materia-par">
                     <label class="ga-materia-label" for="ga-materia">Materia</label>
@@ -343,14 +343,15 @@
 
         <div th:if="${materiaId != null}">
             <input type="hidden" id="ga-tab-activa" name="tab" :value="activeTab" th:value="${tabInicial}">
+            <th:block th:replace="~{fragments/secciones :: selector('Gestión Académica')}"></th:block>
             <div class="config-tabs-container">
                 <div class="config-tabs">
-                    <button type="button" class="config-tab-btn" :class="{ 'active': activeTab === 'asistencia' }"
+                    <button type="button" data-nx-icono="calendario" data-nx-tab="asistencia" class="config-tab-btn" :class="{ 'active': activeTab === 'asistencia' }"
                         @click="activeTab = 'asistencia'">
                         📅 Asistencia
                     </button>
                     <!-- El panel se pide al primer clic en su pestaña; la pestaña inicial lo pide al cargar (abajo). -->
-                    <button th:each="p : ${pestanas}" type="button" class="config-tab-btn"
+                    <button th:each="p : ${pestanas}" type="button" data-nx-icono="editar" class="config-tab-btn"
                         th:data-tab="${p.id}"
                         th:title="|${p.nombre}: ${p.porcentaje}% de la nota|"
                         th:hx-get="${p.id == tabInicial} ? null : @{${p.url}(materiaId=${materiaId},nivelId=${nivelId})}"
@@ -360,7 +361,7 @@
                         @click="activeTab = $el.dataset.tab"
                         :class="{ 'active': activeTab === $el.dataset.tab }"
                         th:text="${p.etiqueta}">Rubro</button>
-                    <button type="button" class="config-tab-btn" :class="{ 'active': activeTab === 'promedio' }"
+                    <button type="button" data-nx-icono="grafico" data-nx-tab="promedio" class="config-tab-btn" :class="{ 'active': activeTab === 'promedio' }"
                         @click="activeTab = 'promedio'"
                         th:hx-get="${tabInicial == 'promedio'} ? null : @{/gestion-academica/promedio(materiaId=${materiaId},nivelId=${nivelId})}"
                         th:hx-trigger="${tabInicial != 'promedio' ? 'click once' : null}"
@@ -374,7 +375,7 @@
             <div x-show="activeTab === 'asistencia'" class="tab-pane">
                 <div id="asistencia-panel"
                      th:hx-get="@{/gestion-academica/asistencia(materiaId=${materiaId},nivelId=${nivelId})}"
-                     hx-trigger="load" hx-swap="innerHTML">
+                     data-nx-carga="asistencia" hx-trigger="load, nx-cargar" hx-swap="innerHTML">
                     <div class="card">
                         <div style="padding: 2rem; text-align:center; color: var(--text-secondary);">Cargando asistencia…</div>
                     </div>
@@ -397,7 +398,8 @@
                              fila.scrollIntoView({block: 'nearest'});
                          }"
                      th:hx-get="${p.id == tabInicial} ? @{${p.url}(materiaId=${materiaId},nivelId=${nivelId})} : null"
-                     th:hx-trigger="${p.id == tabInicial ? 'load' : null}" hx-swap="innerHTML">
+                     th:data-nx-carga="${p.id == tabInicial ? p.id : null}"
+                     th:hx-trigger="${p.id == tabInicial ? 'load, nx-cargar' : null}" hx-swap="innerHTML">
                     <div class="card"><div style="padding: 2rem; text-align:center; color: var(--text-secondary);">Cargando…</div></div>
                 </div>
             </div>
@@ -406,7 +408,7 @@
             <div x-show="activeTab === 'promedio'" class="tab-pane" x-cloak>
                 <div id="promedio-panel"
                      th:hx-get="${tabInicial == 'promedio'} ? @{/gestion-academica/promedio(materiaId=${materiaId},nivelId=${nivelId})} : null"
-                     th:hx-trigger="${tabInicial == 'promedio' ? 'load' : null}" hx-swap="innerHTML">
+                     data-nx-carga="promedio" th:hx-trigger="${tabInicial == 'promedio' ? 'load, nx-cargar' : null}" hx-swap="innerHTML">
                     <div class="card">
                         <div style="padding: 2rem; text-align:center; color: var(--text-secondary);">Cargando promedios…</div>
                     </div>
@@ -583,6 +585,29 @@
                 window.gestionAcademicaEventsRegistrados = true;
             }
         </script>
+
+        <style>
+            @media (width < 1024px) {
+                .ga-materia-bar { margin-bottom: var(--nexa-section-gap); padding: var(--nexa-panel-padding); }
+                .ga-materia-fila, .asist-acciones-lista, .pasar-lista-acciones, .ga-rubro-pie {
+                    gap: var(--nexa-action-gap); flex-wrap: wrap;
+                }
+                main:has(.nx-selector[data-nx-secciones="menu"]) .ga-materia-accion { display: none; }
+                .ga-rubro-editor, .ga-rubro-datos { gap: var(--nexa-field-gap); }
+                .asist-estados, .asist-justificacion { flex-wrap: wrap; }
+                .asist-estados button, .asist-doc-btn, .asist-pendientes, .asist-nombre { min-height: 44px; }
+                #tabla-asistencia[data-fichas] td { grid-column: 1/-1; }
+            }
+
+            @media (width < 768px) {
+                .ga-materia-fila { display: grid; grid-template-columns: minmax(0,1fr); }
+                .ga-materia-par, .ga-materia-accion, .ga-nuevo-componente { width: 100%; max-width: none; margin-inline: 0; }
+                .ga-materia-par .ga-materia-label { min-width: 4rem; }
+                .ga-rubro-editor, .ga-rubro-datos { grid-template-columns: minmax(0,1fr); }
+                .ga-rubro-editor > *, .ga-rubro-datos > * { min-width: 0; grid-column: 1/-1; }
+                .asist-acciones-lista { width: 100%; justify-content: flex-start; }
+            }
+        </style>
     </main>
     </th:block>
 

@@ -54,7 +54,7 @@
             </div>
         </div>
 
-        <div id="usuarios-content" th:insert="~{usuarios/lista :: content}"></div>
+        <div id="usuarios-content" data-nexa-adaptable data-nx-pagina="usuarios" th:insert="~{usuarios/lista :: content}"></div>
 
         <div id="usuarios-modal-container" style="display:none;"></div>
 
@@ -69,6 +69,13 @@
             }
         </script>
 
+        <style>
+            @media (width < 1024px) {
+                #usuarios-content .module-card { overflow-x: auto; }
+                #usuarios-modal-container :is(.multiselect-option,.checkbox-label) { min-height: 44px; }
+                #usuarios-modal-container .form-row { gap: var(--nexa-field-gap); }
+            }
+        </style>
     </main>
     </th:block>
 

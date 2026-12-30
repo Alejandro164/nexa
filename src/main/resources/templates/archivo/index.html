@@ -179,7 +179,7 @@
 
         </style>
 
-        <div class="archivo-container">
+        <div class="archivo-container" data-nexa-adaptable data-nx-pagina="archivo">
             
             <!-- Toolbar & Search -->
             <div class="archivo-toolbar">
@@ -302,6 +302,21 @@
             </div>
 
         </div>
+
+        <style>
+            @media (width < 1024px) {
+                .archivo-toolbar { padding: var(--nexa-panel-padding); flex-wrap: wrap; gap: var(--nexa-action-gap); }
+                .archivo-toolbar .search-bar { min-width: 0; flex: 1 1 16rem; max-width: 100%; }
+                .archivo-toolbar .search-bar input { width: 100%; min-width: 0; }
+                .archivo-toolbar .filters { flex-wrap: wrap; min-width: 0; gap: var(--nexa-action-gap); }
+                .archivo-table :is(button,a) { min-height: 44px; }
+            }
+
+            @media (width < 768px) {
+                .archivo-toolbar > *, .archivo-toolbar .filters > * { flex-basis: 100%; width: 100%; }
+                .archivo-table[data-fichas] td > div { max-width: 100%; flex-wrap: wrap; min-width: 0; }
+            }
+        </style>
     </main>
     </th:block>
 

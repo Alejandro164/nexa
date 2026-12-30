@@ -77,25 +77,26 @@
         </style>
 
         <div x-data="{ activeTab: 'ampliacion-evaluacion' }">
-            <div class="config-tabs-container">
+            <th:block th:replace="~{fragments/secciones :: selector('Gestión Especial')}"></th:block>
+            <div class="config-tabs-container" data-nexa-adaptable data-nx-pagina="gestion-especial">
                 <div class="config-tabs">
-                    <button class="config-tab-btn" :class="{ 'active': activeTab === 'ampliacion-evaluacion' }"
+                    <button data-nx-icono="editar" data-nx-tab="ampliacion-evaluacion" class="config-tab-btn" :class="{ 'active': activeTab === 'ampliacion-evaluacion' }"
                             @click="activeTab = 'ampliacion-evaluacion'">
                         📝 Ampliación de Evaluación
                     </button>
-                    <button class="config-tab-btn" :class="{ 'active': activeTab === 'ampliacion-conducta' }"
+                    <button data-nx-icono="aviso" data-nx-tab="ampliacion-conducta" class="config-tab-btn" :class="{ 'active': activeTab === 'ampliacion-conducta' }"
                             @click="activeTab = 'ampliacion-conducta'">
                         🟡 Ampliación de Conducta
                     </button>
-                    <button class="config-tab-btn" :class="{ 'active': activeTab === 'nota-traslado' }"
+                    <button data-nx-icono="traslado" data-nx-tab="nota-traslado" class="config-tab-btn" :class="{ 'active': activeTab === 'nota-traslado' }"
                             @click="activeTab = 'nota-traslado'">
                         🔄 Nota por Traslado
                     </button>
-                    <button class="config-tab-btn" :class="{ 'active': activeTab === 'ajuste-nota' }"
+                    <button data-nx-icono="ajustes" data-nx-tab="ajuste-nota" class="config-tab-btn" :class="{ 'active': activeTab === 'ajuste-nota' }"
                             @click="activeTab = 'ajuste-nota'">
                         ⚙️ Ajuste de Nota Final
                     </button>
-                    <button class="config-tab-btn" :class="{ 'active': activeTab === 'importar-sea' }"
+                    <button data-nx-icono="importar" data-nx-tab="importar-sea" class="config-tab-btn" :class="{ 'active': activeTab === 'importar-sea' }"
                             @click="activeTab = 'importar-sea'">
                         📤 Importar Plantilla SEA
                     </button>
@@ -469,6 +470,19 @@
             </div>
 
         </div>
+
+        <style>
+            @media (width < 1024px) {
+                .filter-bar { padding: var(--nexa-panel-padding); }
+                .filter-bar > * { min-width: 0; }
+                .especial-highlight { padding: var(--nexa-panel-padding); margin-bottom: var(--nexa-section-gap); }
+            }
+
+            @media (width < 768px) {
+                .filter-bar > * { width: 100%; flex-basis: 100%; }
+                .tab-pane .card [style*="display: flex"] { flex-wrap: wrap; }
+            }
+        </style>
     </main>
     </th:block>
 

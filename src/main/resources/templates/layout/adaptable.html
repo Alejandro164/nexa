@@ -1,4 +1,5 @@
 <th:block xmlns:th="http://www.thymeleaf.org" th:fragment="estilos">
+    <th:block th:replace="~{layout/paginas-adaptables :: estilos}"></th:block>
     <style>
         .nx-atras > .nx-atras-texto { display: none; }
         @media (width < 1024px) {
@@ -114,8 +115,40 @@
         (() => {
             const movil = matchMedia('(width < 768px)');
             const selector = '.rendimiento .rend-tabla, #rend-rubros-cuerpo .notas-mat-tabla, .nx-servicio .table, #agenda [data-ag-lista] .table';
+            // Solo listados. Horarios, matrices editables y tablas con encabezados
+            // agrupados conservan la relación espacial entre filas y columnas.
+            const listados = '.content-area:has([data-nx-pagina]) :is(' +
+                'table.table:not(.escala-tabla,.fam-tabla,.cia-table,.comp-eval-table),' +
+                '.reg-tabla,.oficios-table,.conducta-table,.archivo-table,.apel-tabla,.amp-tabla-wrap table,.comp-table)';
+            const observadas = new WeakSet();
+            function etiquetar(tabla) {
+                const titulos = [...tabla.tHead.rows[0].cells].map(th => th.textContent.trim());
+                for (const cuerpo of tabla.tBodies) {
+                    for (const fila of cuerpo.rows) {
+                        for (const celda of fila.cells) {
+                            if (celda.colSpan !== 1 || celda.tagName !== 'TD') continue;
+                            const nombre = titulos[celda.cellIndex];
+                            if (nombre && celda.dataset.campoMovil !== nombre) celda.dataset.campoMovil = nombre;
+                        }
+                    }
+                }
+                tabla.setAttribute('data-fichas', '');
+            }
             function prepararFilas() {
                 if (!movil.matches) return;
+                for (const tabla of document.querySelectorAll(listados)) {
+                    if (tabla.tHead?.rows.length !== 1 || !tabla.tBodies.length ||
+                        tabla.querySelector('thead [colspan], [rowspan], tbody th, tfoot, table')) continue;
+                    etiquetar(tabla);
+                    if (observadas.has(tabla)) continue;
+                    // Alpine también puede insertar filas sin emitir un evento de HTMX.
+                    new MutationObserver(cambios => {
+                        if (movil.matches && tabla.tHead?.rows.length && cambios.some(c => c.target.matches('tbody,table,tr'))) {
+                            etiquetar(tabla);
+                        }
+                    }).observe(tabla, {childList:true, subtree:true});
+                    observadas.add(tabla);
+                }
                 for (const tabla of document.querySelectorAll(selector)) {
                     if (tabla.hasAttribute('data-fichas')) continue;
                     const titulos = tabla.tHead?.rows[0]?.cells;

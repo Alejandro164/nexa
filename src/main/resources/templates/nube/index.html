@@ -821,7 +821,7 @@
             .nube-fab--secundario:hover { color: var(--primary); border-color: var(--primary); filter: none; }
         </style>
 
-        <div class="nube-page">
+        <div class="nube-page" data-nexa-adaptable data-nx-pagina="nube">
         <div class="nube-container" id="nube-container" x-data="nubeNexaComponente()"
             @keydown.escape.window="cerrarConEscape()"
             :class="{ 'vista-lista': vistaModo === 'lista' }">
@@ -1096,7 +1096,10 @@
                                     <span class="item-col" th:text="${carpeta.hijos.size()}"></span>
                                 </div>
 
-                                <div class="item-options" th:data-ctx-id="${'folder-' + carpeta.id}"
+                                <div class="item-options" role="button" tabindex="0" aria-label="Más opciones"
+                                    :aria-expanded="activeContextMenu === $el.dataset.ctxId"
+                                    @keydown.enter.prevent.stop="$el.click()" @keydown.space.prevent.stop="$el.click()"
+                                    th:data-ctx-id="${'folder-' + carpeta.id}"
                                     @click.prevent.stop="toggleContextMenu($el.dataset.ctxId)">
                                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                                         <circle cx="12" cy="12" r="1"></circle>
@@ -1300,7 +1303,10 @@
                                     </div>
                                 </a>
 
-                                <div class="item-options" th:data-ctx-id="${'file-' + archivo.id}"
+                                <div class="item-options" role="button" tabindex="0" aria-label="Más opciones"
+                                    :aria-expanded="activeContextMenu === $el.dataset.ctxId"
+                                    @keydown.enter.prevent.stop="$el.click()" @keydown.space.prevent.stop="$el.click()"
+                                    th:data-ctx-id="${'file-' + archivo.id}"
                                     @click.prevent.stop="toggleContextMenu($el.dataset.ctxId)">
                                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                                         <circle cx="12" cy="12" r="1"></circle>
@@ -1438,7 +1444,10 @@
                                 <span class="item-col" th:text="${item.tamanoBytes == null ? '—' : (item.tamanoBytes >= 1048576 ? (item.tamanoBytes / 1048576) + ' MB' : (item.tamanoBytes / 1024) + ' KB')}"></span>
                             </div>
 
-                            <div class="item-options" th:data-ctx-id="${'trash-' + item.id}"
+                            <div class="item-options" role="button" tabindex="0" aria-label="Más opciones"
+                                    :aria-expanded="activeContextMenu === $el.dataset.ctxId"
+                                    @keydown.enter.prevent.stop="$el.click()" @keydown.space.prevent.stop="$el.click()"
+                                    th:data-ctx-id="${'trash-' + item.id}"
                                 @click.prevent.stop="toggleContextMenu($el.dataset.ctxId)">
                                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                                     <circle cx="12" cy="12" r="1"></circle>
@@ -1541,7 +1550,10 @@
                                 </div>
                             </a>
 
-                            <div class="item-options" th:data-ctx-id="${'recent-' + item.id}"
+                            <div class="item-options" role="button" tabindex="0" aria-label="Más opciones"
+                                    :aria-expanded="activeContextMenu === $el.dataset.ctxId"
+                                    @keydown.enter.prevent.stop="$el.click()" @keydown.space.prevent.stop="$el.click()"
+                                    th:data-ctx-id="${'recent-' + item.id}"
                                 @click.prevent.stop="toggleContextMenu($el.dataset.ctxId)">
                                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                                     <circle cx="12" cy="12" r="1"></circle>
@@ -1692,7 +1704,10 @@
                                 </div>
                             </a>
 
-                            <div class="item-options" th:data-ctx-id="${'shared-' + item.id}"
+                            <div class="item-options" role="button" tabindex="0" aria-label="Más opciones"
+                                    :aria-expanded="activeContextMenu === $el.dataset.ctxId"
+                                    @keydown.enter.prevent.stop="$el.click()" @keydown.space.prevent.stop="$el.click()"
+                                    th:data-ctx-id="${'shared-' + item.id}"
                                 @click.prevent.stop="toggleContextMenu($el.dataset.ctxId)">
                                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                                     <circle cx="12" cy="12" r="1"></circle>
@@ -2009,6 +2024,62 @@
             <div id="modal-container" class="modal-overlay"></div>
         </div>
         </div>
+
+        <style>
+            @media (width < 1024px) {
+                .nube-page { padding-bottom: calc(4rem + env(safe-area-inset-bottom)); }
+                .nube-page .nube-container { min-height: 0; gap: var(--nexa-section-gap); }
+                .nube-page .nube-toolbar { padding: var(--nexa-panel-padding); }
+                .nube-page :is(.nube-actions,.nube-toolbar,.nube-lista-controles,.nube-controles-derecha,.nube-min-footer) {
+                    max-width: 100%; flex-wrap: wrap; gap: var(--nexa-action-gap);
+                }
+                .nube-breadcrumbs, .nube-breadcrumbs a, .nube-breadcrumbs span { max-width: 100%; min-width: 0; white-space: normal; }
+                .nube-page :is(.nube-btn-outline,.nube-btn-solid,.nube-vista-toggle button,.dropdown-item,.nube-min-close,.nube-mover-fila) {
+                    min-height: var(--nexa-control-min-height); max-width: 100%;
+                }
+                .nube-page :is(.nube-vista-toggle button,.nube-min-close) { min-width: 44px; }
+                .nube-page .nube-container:not(.vista-lista) .nube-grid {
+                    grid-template-columns: repeat(auto-fill,minmax(min(100%,12rem),1fr)); gap: var(--nexa-field-gap);
+                }
+                .nube-page .item-card:hover { transform: none; }
+                .nube-page .item-card { min-width: 0; padding: var(--nexa-panel-padding); }
+                .nube-page .item-card.folder-card { padding-right: 2.875rem; }
+                .nube-page .item-card .item-options {
+                    opacity: 1; display: grid; place-items: center; top: 0; right: 0;
+                    width: 44px; height: 44px; color: var(--text-secondary);
+                }
+                .nube-page .vista-lista .item-card .item-options { top: 50%; }
+                .nube-page .item-card.menu-abierto { z-index: 55; }
+                .nube-page .item-card .profile-dropdown {
+                    position: fixed !important; top: auto !important; inset-inline: 0 !important;
+                    bottom: max(var(--nexa-modal-margin),env(safe-area-inset-bottom));
+                    margin-inline: auto; width: min(26rem,calc(100% - 2 * var(--nexa-modal-margin)));
+                    max-height: 75dvh; overflow-y: auto; overscroll-behavior: contain;
+                }
+                .nube-details-panel { max-width: 100vw; overflow-y: auto; }
+                .nube-page .nube-fabs { right: var(--nexa-page-x); bottom: max(var(--nexa-page-y),env(safe-area-inset-bottom)); }
+                .nube-page :is(.nube-min-header,.nube-min-body,.nube-min-footer,.nube-details-header) { padding: var(--nexa-panel-padding); }
+                #nube-preview-capa { height: 100dvh !important; }
+                #nube-preview-capa > div > div:first-child { padding: var(--nexa-panel-padding) !important; gap: var(--nexa-action-gap); flex-wrap: wrap; }
+            }
+
+            @media (width < 768px) {
+                .nube-page .nube-container:not(.vista-lista) .nube-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+                .nube-page .nube-container:not(.vista-lista) .item-card { flex-direction: column; padding: 1.25rem .5rem .75rem; }
+                .nube-page .nube-container:not(.vista-lista) .item-details { text-align: center; }
+                .nube-page .item-name { white-space: normal; overflow-wrap: anywhere; }
+                .nube-page .vista-lista :is(.nube-lista-cabecera,.item-col) { display: none; }
+                .nube-page .vista-lista :is(.item-meta,.item-details) { display: block; }
+                .nube-page .vista-lista .item-card .item-details { text-align: left; min-width: 0; }
+                .nube-page .nube-controles-derecha { width: 100%; justify-content: space-between; }
+                .nube-page .nube-cupo { flex-basis: 100%; }
+                .nube-page .nube-orden-grupo { flex: 1; min-width: 0; }
+                .nube-page .nube-actions { width: 100%; justify-content: flex-end; }
+                #nube-preview-capa > div > div:first-child > h3 { max-width: 100% !important; width: 100%; }
+                #nube-preview-capa > div > div:first-child > div { width: 100%; gap: .25rem !important; flex-wrap: wrap; }
+                #nube-preview-capa .nube-min-close { margin-left: auto; }
+            }
+        </style>
     </main>
     </th:block>
 

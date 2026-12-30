@@ -53,7 +53,7 @@
             .perfil-inst-icon svg { width: 18px; height: 18px; }
         </style>
 
-        <div id="perfil-content" th:fragment="content" style="display:flex;flex-direction:column;gap:20px;">
+        <div id="perfil-content" data-nexa-adaptable data-nx-pagina="perfil" th:fragment="content" style="display:flex;flex-direction:column;gap:20px;">
 
             <div class="card">
                 <div style="padding:28px 32px;display:flex;align-items:center;gap:24px;flex-wrap:wrap;">
@@ -182,6 +182,21 @@
                 window.perfilEventsRegistrados = true;
             }
         </script>
+
+        <style>
+            @media (width < 1024px) {
+                #perfil-content, #perfil-content [style*="display:grid"] { gap: var(--nexa-section-gap) !important; }
+                #perfil-content .card > div[style*="padding:"] { padding: var(--nexa-panel-padding) !important; }
+                #perfil-content [style*="min-width:"], #perfil-content [style*="display:grid"] > * { min-width: 0 !important; }
+                #perfil-content .perfil-inst-row { flex-wrap: wrap; gap: var(--nexa-action-gap); }
+            }
+
+            @media (width < 768px) {
+                #perfil-content [style*="display:grid"] { grid-template-columns: minmax(0,1fr) !important; }
+                #perfil-content > .card:first-child > div { gap: var(--nexa-field-gap) !important; }
+                #perfil-content .card .btn { width: 100%; justify-content: center; }
+            }
+        </style>
     </main>
     </th:block>
 

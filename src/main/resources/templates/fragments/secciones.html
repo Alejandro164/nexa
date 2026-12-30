@@ -14,10 +14,54 @@
         <span th:text="${nombre}"></span>
     </a>
 
+    <!-- Los módulos con paneles Alpine conservan sus botones, sus permisos y su carga HTMX. -->
+    <div th:fragment="selector(nombre)" class="nx-selector" data-nexa-adaptable
+         x-data="selectorSecciones()" :aria-busy="cargando ? 'true' : 'false'" :hx-history="opciones.length ? 'false' : null"
+         data-nx-secciones="menu" :data-nx-secciones="tituloSeccion ? 'detalle' : 'menu'">
+        <div class="nx-seccion-menu">
+            <nav class="config-tabs" th:aria-label="${nombre}">
+                <template x-for="opcion in opciones" :key="opcion.clave">
+                    <a class="config-tab-btn" :data-seccion="opcion.clave" :href="opcion.url"
+                       @click="elegir($event, opcion)">
+                        <svg class="nx-seccion-icono" viewBox="0 0 24 24" fill="none" aria-hidden="true"
+                             stroke="currentColor" stroke-width="1.75" stroke-linejoin="round" stroke-linecap="round">
+                            <path :d="opcion.trazo"></path>
+                        </svg>
+                        <span x-text="opcion.nombre"></span>
+                    </a>
+                </template>
+            </nav>
+        </div>
+        <div class="nx-seccion-panel">
+            <th:block th:replace="~{fragments/secciones :: cabecera(${nombre})}"></th:block>
+            <div class="cr-esqueleto nx-seccion-espera" x-show="cargando" x-cloak role="status" aria-label="Cargando sección">
+                <div class="cr-sk-caja" aria-hidden="true">
+                    <i class="cr-sk-titulo"></i><i class="cr-sk-bloque"></i><i></i><i class="cr-sk-corto"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <th:block th:fragment="cabecera(nombre)">
         <style>
-            .nx-seccion-cabecera { display: none; }
+            .nx-seccion-cabecera, .nx-selector { display: none; }
             @media (width < 1024px) {
+                .nx-selector { display: block; }
+                .nx-selector + .config-tabs-container,
+                .nx-selector[aria-busy="true"] ~ :is(.tab-pane, #configuracion-content),
+                .nx-selector[data-nx-secciones="menu"] ~ :is(.tab-pane, #configuracion-content) {
+                    display: none !important;
+                }
+                .nx-selector .nx-seccion-menu > .config-tabs {
+                    width: 100%; padding: 0; margin: 0; overflow: visible;
+                    background: transparent; box-shadow: none; border: none;
+                }
+                .nx-selector .nx-seccion-menu .config-tabs a[data-seccion] {
+                    display: flex; align-items: center; justify-content: center;
+                    text-decoration: none; font-weight: 600; height: auto; min-width: 0;
+                    margin: 0; text-transform: none; letter-spacing: normal;
+                }
+                .nx-selector .nx-seccion-menu a:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
                 [data-nx-secciones="menu"] > .nx-seccion-panel,
                 [data-nx-secciones="detalle"] > .nx-seccion-menu { display: none; }
                 [data-nx-secciones] > .nx-seccion-menu {
@@ -57,9 +101,15 @@
                     grid-template-columns: repeat(3, minmax(0, 1fr));
                 }
             }
+            @media (width < 1024px) and (prefers-reduced-motion: reduce) {
+                .nx-selector ~ :is(.tab-pane, #configuracion-content) { animation: none; }
+            }
             @media (width < 1024px) and (prefers-reduced-motion: no-preference) {
                 [data-nx-secciones="detalle"] > .nx-seccion-panel,
                 [data-nx-secciones="menu"] > .nx-seccion-menu {
+                    animation: nx-entrar-seccion .24s ease-out;
+                }
+                .nx-selector[data-nx-secciones="detalle"] ~ :is(.tab-pane, #configuracion-content) {
                     animation: nx-entrar-seccion .24s ease-out;
                 }
                 .nx-seccion-menu { --nx-desplazamiento: -.75rem; }

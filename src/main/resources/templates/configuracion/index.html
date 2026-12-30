@@ -766,7 +766,7 @@
                  _onPopState: null,
                  init() {
                      const params = new URLSearchParams(window.location.search);
-                     if (window.location.pathname === '/configuracion' && !params.has('tab')) {
+                     if (!nexaVistaCompacta() && window.location.pathname === '/configuracion' && !params.has('tab')) {
                          window.history.replaceState(window.history.state, '', '/configuracion?tab=' + encodeURIComponent(this.activeTab));
                      }
                      this._onPopState = () => {
@@ -786,13 +786,14 @@
                      if (!this.tabsValidas.includes(tab)) return;
                      this.activeTab = tab;
                      const url = '/configuracion?tab=' + encodeURIComponent(tab);
-                     if (window.location.pathname + window.location.search !== url) {
+                     if (!nexaVistaCompacta() && window.location.pathname + window.location.search !== url) {
                          window.history.pushState({ configuracionTab: tab }, '', url);
                      }
                  }
              }">
 
-            <div class="config-tabs-container">
+            <th:block th:replace="~{fragments/secciones :: selector('Configuración')}"></th:block>
+            <div class="config-tabs-container" data-nexa-adaptable data-nx-pagina="configuracion">
                 <div class="config-tabs">
 
                 <!-- General: oculto a propósito (display:none). El código y sus paneles quedan; solo se deja visible Integraciones. Para volver a mostrarlo, quite el estilo. -->
@@ -1036,7 +1037,7 @@
                         </svg>
                     </button>
                     <div class="nav-dropdown-panel" style="border-radius: 14px; top: calc(100% + 5px);" x-show="open">
-                        <button class="nav-dropdown-item" @click="cambiarTab('whatsapp'); open = false"
+                        <button data-nx-icono="chat" data-nx-tab="whatsapp" class="nav-dropdown-item" @click="cambiarTab('whatsapp'); open = false"
                             :class="{'active': activeTab === 'whatsapp'}">
                             <span class="item-icon" style="background:rgba(34,197,94,0.1)">
                                 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#16a34a"
@@ -1050,7 +1051,7 @@
                                 <span class="item-desc">Conexión y envío de notificaciones</span>
                             </span>
                         </button>
-                        <button class="nav-dropdown-item" @click="cambiarTab('correo'); open = false"
+                        <button data-nx-icono="carta" data-nx-tab="correo" class="nav-dropdown-item" @click="cambiarTab('correo'); open = false"
                             :class="{'active': activeTab === 'correo'}">
                             <span class="item-icon" style="background:rgba(45,90,135,0.1)">
                                 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#2d5a87"
@@ -1064,7 +1065,7 @@
                                 <span class="item-desc">Servidor SMTP y envío de notificaciones</span>
                             </span>
                         </button>
-                        <button class="nav-dropdown-item" @click="cambiarTab('asistente'); open = false"
+                        <button data-nx-icono="asistente" data-nx-tab="asistente" class="nav-dropdown-item" @click="cambiarTab('asistente'); open = false"
                             :class="{'active': activeTab === 'asistente'}">
                             <span class="item-icon" style="background:rgba(139,92,246,0.12)">
                                 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#7c3aed"
@@ -1083,7 +1084,7 @@
 
                 <!-- Permisos del chat: pestaña propia, fuera de Integraciones. Su contenido se carga
                      por la ruta dinámica /configuracion/asistente/permisos, como en /estudiantes. -->
-                <a href="/configuracion?tab=permisos-chat" class="config-tab-btn" role="tab"
+                <a href="/configuracion?tab=permisos-chat" data-nx-icono="escudo" data-nx-tab="permisos-chat" class="config-tab-btn" role="tab"
                    :aria-selected="activeTab === 'permisos-chat'"
                    :class="{ 'active': activeTab === 'permisos-chat' }"
                    @click.prevent="cambiarTab('permisos-chat')">
@@ -1096,7 +1097,7 @@
                 </a>
 
                 <!-- Consumo IA por institución -->
-                <a href="/configuracion?tab=consumo-ia" class="config-tab-btn" role="tab"
+                <a href="/configuracion?tab=consumo-ia" data-nx-icono="grafico" data-nx-tab="consumo-ia" class="config-tab-btn" role="tab"
                    :aria-selected="activeTab === 'consumo-ia'"
                    :class="{ 'active': activeTab === 'consumo-ia' }"
                    @click.prevent="cambiarTab('consumo-ia')">
@@ -1442,12 +1443,12 @@
 
                 <!-- 16. Permisos del chat: ruta dinámica, se carga al abrir la shell -->
                 <div x-show="activeTab === 'permisos-chat'" x-cloak>
-                    <div hx-get="/configuracion/asistente/permisos" hx-trigger="load" hx-swap="innerHTML"></div>
+                    <div hx-get="/configuracion/asistente/permisos" data-nx-carga="permisos-chat" hx-trigger="load, nx-cargar" hx-swap="innerHTML"></div>
                 </div>
 
                 <!-- 17. Consumo IA por institución -->
                 <div x-show="activeTab === 'consumo-ia'" x-cloak>
-                    <div hx-get="/configuracion/asistente/consumo" hx-trigger="load" hx-swap="innerHTML"></div>
+                    <div hx-get="/configuracion/asistente/consumo" data-nx-carga="consumo-ia" hx-trigger="load, nx-cargar" hx-swap="innerHTML"></div>
                 </div>
 
             </div>
@@ -1517,6 +1518,26 @@
                 window.asistenteEventsRegistrados = true;
             }
         </script>
+
+        <style>
+            @media (width < 1024px) {
+                .configuracion-container { min-width: 0; max-width: 100%; }
+                #configuracion-content :is(.grid-container,.asistente-grid,.cia-kpi-grid,.cia-split-grid) {
+                    grid-template-columns: repeat(auto-fit,minmax(min(100%,17rem),1fr)); gap: var(--nexa-field-gap);
+                }
+                #configuracion-content :is(.cia-toolbar,.cia-filter-group,.asistente-footer,.asistente-footer-actions,.correo-toggle-row) {
+                    flex-wrap: wrap; gap: var(--nexa-action-gap); min-width: 0;
+                }
+                #configuracion-content :is(.cia-toolbar,.asistente-body,.asistente-footer,.cia-min-body) { padding: var(--nexa-panel-padding); }
+                #configuracion-content :is(.cia-search-group,.cia-filter-group,.asistente-grid > *) { min-width: 0; max-width: 100%; }
+                #configuracion-content div:has(> :is(.chat-perm-table,.cia-table,.cia-mini-table)) { max-width: 100%; overflow-x: auto; }
+            }
+
+            @media (width < 768px) {
+                #configuracion-content :is(.cia-toolbar > *, .cia-filter-group > *, .asistente-footer-actions) { width: 100%; flex-basis: 100%; }
+                #configuracion-content :is(.asistente-grid,.cia-split-grid) { grid-template-columns: minmax(0,1fr); }
+            }
+        </style>
     </main>
     </th:block>
 

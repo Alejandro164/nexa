@@ -364,7 +364,7 @@
             ">5 cursos matriculados</span>
         </div>
 
-        <div class="cursos-grid">
+        <div class="cursos-grid" data-nexa-adaptable data-nx-pagina="curso">
             <div class="curso-card" x-show="currentFilter === 'todos' || currentFilter === 'progreso'" x-transition>
                 <div class="curso-card-header">
                     <div class="curso-icon mate">
@@ -691,6 +691,20 @@
             </div>
         </div>
 
+        <style>
+            @media (width < 1024px) {
+                .cursos-grid { grid-template-columns: repeat(auto-fill,minmax(min(100%,19rem),1fr)); gap: var(--nexa-section-gap); }
+                .cursos-header, .cursos-filter-container, .curso-card-footer { max-width: 100%; flex-wrap: wrap; gap: var(--nexa-action-gap); }
+                .cursos-filter-container .filter-pill { min-height: var(--nexa-control-min-height); }
+                .cursos-grid .curso-card-body { padding: var(--nexa-panel-padding); }
+            }
+
+            @media (width < 768px) {
+                .cursos-header .cursos-filter-container { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); width: 100%; }
+                .cursos-filter-container .filter-pill { white-space: normal; padding: .5rem; justify-content: center; }
+                .curso-card-footer > * { max-width: 100%; }
+            }
+        </style>
     </main>
     </th:block>
 

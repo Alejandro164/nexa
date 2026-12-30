@@ -314,27 +314,28 @@
         </style>
 
         <div class="module-card contact-shell" x-data="{ activeTab: 'estudiantes' }">
-            <div class="config-tabs-container">
+            <th:block th:replace="~{fragments/secciones :: selector('Contacto')}"></th:block>
+            <div class="config-tabs-container" data-nexa-adaptable data-nx-pagina="contacto">
                 <div class="config-tabs" role="group" aria-label="Directorios">
-                    <button class="config-tab-btn" :class="{ 'active': activeTab === 'estudiantes' }" :aria-pressed="activeTab === 'estudiantes'"
+                    <button data-nx-icono="estudiante" data-nx-tab="estudiantes" class="config-tab-btn" :class="{ 'active': activeTab === 'estudiantes' }" :aria-pressed="activeTab === 'estudiantes'"
                             @click="activeTab = 'estudiantes'">
                         Estudiantes
                     </button>
-                    <button class="config-tab-btn" :class="{ 'active': activeTab === 'personal' }" :aria-pressed="activeTab === 'personal'"
+                    <button data-nx-icono="usuario" data-nx-tab="personal" class="config-tab-btn" :class="{ 'active': activeTab === 'personal' }" :aria-pressed="activeTab === 'personal'"
                             @click="activeTab = 'personal'" th:hx-get="@{/contacto/personal}"
                             hx-trigger="click once" hx-target="#contacto-personal" hx-indicator="#contacto-personal">
                         Personal
                     </button>
-                    <button type="button" class="config-tab-btn" :class="{ 'active': activeTab === 'padres' }" :aria-pressed="activeTab === 'padres'"
+                    <button type="button" data-nx-icono="familia" data-nx-tab="padres" class="config-tab-btn" :class="{ 'active': activeTab === 'padres' }" :aria-pressed="activeTab === 'padres'"
                             @click="activeTab = 'padres'" th:hx-get="@{/contacto/padres}"
                             hx-trigger="click once" hx-target="#contacto-padres" hx-indicator="#contacto-padres">
                         Padres y encargados
                     </button>
-                    <button type="button" class="config-tab-btn" :class="{ 'active': activeTab === 'otros' }" :aria-pressed="activeTab === 'otros'"
+                    <button type="button" data-nx-icono="libreta" data-nx-tab="otros" class="config-tab-btn" :class="{ 'active': activeTab === 'otros' }" :aria-pressed="activeTab === 'otros'"
                             @click="activeTab = 'otros'">
                         Otros
                     </button>
-                    <button type="button" class="config-tab-btn" :class="{ 'active': activeTab === 'grupos' }" :aria-pressed="activeTab === 'grupos'"
+                    <button type="button" data-nx-icono="personas" data-nx-tab="grupos" class="config-tab-btn" :class="{ 'active': activeTab === 'grupos' }" :aria-pressed="activeTab === 'grupos'"
                             @click="activeTab = 'grupos'" th:hx-get="@{/contacto/grupos}"
                             hx-trigger="click once" hx-target="#contacto-grupos" hx-indicator="#contacto-grupos">
                         Grupos
@@ -357,6 +358,27 @@
             <div x-show="activeTab === 'grupos'" class="tab-pane contact-tab" id="contacto-grupos" x-cloak></div>
 
         </div>
+
+        <style>
+            @media (width < 1024px) {
+                .contact-shell.module-card { --contact-padding: var(--nexa-panel-padding); border: 0; box-shadow: none; background: none; overflow: visible; }
+                .contact-shell > .tab-pane { border: 1px solid var(--border); border-radius: var(--radius); background: white; }
+                .contact-shell .contact-total { position: static; display: block; padding-inline: var(--contact-padding); line-height: 2.5; }
+                .contact-shell .contact-grid { gap: var(--nexa-field-gap); }
+                .contact-card { padding: var(--contact-padding); gap: var(--nexa-action-gap); }
+                .contact-page, .contact-search { padding: var(--contact-padding); gap: var(--nexa-action-gap); }
+                .contact-actions :is(button,a), .contact-card button { min-width: 44px; min-height: 44px; }
+            }
+
+            @media (width < 768px) {
+                .contact-query { flex-wrap: wrap; }
+                .contact-query :is(input,select) { flex: 1 1 100%; max-width: 100%; }
+                .contact-query:has(select) svg { display: none; }
+                .contact-card { flex-wrap: wrap; }
+                .contact-info { flex: 1 1 9rem; }
+                .contact-actions { flex-wrap: wrap; }
+            }
+        </style>
     </main>
     </th:block>
 

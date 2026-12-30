@@ -171,7 +171,7 @@
             }
         </style>
 
-        <div class="apelaciones" x-data="{
+        <div class="apelaciones" data-nexa-adaptable data-nx-pagina="apelaciones" x-data="{
             filtroTipo: 'todas',
             filtroEstado: 'revision',
             tipos: [
@@ -405,6 +405,22 @@
 
             <p class="apel-leyenda">Datos de ejemplo. Aceptar o rechazar solo cambia esta vista: todavía no modifica la asistencia, la nota, la boleta ni la llamada.</p>
         </div>
+
+        <style>
+            @media (width < 1024px) {
+                .apelaciones .apel-kpis { gap: var(--nexa-field-gap); margin-bottom: var(--nexa-section-gap); }
+                .apelaciones :is(.apel-toolbar,.apel-kpi) { padding: var(--nexa-panel-padding); }
+                .apelaciones :is(.apel-toolbar,.apel-filtros,.apel-acciones) { flex-wrap: wrap; min-width: 0; gap: var(--nexa-action-gap); }
+                .apelaciones button { min-height: var(--nexa-control-min-height); }
+                .apelaciones .apel-persona { min-width: 0; }
+            }
+
+            @media (width < 768px) {
+                .apelaciones .apel-filtros { width: 100%; }
+                .apelaciones .apel-filtros button { flex: 1 1 auto; }
+                .apel-tabla[data-fichas] td:has(.apel-acciones) { grid-column: 1/-1; }
+            }
+        </style>
     </main>
     </th:block>
 

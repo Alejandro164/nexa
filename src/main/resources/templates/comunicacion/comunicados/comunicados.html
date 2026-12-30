@@ -9,7 +9,7 @@
       icono(clave)    icono del grupo.
 -->
 
-<div th:fragment="content" id="comunicacion-content" class="cm"
+<div th:fragment="content" id="comunicacion-content" data-nexa-adaptable data-nx-pagina="comunicados" class="cm"
      th:classappend="${soloPropios ? ' solo' : ''} + ${panel != null ? ' abierta' : ''}"
      data-filtro="todos" xmlns:th="http://www.thymeleaf.org">
     <style>
@@ -353,6 +353,22 @@
             .cm-resumen { display: none; }
             .cm-cabecera, .cm-herramientas, .cm-oficios { padding-left: 16px; padding-right: 16px; }
         }
+
+            @media (width < 1024px) {
+                .cm { height: calc(100dvh - var(--topbar-height) - 2 * var(--nexa-page-y)); min-height: 20rem; }
+                .cm .cm-side { min-width: 0; }
+                .cm :is(.cm-cabecera,.cm-side-head,.cm-herramientas,.cm-oficios) { padding: var(--nexa-panel-padding); }
+                .cm :is(.cm-filtros,.cm-herramientas,.cm-lectura) { flex-wrap: wrap; gap: var(--nexa-action-gap); }
+                .cm :is(.cm-filtro,.cm-volver,.cm-pie a) { min-height: var(--nexa-control-min-height); }
+                .cm .cm-volver svg { display: none; }
+                .cm .cm-barra { flex: 1 1 6rem; }
+            }
+
+            @media (width < 768px) {
+                .cm .cm-herramientas .cm-buscar-o { flex: 1 1 100%; min-width: 0; }
+                .cm .cm-herramientas select { flex: 1 1 6rem; }
+                .cm .cm-cabecera .cm-avatar { display: none; }
+            }
     </style>
 
     <script>
@@ -506,7 +522,8 @@
 
 <section th:fragment="panel" id="cm-panel" class="cm-panel" th:data-clave="${panel.clave()}" xmlns:th="http://www.thymeleaf.org">
     <header class="cm-cabecera">
-        <button type="button" class="cm-volver" title="Destinatarios" aria-label="Volver a los destinatarios" onclick="cmVolver()">
+        <button type="button" class="cm-volver nx-atras" title="Destinatarios" aria-label="Volver a los destinatarios" onclick="cmVolver()">
+            <span class="nx-atras-texto">Atrás</span>
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"></polyline></svg>
         </button>
         <span class="cm-avatar sm" th:classappend="${panel.claseRol()}">

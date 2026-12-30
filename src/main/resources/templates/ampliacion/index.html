@@ -15,7 +15,7 @@
     <h2 id="topbar-page-title" hx-swap-oob="true">Ampliación</h2>
     <p id="topbar-page-subtitle" hx-swap-oob="true">Un examen adicional sustituye la nota del examen más bajo.</p>
     <main layout:fragment="content">
-        <div class="ampliacion" x-data="{
+        <div class="ampliacion" data-nexa-adaptable data-nx-pagina="ampliacion" x-data="{
             notaMinima: 70,
             periodo: '2026-II',
             grado: '',
@@ -480,6 +480,21 @@
 
             <p class="amp-leyenda">Datos de ejemplo. Aplicar la ampliación todavía no cambia la nota guardada en la materia.</p>
         </div>
+
+        <style>
+            @media (width < 1024px) {
+                .ampliacion .amp-kpis { grid-template-columns: repeat(2,minmax(0,1fr)); gap: var(--nexa-field-gap); margin-bottom: var(--nexa-section-gap); }
+                .ampliacion :is(.amp-kpi,.amp-toolbar) { padding: var(--nexa-panel-padding); }
+                .ampliacion :is(.amp-toolbar,.amp-filtros) { flex-wrap: wrap; gap: var(--nexa-action-gap); min-width: 0; }
+                .ampliacion .amp-field { min-width: 0; flex: 1 1 9rem; }
+                .ampliacion .amp-persona { min-width: 0; }
+            }
+
+            @media (width < 768px) {
+                .ampliacion .amp-filtros { display: grid; width: 100%; grid-template-columns: repeat(2,minmax(0,1fr)); }
+                .ampliacion .amp-buscar, .ampliacion .amp-field select { width: 100%; min-width: 0; max-width: none; }
+            }
+        </style>
     </main>
     </th:block>
 

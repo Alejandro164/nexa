@@ -116,25 +116,26 @@
         </style>
 
         <div x-data="{ activeTab: 'consolidado' }">
-            <div class="config-tabs-container">
+            <th:block th:replace="~{fragments/secciones :: selector('Evaluación Académica')}"></th:block>
+            <div class="config-tabs-container" data-nexa-adaptable data-nx-pagina="evaluacion-academica">
                 <div class="config-tabs">
-                    <button class="config-tab-btn" :class="{ 'active': activeTab === 'consolidado' }"
+                    <button data-nx-icono="lista" data-nx-tab="consolidado" class="config-tab-btn" :class="{ 'active': activeTab === 'consolidado' }"
                             @click="activeTab = 'consolidado'">
                         📊 Consolidado de Notas
                     </button>
-                    <button class="config-tab-btn" :class="{ 'active': activeTab === 'boletas' }"
+                    <button data-nx-icono="documento" data-nx-tab="boletas" class="config-tab-btn" :class="{ 'active': activeTab === 'boletas' }"
                             @click="activeTab = 'boletas'">
                         📄 Boletas de Calificaciones
                     </button>
-                    <button class="config-tab-btn" :class="{ 'active': activeTab === 'honor' }"
+                    <button data-nx-icono="premio" data-nx-tab="honor" class="config-tab-btn" :class="{ 'active': activeTab === 'honor' }"
                             @click="activeTab = 'honor'">
                         🏅 Cuadro de Honor
                     </button>
-                    <button class="config-tab-btn" :class="{ 'active': activeTab === 'estadisticas' }"
+                    <button data-nx-icono="grafico" data-nx-tab="estadisticas" class="config-tab-btn" :class="{ 'active': activeTab === 'estadisticas' }"
                             @click="activeTab = 'estadisticas'">
                         📈 Estadísticas
                     </button>
-                    <button class="config-tab-btn" :class="{ 'active': activeTab === 'certificaciones' }"
+                    <button data-nx-icono="edificio" data-nx-tab="certificaciones" class="config-tab-btn" :class="{ 'active': activeTab === 'certificaciones' }"
                             @click="activeTab = 'certificaciones'">
                         🏛️ Certificaciones
                     </button>
@@ -509,6 +510,18 @@
             </div>
 
         </div>
+
+        <style>
+            @media (width < 1024px) {
+                .eval-stats-grid { grid-template-columns: repeat(2,minmax(0,1fr)); gap: var(--nexa-field-gap); }
+                .tab-pane .card-header select { flex: 1 1 9rem; }
+            }
+
+            @media (width < 768px) {
+                .tab-pane .card-header > div { gap: var(--nexa-action-gap) !important; }
+                .tab-pane .card [style*="display: flex"] { flex-wrap: wrap; }
+            }
+        </style>
     </main>
     </th:block>
 

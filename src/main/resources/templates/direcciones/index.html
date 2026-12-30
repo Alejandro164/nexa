@@ -19,11 +19,24 @@
     <p id="topbar-page-subtitle" hx-swap-oob="true">Cada institución abre en su dirección de entrada</p>
     <main layout:fragment="content">
 
-        <div id="direcciones-list" th:insert="~{direcciones/lista :: tabla-direcciones}"></div>
+        <div id="direcciones-list" data-nexa-adaptable data-nx-pagina="direcciones" th:insert="~{direcciones/lista :: tabla-direcciones}"></div>
 
         <!-- Contenedor genérico para Modales -->
         <div id="modal-container" class="modal-overlay"></div>
 
+        <style>
+            @media (width < 1024px) {
+                #direcciones-list .module-card { overflow-x: auto; }
+                #modal-container .entrada-fila :is(.checkbox-label,.radio-label) { min-height: 44px; white-space: normal; }
+            }
+
+            @media (width < 768px) {
+                #modal-container .entrada-head { display: none; }
+                #modal-container .entrada-fila { grid-template-columns: minmax(0,1fr) auto; gap: var(--nexa-action-gap); }
+                #modal-container .entrada-fila input.form-input { grid-column: 1/-1; grid-row: 2; }
+                #modal-container .modal-body [style*="grid-template-columns"] { grid-template-columns: minmax(0,1fr) !important; }
+            }
+        </style>
     </main>
     </th:block>
 

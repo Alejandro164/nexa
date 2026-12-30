@@ -738,11 +738,177 @@ function listadoAgenda(contenedor) {
     };
 }
 
+function nexaVistaCompacta() {
+    return getComputedStyle(document.documentElement).getPropertyValue('--nexa-breakpoint').trim() !== 'pc';
+}
+
+// En una cuadrícula se difieren solo los GET iniciales de paneles marcados.
+// Los formularios y las solicitudes de actualización mantienen sus disparadores.
+document.addEventListener('htmx:beforeRequest', e => {
+    const panel = e.detail.elt;
+    if (!panel.hasAttribute('data-nx-carga') || !nexaVistaCompacta()) return;
+    const tipo = e.detail.requestConfig.triggeringEvent?.type;
+    if (tipo && tipo !== 'load') return;
+    panel.dataset.nxPendiente = '';
+    e.preventDefault();
+});
+
+// Adapta las pestañas que ya tienen un controlador Alpine o un destino HTMX
+// propio. Los botones renderizados por Thymeleaf son la fuente de permisos.
+function selectorSecciones() {
+    const trazos = {
+        personas: 'M13 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0ZM2 20v-1a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v1M17 4a4 4 0 0 1 0 8m1 2a5 5 0 0 1 4 5v1',
+        usuario: 'M16 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0ZM4 21v-2a5 5 0 0 1 5-5h6a5 5 0 0 1 5 5v2',
+        estudiante: 'M2 9l10-5 10 5-10 5zM6 11v6q6 5 12 0v-6m4-2v8',
+        familia: 'M8 7a3 3 0 1 1-6 0 3 3 0 1 1 6 0Zm14 0a3 3 0 1 1-6 0 3 3 0 1 1 6 0ZM1 18v-3q0-3 5-3m12 0q5 0 5 3v3M15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0ZM7 21q0-4 5-4t5 4',
+        apoyo: 'M12 21 4 13C-2 7 6 0 12 7c6-7 14 0 8 6zM9 12h6m-3-3v6',
+        reloj: 'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0ZM12 6v6l4 2',
+        calendario: 'M3 5h18v16H3zM7 3v4m10-4v4M3 10h18M7 14h1m4 0h1m4 0h.1M7 17h1m4 0h1',
+        lista: 'M9 5H5v16h14V5h-4M9 3h6v4H9zM8 14l3 3 5-6',
+        premio: 'M19 9a7 7 0 1 1-14 0 7 7 0 1 1 14 0ZM8 15l-1 7 5-3 5 3-1-7M9 9l2 2 4-4',
+        balanza: 'M12 2v19m-5 0h10M3 6l18-2M5 6l-4 8h8zm14-2-4 8h8zM1 14q4 5 8 0m6-2q4 5 8 0',
+        carta: 'M2 5h20v14H2zM2 6l10 7L22 6',
+        libreta: 'M5 3h15v18H5zM3 7h4m-4 5h4m-4 5h4M11 8h5m-5 4h4',
+        carpeta: 'M2 6q0-2 2-2h5l3 3h8q2 0 2 2v9q0 2-2 2H4q-2 0-2-2zM2 10h20',
+        maletin: 'M3 7h18v13H3zM9 7V4h6v3M3 12q9 4 18 0M12 13v3',
+        buscar: 'M18 10a8 8 0 1 1-16 0 8 8 0 1 1 16 0Zm-2 6 6 6M6 10l3 3 5-6',
+        editar: 'M13 5H3v16h16V11M17 3l4 4-10 10H7v-4zM15 5l4 4',
+        mochila: 'M5 20V10a7 7 0 0 1 14 0v10q0 1-1 1H6q-1 0-1-1ZM8 21v-8h8v8M10 8h4M3 13v5m18-5v5',
+        aviso: 'M3 10l16-6v14L3 13zM6 14l2 6h3l-2-6M22 9v4',
+        documento: 'M5 3h10l4 4v14H5zM14 3v5h5M9 12h6m-6 4h4',
+        recuperar: 'M3 10a9 9 0 1 1 2 8M3 4v6h6m0 2 3 3 5-6',
+        edificio: 'M2 9l10-6 10 6H2Zm3 3v6m5-6v6m4-6v6m5-6v6M2 21h20',
+        grafico: 'M3 3v18h18M8 16v-5m5 5V5m5 11V8',
+        traslado: 'M3 7h17l-4-4m4 4-4 4m5 6H4l4 4m-4-4 4-4',
+        ajustes: 'M3 6h5m4 0h9M3 12h11m4 0h3M3 18h3m4 0h11M8 4h4v4H8zM14 10h4v4h-4zM6 16h4v4H6z',
+        importar: 'M3 15v6h18v-6M12 3v13m-5-5 5 5 5-5',
+        ruta: 'M7 5a2 2 0 1 1-4 0 2 2 0 1 1 4 0ZM7 5h10a3.5 3.5 0 0 1 0 7H7a3.5 3.5 0 0 0 0 7h10m4 0a2 2 0 1 1-4 0 2 2 0 1 1 4 0Z',
+        mapa: 'M2 6l7-3 6 3 7-3v15l-7 3-6-3-7 3zM9 3v15m6-12v15',
+        niveles: 'M2 7l10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5',
+        nube: 'M6 19a5 5 0 0 1-1-10 7 7 0 0 1 14 1 4.5 4.5 0 0 1-1 9z',
+        chat: 'M21 12a9 9 0 0 1-13 8l-6 2 2-6a9 9 0 1 1 17-4ZM8 12h.1m4 0h.1m4 0h.1',
+        asistente: 'M4 7h16v13H4zM12 3v4m-4 5v2m8-2v2M1 11v5m22-5v5M10 17h4',
+        escudo: 'M12 2l9 4v5q0 7-9 11-9-4-9-11V6zM8 12l3 3 5-6'
+    };
+    const eventos = new AbortController();
+    const {signal} = eventos;
+    let raiz, ruta, actual, solicitud;
+    const claveUrl = () => {
+        const clave = new URLSearchParams(location.search).get('tab')?.trim();
+        return ruta === '/estudiantes' && clave === 'prematricula' ? 'matricula' : clave;
+    };
+    const cargar = clave => {
+        for (const panel of raiz.querySelectorAll('[data-nx-pendiente]')) {
+            if (clave && panel.dataset.nxCarga !== clave) continue;
+            delete panel.dataset.nxPendiente;
+            panel.removeAttribute('data-nx-carga');
+            htmx.trigger(panel, 'nx-cargar');
+        }
+    };
+    return {
+        opciones: [], tituloSeccion: '', cargando: false,
+        init() {
+            const selector = this.$el;
+            raiz = selector.parentElement;
+            ruta = location.pathname;
+            const tabs = selector.nextElementSibling;
+            const iniciar = () => {
+                if (signal.aborted) return;
+                if (!nexaVistaCompacta()) {
+                    this.opciones = [];
+                    cargar();
+                    return;
+                }
+                this.opciones = [...tabs.querySelectorAll('[data-nx-icono]')].map(boton => {
+                    const clave = boton.dataset.nxTab || boton.dataset.tab;
+                    const url = new URL(location.href);
+                    url.searchParams.set('tab', clave);
+                    const etiqueta = boton.querySelector('.item-title') || boton;
+                    const nombre = etiqueta.textContent.replace(/^[^\p{L}\p{N}]+/u, '').trim();
+                    return {clave, nombre, boton, url:url.href, trazo:trazos[boton.dataset.nxIcono]};
+                });
+                const clave = claveUrl() || actual?.clave;
+                const inicial = this.opciones.find(o => o.clave === clave);
+                if (inicial) this.abrir(inicial, false);
+                else this.menu();
+            };
+            raiz.addEventListener('htmx:beforeRequest', e => {
+                const {elt, target, xhr, requestConfig} = e.detail;
+                if (!nexaVistaCompacta() || !actual || requestConfig.verb !== 'get') return;
+                if (elt !== actual.boton && requestConfig.triggeringEvent?.type !== 'nx-cargar') return;
+                // En Personal todas las opciones sustituyen el mismo panel.
+                delete target.dataset.nxPendiente;
+                if (solicitud && solicitud.target === target) solicitud.xhr.abort();
+                solicitud = {xhr, target};
+                this.cargando = true;
+                xhr.addEventListener('loadend', () => {
+                    if (signal.aborted || solicitud?.xhr !== xhr) return;
+                    this.cargando = false;
+                    solicitud = null;
+                }, {once:true});
+            }, {signal});
+            this.$nextTick(iniciar);
+            matchMedia('(width < 1024px)').addEventListener('change', iniciar, {signal});
+            window.addEventListener('popstate', e => {
+                if (location.pathname !== ruta || !nexaVistaCompacta()) return;
+                const destino = this.opciones.find(o => o.clave === claveUrl());
+                if (!destino && (claveUrl() || !actual)) return;
+                e.stopImmediatePropagation();
+                if (destino) this.abrir(destino, false);
+                else this.menu();
+            }, {signal, capture:true});
+            this.$watch('activeTab', clave => {
+                if (!nexaVistaCompacta()) {
+                    actual = null;
+                    return;
+                }
+                if (!actual || actual.clave === clave) return;
+                const opcion = this.opciones.find(o => o.clave === clave);
+                if (!opcion) return;
+                actual = opcion;
+                this.tituloSeccion = opcion.nombre;
+                history.replaceState(history.state, '', opcion.url);
+                cargar(clave);
+            });
+        },
+        elegir(e, opcion) {
+            if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+            e.preventDefault();
+            history.pushState({htmx:true, nxMenu:ruta}, '', opcion.url);
+            this.abrir(opcion, true);
+        },
+        abrir(opcion, enfocar) {
+            actual = opcion;
+            this.tituloSeccion = opcion.nombre;
+            opcion.boton.click();
+            if (!opcion.boton.hasAttribute('hx-get')) cargar(opcion.clave);
+            if (enfocar) this.$nextTick(() => raiz.querySelector('.nx-seccion-cabecera h2').focus({preventScroll:true}));
+        },
+        menu() {
+            const anterior = actual;
+            actual = null;
+            this.cargando = false;
+            this.tituloSeccion = '';
+            if (!anterior) return;
+            this.$nextTick(() => raiz.querySelectorAll('a[data-seccion]').forEach(a => {
+                if (a.dataset.seccion === anterior.clave) a.focus({preventScroll:true});
+            }));
+        },
+        volverAlMenu() {
+            if (history.state?.nxMenu === ruta) return history.back();
+            const url = new URL(location.href);
+            url.searchParams.delete('tab');
+            history.replaceState(history.state, '', url);
+            this.menu();
+        },
+        destroy() { eventos.abort(); }
+    };
+}
+
 // Complemento de fragments/secciones. HTMX conserva los enlaces y el historial
 // de pestañas del módulo. Solo intervenimos en el regreso a su cuadrícula.
 function navegacionSecciones() {
-    const esCompacta = () => getComputedStyle(document.documentElement)
-        .getPropertyValue('--nexa-breakpoint').trim() !== 'pc';
+    const esCompacta = nexaVistaCompacta;
     let mostrarMenu;
     return {
         activeTab: '',

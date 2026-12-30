@@ -74,7 +74,7 @@
         </style>
 
         <div x-data="{ activeTab: 'sesiones' }">
-            <div class="config-tabs-container">
+            <div class="config-tabs-container" data-nexa-adaptable data-nx-pagina="seguridad">
                 <div class="config-tabs">
                     <button class="config-tab-btn" :class="{ 'active': activeTab === 'sesiones' }" @click="activeTab = 'sesiones'">
                         🔒 Sesiones Activas
@@ -145,6 +145,14 @@
             </div>
 
         </div>
+
+        <style>
+            @media (width < 1024px) {
+                .premium-list-item { flex-wrap: wrap; gap: var(--nexa-field-gap); padding: var(--nexa-panel-padding); }
+                .premium-list-item > * { max-width: 100%; }
+                .card:has(> table) { overflow-x: auto; }
+            }
+        </style>
     </main>
     </th:block>
 

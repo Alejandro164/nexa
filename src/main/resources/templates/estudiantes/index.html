@@ -1264,7 +1264,7 @@
                  _onPopState: null,
                  init() {
                      const params = new URLSearchParams(window.location.search);
-                     if (window.location.pathname === '/estudiantes' && !params.has('tab')) {
+                     if (!nexaVistaCompacta() && window.location.pathname === '/estudiantes' && !params.has('tab')) {
                          window.history.replaceState(window.history.state, '', '/estudiantes?tab=' + encodeURIComponent(this.activeTab));
                      }
                      this._onPopState = () => {
@@ -1285,32 +1285,33 @@
                      if (!this.tabsValidas.includes(tab)) return;
                      this.activeTab = tab;
                      const url = '/estudiantes?tab=' + encodeURIComponent(tab);
-                     if (window.location.pathname + window.location.search !== url) {
+                     if (!nexaVistaCompacta() && window.location.pathname + window.location.search !== url) {
                          window.history.pushState({ estudiantesTab: tab }, '', url);
                      }
                  }
              }">
-            <div class="config-tabs-container">
+            <th:block th:replace="~{fragments/secciones :: selector('Estudiantes')}"></th:block>
+            <div class="config-tabs-container" data-nexa-adaptable data-nx-pagina="estudiantes">
                 <div class="config-tabs" role="tablist">
-                    <a href="/estudiantes?tab=expedientes" class="config-tab-btn" role="tab"
+                    <a href="/estudiantes?tab=expedientes" data-nx-icono="carpeta" data-nx-tab="expedientes" class="config-tab-btn" role="tab"
                        :aria-selected="activeTab === 'expedientes'"
                        :class="{ 'active': activeTab === 'expedientes' }"
                        @click.prevent="cambiarTab('expedientes')">
                         📁 Expedientes
                     </a>
-                    <a href="/estudiantes?tab=matricula" class="config-tab-btn" role="tab"
+                    <a href="/estudiantes?tab=matricula" data-nx-icono="estudiante" data-nx-tab="matricula" class="config-tab-btn" role="tab"
                        :aria-selected="activeTab === 'matricula'"
                        :class="{ 'active': activeTab === 'matricula' }"
                        @click.prevent="cambiarTab('matricula')">
                         🎓 Matrícula
                     </a>
-                    <a href="/estudiantes?tab=familiares" class="config-tab-btn" role="tab"
+                    <a href="/estudiantes?tab=familiares" data-nx-icono="familia" data-nx-tab="familiares" class="config-tab-btn" role="tab"
                        :aria-selected="activeTab === 'familiares'"
                        :class="{ 'active': activeTab === 'familiares' }"
                        @click.prevent="cambiarTab('familiares')">
                         👨‍👩‍👧 Relaciones Familiares
                     </a>
-                    <a href="/estudiantes?tab=adecuaciones" class="config-tab-btn" role="tab"
+                    <a href="/estudiantes?tab=adecuaciones" data-nx-icono="apoyo" data-nx-tab="adecuaciones" class="config-tab-btn" role="tab"
                        :aria-selected="activeTab === 'adecuaciones'"
                        :class="{ 'active': activeTab === 'adecuaciones' }"
                        @click.prevent="cambiarTab('adecuaciones')">
@@ -1321,12 +1322,12 @@
 
             <!-- Expedientes -->
             <div x-show="activeTab === 'expedientes'" class="tab-pane" x-cloak>
-                <div hx-get="/estudiantes/expedientes" hx-trigger="load" hx-swap="innerHTML"></div>
+                <div hx-get="/estudiantes/expedientes" data-nx-carga="expedientes" hx-trigger="load, nx-cargar" hx-swap="innerHTML"></div>
             </div>
 
             <!-- Matrícula (unificada: Prematrícula + Matrícula en borrador) -->
             <div x-show="activeTab === 'matricula'" class="tab-pane" x-cloak>
-                <div hx-get="/estudiantes/matricula" hx-trigger="load" hx-swap="innerHTML"></div>
+                <div hx-get="/estudiantes/matricula" data-nx-carga="matricula" hx-trigger="load, nx-cargar" hx-swap="innerHTML"></div>
             </div>
 
             <!-- Relaciones Familiares -->
@@ -3418,6 +3419,37 @@
                 };
             }
         </script>
+
+        <style>
+            @media (width < 1024px) {
+                .est-toolbar, .est-min-header, .est-min-footer, .est-min-body {
+                    padding: var(--nexa-panel-padding); gap: var(--nexa-action-gap);
+                }
+                .est-min-footer-inline { padding-inline: 0; }
+                .est-min-body { max-height: 70dvh; min-height: 0; }
+                .est-min-body :is(.est-min-form-grid,.est-auto-grid,.est-detail-grid) { gap: var(--nexa-field-gap); }
+                .est-toolbar :is(.est-search-group,.est-filter-label,.est-input-wrap) { min-width: 0; max-width: 100%; }
+                .est-min-header > div, .est-detail-grid > *, .est-min-tabs { min-width: 0; }
+                .est-min-tabs { flex-wrap: wrap; gap: var(--nexa-action-gap); margin-bottom: var(--nexa-section-gap); }
+                .est-min-tab { flex: 1 1 auto; white-space: normal; padding: .5rem; }
+                :is(.est-min-tab,.est-btn-outline,.est-min-close,.est-btn-solid,.est-btn-primary,.est-min-actions button,.est-file-actions button) {
+                    min-height: var(--nexa-control-min-height); max-width: 100%;
+                }
+                .est-min-actions, .est-lookup-row, .est-mat-esp-add-row, .est-file-actions { flex-wrap: wrap; gap: var(--nexa-action-gap); }
+                .est-table-wrap { max-width: 100%; overflow-x: auto; }
+            }
+
+            @media (width < 768px) {
+                .est-toolbar > :is(.est-search-group,.est-filter-label,.btn,.btn-primary) { width: 100%; flex: 1 1 100%; }
+                .est-search-group { flex-wrap: wrap; }
+                .est-campo-wrap, .est-input-wrap, .est-campo-select { width: 100%; }
+                .est-campo-wrap { border-right: 0; border-bottom: 1px solid var(--border); }
+                .est-min-tabs { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); }
+                .est-min-body :is(.est-auto-grid,.est-auto-grid-fit) { grid-template-columns: minmax(0,1fr); }
+                .est-min-body :is(.est-auto-grid,.est-auto-grid-fit) > * { grid-column: 1/-1; min-width: 0; }
+                .est-pagination-controls { width: 100%; justify-content: space-between; }
+            }
+        </style>
     </main>
     </th:block>
 

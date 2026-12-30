@@ -231,15 +231,16 @@
 
         <div x-data="{ activeTab: 'directorio' }">
             <!-- Menú Horizontal -->
-            <div class="config-tabs-container">
+            <th:block th:replace="~{fragments/secciones :: selector('Docentes')}"></th:block>
+            <div class="config-tabs-container" data-nexa-adaptable data-nx-pagina="docentes">
                 <div class="config-tabs">
-                    <button class="config-tab-btn" :class="{ 'active': activeTab === 'directorio' }" @click="activeTab = 'directorio'">
+                    <button data-nx-icono="personas" data-nx-tab="directorio" class="config-tab-btn" :class="{ 'active': activeTab === 'directorio' }" @click="activeTab = 'directorio'">
                         📋 Directorio
                     </button>
-                    <button class="config-tab-btn" :class="{ 'active': activeTab === 'disponibilidad' }" @click="activeTab = 'disponibilidad'; htmx.ajax('GET', '/docentes/disponibilidad', { target: '#docentes-disponibilidad-container', swap: 'outerHTML' })">
+                    <button data-nx-icono="reloj" data-nx-tab="disponibilidad" class="config-tab-btn" :class="{ 'active': activeTab === 'disponibilidad' }" @click="activeTab = 'disponibilidad'; htmx.ajax('GET', '/docentes/disponibilidad', { target: '#docentes-disponibilidad-container', swap: 'outerHTML' })">
                         ⏳ Disponibilidad
                     </button>
-                    <button class="config-tab-btn" :class="{ 'active': activeTab === 'asignaciones' }" @click="activeTab = 'asignaciones'; htmx.ajax('GET', '/docentes/asignaciones', { target: '#docentes-asignaciones-container', swap: 'outerHTML' })">
+                    <button data-nx-icono="maletin" data-nx-tab="asignaciones" class="config-tab-btn" :class="{ 'active': activeTab === 'asignaciones' }" @click="activeTab = 'asignaciones'; htmx.ajax('GET', '/docentes/asignaciones', { target: '#docentes-asignaciones-container', swap: 'outerHTML' })">
                         💼 Carga Laboral
                     </button>
                 </div>
@@ -259,6 +260,25 @@
             </div>
 
         </div>
+
+        <style>
+            @media (width < 1024px) {
+                .dir-header, .dir-filters, .disp-docente-wrap, .dir-card-header { flex-wrap: wrap; gap: var(--nexa-action-gap); min-width: 0; }
+                .dir-search, .disp-docente-wrap { max-width: 100%; }
+                :is(#docentes-disponibilidad-container,#docentes-asignaciones-container) .filters-bar .academic-select {
+                    width: 100%; min-width: 0; max-width: 100%;
+                }
+                #docentes-disponibilidad-container .schedule-scroll { padding: var(--nexa-panel-padding); }
+                #docentes-disponibilidad-container .disp-grid { min-width: 39rem; }
+                .docente-materias-grid { grid-template-columns: repeat(auto-fit,minmax(min(100%,14rem),1fr)); }
+            }
+
+            @media (width < 768px) {
+                #docentes-asignaciones-container .grid-container { grid-template-columns: minmax(0,1fr) !important; gap: var(--nexa-field-gap) !important; }
+                .dir-filters > *, .dir-search, .filters-bar > .disp-docente-wrap { width: 100%; flex-basis: 100%; }
+                .modal-body [style*="grid-template-columns"] { grid-template-columns: 1fr !important; }
+            }
+        </style>
     </main>
     </th:block>
 </body>

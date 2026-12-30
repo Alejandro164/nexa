@@ -379,13 +379,14 @@
         <div x-data="{ activeTab: 'notas' }">
 
             <!-- ==================== MENU HORIZONTAL ==================== -->
-            <div class="config-tabs-container">
+            <th:block th:replace="~{fragments/secciones :: selector('Conducta')}"></th:block>
+            <div class="config-tabs-container" data-nexa-adaptable data-nx-pagina="conducta">
                 <div class="config-tabs">
-                    <button class="config-tab-btn" :class="{ 'active': activeTab === 'notas' }"
+                    <button data-nx-icono="lista" data-nx-tab="notas" class="config-tab-btn" :class="{ 'active': activeTab === 'notas' }"
                             @click="activeTab = 'notas'">
                         Notas de Conducta
                     </button>
-                    <button class="config-tab-btn" :class="{ 'active': activeTab === 'llamadas' }"
+                    <button data-nx-icono="aviso" data-nx-tab="llamadas" class="config-tab-btn" :class="{ 'active': activeTab === 'llamadas' }"
                             @click="activeTab = 'llamadas'"
                             hx-get="/conducta/llamadas"
                             hx-target="#llamadas-panel"
@@ -393,7 +394,7 @@
                             hx-swap="innerHTML">
                         Llamadas de Atención
                     </button>
-                    <button class="config-tab-btn" :class="{ 'active': activeTab === 'boletas' }"
+                    <button data-nx-icono="documento" data-nx-tab="boletas" class="config-tab-btn" :class="{ 'active': activeTab === 'boletas' }"
                             @click="activeTab = 'boletas'"
                             hx-get="/conducta/boletas"
                             hx-target="#boletas-panel"
@@ -401,11 +402,11 @@
                             hx-swap="innerHTML">
                         Boletas
                     </button>
-                    <button class="config-tab-btn" :class="{ 'active': activeTab === 'lecciones-guia' }"
+                    <button data-nx-icono="libreta" data-nx-tab="lecciones-guia" class="config-tab-btn" :class="{ 'active': activeTab === 'lecciones-guia' }"
                             @click="activeTab = 'lecciones-guia'">
                         Lecciones Guía
                     </button>
-                    <button class="config-tab-btn" :class="{ 'active': activeTab === 'recuperacion' }"
+                    <button data-nx-icono="recuperar" data-nx-tab="recuperacion" class="config-tab-btn" :class="{ 'active': activeTab === 'recuperacion' }"
                             @click="activeTab = 'recuperacion'">
                         Recuperación
                     </button>
@@ -413,7 +414,7 @@
             </div>
 
             <div x-show="activeTab === 'notas'" class="tab-pane">
-                <div id="notas-panel" hx-get="/conducta/notas" hx-trigger="load" hx-swap="innerHTML">
+                <div id="notas-panel" hx-get="/conducta/notas" data-nx-carga="notas" hx-trigger="load, nx-cargar" hx-swap="innerHTML">
                     <div class="table-card">
                         <div style="padding: 2rem; text-align:center; color: var(--text-secondary);">Cargando notas de conducta…</div>
                     </div>
@@ -463,6 +464,23 @@
             }
         </script>
 
+        <style>
+            @media (width < 1024px) {
+                .conducta-toolbar { padding: var(--nexa-panel-padding); gap: var(--nexa-field-gap); }
+                .conducta-filters-row, .conducta-actions, .conducta-search-row, .conducta-leyenda {
+                    flex-wrap: wrap; gap: var(--nexa-action-gap); min-width: 0;
+                }
+                .conducta-toolbar :is(.filter-input,.conducta-search,select) { min-width: 0; max-width: 100%; }
+                .conducta-table .actions-cell { flex-wrap: wrap; }
+            }
+
+            @media (width < 768px) {
+                .conducta-toolbar :is(.conducta-search,.conducta-actions,.conducta-filters-row > *, .conducta-btn) {
+                    flex: 1 1 100%; width: 100%; max-width: 100%; min-width: 0;
+                }
+                .conducta-stats, .con-det-conceptos { grid-template-columns: repeat(2,minmax(0,1fr)); }
+            }
+        </style>
     </main>
     </th:block>
 

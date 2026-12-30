@@ -257,7 +257,7 @@
             }
         </style>
 
-        <div class="config-tabs-container">
+        <div class="config-tabs-container" data-nexa-adaptable data-nx-pagina="oficios">
             <div class="config-tabs">
                 <button type="button" class="config-tab-btn" :class="{ 'active': activeTab === 'circulares' }"
                         @click="activeTab = 'circulares'">
@@ -327,6 +327,20 @@
             }
         </script>
 
+        <style>
+            @media (width < 1024px) {
+                .oficios-toolbar { padding: var(--nexa-panel-padding); flex-wrap: wrap; gap: var(--nexa-action-gap); }
+                .oficios-toolbar .search-bar { min-width: 0; flex: 1 1 16rem; max-width: 100%; }
+                .oficios-toolbar .search-bar input { width: 100%; min-width: 0; }
+                .oficios-toolbar .filters { flex-wrap: wrap; min-width: 0; gap: var(--nexa-action-gap); }
+                .oficios-table :is(button,a) { min-height: 44px; }
+            }
+
+            @media (width < 768px) {
+                .oficios-toolbar > *, .oficios-toolbar .filters > * { flex-basis: 100%; width: 100%; }
+                .oficios-table[data-fichas] td > div { max-width: 100%; flex-wrap: wrap; min-width: 0; }
+            }
+        </style>
     </main>
     </th:block>
 
