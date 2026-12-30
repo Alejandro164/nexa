@@ -9,7 +9,7 @@
                 scroll-padding-bottom: var(--nx-barra-alto);
             }
             body > .main-wrapper { min-width: 0; padding-bottom: var(--nx-barra-alto); }
-            body:has(.sidebar.mobile-open) { overflow: hidden; }
+            body:has(.sidebar.mobile-open, #nx-cuenta-menu[open]) { overflow: hidden; }
             .sidebar-nav .nav-item { min-height: var(--nexa-control-min-height); }
             .topbar .mobile-menu-btn, .topbar .ms-cabecera,
             .topbar .topbar-profile:has(> .profile-btn), .topbar .topbar-secundario,
@@ -97,33 +97,56 @@
             }
             .nx-inicio[aria-current="page"] svg { fill: currentColor; }
             .nx-icono .mensajes-contador { top: -.25rem; right: -.375rem; }
-            .nx-cuenta { position: relative; }
-            .nx-cuenta .profile-dropdown {
-                top: auto;
-                bottom: calc(100% + .5rem);
-                left: .5rem;
-                right: auto;
-                width: min(18rem, calc(100vw - 2 * var(--nexa-page-x)));
-                max-height: calc(100dvh - var(--nx-barra-alto) - var(--topbar-height) - 1rem);
+            #nx-cuenta-menu[open] {
+                display: flex;
+                flex-direction: column;
+                overflow: hidden;
+                color: var(--text-primary);
+                animation: nx-abrir-perfil var(--nx-menu-duracion) cubic-bezier(.4, 0, .2, 1);
+            }
+            @keyframes nx-abrir-perfil {
+                from { transform: translateX(-100%); }
+            }
+            #nx-cuenta-menu::backdrop { background: transparent; }
+            .nx-perfil-opciones {
+                width: min(100%, 36rem);
+                margin-inline: auto;
+                padding: var(--nexa-section-gap) var(--nexa-page-x);
                 overflow-y: auto;
                 overscroll-behavior: contain;
                 overflow-wrap: anywhere;
             }
-            .nx-cuenta .dropdown-item { min-height: var(--nexa-control-min-height); }
-            @media (prefers-reduced-motion: reduce) {
-                .nx-cuenta .profile-dropdown { transition: none !important; }
+            .nx-perfil-avatar {
+                display: grid;
+                place-items: center;
+                width: 4rem; height: 4rem;
+                margin-inline: auto;
+                border-radius: 50%;
+                background: var(--primary);
+                color: white;
+                font-size: 1.5rem;
+                font-weight: 600;
             }
+            .nx-perfil-opciones .dropdown-header { text-align: center; }
+            .nx-perfil-opciones .dropdown-user-name { font-size: 1.125rem; }
+            .nx-perfil-opciones .dropdown-user-role { font-size: .875rem; }
+            .nx-perfil-opciones .dropdown-item {
+                min-height: var(--nexa-control-min-height);
+                padding-block: 1rem;
+                gap: .875rem;
+                font-size: 1rem;
+            }
+            .nx-perfil-opciones .dropdown-item:not(.danger) { color: var(--text-primary); }
+            .nx-perfil-opciones .dropdown-item svg { width: 1.25rem; height: 1.25rem; flex: none; }
         }
     </style>
 
     <nav id="navegacion-movil" class="nx-barra" aria-label="Navegación principal"
          :inert="mobileMenuOpen ? true : null">
-        <div class="nx-cuenta" x-data="{ open: false }" @click.outside="open = false"
-             @keydown.escape.stop="open = false; $refs.perfil.focus()"
-             @focusin.window="if (!$el.contains($event.target)) open = false"
-             @resize.window="if (!nexaVistaCompacta()) open = false">
-            <button id="nx-perfil" type="button" class="nx-acceso" x-ref="perfil" @click="open = !open"
-                    :aria-expanded="open" aria-controls="nx-cuenta-menu">
+        <div x-data="{ open: false }" @popstate.window="open = false"
+             @resize.window="if (open && !nexaVistaCompacta()) open = false">
+            <button id="nx-perfil" type="button" class="nx-acceso" @click="open = true"
+                    :aria-expanded="open" aria-controls="nx-cuenta-menu" aria-haspopup="dialog">
                 <span class="nx-icono">
                     <svg viewBox="0 0 24 24" aria-hidden="true">
                         <circle cx="12" cy="7" r="4"/>
@@ -132,10 +155,24 @@
                 </span>
                 Perfil
             </button>
-            <div id="nx-cuenta-menu" class="profile-dropdown" x-show="open" x-cloak
-                 x-transition.opacity.duration.150ms>
-                <th:block th:replace="~{layout/header :: opcionesPerfil}"></th:block>
-            </div>
+            <dialog id="nx-cuenta-menu" aria-labelledby="nx-perfil-titulo"
+                    x-effect="open ? $el.showModal() : $el.close()" @close="open = false">
+                <header class="sidebar-header">
+                    <h2 id="nx-perfil-titulo" class="sidebar-brand">Perfil</h2>
+                    <button type="button" class="sidebar-cerrar" aria-label="Cerrar perfil"
+                            autofocus @click="open = false">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                             stroke-width="2" stroke-linecap="round" aria-hidden="true">
+                            <path d="M6 6l12 12M6 18L18 6"/>
+                        </svg>
+                    </button>
+                </header>
+                <div class="nx-perfil-opciones">
+                    <span class="nx-perfil-avatar" aria-hidden="true"
+                          th:text="${#strings.substring(#authentication.principal.nombre, 0, 1).toUpperCase()}"></span>
+                    <th:block th:replace="~{layout/header :: opcionesPerfil}"></th:block>
+                </div>
+            </dialog>
         </div>
 
         <a class="nx-acceso" href="/agenda" hx-get="/agenda" data-espera="ag-espera"
@@ -177,9 +214,9 @@
             Chat
         </a>
 
-        <button id="nx-menu" type="button" class="nx-acceso" aria-controls="menu-principal"
+        <button id="nx-menu" type="button" class="nx-acceso" aria-controls="menu-principal" aria-haspopup="dialog"
                 :aria-expanded="mobileMenuOpen"
-                @click="mobileMenuOpen = true; $nextTick(() => document.querySelector('.sidebar-cerrar').focus({ preventScroll: true }))">
+                @click="mobileMenuOpen = true; $nextTick(() => document.querySelector('#menu-principal .sidebar-cerrar').focus({ preventScroll: true }))">
             <span class="nx-icono">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
             </span>

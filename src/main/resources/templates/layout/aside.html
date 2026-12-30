@@ -4,6 +4,10 @@
        xmlns:sec="http://www.thymeleaf.org/extras/spring-security"
        x-data="modoMenu()"
        x-effect="accesosMoviles = ve('admin director docente estudiante padre')"
+       :role="mobileMenuOpen && nexaVistaCompacta() ? 'dialog' : null"
+       :aria-modal="mobileMenuOpen && nexaVistaCompacta() ? 'true' : null"
+       :aria-label="mobileMenuOpen && nexaVistaCompacta() ? 'Menú' : null"
+       @popstate.window="if (mobileMenuOpen && nexaVistaCompacta()) cerrarMenuMovil()"
        @nx-inicio.window="if (modo === 'system' && esAdmin) elegir('admin', false)"
        th:attr="data-admin=${#authorization.expression('hasAuthority(''ROLE_ADMIN'')')},data-system=${#authorization.expression('hasAuthority(''ROLE_SYSTEM_CONFIG'')')}"
        x-bind:class="{ 'collapsed': sidebarCollapsed && !mobileMenuOpen, 'mobile-open': mobileMenuOpen }">

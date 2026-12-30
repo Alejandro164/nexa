@@ -1324,10 +1324,14 @@
             @media (prefers-reduced-motion: reduce) {
                 :root { --nx-menu-duracion: 0s; }
             }
-            .sidebar, .sidebar.collapsed {
-                left: auto; right: 0; height: 100dvh; width: min(var(--sidebar-width), 100vw);
-                border-right: 0; border-left: 1px solid var(--sidebar-border);
-                border-radius: var(--radius) 0 0 var(--radius);
+            .sidebar, .sidebar.collapsed, #nx-cuenta-menu {
+                position: fixed; inset: 0; width: 100%; height: 100dvh;
+                max-width: none; max-height: none; margin: 0; border: 0;
+                padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px)
+                         env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+                background: var(--surface-solid); overscroll-behavior: contain;
+            }
+            .sidebar {
                 transition: var(--nx-menu-transicion);
             }
             .sidebar:not(.mobile-open) {
@@ -1335,18 +1339,8 @@
                 visibility: hidden;
                 transition: var(--nx-menu-transicion), visibility 0s var(--nx-menu-duracion);
             }
-            .sidebar-overlay {
-                display: block;
-                background: rgb(15 23 42 / 28%);
-                opacity: 0;
-                visibility: hidden;
-                transition: opacity var(--nx-menu-duracion), visibility 0s var(--nx-menu-duracion);
-            }
-            .sidebar-overlay.show {
-                opacity: 1;
-                visibility: visible;
-                transition-delay: 0s;
-            }
+            .sidebar-overlay.show { display: none; }
+            .main-wrapper[inert] { isolation: isolate; }
             .sidebar-header { padding: 0 var(--nexa-panel-padding); gap: .75rem; }
             .sidebar .sidebar-movil { display: flex; }
             .sidebar-cerrar, .sidebar-bitacora {
@@ -1354,7 +1348,7 @@
                 cursor: pointer; font-family: inherit;
             }
             .sidebar-cerrar {
-                margin-left: auto; align-items: center; justify-content: center;
+                display: flex; margin-left: auto; align-items: center; justify-content: center;
                 width: var(--nexa-control-min-height); height: var(--nexa-control-min-height);
             }
             .sidebar-nav { min-height: 0; overscroll-behavior: contain; }
@@ -1365,6 +1359,7 @@
         @media (width < 1024px) and (height < 32rem) {
             .sidebar { overflow-y: auto; overscroll-behavior: contain; }
             .sidebar > * { flex-shrink: 0; }
+            .sidebar-header { position: sticky; top: 0; background: var(--surface-solid); z-index: 121; }
             .sidebar-nav { flex: none; overflow: visible; }
         }
 
