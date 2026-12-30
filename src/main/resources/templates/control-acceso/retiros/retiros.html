@@ -39,7 +39,7 @@
         <div style="padding: 0 1.5rem 1.5rem 1.5rem;">
             <div th:if="${retiros != null && !retiros.empty}">
                 <div class="table-container">
-                    <table class="table">
+                    <table data-fichas-tablet class="table">
                         <thead>
                             <tr>
                                 <th>Estudiante</th>
@@ -72,11 +72,11 @@
                                     <div class="d-flex gap-1">
                                         <form th:if="${r.estado.toString() == 'PENDIENTE'}" th:action="@{/control-de-acceso/retiros/autorizar}" method="post" style="margin:0;">
                                             <input type="hidden" name="retiroId" th:value="${r.id}" />
-                                            <button type="submit" class="btn-accion btn-autorizar" style="padding:0.3rem 0.65rem; font-size:0.7rem;">✓</button>
+                                            <button type="submit" class="btn-accion btn-autorizar" aria-label="Autorizar" style="padding:0.3rem 0.65rem; font-size:0.7rem;">✓</button>
                                         </form>
                                         <form th:if="${r.estado.toString() == 'PENDIENTE'}" th:action="@{/control-de-acceso/retiros/denegar}" method="post" style="margin:0;">
                                             <input type="hidden" name="retiroId" th:value="${r.id}" />
-                                            <button type="submit" class="btn-accion btn-denegar" style="padding:0.3rem 0.65rem; font-size:0.7rem;">✕</button>
+                                            <button type="submit" class="btn-accion btn-denegar" aria-label="Denegar" style="padding:0.3rem 0.65rem; font-size:0.7rem;">✕</button>
                                         </form>
                                         <form th:if="${r.estado.toString() == 'AUTORIZADO'}" th:action="@{/control-de-acceso/retiros/salida}" method="post"
                                               style="margin:0; display:flex; gap:4px; align-items:center;">

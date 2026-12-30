@@ -33,7 +33,7 @@
         </div>
 
         <div class="table-container">
-            <table class="table carga-table">
+            <table class="table carga-table" data-fichas-tablet>
                 <thead>
                     <tr>
                         <th style="width:72px;">#</th>
@@ -86,7 +86,7 @@
                                             hx-target="#modal-container"
                                             hx-swap="innerHTML"
                                             hx-on:htmx:after-request="if (event.detail.successful) abrirModalInstitucional()"
-                                            aria-label="Ver detalle">
+                                            aria-label="Ver detalle" data-accion-movil="Ver">
                                         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
                                             <path stroke-linecap="round" stroke-linejoin="round" d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/>
                                             <circle cx="12" cy="12" r="3"/>
@@ -97,7 +97,7 @@
                                     <a class="btn-xs btn-ghost carga-action"
                                        th:href="@{/configuracion-institucional/cargas-estudiantes/{id}/errores(id=${fila.id})}"
                                        download
-                                       aria-label="Descargar archivo de errores">
+                                       aria-label="Descargar archivo de errores" data-accion-movil="Errores">
                                         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
                                             <path stroke-linecap="round" stroke-linejoin="round" d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
                                             <polyline stroke-linecap="round" stroke-linejoin="round" points="7 10 12 15 17 10"/>
@@ -109,7 +109,7 @@
                                     <button type="button" class="btn-xs btn-ghost carga-action"
                                             th:attr="data-url=@{/configuracion-institucional/cargas-estudiantes/{id}/deshacer(id=${fila.id}, pagina=${historial.pagina}, tamano=${historial.tamano})},data-mensaje=${fila.mensajeConfirmar}"
                                             onclick="abrirDeshacerCarga(this)"
-                                            aria-label="Deshacer carga">
+                                            aria-label="Deshacer carga" data-accion-movil="Deshacer">
                                         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
                                             <polyline stroke-linecap="round" stroke-linejoin="round" points="9 14 4 9 9 4"/>
                                             <path stroke-linecap="round" stroke-linejoin="round" d="M20 20v-7a4 4 0 0 0-4-4H4"/>

@@ -27,6 +27,10 @@
         <style>
             @media (width < 1024px) {
                 #direcciones-list .module-card { overflow-x: auto; }
+                #direcciones-list [data-fichas] td[data-campo-movil="Direcciones"] { grid-column: 1/-1; }
+                #direcciones-list [data-fichas] td[data-campo-movil="Direcciones"] > span {
+                    max-width: 100%; flex-wrap: wrap; margin-inline: 0 !important;
+                }
                 #modal-container .entrada-fila :is(.checkbox-label,.radio-label) { min-height: 44px; white-space: normal; }
             }
 

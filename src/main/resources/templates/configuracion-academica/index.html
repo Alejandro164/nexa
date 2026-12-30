@@ -1009,11 +1009,13 @@
         <style>
             @media (width < 1024px) {
                 .schedule-filters, .academic-form-grid { gap: var(--nexa-field-gap); }
+                .schedule-scroll { max-height: 70dvh; overflow-y: auto; }
                 .schedule-scroll .schedule-grid {
                     min-width: calc(5rem + var(--schedule-days,5) * 9rem) !important;
                     grid-template-columns: 5rem repeat(var(--schedule-days,5), minmax(9rem,1fr));
                 }
                 .schedule-grid .schedule-hour { position: sticky; left: 0; z-index: 2; background-color: var(--input-bg); }
+                .schedule-grid .schedule-head { position: sticky; top: 0; z-index: 2; }
                 .schedule-grid .schedule-hour.schedule-head { z-index: 3; }
                 .schedule-slot-multi { flex-direction: column; }
                 .schedule-slot-multi .schedule-slot-item { flex: 1 0 auto; padding-right: 44px; }

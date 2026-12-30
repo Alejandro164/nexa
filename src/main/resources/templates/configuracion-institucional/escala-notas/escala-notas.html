@@ -308,9 +308,36 @@
             white-space: nowrap;
             border: 0;
         }
-        @media (max-width: 768px) {
+        @media screen and (width < 1024px) {
+            #institucional-escala-notas-panel .escala-form {
+                grid-template-columns: minmax(0, 1fr); gap: var(--nexa-section-gap);
+            }
+            #institucional-escala-notas-panel .escala-tabla .rebaja-cantidad {
+                flex-wrap: wrap; gap: var(--nexa-action-gap);
+            }
+            #institucional-escala-notas-panel .escala-quitar {
+                min-width: var(--nexa-control-min-height); min-height: var(--nexa-control-min-height);
+            }
+        }
+        @media screen and (width < 768px) {
             #institucional-escala-notas-panel .escala-politicas {
-                grid-template-columns: 1fr;
+                grid-template-columns: minmax(0, 1fr);
+            }
+            #institucional-escala-notas-panel :is(.escala-politicas,.escala-regla,.escala-pie,.asistencia-nota,.escala-guardar) {
+                padding-inline: var(--nexa-panel-padding);
+            }
+            #institucional-escala-notas-panel .escala-tabla .escala-input-nombre {
+                min-width: 0; max-width: none;
+            }
+            #institucional-escala-notas-panel .escala-centro:has(> [style*="display: none"]) { display: none; }
+            #institucional-escala-notas-panel .escala-tabla .escala-quitar {
+                gap: .375rem; grid-auto-flow: column; width: 100%; justify-content: center;
+                background: var(--input-bg); font: inherit;
+            }
+            #institucional-escala-notas-panel .escala-quitar::after { content: 'Quitar'; }
+            #institucional-escala-notas-panel .escala-radio { margin: .75rem; }
+            #institucional-escala-notas-panel .escala-tabla .rebaja-ajuste td {
+                background: transparent; border-top: none;
             }
         }
     </style>
@@ -374,7 +401,7 @@
             </div>
 
             <div class="table-container">
-                <table class="table escala-tabla">
+                <table class="table escala-tabla" data-fichas-movil>
                     <thead>
                         <tr>
                             <th>Tramo</th>
@@ -387,7 +414,7 @@
                     <tbody>
                         <template x-for="(tramo, i) in tramos" :key="tramo.id">
                             <tr>
-                                <td>
+                                <td data-campo-movil="Tramo">
                                     <div class="escala-tramo-nombre">
                                         <span class="escala-punto" :class="'tono-' + tonoDe(i)" aria-hidden="true"></span>
                                         <input class="form-input escala-input-nombre" type="text" maxlength="24" required
@@ -395,7 +422,7 @@
                                                :aria-label="'Nombre del tramo ' + (i + 1)">
                                     </div>
                                 </td>
-                                <td>
+                                <td data-campo-movil="Desde">
                                     <input class="form-input escala-input-num" type="number" inputmode="numeric"
                                            step="1" required
                                            :min="limites(i).min" :max="limites(i).max"
@@ -404,8 +431,8 @@
                                            @change="alEditarCorte(tramo)" @wheel.prevent
                                            :aria-label="'Inicio de ' + (tramo.nombre || ('tramo ' + (i + 1)))">
                                 </td>
-                                <td class="escala-hasta" x-text="textoHasta(i)"></td>
-                                <td class="escala-centro">
+                                <td class="escala-hasta" data-campo-movil="Hasta" x-text="textoHasta(i)"></td>
+                                <td class="escala-centro" data-campo-movil="Aprueba desde">
                                     <input class="escala-radio" type="radio" name="corteEscala"
                                            x-show="!esPiso(i)"
                                            :checked="tramo.id === corteId"
@@ -502,7 +529,7 @@
 
             <div x-show="modoAsistencia === 'REGLAMENTO_MEP'">
                 <div class="table-container">
-                    <table class="table escala-tabla asistencia-tabla">
+                    <table class="table escala-tabla asistencia-tabla" data-fichas-movil>
                         <thead>
                             <tr>
                                 <th>Ausencias injustificadas del total de lecciones</th>
@@ -512,11 +539,11 @@
                         </thead>
                         <tbody>
                             <tr th:each="t : ${tablaAsistencia}">
-                                <td th:text="${t.hasta() != null
+                                <td data-campo-movil="Ausencias injustificadas" th:text="${t.hasta() != null
                                         ? (t.desde() == 0 ? 'Menos de ' + t.hasta() + '%' : 'Del ' + t.desde() + '% a menos del ' + t.hasta() + '%')
                                         : t.desde() + '% o más'}">Menos de 10%</td>
-                                <td><strong th:text="${t.asignacion() + '%'}">5%</strong> <span class="asistencia-de">de 5%</span></td>
-                                <td th:text="${t.nota()}">100</td>
+                                <td data-campo-movil="Se asigna"><strong th:text="${t.asignacion() + '%'}">5%</strong> <span class="asistencia-de">de 5%</span></td>
+                                <td data-campo-movil="Nota del rubro" th:text="${t.nota()}">100</td>
                             </tr>
                         </tbody>
                         <tfoot>
@@ -545,7 +572,7 @@
 
             <div x-show="modoAsistencia === 'PERSONALIZADO'" x-cloak>
                 <div class="table-container">
-                    <table class="table escala-tabla">
+                    <table class="table escala-tabla" data-fichas-movil>
                         <thead>
                             <tr>
                                 <th>Registro</th>
@@ -558,7 +585,7 @@
                                  Las celdas van con x-if para que el campo del ajuste exista solo en esa fila. -->
                             <template x-for="fila in filasAsistencia" :key="fila.id">
                                 <tr :class="{ 'rebaja-inactiva': reemplazadaPorJustificadas(fila), 'rebaja-ajuste': esAjuste(fila) }">
-                                    <td style="font-weight: 500;">
+                                    <td style="font-weight: 500;" data-campo-movil="Registro">
                                         <template x-if="esAjuste(fila)">
                                             <div>
                                                 <label for="asistencia-justificadas">Ausencias justificadas que forman una injustificada</label>
@@ -584,7 +611,7 @@
                                     </td>
                                     </template>
                                     <template x-if="!esAjuste(fila)">
-                                    <td>
+                                    <td data-campo-movil="Cada">
                                         <div class="rebaja-cantidad">
                                             <input class="form-input escala-input-num" type="number" inputmode="numeric"
                                                    min="1" max="30" step="1" required
@@ -596,7 +623,7 @@
                                     </td>
                                     </template>
                                     <template x-if="!esAjuste(fila)">
-                                    <td>
+                                    <td data-campo-movil="Bajan">
                                         <div class="rebaja-cantidad">
                                             <input class="form-input escala-input-num" type="number" inputmode="numeric"
                                                    min="0" max="100" step="1" required
@@ -641,7 +668,7 @@
             </div>
 
             <div class="table-container">
-                <table class="table escala-tabla">
+                <table class="table escala-tabla" data-fichas-movil>
                     <thead>
                         <tr>
                             <th>Registro</th>
@@ -652,8 +679,8 @@
                     <tbody>
                         <template x-for="fila in rebajasConducta" :key="fila.id">
                             <tr>
-                                <td style="font-weight: 500;" x-text="fila.nombre"></td>
-                                <td>
+                                <td style="font-weight: 500;" data-campo-movil="Registro" x-text="fila.nombre"></td>
+                                <td data-campo-movil="Cada">
                                     <div class="rebaja-cantidad">
                                         <input class="form-input escala-input-num" type="number" inputmode="numeric"
                                                min="1" max="30" step="1" required
@@ -662,7 +689,7 @@
                                         <span x-text="unidadDe(fila)"></span>
                                     </div>
                                 </td>
-                                <td>
+                                <td data-campo-movil="Bajan">
                                     <div class="rebaja-cantidad">
                                         <input class="form-input escala-input-num" type="number" inputmode="numeric"
                                                min="0" max="100" step="1" required

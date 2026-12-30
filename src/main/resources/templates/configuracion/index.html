@@ -1544,12 +1544,41 @@
                     min-height: var(--nexa-control-min-height);
                 }
                 #configuracion-content .chat-perm-modal { max-height: calc(100dvh - 2rem); overflow-y: auto; }
+                #configuracion-content .chat-perm-table-wrap {
+                    container-type: inline-size; max-height: 70dvh; overscroll-behavior-inline: contain;
+                }
+                #configuracion-content .chat-perm-group-row td { padding: var(--nexa-cell-y) var(--nexa-cell-x); }
+                #configuracion-content .chat-perm-group-inner {
+                    position: sticky; left: var(--nexa-cell-x); max-width: calc(100cqi - 2 * var(--nexa-cell-x));
+                    flex-wrap: wrap; gap: var(--nexa-action-gap);
+                }
+                #configuracion-content .chat-perm-group-toggle { opacity: 1; color: var(--primary); }
                 #configuracion-content :is(.chat-perm-table thead th,.chat-perm-row td):first-child {
                     position: sticky; left: 0; z-index: 1; background: var(--surface-solid);
-                    min-width: 0; width: min(40vw, 15rem); padding-inline: var(--nexa-cell-x);
+                    width: min(40vw, 15rem); max-width: min(40vw, 15rem); min-width: min(40vw, 15rem);
+                    padding-inline: var(--nexa-cell-x); border-right: 1px solid var(--border);
                 }
                 #configuracion-content .chat-perm-table thead th:first-child { z-index: 5; }
                 #configuracion-content div:has(> :is(.chat-perm-table,.cia-table,.cia-mini-table)) { max-width: 100%; overflow-x: auto; }
+                #configuracion-content .cia-table[data-fichas] .cia-tooltip-wrap { display: contents; }
+                #configuracion-content .cia-table[data-fichas] .cia-tooltip-wrap::after { display: none; }
+                #configuracion-content .cia-table[data-fichas] .cia-action-btn { width: 100%; }
+                #configuracion-content :is(.cia-chip,.cia-pill) { max-width: 100%; white-space: normal; }
+                #configuracion-content .cia-mini-table[data-fichas] .cia-expandable-row::after {
+                    content: 'Ver llamadas'; grid-column: 1/-1; text-align: center;
+                    color: var(--primary); font-weight: 600; border-top: 1px solid var(--border);
+                    padding-top: var(--nexa-action-gap);
+                }
+                #configuracion-content .cia-mini-table[data-fichas] .cia-expandable-row:has(+ .cia-expand-detail-row:not([style*="display: none"]))::after {
+                    content: 'Ocultar llamadas';
+                }
+                #configuracion-content .cia-expand-detail-row .cia-mini-table[data-fichas] > tbody {
+                    padding: 0; background: transparent;
+                }
+                #configuracion-content table[data-fichas] td.text-right > .btn-icon[title] {
+                    width: 100%; gap: .375rem; border: 1px solid var(--border);
+                }
+                #configuracion-content table[data-fichas] td.text-right > .btn-icon[title]::after { content: attr(title); }
             }
 
             @media (width < 768px) {

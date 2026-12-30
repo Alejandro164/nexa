@@ -478,7 +478,12 @@
                     flex-wrap: wrap; max-width: 100%; gap: var(--nexa-action-gap);
                 }
                 #conducta-detalle-modal .con-det-periodo-btn { min-height: var(--nexa-control-min-height); }
-                #conducta-detalle-modal .con-det-lista { min-width: 52rem; }
+                #conducta-detalle-modal .con-det-lista:not([data-fichas]) { min-width: 52rem; }
+                #conducta-detalle-modal [data-fichas] td:nth-child(5) { grid-column: 1/-1; }
+                .conducta-table[data-fichas] td:is(:has(.student-cell),[data-campo-movil="Observaciones"],
+                    [data-campo-movil="Motivo"],[data-campo-movil="Sanción"]) { grid-column: 1/-1; }
+                .conducta-table[data-fichas] .student-cell > div { min-width: 0; }
+                .conducta-table[data-fichas] td.actions-cell:not(:has(button,a)) { display: none; }
                 #conducta-detalle-modal .con-det-conceptos { grid-template-columns: repeat(3,minmax(0,1fr)); }
                 #conducta-detalle-modal .con-det-concepto-linea { white-space: normal; }
             }
@@ -488,7 +493,6 @@
                     flex: 1 1 100%; width: 100%; max-width: 100%; min-width: 0;
                 }
                 .conducta-stats, #conducta-detalle-modal .con-det-conceptos { grid-template-columns: repeat(2,minmax(0,1fr)); }
-                .conducta-table[data-fichas] td:has(.student-cell) { grid-column: 1/-1; }
             }
         </style>
     </main>

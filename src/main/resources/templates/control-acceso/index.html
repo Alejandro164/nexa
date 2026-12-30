@@ -403,6 +403,25 @@
                 .resultado-visita { flex-wrap: wrap; padding: var(--nexa-panel-padding); gap: var(--nexa-action-gap); }
                 .visita-acciones { max-width: 100%; }
                 .visita-acciones button { min-width: 44px; min-height: 44px; max-width: 100%; }
+                :is(#tabla-asistencia-container,#tabla-historial-container,#tabla-retiros-container) .card > div:has(.table-container) {
+                    padding: 0 !important;
+                }
+                #tabla-retiros-container [data-fichas] td .d-flex {
+                    flex-wrap: wrap; gap: var(--nexa-action-gap);
+                }
+                #tabla-retiros-container [data-fichas] td[data-campo-movil="Acciones"]:not(:has(form)) { display: none; }
+                #tabla-retiros-container [data-fichas] form {
+                    flex: 1 1 7rem; flex-wrap: wrap; min-width: 0;
+                }
+                #tabla-retiros-container [data-fichas] input[type="text"] {
+                    flex: 1 1 9rem; font-size: 1rem !important;
+                }
+                #tabla-retiros-container [data-fichas] .btn-accion {
+                    min-height: var(--nexa-control-min-height); font-size: .8125rem !important;
+                }
+                #tabla-retiros-container [data-fichas] .btn-accion[aria-label] { width: 100%; }
+                #tabla-retiros-container [data-fichas] .btn-accion[aria-label]::after { content: " " attr(aria-label); }
+                #tabla-retiros-container [data-fichas] .btn-salida { flex: 1 1 5rem; }
             }
 
             @media (width < 768px) {

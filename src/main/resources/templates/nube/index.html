@@ -2059,6 +2059,8 @@
                     width: 44px; height: 44px; color: var(--text-secondary);
                 }
                 .nube-page .vista-lista .item-card .item-options { top: 50%; }
+                .nube-page .vista-lista .file-card > a { min-width: 0; }
+                .nube-page .vista-lista .item-name { white-space: normal; overflow-wrap: anywhere; }
                 .nube-page .item-card.menu-abierto { z-index: 55; }
                 .nube-page .item-card .profile-dropdown {
                     position: fixed !important; top: auto !important; inset-inline: 0 !important;
@@ -2081,6 +2083,13 @@
                 .nube-page .item-name { white-space: normal; overflow-wrap: anywhere; }
                 .nube-page .vista-lista :is(.nube-lista-cabecera,.item-col) { display: none; }
                 .nube-page .vista-lista :is(.item-meta,.item-details) { display: block; }
+                /* En estas vistas el texto secundario no incluye todos los datos de la lista. */
+                .nube-page .vista-lista [data-ctx-id^="shared-"] .item-meta + .item-col,
+                .nube-page .vista-lista .file-card:is([data-ctx-id^="shared-"],[data-ctx-id^="recent-"],[data-ctx-id^="trash-"]) .item-col:last-child {
+                    display: block; margin-top: .125rem; white-space: normal;
+                }
+                .nube-page .vista-lista [data-ctx-id^="shared-"] .item-meta + .item-col::before { content: 'Fecha: '; }
+                .nube-page .vista-lista .file-card .item-col:last-child::before { content: 'Tamaño: '; }
                 .nube-page .vista-lista .item-card .item-details { text-align: left; min-width: 0; }
                 .nube-page .nube-controles-derecha { width: 100%; justify-content: space-between; }
                 .nube-page .nube-cupo { flex-basis: 100%; }

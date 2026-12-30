@@ -3451,6 +3451,16 @@
                 }
                 .est-min-actions, .est-lookup-row, .est-mat-esp-add-row, .est-file-actions { flex-wrap: wrap; gap: var(--nexa-action-gap); }
                 .est-table-wrap { max-width: 100%; overflow-x: auto; }
+                .est-padres-bar { flex-wrap: wrap; gap: var(--nexa-action-gap); }
+                .est-table-wrap [data-fichas] :is(.est-periodo-badge,.est-local-draft-badge,.est-local-status-pill) {
+                    max-width: 100%; white-space: normal;
+                }
+                .est-mini-table[data-fichas] td[data-campo-movil="Archivo"] { grid-column: 1/-1; }
+                .est-mini-table[data-fichas] td[data-campo-movil="Teléfonos"] > div { white-space: normal !important; }
+                .est-mini-table[data-fichas] td[data-campo-movil="Acción"] > a { width: 100%; }
+                /* Las acciones de las fichas ya muestran su texto sin depender del puntero. */
+                [data-fichas] .est-tooltip-wrap { min-width: 0; max-width: 100%; }
+                [data-fichas] .est-tooltip-wrap::before, [data-fichas] .est-tooltip-wrap::after { display: none; }
             }
 
             @media (width < 768px) {

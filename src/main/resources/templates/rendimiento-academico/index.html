@@ -639,6 +639,10 @@
                 .rend-tabla, .rend-tabla--notas { min-width: 0; }
                 .rend-tabla :is(th,td) { padding: var(--nexa-cell-y) .5rem; }
                 .rend-tabla th { white-space: normal; }
+                .rendimiento [data-fichas] .rend-nota-btn {
+                    width: 100%; flex-wrap: wrap; border: 1px solid var(--border-solid);
+                }
+                .rendimiento :is(.rend-pill,.notas-pill,.notas-mat-pill) { max-width: 100%; white-space: normal; }
             }
             @media (width < 768px) {
                 .rendimiento-menu, .rend-kpis, #rend-rubros-cuerpo .notas-mat-kpis {
@@ -647,9 +651,6 @@
                 .rend-periodos-wrap, .rend-periodos { width: 100%; }
                 .rend-kpi, #rend-rubros-cuerpo .notas-mat-kpi { min-width: 0; padding: .65rem; }
                 .rend-kpi strong, #rend-rubros-cuerpo .notas-mat-kpi strong { font-size: 1rem; }
-                .rendimiento :is(.rend-pill,.notas-pill,.notas-mat-pill,.rend-nota-btn) {
-                    max-width: 100%; white-space: normal; flex-wrap: wrap;
-                }
                 .rend-tabla td.final { border-radius: .5rem; }
             }
         </style>

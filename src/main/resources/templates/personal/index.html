@@ -203,6 +203,22 @@
                 }
                 #personal-content :is(.reg-card-header,.module-card-header) { padding: var(--nexa-header-y) var(--nexa-panel-padding); }
                 #personal-content :is(.reg-card,.module-card):has(> table) { overflow-x: auto; }
+                #personal-content .reg-tabla[data-fichas] .actions-cell {
+                    display: grid; grid-template-columns: repeat(2,minmax(0,1fr));
+                }
+                #personal-content .reg-tabla[data-fichas] .actions-cell select {
+                    grid-column: 1/-1; font-size: 1rem !important;
+                }
+                #tabla-solicitudes-container [data-fichas] td:is([data-campo-movil="Tipo"],[data-campo-movil="Detalle"],[data-campo-movil="Respuesta"]) {
+                    grid-column: 1/-1;
+                }
+                #tabla-solicitudes-container [data-fichas] td:last-child > div { min-width: 0 !important; }
+                #tabla-solicitudes-container [data-fichas] td[data-campo-movil="Acciones"]:not(:has(form)) { display: none; }
+                #tabla-solicitudes-container [data-fichas] form {
+                    display: flex; flex-wrap: wrap; gap: var(--nexa-action-gap) !important;
+                }
+                #tabla-solicitudes-container [data-fichas] input { flex: 1 1 10rem; font-size: 1rem !important; }
+                #tabla-solicitudes-container [data-fichas] button { flex: 1 1 7rem; font-size: .8125rem !important; }
                 #personal-content.htmx-request { opacity: .55; pointer-events: none; }
             }
 

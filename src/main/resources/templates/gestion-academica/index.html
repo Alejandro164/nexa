@@ -279,17 +279,21 @@
             @media (width < 768px) {
                 .ga-rubro-editor { grid-template-columns: minmax(0, 1fr); gap: .5rem; }
                 .ga-rubro-dialog .form-input, .ga-rubro-dialog .form-textarea { font-size: 1rem; }
-                .ga-evaluacion-tabla, .ga-evaluacion-tabla tbody { display: block; }
+                .ga-evaluacion-tabla { display: block; }
+                .ga-evaluacion-tabla tbody {
+                    display: grid; grid-template-columns: minmax(0,1fr); gap: var(--nexa-action-gap);
+                }
                 .ga-evaluacion-tabla thead { position: absolute; width: 1px; overflow: hidden; clip-path: inset(50%); }
                 .ga-evaluacion-tabla tbody tr {
                     display: grid;
                     grid-template-columns: repeat(2, minmax(0, 1fr));
-                    gap: .625rem;
-                    padding: .875rem 0;
-                    border-bottom: 1px solid #e2e8f0;
+                    gap: var(--nexa-field-gap);
+                    padding: var(--nexa-panel-padding);
+                    border: 1px solid var(--border-solid);
+                    border-radius: var(--radius);
                 }
                 .ga-evaluacion-tabla tbody th, .ga-evaluacion-tabla td, .ga-evaluacion-tabla .ga-evaluacion-num {
-                    width: auto;
+                    width: auto; min-width: 0; overflow-wrap: anywhere;
                     padding: 0;
                     border: 0;
                 }
@@ -603,7 +607,20 @@
                 #detalle-asistencia-cuerpo { flex: none; }
                 #detalle-asistencia-modal :is(.asist-det-estudiante, .modal-body) { padding: var(--nexa-panel-padding); }
                 #detalle-asistencia-modal .asist-det-periodos { flex-wrap: wrap; max-width: 100%; }
-                #detalle-asistencia-modal .asist-det-historial { min-width: 58rem; }
+                #detalle-asistencia-modal .asist-det-historial:not([data-fichas]) { min-width: 58rem; }
+                #detalle-asistencia-modal [data-fichas] .asist-det-detalle { grid-column: 1/-1; }
+                #detalle-asistencia-modal [data-fichas] .asist-det-estado { max-width: 100%; white-space: normal; }
+                #promedio-panel .promedio-final { grid-column: 1/-1; }
+                #promedio-panel .promedio-resumen-fila { gap: var(--nexa-field-gap); }
+                #promedio-panel .promedio-resumen-dato {
+                    flex-wrap: wrap; flex: 1 1 16rem; justify-content: space-between; white-space: normal;
+                }
+                [data-nx-pagina="gestion-academica"] ~ div table[data-fichas] tr.ga-destacado {
+                    border-color: var(--primary); background: #eff6ff;
+                }
+                [data-nx-pagina="gestion-academica"] ~ div table[data-fichas] td[data-campo-movil="Detalle"] {
+                    grid-column: 1/-1;
+                }
                 .asist-pasar-wrap .pasar-lista { padding: var(--nexa-modal-margin); }
                 .pasar-lista .pasar-lista-card {
                     max-height: calc(100dvh - 2 * var(--nexa-modal-margin)); overflow-y: auto;
@@ -615,6 +632,12 @@
                 .pasar-lista .pasar-lista-accion { padding: var(--nexa-action-gap); }
                 .pasar-lista .pasar-lista-cerrar { width: var(--nexa-control-min-height); height: var(--nexa-control-min-height); }
                 #tabla-asistencia[data-fichas] td { grid-column: 1/-1; }
+                #tabla-asistencia[data-fichas] td:nth-child(3):not(:has(.asist-justificacion)) { display: none; }
+                #tabla-asistencia[data-fichas] .asist-nombre { padding: 0; }
+                #tabla-asistencia[data-fichas] .asist-estados {
+                    display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: var(--nexa-action-gap);
+                }
+                #tabla-asistencia[data-fichas] .asist-sep { display: none; }
             }
 
             @media (width < 768px) {
@@ -624,9 +647,7 @@
                 .ga-rubro-editor, .ga-rubro-datos { grid-template-columns: minmax(0,1fr); }
                 .ga-rubro-editor > *, .ga-rubro-datos > * { min-width: 0; grid-column: 1/-1; }
                 .asist-acciones-lista { width: 100%; justify-content: flex-start; }
-                #tabla-asistencia .asist-nombre { padding: 0; }
-                #tabla-asistencia .asist-estados { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); }
-                #tabla-asistencia .asist-sep { display: none; }
+                #tabla-asistencia[data-fichas] .asist-estados { grid-template-columns: repeat(2,minmax(0,1fr)); }
                 #tabla-asistencia .asist-motivo { flex-basis: 100%; }
             }
         </style>

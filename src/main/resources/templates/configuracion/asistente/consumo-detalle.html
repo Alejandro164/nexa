@@ -152,7 +152,7 @@
                         </span>
                     </div>
                     <div class="cia-mini-table-wrap">
-                        <table class="cia-mini-table">
+                        <table class="cia-mini-table" data-fichas-tablet>
                             <thead>
                                 <tr>
                                     <th>Fecha</th>
@@ -212,7 +212,7 @@
                                                     <span class="cia-chip" th:each="h : ${c.herramientas}" th:text="${h}">resumen_de_hoy</span>
                                                 </div>
                                                 <div class="cia-mini-table-wrap" th:if="${!c.pasos.isEmpty()}">
-                                                    <table class="cia-mini-table">
+                                                    <table class="cia-mini-table" data-fichas-tablet>
                                                         <thead>
                                                             <tr>
                                                                 <th>Paso</th>

@@ -219,7 +219,7 @@
 
         <div th:if="${!detalle.rubros.isEmpty() and detalle.asistencia}">
             <div class="notas-mat-tabla-wrap">
-                <table class="notas-mat-tabla">
+                <table class="notas-mat-tabla" data-fichas-tablet>
                     <thead>
                         <tr>
                             <th>Fecha</th>
@@ -243,7 +243,7 @@
 
         <div th:if="${!detalle.rubros.isEmpty() and !detalle.asistencia}">
             <div class="notas-mat-tabla-wrap">
-                <table class="notas-mat-tabla">
+                <table class="notas-mat-tabla" data-fichas-tablet>
                     <thead>
                         <tr>
                             <th>Rubro</th>

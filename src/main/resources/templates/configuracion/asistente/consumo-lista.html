@@ -34,7 +34,7 @@
     </div>
 
     <div class="table-container">
-        <table class="table cia-table">
+        <table class="table cia-table" data-fichas-tablet>
             <thead>
                 <tr>
                     <th>Institución</th>
@@ -98,7 +98,7 @@
                                         hx-target="#consumo-ia-modal-container"
                                         hx-swap="innerHTML"
                                         hx-on:htmx:after-request="if (event.detail.successful) abrirModalConsumoIa()"
-                                        aria-label="Ver detalle del consumo de la institución">
+                                        aria-label="Ver detalle del consumo de la institución" data-accion-movil="Ver detalle">
                                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
                                         <path stroke-linecap="round" stroke-linejoin="round" d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/>
                                         <circle cx="12" cy="12" r="3"/>

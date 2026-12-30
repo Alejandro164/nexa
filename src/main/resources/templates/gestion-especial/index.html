@@ -140,7 +140,7 @@
                             </div>
                         </div>
                         <div class="table-container">
-                            <table class="table">
+                            <table class="table" data-fichas-tablet>
                                 <thead>
                                     <tr>
                                         <th>Estudiante</th>
@@ -200,7 +200,7 @@
                             La ampliación de conducta se aplica cuando un estudiante requiere demostrar mejoras en su comportamiento para modificar su nota de conducta.
                         </div>
                         <div class="table-container">
-                            <table class="table">
+                            <table class="table" data-fichas-tablet>
                                 <thead>
                                     <tr>
                                         <th>Estudiante</th>
@@ -260,7 +260,7 @@
                             Registre las notas de estudiantes que ingresan por traslado desde otra dirección educativa, asignando equivalencias según el plan de estudios.
                         </div>
                         <div class="table-container">
-                            <table class="table">
+                            <table class="table" data-fichas-tablet>
                                 <thead>
                                     <tr>
                                         <th>Estudiante</th>
@@ -323,7 +323,7 @@
                             Permite realizar ajustes manuales a la nota final de un estudiante por circunstancias excepcionales debidamente justificadas por la dirección.
                         </div>
                         <div class="table-container">
-                            <table class="table">
+                            <table class="table" data-fichas-tablet>
                                 <thead>
                                     <tr>
                                         <th>Estudiante</th>
@@ -400,7 +400,7 @@
                             </div>
                             <div style="padding: 0;">
                                 <div class="table-container">
-                                    <table class="table">
+                                    <table class="table" data-fichas-tablet>
                                         <thead>
                                             <tr>
                                                 <th>Archivo</th>
@@ -477,10 +477,10 @@
                 [data-nx-pagina="gestion-especial"] ~ .tab-pane .filter-bar > .form-group { min-width: 0 !important; }
                 .especial-importar { padding: var(--nexa-panel-padding) !important; }
                 .especial-highlight { padding: var(--nexa-panel-padding); margin-bottom: var(--nexa-section-gap); }
-            }
-
-            @media (width < 768px) {
-                [data-nx-pagina="gestion-especial"] ~ .tab-pane td > div:has(> .btn) { flex-wrap: wrap; }
+                [data-nx-pagina="gestion-especial"] ~ .tab-pane td > div:has(> .btn) {
+                    flex-wrap: wrap; gap: var(--nexa-action-gap) !important;
+                }
+                [data-nx-pagina="gestion-especial"] ~ .tab-pane table[data-fichas] td .btn { flex: 1 1 7rem; }
             }
         </style>
     </main>

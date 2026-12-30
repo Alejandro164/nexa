@@ -348,7 +348,7 @@
                 </div>
 
                 <div class="apel-tabla-wrap">
-                    <table class="apel-tabla">
+                    <table class="apel-tabla" data-fichas-tablet>
                         <thead>
                             <tr>
                                 <th>Estudiante</th>
@@ -413,14 +413,14 @@
                 .apelaciones :is(.apel-toolbar,.apel-filtros,.apel-acciones) { flex-wrap: wrap; min-width: 0; gap: var(--nexa-action-gap); }
                 .apelaciones button { min-height: var(--nexa-control-min-height); }
                 .apelaciones .apel-persona { min-width: 0; }
+                .apel-tabla[data-fichas] .apel-pill { white-space: normal; max-width: 100%; }
+                .apel-tabla[data-fichas] :is(.apel-motivo,td:has(.apel-asunto),td:has(.apel-acciones)) { grid-column: 1/-1; }
+                .apel-tabla[data-fichas] .apel-resolucion { margin: 0; max-width: none; text-align: left; }
             }
 
             @media (width < 768px) {
                 .apelaciones .apel-filtros { width: 100%; }
                 .apelaciones .apel-filtros button { flex: 1 1 auto; }
-                .apel-tabla[data-fichas] .apel-pill { white-space: normal; max-width: 100%; }
-                .apel-tabla[data-fichas] .apel-motivo { grid-column: 1/-1; }
-                .apel-tabla[data-fichas] td:has(.apel-acciones) { grid-column: 1/-1; }
             }
         </style>
     </main>

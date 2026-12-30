@@ -212,12 +212,13 @@
                 #notas-root div:has(> table) { max-width: 100%; overflow-x: auto; }
                 #notas-root .notas-chips { flex-wrap: nowrap; overflow-x: auto; max-width: 100%; }
                 #notas-root .notas-chip { flex: none; min-height: var(--nexa-control-min-height); }
+                #notas-root .notas-table-wrap { flex: none; }
+                #notas-root .notas-table[data-fichas] .notas-bar { margin-left: 0; max-width: 100%; }
             }
 
             @media (width < 768px) {
                 #notas-root .notas-field { flex: 1 1 100%; }
                 #notas-root .notas-detail-actions { flex: 1 1 100%; justify-content: space-between; }
-                #notas-root .notas-table { min-width: 35rem; }
                 #notas-root .notas-detail-name { white-space: normal; }
             }
         </style>

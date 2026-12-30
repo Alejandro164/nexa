@@ -72,6 +72,9 @@
         <style>
             @media (width < 1024px) {
                 #usuarios-content .module-card { overflow-x: auto; }
+                #usuarios-content [data-fichas] td[data-campo-movil="Direcciones"] span[title]::after {
+                    content: attr(title); display: block; margin-top: .25rem;
+                }
                 #usuarios-modal-container .checkbox-label { min-height: var(--nexa-control-min-height); }
                 #usuarios-modal-container .form-row { gap: var(--nexa-field-gap); }
             }

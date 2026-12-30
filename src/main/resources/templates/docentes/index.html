@@ -272,6 +272,10 @@
                 #docentes-disponibilidad-container .card .schedule-scroll { padding: var(--nexa-panel-padding); }
                 #docentes-disponibilidad-container .disp-grid { min-width: 39rem; }
                 #docentes-dir-content { max-width: 100%; overflow-x: auto; }
+                #docentes-dir-content [data-fichas] td[data-campo-movil="Materias"] { grid-column: 1/-1; }
+                #docentes-dir-content [data-fichas] :is(.docente-materia-chip,.dir-lecciones-badge) {
+                    min-width: 0; max-width: 100%; white-space: normal;
+                }
                 .docente-materias-grid {
                     display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,14rem),1fr));
                     gap: var(--nexa-action-gap);

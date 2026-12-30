@@ -417,7 +417,7 @@
                     </div>
                 </div>
                 <div class="amp-tabla-wrap">
-                    <table>
+                    <table data-fichas-tablet>
                         <thead>
                             <tr>
                                 <th>Estudiante</th>
@@ -488,6 +488,8 @@
                 .ampliacion :is(.amp-toolbar,.amp-filtros,.amp-linea) { flex-wrap: wrap; gap: var(--nexa-action-gap); min-width: 0; }
                 .ampliacion .amp-field { min-width: 0; flex: 1 1 9rem; }
                 .ampliacion .amp-persona { min-width: 0; }
+                .ampliacion .amp-pill { max-width: 100%; white-space: normal; }
+                .ampliacion .amp-cambio { flex-wrap: wrap; }
             }
 
             @media (width < 768px) {

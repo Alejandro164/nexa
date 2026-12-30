@@ -210,7 +210,7 @@
 
             <!-- Data Table -->
             <div class="archivo-table-container">
-                <table class="archivo-table">
+                <table class="archivo-table" data-fichas-tablet>
                     <thead>
                         <tr>
                             <th>Estudiante</th>
@@ -315,11 +315,15 @@
                 }
                 .archivo-paginacion { padding: var(--nexa-panel-padding) !important; }
                 .archivo-paginacion button { min-width: var(--nexa-control-min-height); }
+                .archivo-table[data-fichas] .student-avatar { flex: none; }
+                .archivo-table[data-fichas] td:last-child:has(.btn-view) { grid-column: 1/-1; }
+                .archivo-table[data-fichas] td[data-campo-movil]:has(.btn-view)::before { content: none; }
+                .archivo-table[data-fichas] .btn-view { width: 100%; justify-content: center; }
             }
 
             @media (width < 768px) {
                 .archivo-toolbar > *, .archivo-toolbar .filters > * { flex-basis: 100%; width: 100%; }
-                .archivo-table[data-fichas] td > div { max-width: 100%; flex-wrap: wrap; min-width: 0; }
+                .archivo-table[data-fichas] .student-info > div { min-width: 0; }
             }
         </style>
     </main>

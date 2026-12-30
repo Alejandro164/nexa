@@ -213,6 +213,14 @@
                     min-width: var(--nexa-control-min-height); min-height: var(--nexa-control-min-height);
                 }
                 .ed-panel { min-width: 0; max-width: 100%; }
+                .entregas-tabla[data-fichas] td:has(.entregas-btn-accion),
+                .entregas-tabla[data-fichas] td[data-campo-movil^="Plazo"] { grid-column: 1/-1; }
+                .entregas-tabla[data-fichas] .entregas-btn-accion { width: 100%; white-space: normal; }
+                .entregas-tabla[data-fichas] .entregas-estado { max-width: 100%; white-space: normal; }
+                #entregas-tabla .entregas-tabla[data-fichas] td:has(> strong) {
+                    grid-column: 1/-1; order: -1;
+                }
+                #entregas-tabla .entregas-tabla[data-fichas] td:first-child:not([colspan]) { grid-column: auto; }
             }
 
             @media (width < 768px) {

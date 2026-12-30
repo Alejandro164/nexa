@@ -63,30 +63,37 @@
             [data-nexa-adaptable] .config-tab-btn { min-width: 0; white-space: normal; padding: .5rem; }
             [data-nexa-adaptable] .config-tab-btn:last-child:nth-child(odd) { grid-column: 1/-1; }
             .nx-servicio .card-header > * { width: 100%; min-width: 0; }
-
-            /* La fila conserva el orden original. Los encabezados siguen disponibles
-               para lectores de pantalla y para el buscador de Agenda. */
-            :is(#agenda, .nx-servicio, .rendimiento) table[data-fichas] {
-                display: block; width: 100%; min-width: 0 !important;
-                container: ficha / inline-size;
+        }
+        /* Solo las tablas que el adaptador ha marcado para el ancho actual.
+           Se conservan los encabezados para lectores de pantalla y búsquedas. */
+        @media screen and (width < 1024px) {
+            table[data-fichas] {
+                display: block; width: 100% !important; min-width: 0 !important;
+                max-width: 100%; container: ficha / inline-size;
             }
-            table[data-fichas] thead {
+            table[data-fichas] > colgroup { display: none; }
+            table[data-fichas] > thead {
                 position: absolute; width: 1px; height: 1px; overflow: hidden;
                 clip-path: inset(50%); white-space: nowrap;
             }
-            table[data-fichas] tbody {
+            table[data-fichas] > :is(tbody,tfoot) {
                 display: grid; grid-template-columns: minmax(0,1fr);
                 gap: var(--nexa-action-gap); padding: var(--nexa-action-gap);
                 background: var(--input-bg);
             }
-            table[data-fichas] tbody tr:not([hidden]) {
+            table[data-fichas] > :is(tbody,tfoot) > tr:not([hidden]) {
                 display: grid; grid-template-columns: repeat(2, minmax(0,1fr));
                 gap: var(--nexa-action-gap) var(--nexa-field-gap); padding: var(--nexa-panel-padding);
                 border: 1px solid var(--border); border-radius: var(--radius);
                 background: var(--surface-solid);
             }
             @container ficha (width < 18rem) {
-                table[data-fichas] tbody tr:not([hidden]) { grid-template-columns: minmax(0,1fr); }
+                table[data-fichas] > :is(tbody,tfoot) > tr:not([hidden]) { grid-template-columns: minmax(0,1fr); }
+            }
+            @container ficha (width >= 36rem) {
+                table[data-fichas-tablet][data-fichas] > :is(tbody,tfoot) > tr:not([hidden]) {
+                    grid-template-columns: repeat(3,minmax(0,1fr));
+                }
             }
             /* La fila no es interactiva. En táctil el hover puede persistir tras pulsar un botón. */
             :is(#agenda, .nx-servicio, .rendimiento) table[data-fichas] tbody tr:hover:not(.rend-fila-final) td:not(.final) {
@@ -96,74 +103,113 @@
                 display: block; min-width: 0; max-width: none; padding: 0; border: 0;
                 white-space: normal; text-align: left; overflow-wrap: anywhere;
             }
-            table[data-fichas] td[data-campo-movil]::before {
+            table[data-fichas] > :where(tbody,tfoot) > tr > td[data-campo-movil]::before {
                 content: attr(data-campo-movil); display: block; margin-bottom: .125rem;
                 font-size: .75rem; font-weight: 600; line-height: 1.35; color: var(--text-secondary);
             }
-            table[data-fichas] td:is(:first-child,[colspan],.rend-desc,.final,.notas-mat-obs,.ag-tarea-texto,:has(.table-actions)) {
+            table[data-fichas] > :is(tbody,tfoot) > tr > td:is(:first-child,[colspan],.rend-desc,.final,.notas-mat-obs,.ag-tarea-texto,:has(.table-actions)) {
                 grid-column: 1/-1;
             }
-            table[data-fichas][data-pares] td:first-child:not([colspan]) { grid-column: auto; }
-            table[data-fichas] td:empty::after { content: '—'; }
+            table[data-fichas][data-pares] > tbody > tr > td:first-child:not([colspan]) { grid-column: auto; }
+            table[data-fichas] > tbody > tr > td:empty::after { content: '—'; }
             table[data-fichas] td:is(.final,.rend-desc), table[data-fichas] td .badge {
                 white-space: normal; max-width: 100%;
             }
-            table[data-fichas] td:has(.table-actions)::before { content: none; }
+            table[data-fichas] > tbody > tr > td:has(.table-actions)::before { content: none; }
         }
     </style>
     <script th:inline="none">
         (() => {
+            const compacta = matchMedia('screen and (width < 1024px)');
             const movil = matchMedia('(width < 768px)');
-            // Las matrices y las tablas con encabezados agrupados mantienen su estructura.
+            const originales = '.rendimiento .rend-tabla, #rend-rubros-cuerpo .notas-mat-tabla, ' +
+                '.nx-servicio .table, #agenda [data-ag-lista] .table';
             const listados = [
-                '.rendimiento .rend-tabla', '#rend-rubros-cuerpo .notas-mat-tabla',
-                '.nx-servicio .table', '#agenda [data-ag-lista] .table',
-                '.content-area:has([data-nx-pagina]) :is(' +
-                    'table.table:not(.escala-tabla,.fam-tabla,.cia-table,.comp-eval-table),' +
-                    '.reg-tabla,.oficios-table,.conducta-table,.archivo-table,.apel-tabla,.amp-tabla-wrap table,.comp-table)'
+                '.table:not(.escala-tabla)', '.reg-tabla', '.oficios-table', '.conducta-table',
+                '.archivo-table', '.apel-tabla', '.amp-tabla-wrap table', '.comp-table',
+                '.est-mini-table', '.carga-mini-table', '.cia-mini-table', '.asist-det-historial',
+                '.notas-aus-tabla', '.notas-bol-tabla', '.notas-lla-tabla', '.notas-desglose-tabla',
+                '.notas-mat-tabla', '.con-det-lista', '.notas-table:not([data-notas-periodos])'
             ].join(',');
-            const observadas = new WeakSet();
-            function etiquetar(tabla) {
-                if (tabla.tHead?.rows.length !== 1 || !tabla.tBodies.length ||
-                    tabla.querySelector('thead :is([colspan], button, a, input, select), [rowspan], tbody th, tfoot, table')) {
+
+            function etiquetarAcciones(tabla) {
+                for (const boton of tabla.querySelectorAll(':is(.table-actions,.actions-cell) :is(button,a)')) {
+                    const nombre = boton.dataset.accionMovil || boton.getAttribute('aria-label') || boton.title;
+                    // Algunos controles ya llevan un verbo junto al SVG. No repetirlo.
+                    if (nombre && !/[\p{L}\p{N}]/u.test(boton.textContent)) boton.dataset.etiquetaMovil = nombre;
+                    else delete boton.dataset.etiquetaMovil;
+                }
+            }
+            function preparar(tabla) {
+                const base = tabla.matches(originales);
+                const manual = tabla.hasAttribute('data-fichas-movil');
+                const listado = manual || (tabla.matches(listados) && document.querySelector('.content-area [data-nx-pagina]'));
+                if (!base && !listado) return;
+                if (!compacta.matches || (!movil.matches && !tabla.hasAttribute('data-fichas-tablet'))) {
                     tabla.removeAttribute('data-fichas');
                     return;
                 }
-                const titulos = [...tabla.tHead.rows[0].cells].map(th => th.textContent.trim());
-                for (const cuerpo of tabla.tBodies) {
-                    for (const fila of cuerpo.rows) {
+                // Las matrices y cabeceras interactivas conservan sus columnas.
+                // Las escalas editables aportan sus propias etiquetas y controles.
+                if (!manual) {
+                    if (tabla.tHead?.rows.length !== 1 || !tabla.tBodies.length ||
+                        tabla.tHead.querySelector('[colspan],button,a,input,select') ||
+                        tabla.querySelector(':scope > tbody > tr > th, [rowspan]') ||
+                        (tabla.tFoot && !tabla.hasAttribute('data-fichas-resumen')) ||
+                        (tabla.querySelector('table') && !tabla.matches('.cia-mini-table'))) {
+                        tabla.removeAttribute('data-fichas');
+                        return;
+                    }
+                    const titulos = [...tabla.tHead.rows[0].cells].map(th => {
+                        const encabezado = th.cloneNode(true);
+                        encabezado.querySelectorAll('br').forEach(br => br.replaceWith(' '));
+                        return encabezado.textContent.replace(/\s+/g, ' ').trim();
+                    });
+                    for (const fila of tabla.rows) {
+                        if (fila.parentElement === tabla.tHead) continue;
+                        let columna = 0;
                         for (const celda of fila.cells) {
-                            const nombre = celda.colSpan === 1 ? titulos[celda.cellIndex] : '';
+                            const resumen = fila.parentElement === tabla.tFoot && columna === 0;
+                            const nombre = !resumen && celda.colSpan === 1 ? titulos[columna] : '';
+                            columna += celda.colSpan;
                             if (!nombre) delete celda.dataset.campoMovil;
                             else if (celda.dataset.campoMovil !== nombre) celda.dataset.campoMovil = nombre;
                         }
                     }
                 }
-                tabla.setAttribute('data-fichas', '');
+                if (!base) etiquetarAcciones(tabla);
+                tabla.dataset.fichas = base ? '' : 'listado';
             }
-            function prepararFilas(evento) {
-                if (!movil.matches) return;
-                for (const tabla of document.querySelectorAll(listados)) {
-                    if (!(tabla instanceof HTMLTableElement)) continue;
-                    if (observadas.has(tabla)) {
-                        // Al volver desde tablet o PC pueden haber cambiado los datos.
-                        if (evento.type === 'change') etiquetar(tabla);
-                        continue;
+
+            // También cubre modales montados en body y fragmentos insertados
+            // mediante fetch, HTMX o Alpine. Procesa solo las tablas afectadas.
+            const observador = new MutationObserver(cambios => {
+                const pendientes = new Set();
+                for (const cambio of cambios) {
+                    const tabla = cambio.target.closest('table');
+                    if (tabla && (cambio.type === 'attributes' || cambio.target.matches('table,tbody,tfoot,tr')
+                        || cambio.target.closest('thead,.table-actions,.actions-cell'))) pendientes.add(tabla);
+                    for (const nodo of cambio.addedNodes) {
+                        if (nodo.nodeType !== Node.ELEMENT_NODE) continue;
+                        if (nodo.matches('table')) pendientes.add(nodo);
+                        nodo.querySelectorAll('table').forEach(t => pendientes.add(t));
                     }
-                    etiquetar(tabla);
-                    // HTMX puede sustituir solo el tbody y Alpine añadir filas sin un swap.
-                    new MutationObserver(cambios => {
-                        if (!movil.matches || !tabla.isConnected) return;
-                        if (cambios.some(c => c.type === 'attributes' ||
-                            c.target.matches('table,tbody,tr') || c.target.closest('thead'))) etiquetar(tabla);
-                    }).observe(tabla, {childList:true, subtree:true, attributeFilter:['rowspan','colspan']});
-                    observadas.add(tabla);
                 }
+                for (const tabla of pendientes) if (tabla.isConnected) preparar(tabla);
+            });
+            function actualizar() {
+                observador.disconnect();
+                if (!compacta.matches) {
+                    document.querySelectorAll('table[data-fichas]').forEach(t => t.removeAttribute('data-fichas'));
+                    return;
+                }
+                document.querySelectorAll('table').forEach(preparar);
+                observador.observe(document.body, {childList:true, subtree:true, attributeFilter:['rowspan','colspan']});
             }
-            movil.addEventListener('change', prepararFilas);
-            document.addEventListener('DOMContentLoaded', prepararFilas);
-            document.addEventListener('htmx:afterSettle', prepararFilas);
-            document.addEventListener('htmx:historyRestore', prepararFilas);
+            compacta.addEventListener('change', actualizar);
+            movil.addEventListener('change', actualizar);
+            document.addEventListener('DOMContentLoaded', actualizar);
+            document.addEventListener('htmx:historyRestore', actualizar);
         })();
     </script>
 </th:block>

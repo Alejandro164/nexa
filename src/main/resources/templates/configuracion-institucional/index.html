@@ -1796,13 +1796,39 @@
                 }
                 #institucional-componentes-panel .comp-eval-meta,
                 .nube-perm-rol-name { flex-wrap: wrap; white-space: normal; gap: var(--nexa-action-gap); }
+                #institucional-componentes-panel .comp-eval-table[data-fichas] td[data-personalizado]::before {
+                    color: var(--primary); font-weight: 700;
+                }
+                #institucional-componentes-panel .comp-eval-table[data-fichas] td.comp-eval-total {
+                    grid-column: 1/-1; border-top: 1px solid var(--border);
+                    padding-top: var(--nexa-action-gap) !important;
+                }
+                #institucional-componentes-panel .comp-eval-cabecera .table-actions button[title] {
+                    width: auto; gap: .375rem; padding-inline: .5rem;
+                }
+                #institucional-componentes-panel .comp-eval-cabecera .table-actions button[title]::after { content: attr(title); }
                 .jornada-bloque-head, .escala-pie, .carga-header-actions, .carga-file-actions,
                 .carga-min-footer, .carga-min-footer-actions, .nube-perm-footer { flex-wrap: wrap; gap: var(--nexa-action-gap); }
                 .nube-perm-table-wrap, .table-container:has(.escala-tabla) { max-width: 100%; overflow-x: auto; }
+                .nube-perm-table-wrap {
+                    max-height: 70dvh; overflow-y: auto; overscroll-behavior-inline: contain;
+                }
+                .nube-perm-table-wrap .nube-perm-table { border-collapse: separate; border-spacing: 0; }
+                .nube-perm-table-wrap .nube-perm-table th {
+                    position: sticky; top: 0; z-index: 2; min-width: 7rem; padding: var(--nexa-cell-y) .5rem;
+                }
                 .nube-perm-table :is(th,td):first-child {
                     position: sticky; left: 0; z-index: 1; background: var(--surface-solid);
                     width: min(40vw, 15rem); padding-inline: var(--nexa-cell-x);
+                    border-right: 1px solid var(--border);
                 }
+                .nube-perm-table-wrap .nube-perm-table th:first-child { z-index: 3; min-width: min(40vw, 15rem); }
+                .nube-perm-table-wrap .nube-perm-table td { padding-block: var(--nexa-cell-y); }
+                .carga-table[data-fichas] .carga-filename { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+                .carga-table[data-fichas] td:has(> .carga-id)::before { content: none; }
+                .carga-table[data-fichas] .carga-tip { flex: 1 1 5rem; min-width: 0; }
+                .carga-table[data-fichas] .carga-tip::after { display: none; }
+                .carga-table[data-fichas] .carga-action { width: 100%; }
                 .nube-perm-header, .nube-perm-footer, .nube-perm-bloqueo { padding: var(--nexa-panel-padding); }
                 .nube-perm-switch, .carga-min-close, .carga-file-clear-btn {
                     min-width: var(--nexa-control-min-height); min-height: var(--nexa-control-min-height);
@@ -1821,11 +1847,9 @@
                     grid-column: 1/-1; min-width: 0;
                 }
                 .carga-header-actions > * { flex: 1 1 10rem; justify-content: center; }
-                .carga-filename { max-width: 100%; white-space: normal; }
                 .carga-file-selected { flex-wrap: wrap; }
                 .carga-file-selected .carga-file-actions { flex-basis: 100%; justify-content: flex-end; }
                 #institucional-escala-notas-panel .escala-ciclos { margin-inline: var(--nexa-panel-padding); }
-                #institucional-escala-notas-panel .escala-tabla .escala-input-nombre { min-width: 9rem; }
             }
         </style>
     </main>
