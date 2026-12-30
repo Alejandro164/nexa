@@ -1,0 +1,47 @@
+<th:block xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+    <div th:fragment="calendario" class="ag-sk-calendario cal-wrapper" aria-hidden="true">
+        <div class="cal-sidebar">
+            <div class="module-card cal-miniatura">
+                <div class="ag-sk-mes"><i></i><i></i></div>
+                <i class="ag-sk-semana" th:each="n : ${#numbers.sequence(1,6)}"></i>
+            </div>
+            <div class="module-card">
+                <i class="ag-sk-titulo"></i>
+                <i class="ag-sk-filtro"></i>
+                <i class="ag-sk-filtro" sec:authorize="hasAnyAuthority('ROLE_ADMIN','ROLE_DIRECTOR','ROLE_DOCENTE','ROLE_PADRE')"></i>
+                <i class="ag-sk-filtro"></i>
+                <i class="ag-sk-filtro"></i>
+            </div>
+        </div>
+        <div class="module-card">
+            <div class="ag-sk-toolbar"><i></i><i></i><i></i><i></i></div>
+            <div class="ag-sk-cuadricula">
+                <i class="ag-sk-semana"></i>
+                <div class="ag-sk-dias" th:each="n : ${#numbers.sequence(1,5)}">
+                    <span th:each="d : ${#numbers.sequence(1,7)}"><i></i></span>
+                </div>
+            </div>
+            <div class="ag-sk-eventos">
+                <div th:each="n : ${#numbers.sequence(1,5)}"><i></i><i></i></div>
+            </div>
+        </div>
+    </div>
+
+    <div th:fragment="listado" class="ag-sk-listado module-card" aria-hidden="true">
+        <div class="ag-subtabs ag-sk-reuniones"><i></i><i></i><i></i></div>
+        <div class="ag-sk-nota"><i></i></div>
+        <div class="ag-bar">
+            <i class="ag-sk-campo"></i>
+            <i class="ag-sk-buscar"></i>
+            <i class="ag-sk-plan"></i>
+            <i class="ag-sk-estado"></i>
+            <i class="ag-sk-crear"></i>
+        </div>
+        <div class="ag-sk-tabla">
+            <div class="ag-sk-fila" th:each="n : ${#numbers.sequence(1,6)}">
+                <i></i><i></i><i></i><i></i><i></i><i></i>
+            </div>
+        </div>
+        <div class="ag-pie"><i></i><i></i></div>
+    </div>
+</th:block>

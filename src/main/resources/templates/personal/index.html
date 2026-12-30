@@ -106,39 +106,40 @@
         </style>
 
         <div x-data="{ activeTab: 'directorio' }">
-            <div class="config-tabs-container">
+            <th:block th:replace="~{fragments/secciones :: selector('Acción de Personal')}"></th:block>
+            <div class="config-tabs-container" data-nexa-adaptable data-nx-pagina="personal">
                 <div class="config-tabs">
-                    <button class="config-tab-btn" :class="{ 'active': activeTab === 'directorio' }"
+                    <button data-nx-icono="personas" data-nx-tab="directorio" class="config-tab-btn" :class="{ 'active': activeTab === 'directorio' }"
                             @click="activeTab = 'directorio'"
                             hx-get="/personal/directorio" hx-target="#personal-content" hx-swap="innerHTML">
                         👥 Directorio
                     </button>
-                    <button class="config-tab-btn" :class="{ 'active': activeTab === 'asistencia' }"
+                    <button data-nx-icono="reloj" data-nx-tab="asistencia" class="config-tab-btn" :class="{ 'active': activeTab === 'asistencia' }"
                             @click="activeTab = 'asistencia'"
                             hx-get="/personal/asistencia" hx-target="#personal-content" hx-swap="innerHTML">
                         📅 Asistencia del Personal
                     </button>
-                    <button class="config-tab-btn" :class="{ 'active': activeTab === 'tareas' }"
+                    <button data-nx-icono="lista" data-nx-tab="tareas" class="config-tab-btn" :class="{ 'active': activeTab === 'tareas' }"
                             @click="activeTab = 'tareas'"
                             hx-get="/personal/tareas" hx-target="#personal-content" hx-swap="innerHTML">
                         📋 Tareas de Gestión
                     </button>
-                    <button class="config-tab-btn" :class="{ 'active': activeTab === 'evaluacion' }"
+                    <button data-nx-icono="premio" data-nx-tab="evaluacion" class="config-tab-btn" :class="{ 'active': activeTab === 'evaluacion' }"
                             @click="activeTab = 'evaluacion'"
                             hx-get="/personal/evaluacion" hx-target="#personal-content" hx-swap="innerHTML">
                         🏆 Evaluación de Desempeño
                     </button>
-                    <button class="config-tab-btn" :class="{ 'active': activeTab === 'presencia' }"
+                    <button data-nx-icono="usuario" data-nx-tab="presencia" class="config-tab-btn" :class="{ 'active': activeTab === 'presencia' }"
                             @click="activeTab = 'presencia'"
                             hx-get="/personal/presencia" hx-target="#personal-content" hx-swap="innerHTML">
                         👤 Estado de Presencia
                     </button>
-                    <button class="config-tab-btn" :class="{ 'active': activeTab === 'regimen' }"
+                    <button data-nx-icono="balanza" data-nx-tab="regimen" class="config-tab-btn" :class="{ 'active': activeTab === 'regimen' }"
                             @click="activeTab = 'regimen'"
                             hx-get="/personal/regimen" hx-target="#personal-content" hx-swap="innerHTML">
                         ⚖️ Régimen Disciplinario
                     </button>
-                    <button class="config-tab-btn" :class="{ 'active': activeTab === 'solicitudes' }"
+                    <button data-nx-icono="carta" data-nx-tab="solicitudes" class="config-tab-btn" :class="{ 'active': activeTab === 'solicitudes' }"
                             @click="activeTab = 'solicitudes'"
                             hx-get="/personal/solicitudes" hx-target="#personal-content" hx-swap="innerHTML"
                             sec:authorize="hasAnyAuthority('ROLE_DOCENTE', 'ROLE_DIRECTOR', 'ROLE_ADMIN')">
@@ -147,7 +148,7 @@
                 </div>
             </div>
 
-            <div id="personal-content" class="tab-pane" hx-get="/personal/directorio" hx-trigger="load" hx-swap="innerHTML">
+            <div id="personal-content" class="tab-pane" hx-get="/personal/directorio" data-nx-carga="directorio" hx-trigger="load, nx-cargar" hx-swap="innerHTML">
             </div>
         </div>
 
@@ -188,6 +189,45 @@
                     .then(function () { cerrarConfirmacionAcademica(); });
             }
         </script>
+
+        <style>
+            @media (width < 1024px) {
+                #personal-content .reg-card-header, #personal-content .reg-tabs, #personal-content .actions-cell {
+                    flex-wrap: wrap; gap: var(--nexa-action-gap);
+                }
+                #personal-content .reg-tabs button {
+                    min-height: var(--nexa-control-min-height); min-width: 0; white-space: normal;
+                }
+                #personal-content .modal-body .modal-footer {
+                    margin: var(--nexa-panel-padding) calc(-1 * var(--nexa-panel-padding)) calc(-1 * var(--nexa-panel-padding)) !important;
+                }
+                #personal-content :is(.reg-card-header,.module-card-header) { padding: var(--nexa-header-y) var(--nexa-panel-padding); }
+                #personal-content :is(.reg-card,.module-card):has(> table) { overflow-x: auto; }
+                #personal-content .reg-tabla[data-fichas] .actions-cell {
+                    display: grid; grid-template-columns: repeat(2,minmax(0,1fr));
+                }
+                #personal-content .reg-tabla[data-fichas] .actions-cell select {
+                    grid-column: 1/-1; font-size: 1rem !important;
+                }
+                #tabla-solicitudes-container [data-fichas] td:is([data-campo-movil="Tipo"],[data-campo-movil="Detalle"],[data-campo-movil="Respuesta"]) {
+                    grid-column: 1/-1;
+                }
+                #tabla-solicitudes-container [data-fichas] td:last-child > div { min-width: 0 !important; }
+                #tabla-solicitudes-container [data-fichas] td[data-campo-movil="Acciones"]:not(:has(form)) { display: none; }
+                #tabla-solicitudes-container [data-fichas] form {
+                    display: flex; flex-wrap: wrap; gap: var(--nexa-action-gap) !important;
+                }
+                #tabla-solicitudes-container [data-fichas] input { flex: 1 1 10rem; font-size: 1rem !important; }
+                #tabla-solicitudes-container [data-fichas] button { flex: 1 1 7rem; font-size: .8125rem !important; }
+                #personal-content.htmx-request { opacity: .55; pointer-events: none; }
+            }
+
+            @media (width < 768px) {
+                #personal-content .reg-tabs { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); }
+                #personal-content .reg-card-header > * { max-width: 100%; }
+                #personal-content .module-card-header > div { flex-wrap: wrap; min-width: 0; }
+            }
+        </style>
     </main>
     </th:block>
 

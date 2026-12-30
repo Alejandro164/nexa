@@ -103,6 +103,32 @@
         @media (max-width: 800px) {
             .rpt-meta { grid-template-columns: 1fr 1fr; }
         }
+        @media screen and (width < 1024px) {
+            .rpt-toolbar, .rpt-brand { flex-wrap: wrap; gap: var(--nexa-field-gap); }
+            .rpt-toolbar button { min-height: var(--nexa-control-min-height); }
+            .rpt-sheet { margin-block: var(--nexa-section-gap); padding: var(--nexa-panel-padding); overflow-wrap: anywhere; }
+        }
+        @media screen and (width < 768px) {
+            /* Este reporte se abre fuera de la vista principal y también se imprime. */
+            .rpt-table { display: block; }
+            .rpt-table thead { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+            .rpt-table tbody { display: grid; grid-template-columns: minmax(0,1fr); gap: var(--nexa-action-gap); }
+            .rpt-table tr {
+                display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: var(--nexa-field-gap);
+                padding: var(--nexa-panel-padding); border: 1px solid var(--rpt-line); border-radius: var(--radius);
+            }
+            .rpt-table td, .rpt-table td.num {
+                display: block; padding: 0; border: 0; white-space: normal; text-align: left;
+            }
+            .rpt-table td:first-child, .rpt-table td:last-child { grid-column: 1/-1; }
+            .rpt-table td:first-child:not([colspan]) { font-size: .9375rem; font-weight: 600; }
+            .rpt-table [data-campo-movil]::before {
+                content: attr(data-campo-movil); display: block; margin-bottom: .125rem;
+                font-size: .75rem; color: var(--rpt-muted); font-weight: 600;
+            }
+            .rpt-meta { grid-template-columns: minmax(0, 1fr); }
+            .rpt-signs { gap: 1rem; }
+        }
         @media print {
             @page { size: portrait A4; margin: 12mm; }
             body { background: #fff; }
@@ -173,9 +199,9 @@
                 </tr>
                 <tr th:each="c : ${carga}">
                     <td th:text="${c.docente.nombre}">Docente</td>
-                    <td th:text="${#strings.isEmpty(c.docente.cedula) ? '—' : c.docente.cedula}">—</td>
-                    <td class="num" th:text="${c.totalLecciones}">0</td>
-                    <td>
+                    <td data-campo-movil="Cédula" th:text="${#strings.isEmpty(c.docente.cedula) ? '—' : c.docente.cedula}">—</td>
+                    <td data-campo-movil="Lecciones semanales" class="num" th:text="${c.totalLecciones}">0</td>
+                    <td data-campo-movil="Asignaciones">
                         <span th:if="${c.asignaciones.empty}" class="rpt-asig">Sin lecciones asignadas</span>
                         <div th:each="a : ${c.asignaciones}" class="rpt-asig"
                              th:text="|${a.materiaNombre} (${a.nivelNombre}) — ${a.lecciones} lecc.|">Materia</div>

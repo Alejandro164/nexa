@@ -1,12 +1,17 @@
 <div th:fragment="content" id="actividad-content" class="tab-pane"
      x-data="{ subTab: 'institucion' }">
-    <div class="ag-subtabs" hx-target="#actividad-subcontent" hx-sync="#actividad-subcontent:replace">
+    <div class="ag-subtabs" hx-target="#actividad-subcontent" hx-sync="#actividad-subcontent:replace"
+         hx-indicator="#actividad-loading">
         <button type="button" :class="{active:subTab === 'institucion'}" @click="subTab = 'institucion'"
                 hx-get="/agenda/actividad/institucion">Institución</button>
         <button type="button" :class="{active:subTab === 'mep'}" @click="subTab = 'mep'"
                 hx-get="/agenda/actividad/mep">Calendario MEP</button>
     </div>
 
+    <div id="actividad-loading" class="ag-skeleton" data-tab="actividad" :class="{ 'ag-sk-mep': subTab === 'mep' }"
+         role="status" aria-label="Cargando actividades">
+        <div th:replace="~{agenda/espera :: listado}"></div>
+    </div>
     <div id="actividad-subcontent" th:insert="~{agenda/actividad/institucion/institucion :: content}"></div>
 </div>
 

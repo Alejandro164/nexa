@@ -1055,7 +1055,7 @@
                  _onPopState: null,
                  init() {
                      const params = new URLSearchParams(window.location.search);
-                     if (window.location.pathname === '/configuracion-institucional' && (!params.has('tab') || params.get('tab') !== this.activeTab)) {
+                     if (!nexaVistaCompacta() && window.location.pathname === '/configuracion-institucional' && (!params.has('tab') || params.get('tab') !== this.activeTab)) {
                          window.history.replaceState(window.history.state, '', '/configuracion-institucional?tab=' + encodeURIComponent(this.activeTab));
                      }
                      this._onPopState = () => {
@@ -1074,44 +1074,45 @@
                      if (!this.tabsValidas.includes(tab)) return;
                      this.activeTab = tab;
                      const url = '/configuracion-institucional?tab=' + encodeURIComponent(tab);
-                     if (window.location.pathname + window.location.search !== url) {
+                     if (!nexaVistaCompacta() && window.location.pathname + window.location.search !== url) {
                          window.history.pushState({ configuracionInstitucionalTab: tab }, '', url);
                      }
                  }
              }">
-            <div class="config-tabs-container">
+            <th:block th:replace="~{fragments/secciones :: selector('Configuración Institucional')}"></th:block>
+            <div class="config-tabs-container" data-nexa-adaptable data-nx-pagina="configuracion-institucional">
                 <div class="config-tabs" role="tablist">
-                    <a href="/configuracion-institucional?tab=jornada" class="config-tab-btn" role="tab"
+                    <a href="/configuracion-institucional?tab=jornada" data-nx-icono="reloj" data-nx-tab="jornada" class="config-tab-btn" role="tab"
                        :aria-selected="activeTab === 'jornada'"
                        :class="{ 'active': activeTab === 'jornada' }"
                        @click.prevent="cambiarTab('jornada')">
                         Jornada
                     </a>
-                    <a href="/configuracion-institucional?tab=componentes" class="config-tab-btn" role="tab"
+                    <a href="/configuracion-institucional?tab=componentes" data-nx-icono="niveles" data-nx-tab="componentes" class="config-tab-btn" role="tab"
                        :aria-selected="activeTab === 'componentes'"
                        :class="{ 'active': activeTab === 'componentes' }"
                        @click.prevent="cambiarTab('componentes')">
                         Componentes
                     </a>
-                    <a href="/configuracion-institucional?tab=tipos-materia" class="config-tab-btn" role="tab"
+                    <a href="/configuracion-institucional?tab=tipos-materia" data-nx-icono="libreta" data-nx-tab="tipos-materia" class="config-tab-btn" role="tab"
                        :aria-selected="activeTab === 'tipos-materia'"
                        :class="{ 'active': activeTab === 'tipos-materia' }"
                        @click.prevent="cambiarTab('tipos-materia')">
                         Tipos de materia
                     </a>
-                    <a href="/configuracion-institucional?tab=escala-notas" class="config-tab-btn" role="tab"
+                    <a href="/configuracion-institucional?tab=escala-notas" data-nx-icono="grafico" data-nx-tab="escala-notas" class="config-tab-btn" role="tab"
                        :aria-selected="activeTab === 'escala-notas'"
                        :class="{ 'active': activeTab === 'escala-notas' }"
                        @click.prevent="cambiarTab('escala-notas')">
                         Escala notas
                     </a>
-                    <a href="/configuracion-institucional?tab=cargas" class="config-tab-btn" role="tab"
+                    <a href="/configuracion-institucional?tab=cargas" data-nx-icono="importar" data-nx-tab="cargas" class="config-tab-btn" role="tab"
                        :aria-selected="activeTab === 'cargas'"
                        :class="{ 'active': activeTab === 'cargas' }"
                        @click.prevent="cambiarTab('cargas')">
                         Carga estudiantes
                     </a>
-                    <a href="/configuracion-institucional?tab=nube" class="config-tab-btn" role="tab"
+                    <a href="/configuracion-institucional?tab=nube" data-nx-icono="nube" data-nx-tab="nube" class="config-tab-btn" role="tab"
                        :aria-selected="activeTab === 'nube'"
                        :class="{ 'active': activeTab === 'nube' }"
                        @click.prevent="cambiarTab('nube')">
@@ -1135,7 +1136,7 @@
             <div x-show="activeTab === 'cargas'" class="tab-pane" x-cloak>
                 <div id="cargas-estudiantes-panel"
                      hx-get="/configuracion-institucional/cargas-estudiantes"
-                     hx-trigger="load"
+                     data-nx-carga="cargas" hx-trigger="load, nx-cargar"
                      hx-swap="innerHTML">
                     <p class="academic-help">Cargando el historial de cargas…</p>
                 </div>
@@ -1786,6 +1787,71 @@
                 });
             }
         </script>
+
+        <style>
+            @media (width < 1024px) {
+                .jornada-body, .jornada-fields, .institucional-grid, .escala-politicas { gap: var(--nexa-field-gap); }
+                #institucional-componentes-panel .comp-eval-lista {
+                    grid-template-columns: minmax(0,1fr); padding: var(--nexa-panel-padding); gap: var(--nexa-field-gap);
+                }
+                #institucional-componentes-panel .comp-eval-meta,
+                .nube-perm-rol-name { flex-wrap: wrap; white-space: normal; gap: var(--nexa-action-gap); }
+                #institucional-componentes-panel .comp-eval-table[data-fichas] td[data-personalizado]::before {
+                    color: var(--primary); font-weight: 700;
+                }
+                #institucional-componentes-panel .comp-eval-table[data-fichas] td.comp-eval-total {
+                    grid-column: 1/-1; border-top: 1px solid var(--border);
+                    padding-top: var(--nexa-action-gap) !important;
+                }
+                #institucional-componentes-panel .comp-eval-cabecera .table-actions button[title] {
+                    width: auto; gap: .375rem; padding-inline: .5rem;
+                }
+                #institucional-componentes-panel .comp-eval-cabecera .table-actions button[title]::after { content: attr(title); }
+                .jornada-bloque-head, .escala-pie, .carga-header-actions, .carga-file-actions,
+                .carga-min-footer, .carga-min-footer-actions, .nube-perm-footer { flex-wrap: wrap; gap: var(--nexa-action-gap); }
+                .nube-perm-table-wrap, .table-container:has(.escala-tabla) { max-width: 100%; overflow-x: auto; }
+                .nube-perm-table-wrap {
+                    max-height: 70dvh; overflow-y: auto; overscroll-behavior-inline: contain;
+                }
+                .nube-perm-table-wrap .nube-perm-table { border-collapse: separate; border-spacing: 0; }
+                .nube-perm-table-wrap .nube-perm-table th {
+                    position: sticky; top: 0; z-index: 2; min-width: 7rem; padding: var(--nexa-cell-y) .5rem;
+                }
+                .nube-perm-table :is(th,td):first-child {
+                    position: sticky; left: 0; z-index: 1; background: var(--surface-solid);
+                    width: min(40vw, 15rem); padding-inline: var(--nexa-cell-x);
+                    border-right: 1px solid var(--border);
+                }
+                .nube-perm-table-wrap .nube-perm-table th:first-child { z-index: 3; min-width: min(40vw, 15rem); }
+                .nube-perm-table-wrap .nube-perm-table td { padding-block: var(--nexa-cell-y); }
+                .carga-table[data-fichas] .carga-filename { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+                .carga-table[data-fichas] td:has(> .carga-id)::before { content: none; }
+                .carga-table[data-fichas] .carga-tip { flex: 1 1 5rem; min-width: 0; }
+                .carga-table[data-fichas] .carga-tip::after { display: none; }
+                .carga-table[data-fichas] .carga-action { width: 100%; }
+                .nube-perm-header, .nube-perm-footer, .nube-perm-bloqueo { padding: var(--nexa-panel-padding); }
+                .nube-perm-switch, .carga-min-close, .carga-file-clear-btn {
+                    min-width: var(--nexa-control-min-height); min-height: var(--nexa-control-min-height);
+                }
+                .carga-min-body, .carga-min-footer, .jornada-bloque-body { padding: var(--nexa-panel-padding); }
+                :is(.carga-btn-outline,.carga-btn-solid,.carga-file-change-btn,.escala-pie button,.nube-perm-footer button,.carga-paginacion button) {
+                    min-height: var(--nexa-control-min-height); white-space: normal; max-width: 100%;
+                }
+            }
+
+            @media (width < 768px) {
+                .jornada-body, .jornada-fields, .institucional-grid, .escala-politicas, .jornada-bloque-body {
+                    grid-template-columns: minmax(0,1fr);
+                }
+                :is(.jornada-body,.jornada-fields,.institucional-grid,.escala-politicas,.jornada-bloque-body) > * {
+                    grid-column: 1/-1; min-width: 0;
+                }
+                .carga-header-actions > * { flex: 1 1 10rem; justify-content: center; }
+                .carga-file-selected { flex-wrap: wrap; }
+                .carga-file-selected .carga-file-actions { flex-basis: 100%; justify-content: flex-end; }
+                #institucional-escala-notas-panel .escala-ciclos { margin-inline: var(--nexa-panel-padding); }
+            }
+        </style>
     </main>
     </th:block>
 

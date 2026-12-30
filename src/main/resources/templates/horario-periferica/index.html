@@ -277,7 +277,7 @@
             }
         </style>
 
-        <section class="hp-card" id="horario-periferica">
+        <section class="hp-card" id="horario-periferica" data-nexa-adaptable data-nx-pagina="horario-periferica">
             <header class="hp-head">
                 <div>
                     <h3>Semana periférica</h3>
@@ -612,6 +612,22 @@
                 });
             })();
         </script>
+
+        <style>
+            @media (width < 1024px) {
+                .hp-card .hp-head, .hp-card .hp-leyenda { padding: var(--nexa-panel-padding); gap: var(--nexa-action-gap); flex-wrap: wrap; }
+                .hp-card .hp-scroll { max-height: calc(100dvh - var(--topbar-height) - 8rem); }
+                .hp-card .hp-grid { min-width: min-content; grid-template-columns: 5.25rem repeat(5,minmax(9.5rem,1fr)); }
+                .hp-card .hp-hora, .hp-card .hp-cell { padding: var(--nexa-action-gap); }
+                .hp-card .hp-persona { min-width: 0; }
+            }
+
+            @media (width < 768px) {
+                .hp-card .hp-grid { grid-template-columns: 4.5rem repeat(5,minmax(10rem,1fr)); }
+                .hp-card .hp-leyenda { max-height: 6.5rem; overflow-y: auto; }
+                .hp-card .hp-scroll { max-height: calc(100dvh - var(--topbar-height) - 5rem); }
+            }
+        </style>
     </main>
     </th:block>
 

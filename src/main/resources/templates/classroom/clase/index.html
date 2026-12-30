@@ -16,6 +16,7 @@
     <p id="topbar-page-subtitle" hx-swap-oob="true"
        th:text="${ctx.clase.materia.nombre + ' · Sección ' + ctx.clase.seccion}">Clase</p>
     <main layout:fragment="content" hx-history="false">
+        <th:block th:replace="~{layout/espera-vistas :: inicial('cr-espera-clase')}"></th:block>
         <style>
             /* ════════ Estructura de la clase ════════ */
             /* El modal se monta fuera de la clase, en el contenedor global. */
@@ -1121,43 +1122,84 @@
             @media (max-width: 600px) {
                 .cr-hero h3 { font-size: 1.3rem; }
             }
+            @media (width < 1024px) {
+                .cr-back { margin-bottom: var(--nexa-panel-padding); }
+                .cr-clase:has(> .nx-selector[data-nx-secciones="detalle"]) > .cr-back { display: none; }
+                .cr-hero { padding: var(--nexa-section-gap); margin-bottom: var(--nexa-section-gap); }
+                .cr-stream, .cr-feed { gap: var(--nexa-section-gap); }
+                .cr-side { min-width: 0; top: calc(var(--topbar-height) + var(--nexa-page-y)); }
+                .cr-side-item strong, .cr-post-mini strong { white-space: normal; }
+                .cr-clase :is(.cr-side,.cr-composer,.cr-post,.cr-post-mini,.cr-tarjeta,.cr-personas-grupo) {
+                    padding-inline: var(--nexa-panel-padding);
+                }
+                .cr-clase :is(.cr-side-item,.cr-interaccion,.cr-ver-mas,.cr-icon-btn,.cr-busqueda,.cr-filtros select),
+                .cr-publicacion :is(.cr-icon-btn,.cr-btn,.cr-busqueda) { min-height: var(--nexa-control-min-height); }
+                :is(.cr-clase,.cr-publicacion) :is(input:not([type=checkbox],[type=radio]),textarea,select) {
+                    max-width: 100%; min-width: 0; font-size: 1rem;
+                }
+                .cr-publicacion :is(.modal-header,.modal-footer) { gap: var(--nexa-action-gap); }
+                .cr-publicacion .modal-body { overscroll-behavior: contain; }
+                .cr-publicacion :is(.cr-texto,.cr-chip,.modal-title) { overflow-wrap: anywhere; }
+                .cr-paginacion .pagination { flex-wrap: wrap; gap: .25rem; }
+                .cr-paginacion .pagination-item { min-width: 2.25rem; min-height: 2.5rem; }
+            }
+            @media (width < 768px) {
+                .cr-stream { grid-template-columns: minmax(0,1fr); }
+                .cr-clase .cr-post-mini { flex-wrap: wrap; gap: .6rem; }
+                .cr-post-mini .cr-post-resumen { flex-basis: 60%; }
+                .cr-interacciones { gap: .25rem; }
+                .cr-interacciones .cr-interaccion { padding-inline: .4rem; }
+                .cr-filtros, .cr-toolbar, .cr-composer-actions, .cr-quick { flex-wrap: wrap; min-width: 0; }
+                .cr-filtros .cr-busqueda { flex-basis: 100%; }
+                .cr-filtros select { max-width: 100%; }
+                .cr-publicacion > .modal-header, .cr-publicacion > .modal-body,
+                .modal-dialog.cr-publicacion > .modal-footer { padding: var(--nexa-panel-padding); }
+            }
         </style>
 
         <div th:replace="~{classroom/clase/comunes :: confirmacion}"></div>
         <div th:replace="~{classroom/espera :: modal}"></div>
 
-        <div class="cr-clase"
+        <div data-nexa-adaptable class="cr-clase" data-nx-detalle="tarea material"
              th:data-tab-inicial="${tabInicial}"
              th:data-base="@{/classroom/clase/{id}(id=${ctx.clase.id})}"
              x-data="{
                  tab: $el.dataset.tabInicial, pendiente: null,
+                 get activeTab() { return this.tab; },
                  prepararNavegacion({ elt: origen, target }) {
                      if (target?.id === 'modal-container') {
                          const menu = origen.closest('.cr-menu');
                          target.origenClassroom = origen === this.$root ? origen.querySelector('.config-tab-btn.active')
                              : menu?.querySelector('summary, button') || origen;
                      }
-                     const { tabDestino } = origen.dataset;
+                     const { nxTab: tabDestino } = origen.dataset;
                      if (!tabDestino) return;
                      this.pendiente = tabDestino;
                      const url = origen.getAttribute('href');
-                     origen.setAttribute('hx-push-url', url === window.location.pathname + window.location.search ? 'false' : url);
+                     origen.setAttribute('hx-push-url', nexaVistaCompacta() || url === window.location.pathname + window.location.search ? 'false' : url);
                  },
                  activarPestana(evento) {
-                     const { tabDestino, detalle } = evento.detail.elt.dataset;
-                     if (evento.detail.successful && tabDestino) this.tab = tabDestino;
+                     const { nxTab: tabDestino, detalle } = evento.detail.elt.dataset;
+                     if (evento.detail.successful && tabDestino) {
+                         this.tab = tabDestino;
+                         this.$root.querySelector('.cr-reintentar [data-nx-pendiente]')?.removeAttribute('data-nx-pendiente');
+                     }
                      if (this.pendiente === tabDestino) this.pendiente = null;
                      if (evento.detail.failed && (detalle || evento.detail.elt === this.$root)) quitarDetalleDeUrl();
                  }
              }"
              @htmx:before-request="prepararNavegacion($event.detail)"
              @htmx:after-settle.once="$nextTick(() => abrirDetalleDesdeUrl($el, tab))"
+             @nx-volver-secciones="quitarDetalleDeUrl()"
              @popstate.window.capture="navegarDetalleClassroom($event, $el, tab)"
              @htmx:after-request="activarPestana($event)"
              th:style="${ctx.clase.materia.color != null and ctx.clase.materia.color.matches('^#[0-9a-fA-F]{6}$')} ? '--clase-color: ' + ${ctx.clase.materia.color} : null">
 
-            <a class="cr-back" href="/classroom" hx-get="/classroom" hx-target=".content-area" hx-swap="innerHTML"
-               hx-push-url="true" data-espera="cr-espera-clases">← Mis clases</a>
+            <a class="cr-back nx-atras" href="/classroom" hx-get="/classroom" hx-target=".content-area" hx-swap="innerHTML"
+               hx-push-url="true" data-espera="cr-espera-clases" aria-label="Atrás, volver a Mis clases">
+                <span class="nx-atras-pc">← Mis clases</span>
+                <span class="nx-atras-texto">Atrás</span>
+            </a>
 
             <div class="cr-hero">
                 <h3 th:text="${ctx.clase.materia.nombre}">Matemáticas</h3>
@@ -1166,13 +1208,15 @@
                 <span th:if="${ctx.rol.docente}" class="cr-hero-tag">Eres docente de esta clase</span>
             </div>
 
+            <th:block th:replace="~{fragments/secciones :: selector('Secciones de la clase')}"></th:block>
             <div class="config-tabs-container">
                 <div class="config-tabs">
                     <a th:each="pestana : ${pestanas}" class="config-tab-btn"
                        th:href="@{/classroom/{id}(id=${ctx.clase.id},tab=${pestana.key})}"
-                       th:data-tab-destino="${pestana.key}"
-                       :class="{ 'active': (pendiente || tab) === $el.dataset.tabDestino }"
-                       :aria-current="(pendiente || tab) === $el.dataset.tabDestino ? 'page' : null"
+                       th:data-nx-tab="${pestana.key}"
+                       th:data-nx-icono="${pestana.key == 'tablon' ? 'chat' : (pestana.key == 'tareas' ? 'lista' : (pestana.key == 'materiales' ? 'carpeta' : 'personas'))}"
+                       :class="{ 'active': (pendiente || tab) === $el.dataset.nxTab }"
+                       :aria-current="(pendiente || tab) === $el.dataset.nxTab ? 'page' : null"
                        th:hx-get="@{/classroom/clase/{id}/{tab}(id=${ctx.clase.id},tab=${pestana.key})}"
                        th:hx-target="|#${pestana.key}-panel|" th:hx-indicator="|#${pestana.key}-panel|"
                        hx-swap="innerHTML" hx-sync="closest .cr-clase:replace"
@@ -1190,7 +1234,8 @@
                                 th:hx-replace-url="${!conDetalle} ? @{/classroom/{id}(id=${ctx.clase.id},tab=${pestana.key})} : null"
                                 th:hx-target="|#${pestana.key}-panel|" th:hx-indicator="|#${pestana.key}-panel|"
                                 hx-on::after-request="if (!event.detail.successful) this.parentElement.hidden = false"
-                                hx-trigger="load, click" hx-swap="innerHTML" hx-sync="closest .cr-clase:replace">Reintentar</button>
+                                th:data-nx-carga="${pestana.key}" hx-trigger="load, nx-cargar, click"
+                                hx-swap="innerHTML" hx-sync="closest .cr-clase:replace">Reintentar</button>
                     </div>
                 </div>
                 <div th:replace="~{classroom/espera :: panel(${pestana.key}, ${pestana.value})}"></div>
@@ -1273,9 +1318,10 @@
             }
 
             function navegarDetalleClassroom(evento, clase, tab) {
-                const enlace = clase.querySelector('[data-tab-destino="' + tab + '"]');
+                const enlace = clase.querySelector('[data-nx-tab="' + tab + '"]');
                 const params = new URLSearchParams(location.search);
-                if (enlace?.pathname !== location.pathname || (params.get('tab') || 'tablon') !== tab) return;
+                if (enlace?.pathname !== location.pathname && clase.dataset.base !== location.pathname) return;
+                if ((params.get('tab') || 'tablon') !== tab) return;
                 // Solo intercepta el paso entre la lista y su modal. HTMX gestiona las demás rutas.
                 if (evento.state?.detalleClassroom) {
                     evento.stopImmediatePropagation();
@@ -1302,7 +1348,8 @@
                 const origen = contenedor.origenClassroom;
                 delete contenedor.origenClassroom;
                 cerrarModalAcademico();
-                const destino = origen?.getClientRects().length ? origen : document.querySelector('.cr-clase .config-tab-btn.active');
+                const destino = origen?.getClientRects().length ? origen : document.querySelector(
+                    nexaVistaCompacta() ? '.cr-clase .nx-seccion-cabecera h2' : '.cr-clase .config-tab-btn.active');
                 destino?.focus({ preventScroll: true });
             }
 

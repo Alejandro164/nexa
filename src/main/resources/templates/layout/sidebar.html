@@ -1,10 +1,14 @@
 <nav class="sidebar-nav" th:fragment="sidebar" xmlns:th="http://www.thymeleaf.org"
+    @click="if (mobileMenuOpen && $event.target.closest('a[hx-get]')) {
+                if (nexaVistaCompacta()) cerrarMenuMovil();
+                else if ($event.target.closest('a[data-espera]')) mobileMenuOpen = false;
+            }"
     xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
 
     <div class="nav-section" x-show="modo !== 'system'">
         <div class="nav-section-title">Principal</div>
         <a href="/inicio" class="nav-item active" hx-get="/inicio" hx-target=".content-area" hx-swap="innerHTML"
-            hx-push-url="true" @click="if (modo === 'system' && esAdmin) elegir('admin', false)">
+            hx-push-url="true" @click="mobileMenuOpen = false; if (modo === 'system' && esAdmin) elegir('admin', false)">
             <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
                 stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                 <rect x="3" y="3" width="7" height="7" rx="1" />
@@ -29,6 +33,18 @@
             </svg>
             <span class="nav-item-text">Contacto</span>
         </a>
+
+        <button class="sidebar-movil sidebar-bitacora nav-item" type="button" aria-controls="bitacora-drawer"
+                x-show="ve('admin director docente')"
+                sec:authorize="hasAnyAuthority('ROLE_ADMIN', 'ROLE_DIRECTOR', 'ROLE_DOCENTE')"
+                @click="mobileMenuOpen = false; abrirBitacora()">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                 stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="9"/>
+                <path d="M12 7v5l3 3"/>
+            </svg>
+            <span class="nav-item-text">Bitácora</span>
+        </button>
 
         <a href="/estudiantes" class="nav-item" x-show="ve('director')" hx-get="/estudiantes" hx-target=".content-area" hx-swap="innerHTML"
             hx-push-url="true" sec:authorize="hasAnyAuthority('ROLE_ADMIN', 'ROLE_DIRECTOR')">
@@ -82,7 +98,7 @@
             </svg>
             <span class="nav-item-text">Gestión Académica</span>
         </a>
-        <a href="/rendimiento-academico" class="nav-item" x-show="ve('admin estudiante padre')" hx-get="/rendimiento-academico" hx-target=".content-area"
+        <a href="/rendimiento-academico" class="nav-item" data-espera="rend-espera" x-show="ve('admin estudiante padre')" hx-get="/rendimiento-academico" hx-target=".content-area"
             hx-swap="innerHTML" hx-push-url="true" sec:authorize="hasAnyAuthority('ROLE_ADMIN', 'ROLE_ESTUDIANTE', 'ROLE_PADRE')">
             <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
                 stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -174,7 +190,7 @@
             </svg>
             <span class="nav-item-text">Classroom</span>
         </a>
-        <a href="/horario" class="nav-item" x-show="ve('director docente estudiante padre')" hx-get="/horario" hx-target=".content-area" hx-swap="innerHTML"
+        <a href="/horario" class="nav-item" data-espera="hr-espera" x-show="ve('director docente estudiante padre')" hx-get="/horario" hx-target=".content-area" hx-swap="innerHTML"
             hx-push-url="true" sec:authorize="hasAnyAuthority('ROLE_ADMIN', 'ROLE_DIRECTOR', 'ROLE_DOCENTE', 'ROLE_ESTUDIANTE', 'ROLE_PADRE')">
             <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
                 stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -199,7 +215,7 @@
 
     <div class="nav-section" th:unless="${sinDireccionAdmin}" x-show="ve('admin director docente estudiante padre')">
         <div class="nav-section-title">Servicios</div>
-        <a href="/impresiones" class="nav-item" x-show="ve('admin director docente estudiante padre')" hx-get="/impresiones" hx-target=".content-area"
+        <a href="/impresiones" class="nav-item" data-espera="imp-espera" x-show="ve('admin director docente estudiante padre')" hx-get="/impresiones" hx-target=".content-area"
             hx-swap="innerHTML" hx-push-url="true" sec:authorize="hasAnyAuthority('ROLE_ADMIN', 'ROLE_DIRECTOR', 'ROLE_DOCENTE', 'ROLE_ESTUDIANTE', 'ROLE_PADRE')">
             <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
                 stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -209,7 +225,7 @@
             </svg>
             <span class="nav-item-text">Impresiones</span>
         </a>
-        <a href="/comedor" class="nav-item" x-show="ve('admin director docente estudiante padre')" hx-get="/comedor" hx-target=".content-area" hx-swap="innerHTML"
+        <a href="/comedor" class="nav-item" data-espera="comedor-espera" x-show="ve('admin director docente estudiante padre')" hx-get="/comedor" hx-target=".content-area" hx-swap="innerHTML"
             hx-push-url="true" sec:authorize="hasAnyAuthority('ROLE_ADMIN', 'ROLE_DIRECTOR', 'ROLE_DOCENTE', 'ROLE_ESTUDIANTE', 'ROLE_PADRE')">
             <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
                 stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -273,7 +289,7 @@
 
     <div class="nav-section" th:unless="${sinDireccionAdmin}" x-show="ve('admin director docente estudiante padre')" sec:authorize="hasAnyAuthority('ROLE_ADMIN', 'ROLE_DIRECTOR', 'ROLE_DOCENTE', 'ROLE_ESTUDIANTE', 'ROLE_PADRE')">
         <div class="nav-section-title">Chat y Agenda</div>
-        <a href="/comunicacion" class="nav-item" x-show="ve('admin director docente estudiante padre')" hx-get="/comunicacion" hx-target=".content-area" hx-swap="innerHTML"
+        <a href="/comunicacion" class="nav-item" data-espera="ms-espera" x-show="ve('admin director docente estudiante padre')" hx-get="/comunicacion" hx-target=".content-area" hx-swap="innerHTML"
             hx-push-url="true" sec:authorize="hasAnyAuthority('ROLE_ADMIN', 'ROLE_DIRECTOR', 'ROLE_DOCENTE', 'ROLE_ESTUDIANTE', 'ROLE_PADRE')">
             <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
                 stroke-width="2" stroke-linecap="round" stroke-linejoin="round">

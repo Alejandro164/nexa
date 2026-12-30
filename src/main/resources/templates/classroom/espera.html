@@ -49,6 +49,7 @@
         <div class="cr-esqueleto cr-sk-clase" role="status" aria-label="Cargando la clase">
             <i class="cr-sk-corto" style="max-width: 6rem"></i>
             <div class="cr-sk-caja"><i class="cr-sk-titulo"></i><i></i></div>
+            <div class="nx-sk-tabs nx-sk-secciones"><i th:each="n : ${#numbers.sequence(1,4)}"></i></div>
             <i class="cr-sk-bloque"></i>
             <div th:replace="~{classroom/espera :: tablon}"></div>
         </div>

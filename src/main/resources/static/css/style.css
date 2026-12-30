@@ -20,6 +20,54 @@
     --glass-blur: blur(16px);
 }
 
+/* --- Espaciado responsive de Nexa (design.md, sección 6) ---
+   Base móvil. Los rangos mayores heredan los valores que no redefinen.
+   Las vistas optan por estas medidas mediante var(--nexa-…). */
+:root {
+    --nexa-breakpoint: mobile;
+    --nexa-page-x: 0.75rem;
+    --nexa-page-y: 0.75rem;
+    --nexa-section-gap: 1rem;
+    --nexa-panel-padding: 0.75rem;
+    --nexa-header-y: 0.75rem;
+    --nexa-field-gap: 0.75rem;
+    --nexa-action-gap: 0.5rem;
+    --nexa-control-min-height: 2.75rem;
+    --nexa-cell-x: 0.75rem;
+    --nexa-cell-y: 0.625rem;
+    --nexa-modal-margin: 0.5rem;
+}
+
+@media (min-width: 768px) {
+    :root {
+        --nexa-breakpoint: tablet;
+        --nexa-page-x: 1.25rem;
+        --nexa-page-y: 1rem;
+        --nexa-section-gap: 1.25rem;
+        --nexa-panel-padding: 1rem;
+        --nexa-header-y: 1rem;
+        --nexa-field-gap: 1rem;
+        --nexa-action-gap: 0.625rem;
+        --nexa-cell-x: 1rem;
+        --nexa-cell-y: 0.75rem;
+        --nexa-modal-margin: 1rem;
+    }
+}
+
+@media (min-width: 1024px) {
+    :root {
+        --nexa-breakpoint: pc;
+        --nexa-page-x: 1.5rem;
+        --nexa-section-gap: 1.5rem;
+        --nexa-panel-padding: 1.5rem;
+        --nexa-header-y: 1.25rem;
+        --nexa-action-gap: 0.75rem;
+        --nexa-control-min-height: 2.5rem;
+        --nexa-cell-x: 1.5rem;
+        --nexa-cell-y: 1rem;
+    }
+}
+
 /* --- Base --- */
 * {
     box-sizing: border-box;

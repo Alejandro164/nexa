@@ -27,6 +27,18 @@ Los textos de la interfaz y los mensajes de validación están en español.
 
 Cada pantalla es una vista Thymeleaf. HTMX pide el mismo `GET` con el header `HX-Request: true` y el controller devuelve un fragmento. El sidebar usa `hx-get`, `hx-target=".content-area"`, `hx-swap="innerHTML"` y `hx-push-url="true"`.
 
+El contenedor `.content-area` envuelve el `main` del módulo tanto en la carga inicial como en la navegación HTMX. Su atributo `hx-history-elt` limita la restauración con Atrás y Adelante al módulo. La cabecera y los menús permanecen montados. El historial guarda también el título y subtítulo para sincronizar la cabecera. Las copias se descartan al cargar un documento completo o cambiar de dirección o estudiante.
+
+Cuando se inicia otra navegación, el shell cancela el GET pendiente que apunta a `.content-area`. Las escrituras y las solicitudes a paneles internos siguen su curso.
+
+### Instalación como PWA
+
+El login y el shell incluyen `layout/pwa :: instalacion`. El manifiesto público `/manifest.webmanifest` define los iconos y abre Nexa en una ventana independiente desde `/` para conservar la resolución de sesión y dirección. `PwaConfig` registra el tipo MIME del manifiesto.
+
+El navegador requiere HTTPS para ofrecer la instalación, con la excepción de desarrollo en `localhost` o la dirección de loopback. Para acceder desde otro dispositivo se necesita HTTPS con un certificado válido para ese dispositivo.
+
+El servicio `/sw.js` muestra un aviso con la opción de reintentar si falla la conexión al abrir una página. No almacena datos escolares ni intercepta solicitudes HTMX o escrituras. Nexa requiere conexión para consultar y editar información.
+
 ### Layout Dialect
 
 `templates/index.html` es el shell: CSS global, HTMX, Alpine, meta CSRF, sidebar, topbar y toast. Las páginas hijas declaran `layout:decorate="~{index}"` e inyectan `page-title`, `page-subtitle`, `content` y, cuando hace falta, `head-extra`.
@@ -150,6 +162,49 @@ No hay subpaquetes de service ni de controller. Un módulo nuevo no crea un paqu
 `CacheConfig` (TTL 15 min) y `RedisSessionConfig` solo existen con `@Profile("prod")`.
 
 ## 6. Frontend
+
+### Diseño responsive y espaciado
+
+El bloque «Espaciado responsive de Nexa» de [style.css](src/main/resources/static/css/style.css) define los rangos y las medidas compartidas en `:root`. Están disponibles en todas las páginas que cargan esa hoja, incluidos los fragmentos HTMX del layout principal. **La adopción es por pantalla.** Las vistas existentes conservan sus estilos hasta que usen estas variables.
+
+| Rango | Ancho del viewport en píxeles CSS | `--nexa-breakpoint` |
+|---|---|---|
+| Móvil | Menos de 768 px | `mobile` |
+| Tablet | Desde 768 px hasta menos de 1024 px | `tablet` |
+| PC | Desde 1024 px | `pc` |
+
+La base es móvil. Cada `@media (min-width: …)` cambia solo los valores que difieren del rango anterior. Para cambiar un corte global, edita su `min-width` en ese bloque. CSS no admite `var()` en las condiciones de `@media`. Las vistas que usan las medidas compartidas reciben los cambios sin repetir esos cortes. Si JavaScript necesita consultar el rango activo, usa `getComputedStyle(document.documentElement).getPropertyValue('--nexa-breakpoint').trim()`.
+
+#### Medidas compartidas
+
+El CSS usa `rem` para que las medidas acompañen el tamaño de letra raíz. La tabla muestra el equivalente en píxeles con una raíz de 16 px. Los valores horizontales y verticales se aplican **por lado**.
+
+| Variable | Uso | Móvil | Tablet | PC |
+|---|---|---:|---:|---:|
+| `--nexa-page-x` | Relleno horizontal del área de contenido y alineación de la barra superior | 12 | 20 | 24 |
+| `--nexa-page-y` | Relleno superior e inferior del área de contenido | 12 | 16 | 16 |
+| `--nexa-section-gap` | Separación entre secciones o margen entre pestañas y panel | 16 | 20 | 24 |
+| `--nexa-panel-padding` | Relleno interior de tarjetas y cuerpos de modal | 12 | 16 | 24 |
+| `--nexa-header-y` | Relleno vertical de encabezados de tarjetas y modales | 12 | 16 | 20 |
+| `--nexa-field-gap` | Separación entre campos de formulario | 12 | 16 | 16 |
+| `--nexa-action-gap` | Separación entre botones o filtros relacionados | 8 | 10 | 12 |
+| `--nexa-control-min-height` | Altura mínima de campos, filtros y botones de acción | 44 | 44 | 40 |
+| `--nexa-cell-x` | Relleno horizontal de celdas y encabezados de tabla | 12 | 16 | 24 |
+| `--nexa-cell-y` | Relleno vertical de celdas y encabezados de tabla | 10 | 12 | 16 |
+| `--nexa-modal-margin` | Distancia mínima al borde de la ventana mediante el relleno del fondo del modal | 8 | 16 | 16 |
+
+En un móvil de 360 px, los márgenes de página dejan 336 px de ancho. Una tarjeta con el relleno estándar deja 312 px interiores antes de descontar bordes. Para aprovechar ese espacio, aplica el relleno de página una sola vez en el contenedor exterior. En móvil y tablet conserva la altura de los controles aunque los botones pasen a otra línea. En PC mantén la separación vertical moderada para que quepan más filas.
+
+Al adoptar las variables, elige `gap` en un contenedor flex o grid, o un margen entre bloques en flujo normal. Evita sumar ambos en la misma separación.
+
+```css
+.secciones { display: grid; gap: var(--nexa-section-gap); }
+.panel { padding: var(--nexa-panel-padding); }
+.acciones { display: flex; flex-wrap: wrap; gap: var(--nexa-action-gap); }
+.pestanas + .panel { margin-block-start: var(--nexa-section-gap); }
+```
+
+Si el diseño depende del ancho disponible dentro de un panel, usa `@container`. La barra lateral puede reducir ese ancho incluso en PC. Los cortes de 640 y 760 px de [tablas en pantallas pequeñas](#pantallas-pequeñas) son ajustes locales. Los modales de Classroom mantienen sus [reglas específicas](#modales-de-classroom).
 
 ### Cómo evitar patrones genéricos de interfaces generadas con IA
 

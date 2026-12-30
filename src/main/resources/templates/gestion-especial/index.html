@@ -77,25 +77,26 @@
         </style>
 
         <div x-data="{ activeTab: 'ampliacion-evaluacion' }">
-            <div class="config-tabs-container">
+            <th:block th:replace="~{fragments/secciones :: selector('Gestión Especial')}"></th:block>
+            <div class="config-tabs-container" data-nexa-adaptable data-nx-pagina="gestion-especial">
                 <div class="config-tabs">
-                    <button class="config-tab-btn" :class="{ 'active': activeTab === 'ampliacion-evaluacion' }"
+                    <button data-nx-icono="editar" data-nx-tab="ampliacion-evaluacion" class="config-tab-btn" :class="{ 'active': activeTab === 'ampliacion-evaluacion' }"
                             @click="activeTab = 'ampliacion-evaluacion'">
                         📝 Ampliación de Evaluación
                     </button>
-                    <button class="config-tab-btn" :class="{ 'active': activeTab === 'ampliacion-conducta' }"
+                    <button data-nx-icono="aviso" data-nx-tab="ampliacion-conducta" class="config-tab-btn" :class="{ 'active': activeTab === 'ampliacion-conducta' }"
                             @click="activeTab = 'ampliacion-conducta'">
                         🟡 Ampliación de Conducta
                     </button>
-                    <button class="config-tab-btn" :class="{ 'active': activeTab === 'nota-traslado' }"
+                    <button data-nx-icono="traslado" data-nx-tab="nota-traslado" class="config-tab-btn" :class="{ 'active': activeTab === 'nota-traslado' }"
                             @click="activeTab = 'nota-traslado'">
                         🔄 Nota por Traslado
                     </button>
-                    <button class="config-tab-btn" :class="{ 'active': activeTab === 'ajuste-nota' }"
+                    <button data-nx-icono="ajustes" data-nx-tab="ajuste-nota" class="config-tab-btn" :class="{ 'active': activeTab === 'ajuste-nota' }"
                             @click="activeTab = 'ajuste-nota'">
                         ⚙️ Ajuste de Nota Final
                     </button>
-                    <button class="config-tab-btn" :class="{ 'active': activeTab === 'importar-sea' }"
+                    <button data-nx-icono="importar" data-nx-tab="importar-sea" class="config-tab-btn" :class="{ 'active': activeTab === 'importar-sea' }"
                             @click="activeTab = 'importar-sea'">
                         📤 Importar Plantilla SEA
                     </button>
@@ -139,7 +140,7 @@
                             </div>
                         </div>
                         <div class="table-container">
-                            <table class="table">
+                            <table class="table" data-fichas-tablet>
                                 <thead>
                                     <tr>
                                         <th>Estudiante</th>
@@ -199,7 +200,7 @@
                             La ampliación de conducta se aplica cuando un estudiante requiere demostrar mejoras en su comportamiento para modificar su nota de conducta.
                         </div>
                         <div class="table-container">
-                            <table class="table">
+                            <table class="table" data-fichas-tablet>
                                 <thead>
                                     <tr>
                                         <th>Estudiante</th>
@@ -259,7 +260,7 @@
                             Registre las notas de estudiantes que ingresan por traslado desde otra dirección educativa, asignando equivalencias según el plan de estudios.
                         </div>
                         <div class="table-container">
-                            <table class="table">
+                            <table class="table" data-fichas-tablet>
                                 <thead>
                                     <tr>
                                         <th>Estudiante</th>
@@ -322,7 +323,7 @@
                             Permite realizar ajustes manuales a la nota final de un estudiante por circunstancias excepcionales debidamente justificadas por la dirección.
                         </div>
                         <div class="table-container">
-                            <table class="table">
+                            <table class="table" data-fichas-tablet>
                                 <thead>
                                     <tr>
                                         <th>Estudiante</th>
@@ -385,7 +386,7 @@
                         </div>
 
                         <div style="margin-bottom: 2rem;">
-                            <div style="border: 2px dashed var(--border); border-radius: 12px; padding: 2.5rem; text-align: center; background: var(--input-bg);">
+                            <div class="especial-importar" style="border: 2px dashed var(--border); border-radius: 12px; padding: 2.5rem; text-align: center; background: var(--input-bg);">
                                 <div style="font-size: 2.5rem; margin-bottom: 0.75rem; color: var(--text-light);">📁</div>
                                 <h4 style="margin-bottom: 0.5rem; color: var(--text-primary);">Arrastre el archivo aquí o haga clic para seleccionar</h4>
                                 <p style="color: var(--text-secondary); font-size: 0.85rem; margin-bottom: 0.5rem;">Archivos .xlsx o .csv de la plantilla SEA del MEP</p>
@@ -399,7 +400,7 @@
                             </div>
                             <div style="padding: 0;">
                                 <div class="table-container">
-                                    <table class="table">
+                                    <table class="table" data-fichas-tablet>
                                         <thead>
                                             <tr>
                                                 <th>Archivo</th>
@@ -469,6 +470,19 @@
             </div>
 
         </div>
+
+        <style>
+            @media (width < 1024px) {
+                [data-nx-pagina="gestion-especial"] ~ .tab-pane .filter-bar { padding: var(--nexa-panel-padding); }
+                [data-nx-pagina="gestion-especial"] ~ .tab-pane .filter-bar > .form-group { min-width: 0 !important; }
+                .especial-importar { padding: var(--nexa-panel-padding) !important; }
+                .especial-highlight { padding: var(--nexa-panel-padding); margin-bottom: var(--nexa-section-gap); }
+                [data-nx-pagina="gestion-especial"] ~ .tab-pane td > div:has(> .btn) {
+                    flex-wrap: wrap; gap: var(--nexa-action-gap) !important;
+                }
+                [data-nx-pagina="gestion-especial"] ~ .tab-pane table[data-fichas] td .btn { flex: 1 1 7rem; }
+            }
+        </style>
     </main>
     </th:block>
 

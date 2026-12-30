@@ -71,18 +71,19 @@
         </style>
 
         <div x-data="{ activeTab: 'mep' }">
-            <div class="config-tabs-container">
+            <th:block th:replace="~{fragments/secciones :: selector('Reportes')}"></th:block>
+            <div class="config-tabs-container" data-nexa-adaptable data-nx-pagina="reportes">
                 <div class="config-tabs">
-                    <button class="config-tab-btn" :class="{ 'active': activeTab === 'mep' }" @click="activeTab = 'mep'">
+                    <button data-nx-icono="documento" data-nx-tab="mep" class="config-tab-btn" :class="{ 'active': activeTab === 'mep' }" @click="activeTab = 'mep'">
                         📊 Reportes MEP
                     </button>
-                    <button class="config-tab-btn" :class="{ 'active': activeTab === 'direccion' }" @click="activeTab = 'direccion'">
+                    <button data-nx-icono="edificio" data-nx-tab="direccion" class="config-tab-btn" :class="{ 'active': activeTab === 'direccion' }" @click="activeTab = 'direccion'">
                         🏫 Est. por Dirección
                     </button>
-                    <button class="config-tab-btn" :class="{ 'active': activeTab === 'circuito' }" @click="activeTab = 'circuito'">
+                    <button data-nx-icono="ruta" data-nx-tab="circuito" class="config-tab-btn" :class="{ 'active': activeTab === 'circuito' }" @click="activeTab = 'circuito'">
                         🛣️ Est. por Circuito
                     </button>
-                    <button class="config-tab-btn" :class="{ 'active': activeTab === 'regional' }" @click="activeTab = 'regional'">
+                    <button data-nx-icono="mapa" data-nx-tab="regional" class="config-tab-btn" :class="{ 'active': activeTab === 'regional' }" @click="activeTab = 'regional'">
                         🗺️ Est. por Dir. Regional
                     </button>
                 </div>
@@ -172,6 +173,18 @@
             </div>
 
         </div>
+
+        <style>
+            @media (width < 1024px) {
+                .tab-pane .card [style*="grid-template-columns"] { gap: var(--nexa-field-gap) !important; }
+                .tab-pane .card [style*="grid-template-columns"] > div { min-width: 0; padding: var(--nexa-panel-padding) !important; }
+            }
+
+            @media (width < 768px) {
+                .tab-pane .card [style*="grid-template-columns"] { grid-template-columns: minmax(0,1fr) !important; }
+                .tab-pane .card .btn { width: 100%; }
+            }
+        </style>
     </main>
     </th:block>
 

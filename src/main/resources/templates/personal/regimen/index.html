@@ -75,7 +75,7 @@
                 hx-get="/personal/regimen/procesos" hx-target="#regimen-content" hx-swap="innerHTML">⚖️ Procesos</button>
     </div>
 
-    <div id="regimen-content" th:replace="~{personal/regimen/todos/todos :: content}"></div>
+    <div id="regimen-content" th:insert="~{personal/regimen/todos/todos :: content}"></div>
 
     <div id="modal-container" x-show="modalOpen" x-cloak style="display: none;"
          @close-modal.window="modalOpen = false" @keydown.escape.window="modalOpen = false"></div>

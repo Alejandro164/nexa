@@ -1,0 +1,158 @@
+<th:block xmlns:th="http://www.thymeleaf.org">
+    <!-- En carga completa el HTML ya viene del servidor. Se retira al terminar de leerlo,
+         antes de que Alpine y HTMX midan las listas, la agenda y el historial del chat. -->
+    <script th:fragment="inicial(id)" th:data-plantilla="${id}">
+        if (document.readyState === 'loading') {
+            const script = document.currentScript;
+            const plantilla = document.getElementById(script.dataset.plantilla);
+            if (plantilla && !document.getElementById('vista-espera')) {
+                const capa = document.createElement('div');
+                capa.id = 'vista-espera';
+                capa.className = 'cr-sk-pagina';
+                if (plantilla.id === 'ms-espera' && new URLSearchParams(location.search).has('c')) {
+                    capa.classList.add('nx-sk-conversacion');
+                }
+                capa.append(plantilla.content.cloneNode(true));
+                script.before(capa);
+                document.addEventListener('readystatechange', () => capa.remove(), { once: true });
+            }
+        }
+    </script>
+
+    <th:block th:fragment="navegacion">
+        <style>
+            .nx-sk-tabs, .nx-sk-indicadores, .nx-sk-horas, .nx-sk-fila {
+                display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: .75rem;
+            }
+            .nx-sk-tabs i, .nx-sk-indicadores i, .nx-sk-horas i { width: 100%; height: 2.75rem; }
+            .nx-sk-indicadores i { height: 4.5rem; }
+            .nx-sk-horas { grid-template-columns: 6rem; }
+            .nx-sk-horas i { height: 5rem; }
+            .nx-sk-fila { padding-block: .65rem; border-bottom: 1px solid var(--border); }
+            .nx-sk-chat {
+                grid-template-columns: clamp(19rem, 32%, 24rem) minmax(0,1fr); gap: 0;
+                min-height: max(23rem, calc(100dvh - var(--topbar-height) - var(--nx-barra-alto, 0px) - 2 * var(--nexa-page-y)));
+            }
+            .nx-sk-chat .cr-sk-caja { border-radius: 0; gap: 1.25rem; }
+            .cr-esqueleto.nx-sk-hilo { grid-template-rows: auto auto auto 1fr auto; min-height: 16rem; padding: 1rem; }
+            .nx-sk-hilo > i:nth-child(3) { justify-self: end; width: 45%; }
+            .nx-sk-hilo > i:nth-child(2) { width: 64%; height: 4rem; }
+            .nx-sk-chat, .nx-sk-horario { overflow: hidden; border-radius: 14px; }
+            .nx-sk-agenda { grid-template-columns: 280px minmax(0,1fr); }
+            .nx-sk-agenda > .nx-sk-tabs { grid-column: 1 / -1; }
+            @media (width >= 1024px) {
+                .cr-sk-clase > .nx-sk-secciones { display: none; }
+                .nx-sk-agenda > .nx-sk-tabs i:nth-child(n+3) { display: none; }
+            }
+            #rend-rubros-cuerpo .nx-sk-rend { padding: 0; border: none; }
+            #rend-rubros-cuerpo .nx-sk-rend .cr-sk-fila { display: none; }
+            .nx-sk-mes { display: grid; gap: .5rem; grid-template-columns: repeat(7,minmax(0,1fr)); }
+            .nx-sk-mes i { width: 100%; height: 5rem; }
+            @media (width < 1024px) {
+                .nx-sk-agenda { grid-template-columns: minmax(0,1fr); }
+                .cr-esqueleto > .nx-sk-secciones ~ * { display: none; }
+                .cr-esqueleto > .nx-sk-secciones {
+                    grid-auto-flow: row; grid-template-columns: repeat(2,minmax(0,1fr));
+                    gap: var(--nexa-field-gap);
+                }
+                .cr-esqueleto > .nx-sk-secciones i { height: 6.25rem; border-radius: var(--radius); }
+                .cr-esqueleto .cr-sk-caja:is(.nx-sk-tabla,.nx-sk-horario,.nx-sk-rend) { padding: var(--nexa-panel-padding); }
+                .nx-sk-tabs, .nx-sk-indicadores, .nx-sk-horas { gap: var(--nexa-action-gap); }
+            }
+            @media (768px <= width < 1024px) {
+                .cr-esqueleto > .nx-sk-secciones {
+                    grid-auto-flow: row; grid-template-columns: repeat(3,minmax(0,1fr));
+                }
+            }
+            @media (width < 768px) {
+                .nx-sk-chat { grid-template-columns: minmax(0,1fr); }
+                .nx-sk-chat .nx-sk-hilo, .nx-sk-horas i:nth-child(n+3) { display: none; }
+                .nx-sk-conversacion .nx-sk-chat > :first-child { display: none; }
+                .nx-sk-conversacion .nx-sk-chat .nx-sk-hilo { display: grid; }
+                .nx-sk-horas { grid-template-columns: 5rem minmax(0,1fr); }
+                .nx-sk-tabs, .nx-sk-indicadores, .nx-sk-fila {
+                    grid-auto-flow: row; grid-template-columns: repeat(2,minmax(0,1fr));
+                }
+                .nx-sk-fila {
+                    padding: var(--nexa-panel-padding); border: 1px solid var(--border);
+                    border-radius: var(--radius); gap: var(--nexa-field-gap);
+                }
+                .nx-sk-fila i:first-child { grid-column: 1/-1; }
+                .nx-sk-mes i { height: 3rem; }
+            }
+        </style>
+        <template id="rend-espera">
+            <div class="cr-esqueleto" role="status" aria-label="Cargando rendimiento académico">
+                <div class="nx-sk-tabs nx-sk-secciones"><i th:each="n : ${#numbers.sequence(1,6)}"></i></div>
+                <div th:replace="~{layout/espera-vistas :: rendimiento}"></div>
+            </div>
+        </template>
+        <template id="hr-espera">
+            <div class="cr-esqueleto" role="status" aria-label="Cargando horario">
+                <div class="cr-sk-caja nx-sk-horario">
+                    <i class="cr-sk-titulo"></i><i class="cr-sk-corto"></i><i class="cr-sk-bloque"></i>
+                    <div class="nx-sk-horas" th:each="fila : ${#numbers.sequence(1,5)}">
+                        <i th:each="n : ${#numbers.sequence(1,6)}"></i>
+                    </div>
+                </div>
+            </div>
+        </template>
+        <template id="imp-espera">
+            <div class="cr-esqueleto" role="status" aria-label="Cargando impresiones">
+                <i class="cr-sk-bloque"></i>
+                <div class="cr-sk-caja nx-sk-tabla">
+                    <i class="cr-sk-titulo"></i><i class="cr-sk-corto"></i>
+                    <div th:replace="~{layout/espera-vistas :: filas(3)}"></div>
+                </div>
+            </div>
+        </template>
+        <template id="comedor-espera">
+            <div class="cr-esqueleto" role="status" aria-label="Cargando comedor">
+                <div class="nx-sk-tabs"><i></i><i></i><i></i><i></i></div>
+                <div class="cr-sk-caja nx-sk-tabla">
+                    <i class="cr-sk-titulo"></i><i class="cr-sk-bloque"></i>
+                    <div th:replace="~{layout/espera-vistas :: filas(6)}"></div>
+                </div>
+            </div>
+        </template>
+        <template id="ms-espera">
+            <div class="cr-esqueleto nx-sk-chat" role="status" aria-label="Cargando conversaciones">
+                <div class="cr-sk-caja">
+                    <i class="cr-sk-titulo"></i><i class="cr-sk-bloque"></i>
+                    <div th:replace="~{layout/espera-vistas :: contactos}"></div>
+                </div>
+                <div th:replace="~{layout/espera-vistas :: hilo}"></div>
+            </div>
+        </template>
+        <template id="ag-espera">
+            <div class="cr-esqueleto nx-sk-agenda" role="status" aria-label="Cargando agenda">
+                <div class="nx-sk-tabs nx-sk-secciones"><i th:each="n : ${#numbers.sequence(1,6)}"></i></div>
+                <div class="cr-sk-caja"><i class="cr-sk-titulo"></i><i th:each="n : ${#numbers.sequence(1,6)}"></i></div>
+                <div class="cr-sk-caja">
+                    <i class="cr-sk-titulo"></i><i class="cr-sk-bloque"></i>
+                    <div class="nx-sk-mes"><i th:each="n : ${#numbers.sequence(1,35)}"></i></div>
+                </div>
+            </div>
+        </template>
+    </th:block>
+
+    <th:block th:fragment="filas(cantidad)">
+        <div class="nx-sk-fila" th:each="fila : ${#numbers.sequence(1,cantidad)}" aria-hidden="true">
+            <i></i><i></i><i></i><i></i><i></i>
+        </div>
+    </th:block>
+    <div th:fragment="rendimiento" class="cr-sk-caja nx-sk-rend">
+        <span th:replace="~{classroom/espera :: fila}"></span>
+        <div class="nx-sk-indicadores"><i></i><i></i><i></i><i></i></div>
+        <div th:replace="~{layout/espera-vistas :: filas(4)}"></div>
+    </div>
+    <th:block th:fragment="contactos">
+        <th:block th:each="n : ${#numbers.sequence(1,6)}">
+            <span th:replace="~{classroom/espera :: fila}"></span>
+        </th:block>
+    </th:block>
+    <div th:fragment="hilo" class="cr-esqueleto cr-sk-caja nx-sk-hilo" role="status" aria-label="Cargando conversación">
+        <span th:replace="~{classroom/espera :: fila}"></span>
+        <i></i><i class="cr-sk-bloque"></i><span></span><i class="cr-sk-bloque"></i>
+    </div>
+</th:block>

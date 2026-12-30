@@ -792,7 +792,7 @@
             }
         </style>
 
-        <div id="notas-root" x-cloak>
+        <div id="notas-root" data-nexa-adaptable data-nx-pagina="notas" x-cloak>
             <div class="notas-filtros" role="search" aria-label="Filtrar por año, grado y sección">
                 <label class="notas-field" th:if="${notasCatalogo.elegirAnio}">
                     <span>Año</span>
@@ -941,7 +941,7 @@
                                 </div>
                             </div>
                             <div class="notas-table-wrap" x-show="tieneMaterias(seleccionado)">
-                                <table class="notas-table">
+                                <table class="notas-table" data-notas-periodos>
                                     <thead>
                                         <tr>
                                             <th>Materia</th>
@@ -968,7 +968,7 @@
                                                     <span class="notas-docente" x-text="m.docente"></span>
                                                 </td>
                                                 <template x-for="p in periodosDelAnio" :key="m.id + '-' + p.id">
-                                                    <td class="num">
+                                                    <td class="num" :data-periodo="p.etiqueta">
                                                         <button type="button" x-show="esConducta(m)"
                                                                 class="notas-final notas-conducta-btn"
                                                                 :class="[nivel(pctDe(notaDe(m, p.id))), { 'is-on': esConductaPeriodo(p) }]"
@@ -983,7 +983,7 @@
                                                              x-text="fmtNota(notaDe(m, p.id))"></div>
                                                     </td>
                                                 </template>
-                                                <td class="num notas-col-anio">
+                                                <td class="num notas-col-anio" data-periodo="Año">
                                                     <div class="notas-celda">
                                                         <button type="button" x-show="esConducta(m)"
                                                                 class="notas-final notas-conducta-btn"
@@ -1002,7 +1002,7 @@
                                                         </div>
                                                     </div>
                                                 </td>
-                                                <td>
+                                                <td data-periodo="Nivel">
                                                     <span class="notas-pill" x-show="pctDe(resumenDe(m)) != null"
                                                           :class="nivel(pctDe(resumenDe(m)))"
                                                           x-text="etiqueta(pctDe(resumenDe(m)))"></span>
@@ -1074,7 +1074,7 @@
                                 </div>
                             </section>
                             <div class="notas-ausencias">
-                                <table class="notas-ausencias-table">
+                                <table class="notas-ausencias-table" data-notas-periodos>
                                     <thead>
                                         <tr>
                                             <th>Ausencias</th>
@@ -1096,7 +1096,7 @@
                                             <tr>
                                                 <td x-text="fila.nombre"></td>
                                                 <template x-for="p in periodosDelAnio" :key="fila.nombre + '-' + p.id">
-                                                    <td class="num" x-text="valorAusencia(fila, p)"></td>
+                                                    <td class="num" :data-periodo="p.etiqueta" x-text="valorAusencia(fila, p)"></td>
                                                 </template>
                                             </tr>
                                         </template>
@@ -1856,6 +1856,103 @@
                 montarNotas();
             })();
         </script>
+
+        <style>
+            @media (width < 1024px) {
+                #notas-root .notas-split { grid-template-columns: minmax(0,1fr); grid-template-rows: auto; height: auto; min-height: 0; gap: var(--nexa-section-gap); }
+                #notas-root :is(.notas-pane,.notas-detail,.notas-detail-body,.notas-detail-id) { min-width: 0; }
+                #notas-root .notas-pane--list { max-height: max(17rem, 40dvh); }
+                #notas-root .notas-pane--detail { min-height: 0; }
+                #notas-root :is(.notas-filtros,.notas-detail-head,.notas-pane-head,.notas-pane-tools,.notas-detail-body) {
+                    padding: var(--nexa-panel-padding); gap: var(--nexa-action-gap); flex-wrap: wrap;
+                }
+                #notas-root .notas-detail-body { overflow: visible; flex: none; }
+                #notas-root :is(.notas-periodo-btn,.notas-seguimiento-chip,.notas-enviar,.notas-clear,.notas-conducta-btn) { min-height: 44px; }
+                #notas-root :is(.notas-field,.notas-detail-actions) { max-width: 100%; min-width: 0; flex-wrap: wrap; }
+                #notas-root .notas-kpis { grid-template-columns: repeat(2,minmax(0,1fr)); }
+                #notas-root .notas-seguimiento-fila { flex-wrap: wrap; }
+                #notas-root .notas-seguimiento-texto { flex-basis: 8rem; }
+                #notas-root div:has(> table) { max-width: 100%; overflow-x: auto; }
+                #notas-root .modal-dialog :is(.notas-mat-toolbar,.notas-lla-toolbar,.notas-bol-toolbar,.notas-desglose-toolbar,.notas-aus-toolbar,.notas-con-toolbar) {
+                    padding: var(--nexa-header-y) var(--nexa-panel-padding); gap: var(--nexa-action-gap);
+                }
+                #notas-root .modal-dialog :is([class$="-filtro"], [class$="-periodos"], [class$="-periodos-col"], .notas-mat-acciones) {
+                    min-width: 0; max-width: 100%; flex-wrap: wrap;
+                }
+                #notas-root .modal-dialog [role="group"] button, #notas-root .notas-obs-save { min-height: var(--nexa-control-min-height); }
+                #notas-root .modal-dialog > * { flex-shrink: 0; }
+                #notas-root .modal-dialog .modal-body { display: block; padding: var(--nexa-panel-padding); }
+                #notas-root [data-notas-periodos] { min-width: 0; }
+                #notas-root .modal-dialog div:has(> table[data-fichas]) { max-height: none; }
+                #notas-root .modal-dialog table[data-fichas] td {
+                    border: 0; background: transparent;
+                }
+                #notas-root .modal-dialog table[data-fichas] :is(.notas-lla-desc,.notas-bol-desc,.notas-aus-obs) {
+                    grid-column: 1/-1;
+                }
+                #notas-root .modal-dialog table[data-fichas] :is(.notas-pill,.notas-mat-pill,.notas-lla-pill,.notas-aus-pill,.notas-bol-pill) {
+                    white-space: normal; max-width: 100%;
+                }
+                #notas-root .notas-desglose-nota {
+                    width: 100%; min-height: var(--nexa-control-min-height);
+                    border: 1px solid var(--border-solid);
+                }
+                #notas-root .notas-con-historial .notas-con-cuando { white-space: normal; }
+            }
+
+            @media (width < 768px) {
+                #notas-root .notas-field { flex: 1 1 100%; }
+                #notas-root .notas-detail-actions { flex: 1 1 100%; justify-content: space-between; }
+                /* Los botones del encabezado abren el detalle del período. Se conservan
+                   arriba de las fichas y cada valor lleva la etiqueta de su período. */
+                #notas-root .notas-ausencias { padding-inline: 0; }
+                #notas-root :is([data-notas-periodos],.notas-observaciones-table) {
+                    display: block; border: 0; container: periodos / inline-size;
+                }
+                #notas-root :is([data-notas-periodos],.notas-observaciones-table) thead { display: block; }
+                #notas-root :is([data-notas-periodos],.notas-observaciones-table) thead tr {
+                    display: flex; flex-wrap: wrap; align-items: center; gap: var(--nexa-action-gap);
+                    padding-block: var(--nexa-panel-padding);
+                }
+                #notas-root :is([data-notas-periodos],.notas-observaciones-table) th {
+                    background: none; border: 0; position: static; flex: 1 1 5rem;
+                    width: auto; min-width: 0; padding: 0; white-space: normal; text-align: left;
+                }
+                #notas-root [data-notas-periodos] th:not(:first-child,:has(button)) {
+                    position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden;
+                }
+                #notas-root [data-notas-periodos] .notas-periodo-btn { width: 100%; white-space: normal; }
+                #notas-root :is([data-notas-periodos],.notas-observaciones-table) tbody {
+                    display: grid; grid-template-columns: minmax(0,1fr); gap: var(--nexa-action-gap);
+                    padding: var(--nexa-action-gap); background: var(--input-bg);
+                }
+                #notas-root :is([data-notas-periodos],.notas-observaciones-table) tbody tr {
+                    display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: var(--nexa-field-gap);
+                    padding: var(--nexa-panel-padding); background: var(--surface-solid);
+                    border: 1px solid var(--border); border-radius: var(--radius);
+                }
+                #notas-root :is([data-notas-periodos],.notas-observaciones-table) td {
+                    display: block; width: auto; padding: 0; border: 0; text-align: left;
+                    white-space: normal; background: transparent; min-width: 0;
+                }
+                #notas-root :is([data-notas-periodos],.notas-observaciones-table) td:first-child,
+                #notas-root .notas-observaciones-table td { grid-column: 1/-1; }
+                #notas-root [data-notas-periodos] td[data-periodo]::before {
+                    content: attr(data-periodo); display: block; margin-bottom: .125rem;
+                    font-size: .75rem; font-weight: 600; color: var(--text-secondary);
+                }
+                #notas-root .notas-celda { align-items: flex-start; }
+                #notas-root .notas-pill { white-space: normal; max-width: 100%; }
+                #notas-root .notas-obs-save { width: 100%; }
+                #notas-root .modal-dialog .notas-con-cuenta :is(th,td) { padding-inline: .25rem; }
+                @container periodos (width < 18rem) {
+                    #notas-root [data-notas-periodos] tbody tr { grid-template-columns: minmax(0,1fr); }
+                }
+                #notas-root .notas-detail-name { white-space: normal; }
+                #notas-root .modal-dialog [class$="-kpis"] { grid-template-columns: repeat(2,minmax(0,1fr)); }
+                #notas-root .notas-seguimiento-botones { grid-template-columns: minmax(0,1fr); }
+            }
+        </style>
     </main>
     </th:block>
 

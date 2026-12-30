@@ -1,21 +1,5 @@
-<div th:fragment="content" id="calendario-content" class="tab-pane" hx-sync="this:replace">
+<div th:fragment="content" id="calendario-content" class="tab-pane" hx-sync="this:replace" hx-indicator="#agenda-loading">
     <style>
-        /* Modern Calendar Styles */
-        .cal-wrapper {
-            display: flex;
-            gap: 1.5rem;
-            min-height: 750px;
-        }
-
-        /* Sidebar for filters & mini-cal */
-        .cal-sidebar {
-            width: 280px;
-            display: flex;
-            flex-direction: column;
-            gap: 1.5rem;
-            flex-shrink: 0;
-        }
-
         /* Main Calendar Area */
         .cal-main {
             flex: 1;
@@ -562,24 +546,85 @@
         .evento-popover-link:hover {
             text-decoration: underline;
         }
+        .cal-abrir-dia { display: none; }
+        @media (width < 1024px) {
+            #agenda .cal-main { flex: auto; min-width: 0; }
+            .cal-toolbar {
+                flex-wrap: wrap; gap: var(--nexa-action-gap); padding: var(--nexa-panel-padding);
+            }
+            .cal-toolbar > div:first-child { flex: 1 1 auto; min-width: 0; gap: var(--nexa-action-gap) !important; }
+            .cal-toolbar h2 { font-size: 1.1rem !important; flex: 1; }
+            .cal-toolbar .btn-group { max-width: 100%; flex-wrap: wrap; }
+            .cal-toolbar .btn-group button { padding-inline: .55rem; flex: 1; }
+            .cal-toolbar button, .filter-item { min-height: var(--nexa-control-min-height); }
+            .cal-toolbar .btn-icon { width: var(--nexa-control-min-height); }
+            .cal-header-row, .cal-dias-row { grid-template-columns: repeat(7,minmax(0,1fr)); }
+            .cal-header-cell { padding: .65rem .15rem; text-align: center; font-size: .77rem; }
+            .cal-mes-body .cal-dias-row { grid-auto-rows: minmax(6.5rem,auto); }
+            .cal-cell { min-width: 0; padding: .25rem; }
+            .cal-cell .cal-date { display: none; }
+            .cal-abrir-dia {
+                display: block; width: 100%; border: 0; padding: 0; cursor: pointer;
+                min-height: 2.25rem; background: transparent; color: inherit; font: inherit;
+            }
+            .cal-abrir-dia span { display: inline-grid; place-items: center; min-width: 2rem; min-height: 2rem; }
+            .cal-cell.today .cal-abrir-dia span { color: white; background: var(--primary); border-radius: 1rem; }
+            .cal-events-container { max-height: none; overflow: visible; }
+            .cal-event:not(.oculto) { flex: none; flex-wrap: wrap; gap: .2rem; max-height: none; white-space: normal; padding: .35rem; }
+            .cal-event span { overflow-wrap: anywhere; }
+            .mini-cal-week { gap: .1rem; }
+            .mini-cal-day { width: min(100%,2.25rem); height: 2.25rem; }
+            .cal-sidebar .btn-icon { min-width: 2.5rem; min-height: 2.5rem; }
+            .filter-checkbox { flex-shrink: 0; }
+            .dia-lista, .dia-evento-row { padding: var(--nexa-panel-padding); gap: var(--nexa-action-gap); }
+            .dia-evento-row > div { min-width: 0; overflow-wrap: anywhere; }
+            .evento-popover { max-height: calc(100dvh - 1rem); overflow-wrap: anywhere; }
+            .evento-popover-close { min-height: var(--nexa-control-min-height); min-width: var(--nexa-control-min-height); }
+        }
+        @media (width < 768px) {
+            .cal-toolbar > div:first-child { width: 100%; flex-wrap: wrap; }
+            .cal-toolbar h2 { order: -1; flex: 1 0 100%; }
+            .cal-toolbar .btn-secondary { margin-left: auto; }
+            .cal-toolbar .btn-group { width: 100%; }
+            .cal-toolbar .btn-group button { padding-inline: .2rem; font-size: .8rem; }
+            /* Mes compacto. Toda la celda abre el día con todos sus eventos. */
+            .cal-header-cell[data-abrev] { font-size: 0; padding-inline: 0; }
+            .cal-header-cell[data-abrev]::before { content: attr(data-abrev); font-size: .75rem; }
+            .cal-mes-body .cal-dias-row { grid-auto-rows: 3.5rem; }
+            .cal-mes-body .cal-cell { padding: 0; gap: 0; }
+            .cal-mes-body .cal-abrir-dia { position: absolute; inset: 0; z-index: 1; padding-bottom: .7rem; }
+            .cal-mes-body .cal-abrir-dia:focus-visible { outline-offset: -2px !important; }
+            .cal-mes-body .cal-events-container {
+                position: absolute; bottom: .42rem; width: 100%; flex-direction: row; justify-content: center; gap: 2px;
+            }
+            .cal-mes-body .cal-event:not(.oculto) { padding: 0; border: none; background: none; }
+            .cal-mes-body .cal-event.oculto, .cal-mes-body .cal-event span, .cal-mes-body .cal-event-mas { display: none; }
+            /* La semana deja espacio al título y la hora de cada actividad. */
+            .cal-main:has(> .cal-dias-row) .cal-header-row { display: none; }
+            .cal-main > .cal-dias-row { grid-template-columns: minmax(0,1fr); grid-auto-rows: auto !important; }
+            .cal-main > .cal-dias-row .cal-cell { padding: .5rem var(--nexa-panel-padding); }
+            .cal-main > .cal-dias-row .cal-abrir-dia { font-weight: 600; text-align: left; }
+            .cal-main > .cal-dias-row .cal-abrir-dia span { padding-inline: .625rem; }
+            .cal-main > .cal-dias-row .cal-event:not(.oculto) { min-height: var(--nexa-control-min-height); gap: .5rem; }
+        }
     </style>
 
     <div class="cal-wrapper">
         <!-- Sidebar -->
         <div class="cal-sidebar">
             <!-- Mini Calendar -->
-            <div class="card" style="padding: 1.25rem;">
+            <div class="card cal-miniatura" style="padding: 1.25rem;">
                 <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom: 1.25rem;">
                     <span style="font-weight: 700; font-size: 0.95rem; color: var(--text-primary);" th:text="${miniLabel}">Mes</span>
                     <div style="display:flex; gap: 4px;">
-                        <button class="btn-icon" style="width:26px; height:26px; border:none; background:transparent;"
+                        <button class="btn-icon" aria-label="Mes anterior" style="width:26px; height:26px; border:none; background:transparent;"
                                 th:attr="hx-get='/agenda/calendario?vista=' + ${vista} + '&fecha=' + ${miniAnterior}"
                                 hx-target="#calendario-content" hx-swap="outerHTML">
                             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
                                 <polyline points="15 18 9 12 15 6"></polyline>
                             </svg>
                         </button>
-                        <button class="btn-icon" style="width:26px; height:26px; border:none; background:transparent;"
+                        <button class="btn-icon" aria-label="Mes siguiente" style="width:26px; height:26px; border:none; background:transparent;"
                                 th:attr="hx-get='/agenda/calendario?vista=' + ${vista} + '&fecha=' + ${miniSiguiente}"
                                 hx-target="#calendario-content" hx-swap="outerHTML">
                             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
@@ -644,14 +689,14 @@
             <div class="cal-toolbar">
                 <div style="display: flex; align-items: center; gap: 1.25rem;">
                     <div style="display: flex; gap: 6px;">
-                        <button class="btn-icon"
+                        <button class="btn-icon" aria-label="Período anterior"
                                 th:attr="hx-get='/agenda/calendario?vista=' + ${vista} + '&fecha=' + ${fechaAnterior}"
                                 hx-target="#calendario-content" hx-swap="outerHTML">
                             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
                                 <polyline points="15 18 9 12 15 6"></polyline>
                             </svg>
                         </button>
-                        <button class="btn-icon"
+                        <button class="btn-icon" aria-label="Período siguiente"
                                 th:attr="hx-get='/agenda/calendario?vista=' + ${vista} + '&fecha=' + ${fechaSiguiente}"
                                 hx-target="#calendario-content" hx-swap="outerHTML">
                             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
@@ -685,13 +730,13 @@
             <!-- Vista Mes -->
             <th:block th:if="${vista == 'mes'}">
                 <div class="cal-header-row">
-                    <div class="cal-header-cell">Lunes</div>
-                    <div class="cal-header-cell">Martes</div>
-                    <div class="cal-header-cell">Miércoles</div>
-                    <div class="cal-header-cell">Jueves</div>
-                    <div class="cal-header-cell">Viernes</div>
-                    <div class="cal-header-cell" style="color:var(--text-light);">Sábado</div>
-                    <div class="cal-header-cell" style="color:var(--text-light);">Domingo</div>
+                    <div class="cal-header-cell" data-abrev="Lun">Lunes</div>
+                    <div class="cal-header-cell" data-abrev="Mar">Martes</div>
+                    <div class="cal-header-cell" data-abrev="Mié">Miércoles</div>
+                    <div class="cal-header-cell" data-abrev="Jue">Jueves</div>
+                    <div class="cal-header-cell" data-abrev="Vie">Viernes</div>
+                    <div class="cal-header-cell" data-abrev="Sáb" style="color:var(--text-light);">Sábado</div>
+                    <div class="cal-header-cell" data-abrev="Dom" style="color:var(--text-light);">Domingo</div>
                 </div>
                 <div class="cal-mes-body">
                     <div th:each="semana : ${semanas}" class="cal-semana-bloque">
@@ -699,6 +744,12 @@
                             <div th:each="d : ${semana.dias}" class="cal-cell"
                                  th:classappend="${d.otroMes} ? 'other-month' : (${d.hoy} ? 'today' : '')">
                                 <span class="cal-date" th:text="${d.diaMes}">1</span>
+                                <button type="button" class="cal-abrir-dia"
+                                        th:hx-get="@{/agenda/calendario(vista='dia',fecha=${d.fecha})}"
+                                        hx-target="#calendario-content" hx-swap="outerHTML"
+                                        th:aria-label="|Ver ${d.etiquetaLarga}, ${#lists.size(d.eventos)} eventos|">
+                                    <span th:text="${d.diaMes}"></span>
+                                </button>
                                 <div class="cal-events-container" th:if="${!d.eventos.empty}">
                                     <div th:each="ev, iterEv : ${d.eventos}" th:if="${iterEv.index < 3}"
                                          th:class="'cal-event ' + ${ev.cssClass}" th:title="${ev.titulo}"
@@ -726,6 +777,12 @@
                 <div class="cal-dias-row" style="grid-auto-rows: minmax(400px, 1fr);">
                     <div th:each="d : ${semana.dias}" class="cal-cell" th:classappend="${d.hoy} ? 'today'">
                         <span class="cal-date" th:text="${d.diaMes}">1</span>
+                        <button type="button" class="cal-abrir-dia"
+                                th:hx-get="@{/agenda/calendario(vista='dia',fecha=${d.fecha})}"
+                                hx-target="#calendario-content" hx-swap="outerHTML"
+                                th:aria-label="|Ver ${d.etiquetaLarga}, ${#lists.size(d.eventos)} eventos|">
+                            <span th:text="${d.etiquetaCorta}"></span>
+                        </button>
                         <div class="cal-events-container" th:if="${!d.eventos.empty}">
                             <div th:each="ev, iterEv : ${d.eventos}" th:if="${iterEv.index < 8}"
                                  th:class="'cal-event ' + ${ev.cssClass}" th:title="${ev.titulo}"

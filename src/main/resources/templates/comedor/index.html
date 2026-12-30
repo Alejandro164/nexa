@@ -18,6 +18,7 @@
     <h2 id="topbar-page-title" hx-swap-oob="true">Módulo de Comedor</h2>
     <p id="topbar-page-subtitle" hx-swap-oob="true">Gestiona el menú, los tickets de almuerzo, la asistencia al comedor y las restricciones de salud</p>
     <main layout:fragment="content">
+        <th:block th:replace="~{layout/espera-vistas :: inicial('comedor-espera')}"></th:block>
         <style>
             .config-tabs-container {
                 margin-bottom: 2rem;
@@ -171,21 +172,40 @@
                 margin: 0.35rem 0;
                 font-size: 1.15rem;
             }
+            @media (width < 1024px) {
+                .comedor .card > .comedor-cuerpo { padding: var(--nexa-panel-padding) !important; }
+                .comedor .search-box { min-width: 0; max-width: 100%; }
+                .comedor .search-box input { padding-inline: .75rem; }
+                .comedor :is(.menu-dia,.menu-confirma) { min-width: 0; padding: var(--nexa-panel-padding); }
+                .comedor :is(.menu-editor,.menu-semana) {
+                    grid-template-columns: repeat(auto-fit,minmax(min(100%,14rem),1fr));
+                    gap: var(--nexa-field-gap);
+                }
+                .comedor :is(.menu-select,.menu-campo) { min-width: 0; max-width: 100%; font-size: 1rem; }
+                .comedor :is(.menu-opciones,.menu-alcance) { gap: var(--nexa-action-gap); }
+                .comedor :is(.menu-opcion,.menu-alcance button) { flex: 1 1 8rem; }
+            }
+            @media (width < 768px) {
+                .comedor .comedor-cuerpo:has(> .table-container) { padding: 0 !important; }
+                .comedor .menu-acciones .btn { width: 100%; }
+                .comedor .table td:last-child:nth-child(4) { grid-column: 1/-1; }
+            }
         </style>
 
-        <div x-data="{ activeTab: 'registro' }">
+        <div data-nexa-adaptable class="nx-servicio comedor" x-data="{ activeTab: 'registro' }">
+            <th:block th:replace="~{fragments/secciones :: selector('Comedor')}"></th:block>
             <div class="config-tabs-container">
                 <div class="config-tabs">
-                    <button type="button" class="config-tab-btn" :class="{ 'active': activeTab === 'registro' }" @click="activeTab = 'registro'">
+                    <button type="button" data-nx-icono="lista" data-nx-tab="registro" class="config-tab-btn" :class="{ 'active': activeTab === 'registro' }" @click="activeTab = 'registro'">
                         📋 Registro Diario
                     </button>
-                    <button type="button" class="config-tab-btn" :class="{ 'active': activeTab === 'tickets' }" @click="activeTab = 'tickets'">
+                    <button type="button" data-nx-icono="documento" data-nx-tab="tickets" class="config-tab-btn" :class="{ 'active': activeTab === 'tickets' }" @click="activeTab = 'tickets'">
                         🎟️ Tickets de almuerzo
                     </button>
-                    <button type="button" class="config-tab-btn" :class="{ 'active': activeTab === 'menu' }" @click="activeTab = 'menu'">
+                    <button type="button" data-nx-icono="calendario" data-nx-tab="menu" class="config-tab-btn" :class="{ 'active': activeTab === 'menu' }" @click="activeTab = 'menu'">
                         🍽️ Menú del Comedor
                     </button>
-                    <button type="button" class="config-tab-btn" :class="{ 'active': activeTab === 'restricciones' }" @click="activeTab = 'restricciones'">
+                    <button type="button" data-nx-icono="apoyo" data-nx-tab="restricciones" class="config-tab-btn" :class="{ 'active': activeTab === 'restricciones' }" @click="activeTab = 'restricciones'">
                         ⚠️ Restricciones Alimentarias
                     </button>
                 </div>
@@ -200,7 +220,7 @@
                             <input type="text" class="form-input" placeholder="Escanear carné o buscar...">
                         </div>
                     </div>
-                    <div style="padding: 1.5rem;">
+                    <div class="comedor-cuerpo" style="padding: 1.5rem;">
                         <div class="table-container">
                             <table class="table">
                                 <thead>
@@ -269,9 +289,9 @@
                         <h3 class="card-title">Tickets de almuerzo</h3>
                         <button type="button" class="btn btn-primary">+ Emitir ticket</button>
                     </div>
-                    <div style="padding: 1.5rem;">
+                    <div class="comedor-cuerpo" style="padding: 1.5rem;">
                         <div class="table-container">
-                            <table class="table">
+                            <table class="table" data-pares>
                                 <thead>
                                     <tr>
                                         <th>Ticket</th>
@@ -356,7 +376,7 @@
                             <div class="card-header">
                                 <h3 class="card-title">Publicar menú</h3>
                             </div>
-                            <div style="padding: 1.5rem;">
+                            <div class="comedor-cuerpo" style="padding: 1.5rem;">
                                 <p class="menu-nota">La semana se publica completa. Si un día cambia, se reemplaza solo ese día y el resto queda igual. Las familias confirman únicamente el almuerzo del día siguiente, hasta las 6:00 p. m.</p>
                                 <div class="menu-alcance">
                                     <button type="button" :class="{ 'is-active': alcance === 'semanal' }" @click="alcance = 'semanal'; aviso = ''">Semana completa</button>
@@ -406,7 +426,7 @@
                         <div class="card-header">
                             <h3 class="card-title">Menú de la semana</h3>
                         </div>
-                        <div style="padding: 1.5rem;">
+                        <div class="comedor-cuerpo" style="padding: 1.5rem;">
                             <p class="menu-nota" x-show="rol === 'padre' || rol === 'estudiante'">Solo el lunes está abierto para confirmar. Martes a viernes se confirman el día anterior.</p>
                             <p class="menu-nota" x-show="rol === 'docente'">La familia confirma el almuerzo del día siguiente. Esta vista es de consulta.</p>
                             <div class="menu-semana">
@@ -430,7 +450,7 @@
                         <h3 class="card-title">Alertas Médicas y Restricciones de Dieta</h3>
                         <button class="btn btn-primary">Registrar Alerta</button>
                     </div>
-                    <div style="padding: 1.5rem;">
+                    <div class="comedor-cuerpo" style="padding: 1.5rem;">
                         <div class="table-container">
                             <table class="table">
                                 <thead>

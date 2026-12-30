@@ -11,7 +11,7 @@
       vacio              panel sin conversación elegida (y cuerpo de las respuestas 204/404).
 -->
 
-<div th:fragment="content" id="comunicacion-content" class="ms module-card" th:classappend="${hilo != null} ? ' abierta'"
+<div th:fragment="content" id="comunicacion-content" data-nexa-adaptable class="ms module-card" th:classappend="${hilo != null} ? ' abierta'"
      data-filtro="todos" xmlns:th="http://www.thymeleaf.org">
     <style>
         .ms {
@@ -562,6 +562,50 @@
             .ms-adjuntar span { left: 0; right: auto; }
             .ms-enviar { margin-left: auto; }
         }
+        /* Mostrar la espera solo al abrir un hilo o filtrar, nunca durante la sincronización. */
+        .ms > .nx-sk-hilo, .ms:not(.ms-filtrando) .ms-sk-lista,
+        .ms.ms-filtrando #ms-lista, .ms.ms-abriendo-hilo .ms-stage { display: none; }
+        .ms.ms-abriendo-hilo > .nx-sk-hilo {
+            display: grid; flex: 1; min-width: 0; border: none; border-radius: 0;
+        }
+        .ms-sk-lista, #ms-cargando-contactos { padding: 1rem; overflow: hidden; }
+        #ms-cargando-contactos { flex: 1; min-height: 0; }
+        @media (width < 1024px) {
+            .topbar-right > .ms-cabecera { padding: 0; border: none; }
+            body:has(#comunicacion-content.ms) { min-height: 100dvh; }
+            .main-wrapper:has(#comunicacion-content.ms) {
+                display: grid; grid-template-columns: minmax(0,1fr);
+                grid-template-rows: auto minmax(17rem,1fr);
+                height: 100dvh;
+                min-height: calc(var(--topbar-height) + var(--nx-barra-alto, 0px) + 17rem);
+            }
+            .content-area > main:has(> .ms), #comunicacion-content.ms { min-height: 0; height: 100%; }
+            .ms :is(.ms-buscar input,.ms-redactor textarea) { font-size: 1rem; }
+            .ms .ms-redactor textarea { min-height: 3.25rem; padding-block: 1rem; }
+            .ms :is(.btn,.ms-buscar input,.ms-filtro,.ms-cargar,.ms-menu-item) {
+                min-height: var(--nexa-control-min-height);
+            }
+            .ms :is(.ms-adjuntar,.ms-icono-btn,.ms-opciones-btn) {
+                width: var(--nexa-control-min-height); height: var(--nexa-control-min-height); flex: none;
+            }
+            .ms .ms-barra { align-items: center; }
+            .ms .ms-emoji-tabs { flex-wrap: wrap; }
+            .ms .ms-emoji-tabs button { min-width: 0; padding-inline: .25rem; overflow-wrap: anywhere; }
+            .ms .ms-emoji-grid { grid-template-columns: repeat(auto-fit,minmax(40px,1fr)); }
+            .ms :is(.ms-historial,.ms-lista-scroll,#ms-contactos) { overscroll-behavior: contain; }
+            .ms .ms-msg-cuerpo { max-width: min(calc(100% - 3rem),42rem); }
+            .ms .ms-archivo { padding: .5rem; gap: .5rem; }
+            .ms :is(.ms-archivo-texto, .ms-adjuntos-resumen, .ms-visor-nombre) { overflow-wrap: anywhere; }
+            .ms .ms-visor img { max-height: calc(100dvh - 9rem); }
+        }
+        @media (width < 768px) {
+            .ms .ms-side { width: 100%; border-right: none; }
+            .ms:not(.abierta) .ms-stage, .ms.abierta .ms-side, .ms.ms-abriendo-hilo .ms-side { display: none; }
+            .ms .ms-volver { display: inline-flex; }
+            .ms .ms-cabecera { padding: .5rem var(--nexa-panel-padding); }
+            .ms .ms-side-head { padding-inline: var(--nexa-panel-padding); }
+            .ms .ms-quien { max-height: 4.5rem; overflow: auto; }
+        }
     </style>
 
     <script>
@@ -690,6 +734,7 @@
             let apertura = null;
             let completa = false;
             let lista = false;
+            let filtroPendiente = false;
             let nuevos = false;
             let cargar = null;
             let busqueda;
@@ -815,6 +860,9 @@
                     }
                     return;
                 }
+                const filtrando = filtroPendiente;
+                filtroPendiente = false;
+                if (filtrando) raiz.classList.add('ms-filtrando');
                 const todo = completa;
                 const hilo = (todo || nuevos) && msVivo();
                 const bandeja = lista || nuevos || todo;
@@ -871,6 +919,7 @@
                 } catch {
                     if (!apertura) recuperar();
                 } finally {
+                    if (filtrando) raiz.classList.remove('ms-filtrando');
                     versionEnConsulta = undefined;
                     ocupado = false;
                     programar();
@@ -921,6 +970,7 @@
                         if (mas) mas.disabled = true;
                         if (cargar === mas) cargar = null;
                         busqueda = setTimeout(() => {
+                            filtroPendiente = true;
                             lista = true;
                             raiz.querySelector('.ms-lista-scroll').scrollTop = 0;
                             programar(0);
@@ -950,6 +1000,7 @@
                     raiz.addEventListener('htmx:beforeRequest', e => {
                         if (e.detail.target.id !== 'ms-stage') return;
                         apertura = e.detail.xhr;
+                        raiz.classList.add('ms-abriendo-hilo');
                         if (ocupado) {
                             version = null;
                             completa = true;
@@ -957,6 +1008,7 @@
                         }
                         apertura.addEventListener('loadend', evento => {
                             if (apertura !== evento.target) return;
+                            raiz.classList.remove('ms-abriendo-hilo');
                             apertura = null;
                             if (document.hidden && duranteApertura.size) {
                                 version = null;
@@ -966,6 +1018,10 @@
                             duranteApertura.clear();
                             programar();
                         }, { once: true });
+                    }, opciones);
+                    // Dejar visible el hilo antes de calcular el scroll y colocar el foco.
+                    raiz.addEventListener('htmx:beforeSwap', e => {
+                        if (e.detail.target.id === 'ms-stage') raiz.classList.remove('ms-abriendo-hilo');
                     }, opciones);
                     raiz.addEventListener('htmx:afterSwap', e => {
                         if (e.detail.target.id === 'ms-stage') {
@@ -1021,7 +1077,11 @@
         function msVolver() {
             const raiz = document.querySelector('.ms');
             raiz.classList.remove('abierta');
-            raiz.querySelector('#ms-busqueda').focus();
+            if (matchMedia('(width < 768px)').matches) {
+                (raiz.querySelector('.ms-item.activa') || raiz.querySelector('.ms-nuevo')).focus({ preventScroll: true });
+            } else {
+                raiz.querySelector('#ms-busqueda').focus();
+            }
         }
         function msAbrirContactos() {
             const modal = document.getElementById('ms-selector');
@@ -1109,6 +1169,9 @@
         </div>
         <p class="ms-conexion" role="status" hidden>Reconectando…</p>
         <div class="ms-lista-scroll">
+            <div class="cr-esqueleto ms-sk-lista" role="status" aria-label="Filtrando conversaciones">
+                <div th:replace="~{layout/espera-vistas :: contactos}"></div>
+            </div>
             <div th:replace="~{:: lista(false)}"></div>
         </div>
     </aside>
@@ -1137,7 +1200,9 @@
                        hx-indicator="#ms-cargando-contactos" hx-sync="this:replace" hx-target="#ms-contactos" hx-swap="innerHTML"
                        @htmx:before-request="if (!$root.open) $event.preventDefault(); fallo = false; error = ''" @htmx:after-request="fallo = $event.detail.failed">
             </div>
-            <div id="ms-cargando-contactos" class="ms-vacio-lista" role="status">Buscando personas…</div>
+            <div id="ms-cargando-contactos" class="cr-esqueleto" role="status" aria-label="Buscando personas">
+                <div th:replace="~{layout/espera-vistas :: contactos}"></div>
+            </div>
             <div x-cloak x-show="fallo" role="alert" class="ms-vacio-lista">
                 No se pudo cargar la lista de personas.
                 <button type="button" class="ms-limpiar" @click="htmx.trigger($refs.buscar, 'buscar')">Reintentar</button>
@@ -1152,6 +1217,7 @@
         </div>
     </dialog>
 
+    <div th:replace="~{layout/espera-vistas :: hilo}"></div>
     <div class="ms-stage" id="ms-stage">
         <th:block th:if="${hilo != null}"><section th:replace="~{:: hilo}"></section></th:block>
         <th:block th:unless="${hilo != null}"><section th:replace="~{:: vacio}"></section></th:block>
@@ -1234,8 +1300,9 @@
 
 <section th:fragment="hilo" id="ms-hilo" class="ms-hilo" th:data-id="${hilo.id()}" xmlns:th="http://www.thymeleaf.org">
     <header class="ms-cabecera">
-        <button type="button" class="ms-volver" title="Conversaciones" aria-label="Volver a las conversaciones" onclick="msVolver()">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <button type="button" class="ms-volver nx-atras" title="Conversaciones" aria-label="Atrás, volver a las conversaciones" onclick="msVolver()">
+            <span class="nx-atras-texto">Atrás</span>
+            <svg class="nx-atras-pc" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <polyline points="15 18 9 12 15 6"></polyline>
             </svg>
         </button>

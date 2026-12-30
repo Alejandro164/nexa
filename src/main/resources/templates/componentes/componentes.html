@@ -25,7 +25,7 @@
         <!-- ═══════════════════════════════════════════
              PALETA DE COLORES
                 ═══════════════════════════════════════════ -->
-        <section id="colores" class="comp-section">
+        <section id="colores" data-nexa-adaptable data-nx-pagina="componentes" class="comp-section">
             <h3 class="comp-section-title">Paleta de colores</h3>
             <p class="comp-section-desc">Identidad de marca y colores funcionales basados en la paleta de
                 Nexa. Haz clic sobre cualquier tono para copiar su código hexadecimal.</p>
@@ -1647,6 +1647,30 @@
             </svg>
         </button>
 
+        <style>
+            @media (width < 1024px) {
+                .comp-section { margin-bottom: var(--nexa-section-gap); min-width: 0; }
+                .comp-section :is(.comp-grid,.color-swatches-grid) { gap: var(--nexa-field-gap); }
+                .comp-section :is(.comp-row,.comp-card-actions,.tab-demo-bar) { flex-wrap: wrap; gap: var(--nexa-action-gap); }
+                .comp-section :is(.tab-demo-btn,.comp-row button) { min-height: 44px; }
+                .comp-section :is(pre,.comp-card,.comp-grid > *) { max-width: 100%; min-width: 0; }
+                .comp-section :is(pre,.comp-table-wrap) { max-width: 100%; overflow-x: auto; }
+            }
+
+            @media (width < 768px) {
+                .comp-section .comp-table[data-fichas] td > .comp-row {
+                    gap: var(--nexa-action-gap) !important; padding-top: var(--nexa-panel-padding);
+                    border-top: 1px solid var(--border);
+                }
+                .comp-section .comp-table[data-fichas] .btn-icon[title] {
+                    flex: 1 1 6rem; width: auto; gap: .375rem; border: 1px solid var(--border);
+                }
+                .comp-section .comp-table[data-fichas] .btn-icon[title]::after { content: attr(title); }
+                .comp-section .comp-grid { grid-template-columns: minmax(0,1fr); }
+                .comp-section .color-swatches-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+                .comp-section .comp-card { padding: var(--nexa-panel-padding); }
+            }
+        </style>
     </main>
     </th:block>
 

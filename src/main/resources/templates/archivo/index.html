@@ -179,7 +179,7 @@
 
         </style>
 
-        <div class="archivo-container">
+        <div class="archivo-container" data-nexa-adaptable data-nx-pagina="archivo">
             
             <!-- Toolbar & Search -->
             <div class="archivo-toolbar">
@@ -210,7 +210,7 @@
 
             <!-- Data Table -->
             <div class="archivo-table-container">
-                <table class="archivo-table">
+                <table class="archivo-table" data-fichas-tablet>
                     <thead>
                         <tr>
                             <th>Estudiante</th>
@@ -290,7 +290,7 @@
             </div>
             
             <!-- Pagination Mock -->
-            <div style="display: flex; justify-content: space-between; align-items: center; padding: 0.5rem 1rem;">
+            <div class="archivo-paginacion" style="display: flex; justify-content: space-between; align-items: center; padding: 0.5rem 1rem;">
                 <div style="font-size: 0.85rem; color: var(--text-secondary);">Mostrando 1 a 3 de 1,240 registros</div>
                 <div style="display: flex; gap: 4px;">
                     <button class="filter-select" style="padding: 6px 12px;" disabled>Anterior</button>
@@ -302,6 +302,30 @@
             </div>
 
         </div>
+
+        <style>
+            @media (width < 1024px) {
+                .archivo-toolbar { padding: var(--nexa-panel-padding); flex-wrap: wrap; gap: var(--nexa-action-gap); }
+                .archivo-toolbar .search-bar { min-width: 0; flex: 1 1 16rem; max-width: 100%; }
+                .archivo-toolbar .search-bar input { width: 100%; min-width: 0; }
+                .archivo-toolbar .filters { flex-wrap: wrap; min-width: 0; gap: var(--nexa-action-gap); }
+                .archivo-container :is(button,a) { min-height: var(--nexa-control-min-height); }
+                .archivo-paginacion, .archivo-paginacion > div {
+                    flex-wrap: wrap; gap: var(--nexa-action-gap); max-width: 100%;
+                }
+                .archivo-paginacion { padding: var(--nexa-panel-padding) !important; }
+                .archivo-paginacion button { min-width: var(--nexa-control-min-height); }
+                .archivo-table[data-fichas] .student-avatar { flex: none; }
+                .archivo-table[data-fichas] td:last-child:has(.btn-view) { grid-column: 1/-1; }
+                .archivo-table[data-fichas] td[data-campo-movil]:has(.btn-view)::before { content: none; }
+                .archivo-table[data-fichas] .btn-view { width: 100%; justify-content: center; }
+            }
+
+            @media (width < 768px) {
+                .archivo-toolbar > *, .archivo-toolbar .filters > * { flex-basis: 100%; width: 100%; }
+                .archivo-table[data-fichas] .student-info > div { min-width: 0; }
+            }
+        </style>
     </main>
     </th:block>
 

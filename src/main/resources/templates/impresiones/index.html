@@ -16,6 +16,7 @@
     <h2 id="topbar-page-title" hx-swap-oob="true">Impresiones</h2>
     <p id="topbar-page-subtitle" hx-swap-oob="true">Departamento que imprime documentos de la institución</p>
     <main layout:fragment="content">
+        <th:block th:replace="~{layout/espera-vistas :: inicial('imp-espera')}"></th:block>
         <style>
             .config-tabs-container {
                 margin-bottom: 2rem;
@@ -110,17 +111,54 @@
                 padding-top: 1.25rem;
                 margin-top: 0.5rem;
             }
+            @media (width < 1024px) {
+                .impresiones .table { font-size: .875rem; }
+                .impresiones .table-container { overscroll-behavior-x: contain; }
+                #solicitudes-modal-container .modal-backdrop { padding: var(--nexa-modal-margin); }
+                #solicitudes-modal-container .modal-dialog {
+                    display: flex; flex-direction: column; min-width: 0;
+                    max-height: calc(100dvh - 2 * var(--nexa-modal-margin));
+                }
+                #solicitudes-modal-container .modal-header {
+                    flex: none; gap: var(--nexa-action-gap);
+                    padding: var(--nexa-header-y) var(--nexa-panel-padding);
+                }
+                #solicitudes-modal-container .close-btn {
+                    flex: none; width: var(--nexa-control-min-height); height: var(--nexa-control-min-height);
+                }
+                #solicitudes-modal-container .modal-body {
+                    min-height: 0; max-height: none; padding: var(--nexa-panel-padding);
+                    overflow-y: auto; overscroll-behavior: contain;
+                }
+                .impresiones-grid { gap: var(--nexa-field-gap); }
+                .impresiones-grid .form-group { margin: 0; min-width: 0; }
+                .impresiones-grid :is(input, select, textarea, .academic-select-trigger) {
+                    min-width: 0; max-width: 100%; font-size: 1rem; min-height: var(--nexa-control-min-height);
+                }
+                .impresiones-grid input[type=file] { text-overflow: ellipsis; overflow: hidden; }
+                .impresiones-form .modal-footer {
+                    flex-wrap: wrap; gap: var(--nexa-action-gap); padding: var(--nexa-panel-padding) 0 0;
+                    margin: var(--nexa-section-gap) 0 0; background: white;
+                }
+                .impresiones-form .modal-footer .btn { flex: 1 0 auto; min-height: var(--nexa-control-min-height); }
+            }
+            @media (width < 768px) {
+                .impresiones-form .modal-footer .btn-primary { flex-basis: 100%; }
+            }
         </style>
 
-        <div x-data>
+        <div data-nexa-adaptable class="nx-servicio impresiones" x-data="{ get activeTab() { return this.$store.impresiones.activeTab } }">
+            <th:block sec:authorize="hasAnyAuthority('ROLE_ADMIN', 'ROLE_DIRECTOR')">
+                <th:block th:replace="~{fragments/secciones :: selector('Impresiones')}"></th:block>
+            </th:block>
             <div class="config-tabs-container">
                 <div class="config-tabs">
-                    <button type="button" class="config-tab-btn" :class="{ 'active': $store.impresiones.activeTab === 'imprimir' }"
+                    <button type="button" data-nx-icono="documento" data-nx-tab="imprimir" class="config-tab-btn" :class="{ 'active': $store.impresiones.activeTab === 'imprimir' }"
                             @click="$store.impresiones.activeTab = 'imprimir'"
                             sec:authorize="hasAnyAuthority('ROLE_ADMIN', 'ROLE_DIRECTOR')">
                         Imprimir
                     </button>
-                    <button type="button" class="config-tab-btn" :class="{ 'active': $store.impresiones.activeTab === 'solicitudes' }"
+                    <button type="button" data-nx-icono="lista" data-nx-tab="solicitudes" class="config-tab-btn" :class="{ 'active': $store.impresiones.activeTab === 'solicitudes' }"
                             @click="$store.impresiones.activeTab = 'solicitudes'">
                         Solicitudes
                     </button>

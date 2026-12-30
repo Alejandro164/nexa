@@ -9,7 +9,7 @@
       icono(clave)    icono del grupo.
 -->
 
-<div th:fragment="content" id="comunicacion-content" class="cm"
+<div th:fragment="content" id="comunicacion-content" data-nexa-adaptable data-nx-pagina="comunicados" class="cm"
      th:classappend="${soloPropios ? ' solo' : ''} + ${panel != null ? ' abierta' : ''}"
      data-filtro="todos" xmlns:th="http://www.thymeleaf.org">
     <style>
@@ -342,16 +342,29 @@
         .cm-lectura .ok { color: #15803d; font-weight: 600; }
         .cm-lectura .pendiente { color: #b45309; font-weight: 600; }
 
-        @media (max-width: 800px) {
-            .cm { min-height: 24rem; }
-            .cm-side { width: 100%; max-width: none; border-right: none; }
-            .cm:not(.abierta) .cm-stage { display: none; }
-            .cm.abierta .cm-side { display: none; }
+        @media (width < 1024px) {
+            .cm { height: calc(100dvh - var(--topbar-height) - var(--nx-barra-alto, 0px) - 2 * var(--nexa-page-y)); min-height: 24rem; }
+            .cm-side { width: 100%; min-width: 0; max-width: none; border-right: none; }
+            .cm:not(.abierta) .cm-stage, .cm.abierta .cm-side { display: none; }
             .cm.solo .cm-stage { display: flex; }
             .cm-volver { display: inline-flex; }
-            .cm.solo .cm-volver { display: none; }
-            .cm-resumen { display: none; }
-            .cm-cabecera, .cm-herramientas, .cm-oficios { padding-left: 16px; padding-right: 16px; }
+            .cm.solo .cm-volver, .cm-volver svg { display: none; }
+            .cm :is(.cm-cabecera,.cm-side-head,.cm-herramientas,.cm-oficios,.cm-oficio) {
+                padding: var(--nexa-panel-padding);
+            }
+            .cm :is(.cm-filtros,.cm-herramientas,.cm-lectura) { flex-wrap: wrap; gap: var(--nexa-action-gap); }
+            .cm :is(.cm-filtro,.cm-volver,.cm-btn) { min-height: var(--nexa-control-min-height); }
+            .cm-btn { width: var(--nexa-control-min-height); }
+            .cm-barra { flex: 1 1 6rem; }
+            .cm-archivo-texto strong { white-space: normal; }
+        }
+        @media (width < 768px) {
+            .cm-herramientas .cm-buscar-o { flex: 1 1 100%; min-width: 0; }
+            .cm-herramientas select { flex: 1 1 6rem; }
+            .cm-cabecera .cm-avatar, .cm-resumen { display: none; }
+            .cm-archivo { flex-wrap: wrap; }
+            .cm-archivo-texto { flex-basis: 8rem; }
+            .cm-botones { margin-left: auto; }
         }
     </style>
 
@@ -506,7 +519,8 @@
 
 <section th:fragment="panel" id="cm-panel" class="cm-panel" th:data-clave="${panel.clave()}" xmlns:th="http://www.thymeleaf.org">
     <header class="cm-cabecera">
-        <button type="button" class="cm-volver" title="Destinatarios" aria-label="Volver a los destinatarios" onclick="cmVolver()">
+        <button type="button" class="cm-volver nx-atras" title="Destinatarios" aria-label="Volver a los destinatarios" onclick="cmVolver()">
+            <span class="nx-atras-texto">Atrás</span>
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"></polyline></svg>
         </button>
         <span class="cm-avatar sm" th:classappend="${panel.claseRol()}">

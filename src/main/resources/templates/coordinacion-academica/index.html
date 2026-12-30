@@ -75,18 +75,19 @@
         </style>
 
         <div x-data="{ activeTab: 'notas' }">
-            <div class="config-tabs-container">
+            <th:block th:replace="~{fragments/secciones :: selector('Coordinación Académica')}"></th:block>
+            <div class="config-tabs-container" data-nexa-adaptable data-nx-pagina="coordinacion-academica">
                 <div class="config-tabs">
-                    <button class="config-tab-btn" :class="{ 'active': activeTab === 'notas' }" @click="activeTab = 'notas'">
+                    <button data-nx-icono="documento" data-nx-tab="notas" class="config-tab-btn" :class="{ 'active': activeTab === 'notas' }" @click="activeTab = 'notas'">
                         📋 Notas
                     </button>
-                    <button class="config-tab-btn" :class="{ 'active': activeTab === 'calendario' }" @click="activeTab = 'calendario'">
+                    <button data-nx-icono="calendario" data-nx-tab="calendario" class="config-tab-btn" :class="{ 'active': activeTab === 'calendario' }" @click="activeTab = 'calendario'">
                         📅 Calendario de Exámenes
                     </button>
-                    <button class="config-tab-btn" :class="{ 'active': activeTab === 'cuidadores' }" @click="activeTab = 'cuidadores'">
+                    <button data-nx-icono="personas" data-nx-tab="cuidadores" class="config-tab-btn" :class="{ 'active': activeTab === 'cuidadores' }" @click="activeTab = 'cuidadores'">
                         👥 Asignación de Cuidadores
                     </button>
-                    <button class="config-tab-btn" :class="{ 'active': activeTab === 'aulas' }" @click="activeTab = 'aulas'">
+                    <button data-nx-icono="edificio" data-nx-tab="aulas" class="config-tab-btn" :class="{ 'active': activeTab === 'aulas' }" @click="activeTab = 'aulas'">
                         🏫 Distribución de Aulas
                     </button>
                 </div>
@@ -194,6 +195,33 @@
             </div>
 
         </div>
+
+        <style>
+            @media (width < 1024px) {
+                #notas-root .notas-split { grid-template-columns: minmax(0,1fr); grid-template-rows: auto; height: auto; min-height: 0; gap: var(--nexa-section-gap); }
+                #notas-root :is(.notas-pane,.notas-detail,.notas-detail-body,.notas-detail-id) { min-width: 0; }
+                #notas-root .notas-pane--list { max-height: max(17rem, 40dvh); }
+                #notas-root .notas-pane--detail { min-height: 0; }
+                #notas-root :is(.notas-filtros,.notas-detail-head,.notas-pane-head,.notas-pane-tools,.notas-detail-body) {
+                    padding: var(--nexa-panel-padding); gap: var(--nexa-action-gap); flex-wrap: wrap;
+                }
+                #notas-root .notas-detail-body { overflow: visible; flex: none; }
+                #notas-root :is(.notas-periodo-btn,.notas-seguimiento-chip,.notas-enviar,.notas-clear,.notas-conducta-btn) { min-height: 44px; }
+                #notas-root :is(.notas-field,.notas-detail-actions) { max-width: 100%; min-width: 0; flex-wrap: wrap; }
+                #notas-root .notas-kpis { grid-template-columns: repeat(2,minmax(0,1fr)); }
+                #notas-root div:has(> table) { max-width: 100%; overflow-x: auto; }
+                #notas-root .notas-chips { flex-wrap: nowrap; overflow-x: auto; max-width: 100%; }
+                #notas-root .notas-chip { flex: none; min-height: var(--nexa-control-min-height); }
+                #notas-root .notas-table-wrap { flex: none; }
+                #notas-root .notas-table[data-fichas] .notas-bar { margin-left: 0; max-width: 100%; }
+            }
+
+            @media (width < 768px) {
+                #notas-root .notas-field { flex: 1 1 100%; }
+                #notas-root .notas-detail-actions { flex: 1 1 100%; justify-content: space-between; }
+                #notas-root .notas-detail-name { white-space: normal; }
+            }
+        </style>
     </main>
     </th:block>
 

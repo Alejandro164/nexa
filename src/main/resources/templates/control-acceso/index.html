@@ -344,25 +344,26 @@
                  th:text="${errorMsg}">Error</div>
 
             <!-- Menú Horizontal -->
-            <div class="config-tabs-container">
+            <th:block th:replace="~{fragments/secciones :: selector('Control de Acceso')}"></th:block>
+            <div class="config-tabs-container" data-nexa-adaptable data-nx-pagina="control-acceso">
                 <div class="config-tabs">
-                    <button class="config-tab-btn" :class="{ 'active': activeTab === 'verificar' }"
+                    <button data-nx-icono="buscar" data-nx-tab="verificar" class="config-tab-btn" :class="{ 'active': activeTab === 'verificar' }"
                         @click="activeTab = 'verificar'">
                         🔍 Verificar Cita
                     </button>
-                    <button class="config-tab-btn" :class="{ 'active': activeTab === 'registrar' }"
+                    <button data-nx-icono="editar" data-nx-tab="registrar" class="config-tab-btn" :class="{ 'active': activeTab === 'registrar' }"
                         @click="activeTab = 'registrar'">
                         📝 Registrar Visita
                     </button>
-                    <button class="config-tab-btn" :class="{ 'active': activeTab === 'historial' }"
+                    <button data-nx-icono="lista" data-nx-tab="historial" class="config-tab-btn" :class="{ 'active': activeTab === 'historial' }"
                         @click="activeTab = 'historial'; htmx.ajax('GET', '/control-de-acceso/historial', { target: '#tabla-historial-container', swap: 'outerHTML' })">
                         📋 Historial
                     </button>
-                    <button class="config-tab-btn" :class="{ 'active': activeTab === 'retiros' }"
+                    <button data-nx-icono="mochila" data-nx-tab="retiros" class="config-tab-btn" :class="{ 'active': activeTab === 'retiros' }"
                         @click="activeTab = 'retiros'; htmx.ajax('GET', '/control-de-acceso/retiros/refresh', { target: '#tabla-retiros-container', swap: 'outerHTML' })">
                         🎒 Retiro de Estudiantes
                     </button>
-                    <button class="config-tab-btn" :class="{ 'active': activeTab === 'asistencia' }"
+                    <button data-nx-icono="reloj" data-nx-tab="asistencia" class="config-tab-btn" :class="{ 'active': activeTab === 'asistencia' }"
                         @click="activeTab = 'asistencia'; htmx.ajax('GET', '/control-de-acceso/asistencia/refresh', { target: '#tabla-asistencia-container', swap: 'outerHTML' })">
                         🕐 Asistencia Personal
                     </button>
@@ -392,6 +393,48 @@
 
         </div>
 
+        <style>
+            @media (width < 1024px) {
+                .stats-row { gap: var(--nexa-field-gap); margin-bottom: var(--nexa-section-gap); }
+                .stats-row .stat-card { padding: var(--nexa-panel-padding); gap: var(--nexa-action-gap); }
+                .search-card { max-width: 100%; padding: var(--nexa-panel-padding); }
+                .search-input-group, .visita-acciones { flex-wrap: wrap; gap: var(--nexa-action-gap); }
+                .search-input-group > * { min-width: 0; }
+                .resultado-visita { flex-wrap: wrap; padding: var(--nexa-panel-padding); gap: var(--nexa-action-gap); }
+                .visita-acciones { max-width: 100%; }
+                .visita-acciones button { min-width: 44px; min-height: 44px; max-width: 100%; }
+                :is(#tabla-asistencia-container,#tabla-historial-container,#tabla-retiros-container) .card > div:has(.table-container) {
+                    padding: 0 !important;
+                }
+                #tabla-retiros-container [data-fichas] td .d-flex {
+                    flex-wrap: wrap; gap: var(--nexa-action-gap);
+                }
+                #tabla-retiros-container [data-fichas] td[data-campo-movil="Acciones"]:not(:has(form)) { display: none; }
+                #tabla-retiros-container [data-fichas] form {
+                    flex: 1 1 7rem; flex-wrap: wrap; min-width: 0;
+                }
+                #tabla-retiros-container [data-fichas] input[type="text"] {
+                    flex: 1 1 9rem; font-size: 1rem !important;
+                }
+                #tabla-retiros-container [data-fichas] .btn-accion {
+                    min-height: var(--nexa-control-min-height); font-size: .8125rem !important;
+                }
+                #tabla-retiros-container [data-fichas] .btn-accion[aria-label] { width: 100%; }
+                #tabla-retiros-container [data-fichas] .btn-accion[aria-label]::after { content: " " attr(aria-label); }
+                #tabla-retiros-container [data-fichas] .btn-salida { flex: 1 1 5rem; }
+            }
+
+            @media (width < 768px) {
+                .stats-row { grid-template-columns: repeat(2,minmax(0,1fr)); }
+                .stats-row .stat-card { flex-direction: column; text-align: center; }
+                .visita-acciones { flex-basis: 100%; }
+                .visita-acciones form { flex: 1 1 7rem; }
+                .visita-acciones button { width: 100%; }
+                .search-input-group > :is(input,button) { flex-basis: 100%; }
+                .tab-pane > .card > form, .tab-pane form[style*="flex"] { flex-wrap: wrap; gap: var(--nexa-field-gap) !important; }
+                .tab-pane form .form-group { flex: 1 1 100% !important; min-width: 0 !important; }
+            }
+        </style>
     </main>
     </th:block>
 

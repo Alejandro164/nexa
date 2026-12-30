@@ -1,0 +1,214 @@
+<!-- Reglas comunes para las vistas que optan por data-nx-pagina. El marcador
+     pertenece a la vista intercambiada, nunca al contenedor persistente de HTMX. -->
+<th:block xmlns:th="http://www.thymeleaf.org" th:fragment="estilos">
+    <style>
+        @media (width < 1024px) {
+            /* Alpine monta las listas desplegables fuera de la vista. */
+            body:has(.content-area [data-nx-pagina]) > .multiselect-panel .multiselect-option {
+                min-height: var(--nexa-control-min-height);
+            }
+            body:has(.content-area [data-nx-pagina]) > .multiselect-panel .multiselect-option-label {
+                white-space: normal; overflow-wrap: anywhere;
+            }
+            .content-area:has([data-nx-pagina]) {
+                min-width: 0;
+                overflow-wrap: anywhere;
+            }
+            .content-area:has([data-nx-pagina]) :is(.module-card, .card, .table-card, .tab-pane, .form-group,
+                .search-box, .filters-bar, .multiselect-container, .academic-select, .form-row > *) {
+                min-width: 0;
+                max-width: 100%;
+            }
+            .content-area:has([data-nx-pagina]) :is(.card-header, .module-card-header) {
+                padding: var(--nexa-header-y) var(--nexa-panel-padding);
+                gap: var(--nexa-action-gap);
+                flex-wrap: wrap;
+            }
+            .content-area:has([data-nx-pagina]) :is(.card-header, .module-card-header) > * {
+                max-width: 100%; min-width: 0; flex-wrap: wrap;
+            }
+            .content-area:has([data-nx-pagina]) :is(.card-title, .module-card-title) {
+                font-size: 1.0625rem; line-height: 1.35; white-space: normal;
+            }
+            .content-area:has([data-nx-pagina]) :is(.card-body, .module-card-body,
+                .card > div[style^="padding: 1.5rem"], .card > div[style^="padding: 2rem"]) {
+                padding: var(--nexa-panel-padding) !important;
+            }
+            .content-area:has([data-nx-pagina]) :is(.filters-bar, .filter-bar, .form-row, .table-actions,
+                .est-pagination-bar, .est-pagination-controls, .cia-pagination-bar, .cia-pagination-controls,
+                .entregas-paginacion, .carga-paginacion, .carga-paginacion-right, .pagination) {
+                flex-wrap: wrap; gap: var(--nexa-action-gap); max-width: 100%;
+                white-space: normal;
+            }
+            .content-area:has([data-nx-pagina]) :is(.form-row, .academic-form-grid, .est-min-form-grid) {
+                gap: var(--nexa-field-gap);
+            }
+            .content-area:has([data-nx-pagina]) :is(.est-pagination-bar, .cia-pagination-bar,
+                .carga-paginacion, .entregas-paginacion) {
+                padding: var(--nexa-header-y) var(--nexa-panel-padding);
+            }
+            .content-area:has([data-nx-pagina]) :is(.pagination, .carga-paginacion-controles) {
+                flex-wrap: wrap; gap: .25rem;
+            }
+            .content-area:has([data-nx-pagina]) :is(.pagination-item, .pagination button) {
+                min-width: var(--nexa-control-min-height); min-height: var(--nexa-control-min-height); padding-inline: .375rem;
+            }
+            /* Algunos formularios se insertan en el contenedor de modales del shell. */
+            body:has(.content-area [data-nx-pagina]) :is(.content-area, #modal-container, #academic-delete-modal)
+                :is(.btn, .btn-primary, .btn-secondary, .btn-destructive, .btn-xs, .btn-icon, .close-btn, .modal-close,
+                    .academic-select-trigger, .academic-select-option, .multiselect-trigger, .conducta-btn,
+                    .table-actions button, .table-actions a, button.badge-xs, .acciones button, .actions-cell button) {
+                min-height: var(--nexa-control-min-height);
+                max-width: 100%; white-space: normal; line-height: 1.3;
+            }
+            body:has(.content-area [data-nx-pagina]) :is(.content-area, #modal-container, #academic-delete-modal)
+                :is(.btn-xs, .btn-icon, .close-btn, .modal-close, .table-actions button, .actions-cell button) {
+                min-width: var(--nexa-control-min-height);
+            }
+            body:has(.content-area [data-nx-pagina]) :is(.content-area, #modal-container, #academic-delete-modal)
+                :is(input:not([type="checkbox"],[type="radio"],[type="hidden"],[type="range"],[type="color"]), select, textarea) {
+                min-height: var(--nexa-control-min-height);
+                min-width: 0; max-width: 100%; font-size: 1rem;
+            }
+            body:has(.content-area [data-nx-pagina]) :is(.content-area .modal-backdrop, #modal-container .modal-backdrop, #academic-delete-modal) {
+                padding: var(--nexa-modal-margin) !important;
+                height: 100dvh; overflow-y: auto; overscroll-behavior: contain;
+            }
+            body:has(.content-area [data-nx-pagina]) :is(.content-area, #modal-container, #academic-delete-modal) .modal-dialog {
+                min-width: 0 !important;
+                width: 100% !important;
+                max-height: calc(100dvh - 2 * var(--nexa-modal-margin)) !important;
+                overflow-y: auto; overflow-wrap: anywhere;
+            }
+            body:has(.content-area [data-nx-pagina]) :is(.content-area, #modal-container, #academic-delete-modal)
+                :is(.modal-header, .modal-footer, .modal-form-footer) {
+                padding: var(--nexa-header-y) var(--nexa-panel-padding);
+                gap: var(--nexa-action-gap); flex-shrink: 0;
+            }
+            body:has(.content-area [data-nx-pagina]) :is(.content-area, #modal-container, #academic-delete-modal)
+                :is(.modal-footer, .modal-form-footer) {
+                flex-wrap: wrap; margin: 0;
+            }
+            body:has(.content-area [data-nx-pagina]) :is(.content-area, #modal-container, #academic-delete-modal)
+                .modal-body :is(.modal-footer, .modal-form-footer) {
+                margin: var(--nexa-panel-padding) calc(-1 * var(--nexa-panel-padding)) calc(-1 * var(--nexa-panel-padding));
+            }
+            body:has(.content-area [data-nx-pagina]) :is(.content-area, #modal-container, #academic-delete-modal) .modal-body {
+                padding: var(--nexa-panel-padding); min-height: 0; overflow-y: auto;
+            }
+            .content-area:has([data-nx-pagina]) :is(.table-container, .archivo-table-container,
+                .oficios-table-container, .est-mini-table-wrap, .schedule-scroll, .hp-scroll,
+                .notas-table-wrap, .amp-tabla-wrap, .apel-tabla-wrap) {
+                min-width: 0; max-width: 100%; overflow-x: auto; overscroll-behavior-inline: contain;
+            }
+            .content-area:has([data-nx-pagina]) :is(table.table, .archivo-table, .reg-tabla,
+                .oficios-table, .conducta-table, .apel-tabla, .amp-tabla-wrap table) :is(th, td) {
+                padding: var(--nexa-cell-y) var(--nexa-cell-x);
+            }
+            .content-area:has([data-nx-pagina]) .table-actions { justify-content: flex-end; }
+            .content-area:has([data-nx-pagina]) :is(.table-empty, .empty-state) { white-space: normal; }
+            .content-area:has([data-nx-pagina]) :is(.card, .module-card, .table-card, .reg-card):has(> table) {
+                overflow-x: auto;
+            }
+            body:has(.content-area [data-nx-pagina]) #academic-delete-modal .academic-delete-dialog { border: 1px solid var(--border); }
+            body:has(.content-area [data-nx-pagina]) #academic-delete-modal .academic-delete-message {
+                background: transparent; border: 0; color: var(--text-primary); padding: 0;
+            }
+            body:has(.content-area [data-nx-pagina]) #academic-delete-modal .academic-delete-icon { display: none; }
+            body:has(.content-area [data-nx-pagina]) #academic-delete-modal .academic-delete-dialog .btn-destructive {
+                background: var(--primary); color: white;
+            }
+            .content-area:has([data-nx-pagina]) .config-tabs-container:not(:has([data-nx-icono])) {
+                max-width: 100%; overflow-x: auto;
+            }
+            .content-area:has([data-nx-pagina]) .config-tabs-container:not(:has([data-nx-icono])) .config-tabs {
+                min-width: 0; width: 100%; display: flex; flex-wrap: wrap; gap: var(--nexa-action-gap);
+            }
+            .content-area:has([data-nx-pagina]) .config-tabs-container:not(:has([data-nx-icono])) .config-tab-btn {
+                min-height: var(--nexa-control-min-height); flex: 1 1 8rem; white-space: normal;
+                padding-inline: .5rem; justify-content: center;
+            }
+        }
+        @media (width < 768px) {
+            .content-area:has([data-nx-pagina]) :is(.card-header, .module-card-header) > :not(.btn-icon, svg, .badge, .badge-xs),
+            .content-area:has([data-nx-pagina]) :is(.filters-bar, .filter-bar) > :is(select, input, .form-group, .search-box, .btn) {
+                flex: 1 1 100%; width: 100%; max-width: 100% !important;
+            }
+            .content-area:has([data-nx-pagina]) :is(.card-header, .module-card-header) > div > :is(input, select, .btn, .search-box) {
+                flex: 1 1 10rem; max-width: 100% !important;
+            }
+            body:has(.content-area [data-nx-pagina]) :is(.content-area, #modal-container, #academic-delete-modal)
+                :is(.form-row, .academic-form-grid, .est-min-form-grid, .est-detail-grid, .regional-circuito-grid,
+                    .ubicacion-grid, .entregas-grid, .config-form-grid, .correo-form-grid, .whatsapp-form-grid) {
+                flex-direction: column; grid-template-columns: minmax(0, 1fr) !important; gap: var(--nexa-field-gap);
+            }
+            body:has(.content-area [data-nx-pagina]) :is(.content-area, #modal-container, #academic-delete-modal)
+                :is(.form-row, .academic-form-grid, .est-min-form-grid, .est-detail-grid, .entregas-grid) > * {
+                grid-column: 1/-1 !important; min-width: 0; max-width: 100%; flex: 0 1 auto;
+            }
+        }
+        /* Las mismas fichas sirven en el panel y en diálogos montados fuera de él. */
+        @media screen and (width < 1024px) {
+            table[data-fichas="listado"] > :is(tbody,tfoot) > tr > td {
+                display: block; padding: 0 !important; border: 0;
+                width: auto !important; min-width: 0 !important; max-width: 100% !important;
+                text-align: left !important; white-space: normal !important; overflow-wrap: anywhere;
+                background: transparent; position: static; overflow: visible;
+            }
+            table[data-fichas="listado"] > tfoot > tr > td:empty { display: none; }
+            table[data-fichas="listado"] > tbody > tr > td[colspan]:only-child {
+                text-align: center !important; padding-block: var(--nexa-cell-y) !important;
+            }
+            table[data-fichas="listado"] > tbody > tr > td:first-child:not([colspan]) {
+                font-size: .9375rem; line-height: 1.35;
+            }
+            table[data-fichas="listado"] > tbody > tr > td:first-child:is(
+                [data-campo-movil="Nombre"], [data-campo-movil="Estudiante"],
+                [data-campo-movil="Docente"], [data-campo-movil="Funcionario"],
+                [data-campo-movil="Título"], [data-campo-movil="Padre, madre o encargado"]
+            )::before { content: none; }
+            table[data-fichas="listado"] > tbody > tr > td:is(.actions-cell,
+                [data-campo-movil="Acciones"], [data-campo-movil="Acción"], [data-campo-movil="Email"],
+                [data-campo-movil^="Correo"], :has(.actions-cell,.table-actions,.apel-acciones)) {
+                grid-column: 1/-1;
+            }
+            table[data-fichas="listado"] > tbody > tr > td[data-campo-movil]:is(.actions-cell,
+                [data-campo-movil="Acciones"], :has(.actions-cell,.table-actions,.apel-acciones))::before {
+                content: none;
+            }
+            table[data-fichas="listado"] > tbody > tr > td:is(.actions-cell,:has(.table-actions,.actions-cell,.apel-acciones)) {
+                border-top: 1px solid var(--border-solid); padding-top: var(--nexa-panel-padding) !important;
+            }
+            table[data-fichas="listado"] > tbody > tr > td.actions-cell,
+            table[data-fichas="listado"] td :is(.table-actions,.actions-cell,.apel-acciones) {
+                display: flex; flex-wrap: wrap; align-items: stretch; justify-content: flex-start;
+                gap: var(--nexa-action-gap); max-width: 100%; white-space: normal;
+            }
+            table[data-fichas="listado"] :is(.table-actions,.actions-cell) > :is(button,a,.est-tooltip-wrap) {
+                flex: 1 1 5rem; min-width: 0; max-width: 100%;
+            }
+            table[data-fichas="listado"] :is(.table-actions,.actions-cell) :is(button,a) {
+                display: inline-flex; align-items: center; justify-content: center;
+                width: auto; height: auto; min-height: var(--nexa-control-min-height);
+                padding: .375rem .25rem; gap: .375rem; white-space: normal; text-align: center;
+                overflow-wrap: anywhere; font-size: .8125rem; line-height: 1.3;
+            }
+            table[data-fichas="listado"] .table-actions .est-tooltip-wrap > :is(button,a) { width: 100%; }
+            table[data-fichas="listado"] .table-actions .btn-xs {
+                border: 1px solid var(--border-solid); border-radius: 8px;
+            }
+            table[data-fichas="listado"] [data-etiqueta-movil]::after {
+                content: attr(data-etiqueta-movil); font-size: .8125rem; font-weight: 600;
+            }
+            table[data-fichas="listado"] :is(.badge, .badge-xs) {
+                white-space: normal; max-width: 100%;
+            }
+            @container ficha (width < 24rem) {
+                table[data-fichas="listado"] :is(.table-actions,.actions-cell) [data-etiqueta-movil] {
+                    font-size: 0; gap: 0;
+                }
+                table[data-fichas="listado"] [data-etiqueta-movil] > svg { display: none; }
+            }
+        }
+    </style>
+</th:block>

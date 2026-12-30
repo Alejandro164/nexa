@@ -1,0 +1,138 @@
+<!-- Usar con navegacionSecciones() en el x-data del módulo.
+     La misma colección de enlaces autorizados sirve de pestañas y de cuadrícula. -->
+<th:block xmlns:th="http://www.thymeleaf.org">
+    <a th:fragment="opcion(base, clave, nombre, icono)" class="config-tab-btn"
+       th:data-seccion="${clave}" th:href="|${base}?tab=${clave}|"
+       th:hx-get="|${base}/${clave}|" th:hx-push-url="|${base}?tab=${clave}|"
+       :role="compacta ? null : 'tab'"
+       :aria-selected="compacta ? null : activeTab === $el.dataset.seccion"
+       :class="{ active: !compacta && activeTab === $el.dataset.seccion }">
+        <svg class="nx-seccion-icono" display="none" aria-hidden="true" viewBox="0 0 24 24" fill="none"
+             stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+            <path th:d="${icono}"/>
+        </svg>
+        <span th:text="${nombre}"></span>
+    </a>
+
+    <!-- Los módulos con paneles Alpine conservan sus botones, sus permisos y su carga HTMX. -->
+    <div th:fragment="selector(nombre)" class="nx-selector" data-nexa-adaptable
+         x-data="selectorSecciones()" :aria-busy="cargando ? 'true' : 'false'" :hx-history="opciones.length ? 'false' : null"
+         data-nx-secciones="menu" :data-nx-secciones="tituloSeccion ? 'detalle' : 'menu'"
+         :data-nx-error="errorCarga ? 'true' : null">
+        <div class="nx-seccion-menu">
+            <nav class="config-tabs" th:aria-label="${nombre}">
+                <template x-for="opcion in opciones" :key="opcion.clave">
+                    <a class="config-tab-btn" :data-seccion="opcion.clave" :href="opcion.url"
+                       @click="elegir($event, opcion)">
+                        <svg class="nx-seccion-icono" viewBox="0 0 24 24" fill="none" aria-hidden="true"
+                             stroke="currentColor" stroke-width="1.75" stroke-linejoin="round" stroke-linecap="round">
+                            <path :d="opcion.trazo"></path>
+                        </svg>
+                        <span x-text="opcion.nombre"></span>
+                    </a>
+                </template>
+            </nav>
+        </div>
+        <div class="nx-seccion-panel">
+            <th:block th:replace="~{fragments/secciones :: cabecera(${nombre})}"></th:block>
+            <div class="nx-seccion-error" x-show="errorCarga" x-cloak role="alert">
+                <p>No se pudo cargar la sección.</p>
+                <button type="button" class="btn btn-primary" @click="reintentar()">Reintentar</button>
+            </div>
+            <div class="cr-esqueleto nx-seccion-espera" x-show="cargando" x-cloak role="status" aria-label="Cargando sección">
+                <div class="cr-sk-caja" aria-hidden="true">
+                    <i class="cr-sk-titulo"></i><i class="cr-sk-bloque"></i><i></i><i class="cr-sk-corto"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <th:block th:fragment="cabecera(nombre)">
+        <style>
+            .nx-seccion-cabecera, .nx-selector { display: none; }
+            @media (width < 1024px) {
+                .nx-selector { display: block; }
+                .nx-selector + .config-tabs-container,
+                .nx-selector[data-nx-error] ~ :is(.tab-pane, #configuracion-content),
+                .nx-selector[aria-busy="true"] ~ :is(.tab-pane, #configuracion-content),
+                .nx-selector[data-nx-secciones="menu"] ~ :is(.tab-pane, #configuracion-content) {
+                    display: none !important;
+                }
+                .nx-selector .nx-seccion-menu > .config-tabs {
+                    width: 100%; padding: 0; margin: 0; overflow: visible;
+                    background: transparent; box-shadow: none; border: none;
+                }
+                .nx-selector .nx-seccion-menu .config-tabs a[data-seccion] {
+                    display: flex; align-items: center; justify-content: center;
+                    text-decoration: none; font-weight: 600; height: auto; min-width: 0;
+                    margin: 0; text-transform: none; letter-spacing: normal;
+                }
+                .nx-selector .nx-seccion-menu a:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+                .nx-seccion-error {
+                    display: flex; align-items: center; flex-wrap: wrap; gap: var(--nexa-action-gap);
+                    background: var(--surface-solid); padding: var(--nexa-panel-padding); border-radius: var(--radius);
+                }
+                [data-nx-secciones="menu"] > .nx-seccion-panel,
+                [data-nx-secciones="detalle"] > .nx-seccion-menu { display: none; }
+                [data-nx-secciones] > .nx-seccion-menu {
+                    padding: 0; background: none; border: 0; border-radius: 0;
+                    box-shadow: none; overflow: visible;
+                }
+                [data-nx-secciones] .nx-seccion-menu > .config-tabs {
+                    display: grid; min-width: 0; gap: var(--nexa-field-gap);
+                    grid-template-columns: repeat(2, minmax(0, 1fr));
+                    grid-auto-rows: 1fr;
+                }
+                [data-nx-secciones] .nx-seccion-menu .config-tabs a[data-seccion] {
+                    flex-direction: column; gap: .625rem; min-height: 6.25rem;
+                    padding: var(--nexa-panel-padding) .5rem; grid-column: auto;
+                    background: var(--surface-solid); border: 1px solid var(--border);
+                    border-radius: var(--radius); box-shadow: var(--shadow-sm);
+                    color: var(--text-primary); font-size: .9375rem; line-height: 1.3;
+                    white-space: normal; text-align: center; text-wrap: balance;
+                }
+                .nx-seccion-menu .nx-seccion-icono {
+                    display: block; width: 1.625rem; height: 1.625rem; color: var(--primary);
+                }
+                [data-nx-secciones] .nx-seccion-menu .config-tabs a[data-seccion]:is(:active,:focus-visible) {
+                    background: var(--input-bg); color: var(--primary); border-color: var(--primary);
+                }
+                .nx-seccion-cabecera {
+                    display: flex; align-items: center; gap: var(--nexa-field-gap);
+                    margin-bottom: var(--nexa-panel-padding);
+                }
+                .nx-seccion-cabecera .nx-atras {
+                    display: inline-flex; align-items: center; font-family: inherit; cursor: pointer;
+                }
+                .nx-seccion-cabecera h2 { font-size: 1.0625rem; line-height: 1.3; color: var(--text-primary); }
+            }
+            @media (768px <= width < 1024px) {
+                [data-nx-secciones] .nx-seccion-menu > .config-tabs {
+                    grid-template-columns: repeat(3, minmax(0, 1fr));
+                }
+            }
+            @media (width < 1024px) and (prefers-reduced-motion: reduce) {
+                .nx-selector ~ :is(.tab-pane, #configuracion-content) { animation: none; }
+            }
+            @media (width < 1024px) and (prefers-reduced-motion: no-preference) {
+                [data-nx-secciones="detalle"] > .nx-seccion-panel,
+                [data-nx-secciones="menu"] > .nx-seccion-menu {
+                    animation: nx-entrar-seccion .24s ease-out;
+                }
+                .nx-selector[data-nx-secciones="detalle"] ~ :is(.tab-pane, #configuracion-content) {
+                    animation: nx-entrar-seccion .24s ease-out;
+                }
+                .nx-seccion-menu { --nx-desplazamiento: -.75rem; }
+                @keyframes nx-entrar-seccion {
+                    from { opacity: 0; transform: translateX(var(--nx-desplazamiento, .75rem)); }
+                }
+            }
+        </style>
+        <div class="nx-seccion-cabecera">
+            <button type="button" class="nx-atras" th:aria-label="|Atrás, volver a ${nombre}|" @click="volverAlMenu()">
+                <span class="nx-atras-texto">Atrás</span>
+            </button>
+            <h2 tabindex="-1" x-text="tituloSeccion"></h2>
+        </div>
+    </th:block>
+</th:block>

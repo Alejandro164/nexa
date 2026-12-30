@@ -6,6 +6,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title layout:fragment="title">Nexa — Portal Educativo</title>
+    <th:block th:replace="~{layout/pwa :: instalacion}"></th:block>
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -30,9 +31,7 @@
         // porque la función ya existía. Asentar al instante y enlazar Alpine después de los scripts.
         if (window.htmx) {
             htmx.config.defaultSettleDelay = 0;
-            // Las vistas con hx-history="false" (p. ej. Gestión Académica, que depende de datos que cambian en
-            // otras pantallas) no guardan copia en el historial. Al volver con "Atrás" htmx no tiene copia: sin
-            // esto pediría la URL como fragmento y lo metería en <body>; con esto recarga la página completa.
+            // Las vistas con hx-history="false" necesitan datos actuales al volver con Atrás.
             htmx.config.refreshOnHistoryMiss = true;
         }
 
@@ -130,6 +129,8 @@
 
             document.addEventListener('htmx:afterSwap', function (evt) {
                 activarEstilos(evt.target);
+                // HTMX guarda la vista de la dirección anterior justo antes del cambio.
+                if (evt.detail.pathInfo?.requestPath === '/inicio/cambiar-direccion') invalidarVistas();
             });
 
             document.addEventListener('htmx:afterSettle', function (evt) {
@@ -159,22 +160,46 @@
             });
 
             document.addEventListener('htmx:swapError', programarCierre);
-            document.addEventListener('htmx:historyRestore', function () {
-                activarEstilos(document.body);
+
+            // HTMX 1.9 guarda instantáneas por URL. Un documento nuevo puede corresponder
+            // a otra sesión o contener copias antiguas de todo el body.
+            function invalidarVistas() {
+                try {
+                    localStorage.removeItem('htmx-history-cache');
+                } catch {
+                    // HTMX también funciona cuando el navegador bloquea el almacenamiento.
+                }
+            }
+            invalidarVistas();
+            document.addEventListener('estudianteCambiado', invalidarVistas);
+
+            // El historial solo sustituye el módulo. La cabecera queda fuera de esa zona.
+            document.addEventListener('htmx:historyItemCreated', function ({detail}) {
+                detail.item.tituloNexa = document.getElementById('topbar-page-title').textContent;
+                detail.item.subtituloNexa = document.getElementById('topbar-page-subtitle').textContent;
+            });
+            document.addEventListener('htmx:historyRestore', function ({detail}) {
+                const vista = detail.item;
+                if (vista?.tituloNexa != null) {
+                    document.getElementById('topbar-page-title').textContent = vista.tituloNexa;
+                    document.getElementById('topbar-page-subtitle').textContent = vista.subtituloNexa;
+                }
+                activarEstilos(document.querySelector('.content-area'));
             });
 
-            function mostrarEspera(enlace, xhr) {
+            function mostrarEspera(enlace, xhr, plantillaId = enlace.dataset.espera) {
                 var area = document.querySelector('.content-area');
                 if (!area) return;
                 quitarEspera();
                 var capa = document.createElement('div');
                 capa.id = 'vista-espera';
-                const plantilla = enlace.dataset.espera && document.getElementById(enlace.dataset.espera);
+                xhr.addEventListener('loadend', () => capa.remove(), {once: true});
+                const plantilla = plantillaId && document.getElementById(plantillaId);
                 if (plantilla instanceof HTMLTemplateElement) {
                     capa.className = 'cr-sk-pagina';
+                    if (enlace.matches('.ms-burbuja-fila')) capa.classList.add('nx-sk-conversacion');
                     capa.append(plantilla.content.cloneNode(true));
                     area.append(capa);
-                    xhr.addEventListener('loadend', () => capa.remove(), {once: true});
                     return;
                 }
                 capa.className = 'vista-espera';
@@ -195,12 +220,47 @@
                 if (capa) capa.remove();
             }
 
+            // Los enlaces del menú, Inicio y las barras comparten un único destino.
+            // Cancelar solo lecturas de página, nunca escrituras ni cargas de paneles.
+            let lecturaPagina;
+            function cancelarLectura() {
+                if (lecturaPagina && lecturaPagina.readyState !== XMLHttpRequest.DONE) lecturaPagina.abort();
+            }
+            document.addEventListener('htmx:beforeSend', function ({detail}) {
+                const {target, requestConfig, xhr} = detail;
+                if (!target?.classList.contains('content-area')) return;
+                cancelarLectura();
+                if (requestConfig.verb !== 'get') return;
+                lecturaPagina = xhr;
+                xhr.addEventListener('loadend', () => {
+                    if (lecturaPagina === xhr) lecturaPagina = null;
+                }, {once: true});
+            });
+            window.addEventListener('popstate', () => {
+                cancelarLectura();
+                quitarEspera();
+            }, {capture: true});
+
             document.addEventListener('htmx:beforeRequest', function (evt) {
                 var enlace = evt.detail && evt.detail.elt;
                 if (!enlace || !enlace.closest) return;
-                if (!enlace.dataset.espera && !enlace.matches('.sidebar-nav .nav-item')) return;
-                if (enlace.getAttribute('hx-target') !== '.content-area') return;
-                mostrarEspera(enlace, evt.detail.xhr);
+                // Inicio también se solicita al cambiar de modo o de dirección (HX-Retarget).
+                const ruta = evt.detail.requestConfig?.path?.split('?')[0];
+                if (ruta === '/inicio/cambiar-direccion' ||
+                    (ruta === '/inicio' && evt.detail.target?.classList.contains('content-area'))) {
+                    mostrarEspera(enlace, evt.detail.xhr, 'inicio-espera');
+                    return;
+                }
+                if (!evt.detail.target?.classList.contains('content-area')) return;
+                if (enlace.dataset.espera || enlace.matches('.sidebar-nav .nav-item')) {
+                    mostrarEspera(enlace, evt.detail.xhr);
+                    return;
+                }
+                // Los accesos desde Inicio y la cabecera usan la misma plantilla que el menú.
+                if (!enlace.matches('a') || enlace.closest('[hx-indicator]')) return;
+                const destino = Array.from(document.querySelectorAll('.sidebar-nav a[data-espera]'))
+                    .find(item => item.getAttribute('hx-get') === ruta);
+                if (destino) mostrarEspera(enlace, evt.detail.xhr, destino.dataset.espera);
             });
 
             document.addEventListener('htmx:beforeSwap', function (evt) {
@@ -231,6 +291,22 @@
                     item.classList.remove('active');
                 }
             });
+            actualizarBarraMovil();
+        }
+
+        function actualizarBarraMovil() {
+            const barra = document.getElementById('navegacion-movil');
+            if (!barra) return;
+            const path = window.location.pathname;
+            const destino = path === '/' ? '/inicio' : path;
+            const enlace = [...barra.querySelectorAll('a.nx-acceso')].find(a => a.pathname === destino);
+            const perfil = destino === '/perfil' || destino === '/configuracion-cuenta';
+            const activo = barra.querySelector('.nx-acceso[aria-expanded="true"]')
+                || enlace || barra.querySelector(perfil ? '#nx-perfil' : '#nx-menu');
+            const anterior = barra.querySelector('[aria-current="page"]');
+            if (anterior === activo) return;
+            anterior?.removeAttribute('aria-current');
+            activo?.setAttribute('aria-current', 'page');
         }
 
         function sincronizarTituloPestana() {
@@ -254,10 +330,9 @@
             if (path !== '/inicio/cambiar-direccion' || !window.Alpine) {
                 return;
             }
-            var slot = document.getElementById('dir-switcher-slot');
-            if (slot) {
+            document.querySelectorAll('#dir-switcher-slot, #nx-direccion-perfil').forEach(slot => {
                 Alpine.initTree(slot);
-            }
+            });
         });
         document.addEventListener('direccionCambiada', function () {
             var modal = document.getElementById('modal-container');
@@ -1147,25 +1222,6 @@
             height: 18px;
         }
 
-        @media (max-width: 640px) {
-            .topbar-right, .topbar-left { gap: 6px; }
-            .topbar-profile { margin-left: 0; }
-            .topbar-title { min-width: 0; }
-            .topbar-title :is(h2, p) {
-                white-space: nowrap;
-                overflow: hidden;
-                text-overflow: ellipsis;
-            }
-            .profile-name {
-                display: none;
-            }
-        }
-        @media (max-width: 480px) {
-            .topbar-icon-btn { width: 36px; height: 36px; }
-            .profile-btn .chevron-icon { display: none; }
-            .profile-btn { padding: 3px; }
-        }
-
         .content-area {
             position: relative;
             padding: 15px;
@@ -1230,6 +1286,88 @@
             .topbar {
                 padding: 16px;
             }
+        }
+
+        .sidebar .sidebar-movil { display: none; }
+        @media (width < 768px) {
+            :root { --topbar-height: calc(var(--nexa-control-min-height) + 1rem); }
+            .topbar {
+                height: var(--topbar-height); padding: 0 var(--nexa-page-x);
+                gap: var(--nexa-action-gap);
+            }
+            .topbar-left { flex: 1; gap: var(--nexa-action-gap); }
+            .topbar-title { min-width: 0; }
+            .topbar-title h2 {
+                margin: 0; font-size: clamp(1rem, 4vw, 1.125rem); line-height: 1.25;
+                white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+            }
+            .topbar-title p, .topbar .topbar-secundario { display: none; }
+            .topbar-right { flex: none; gap: var(--nexa-action-gap); }
+            .topbar-profile { margin-left: 0; }
+            .mobile-menu-btn, .topbar-icon-btn, .topbar .profile-btn, .sidebar-cerrar {
+                flex: none; align-items: center; justify-content: center;
+                width: var(--nexa-control-min-height); height: var(--nexa-control-min-height);
+            }
+            .mobile-menu-btn { margin-left: -.5rem; }
+            .topbar .profile-btn { padding: 0; border: 0; }
+            .topbar .profile-btn :is(.profile-name,.chevron-icon) { display: none; }
+            .topbar .profile-avatar { width: 2.25rem; height: 2.25rem; flex: none; }
+            .topbar .profile-dropdown {
+                position: fixed; top: calc(var(--topbar-height) + .25rem); right: var(--nexa-page-x);
+                width: min(22.5rem, calc(100% - 2 * var(--nexa-page-x)));
+                max-height: calc(100dvh - var(--topbar-height) - 1rem);
+                overscroll-behavior: contain; overflow-wrap: anywhere;
+            }
+            #perfil-desplegable { max-width: 16rem; overflow-y: auto; }
+            #perfil-desplegable .dropdown-item { min-height: var(--nexa-control-min-height); }
+        }
+        @media (width < 1024px) {
+            :root {
+                --nx-menu-duracion: 250ms;
+                --nx-menu-transicion: transform var(--nx-menu-duracion) cubic-bezier(.4, 0, .2, 1);
+            }
+            @media (prefers-reduced-motion: reduce) {
+                :root { --nx-menu-duracion: 0s; }
+            }
+            .sidebar, .sidebar.collapsed, #nx-cuenta-menu {
+                position: fixed; inset: 0 0 var(--nx-barra-alto); width: 100%;
+                height: calc(100dvh - var(--nx-barra-alto));
+                max-width: none; max-height: none; margin: 0; border: 0;
+                padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px)
+                         0 env(safe-area-inset-left, 0px);
+                background: var(--surface-solid); overscroll-behavior: contain;
+            }
+            .sidebar {
+                transition: var(--nx-menu-transicion);
+            }
+            .sidebar:not(.mobile-open) {
+                transform: translateX(100%);
+                visibility: hidden;
+                transition: var(--nx-menu-transicion), visibility 0s var(--nx-menu-duracion);
+            }
+            .sidebar-overlay.show { display: none; }
+            .main-wrapper[inert] { isolation: isolate; }
+            .sidebar-header { padding: 0 var(--nexa-panel-padding); gap: .375rem; }
+            .sidebar-header .sidebar-pc { display: none; }
+            .sidebar .sidebar-movil { display: flex; }
+            .sidebar-cerrar, .sidebar-bitacora {
+                background: transparent; color: var(--sidebar-text); border: 0;
+                cursor: pointer; font-family: inherit;
+            }
+            .sidebar-cerrar {
+                display: flex; margin-left: -.5rem; align-items: center; justify-content: center;
+                width: var(--nexa-control-min-height); height: var(--nexa-control-min-height);
+            }
+            .sidebar-nav { min-height: 0; overscroll-behavior: contain; }
+            .sidebar-footer { display: none; }
+            .sidebar-bitacora { width: 100%; }
+            .bitacora-drawer { height: 100dvh; }
+        }
+        @media (width < 1024px) and (height < 32rem) {
+            .sidebar { overflow-y: auto; overscroll-behavior: contain; }
+            .sidebar > * { flex-shrink: 0; }
+            .sidebar-header { position: sticky; top: 0; background: var(--surface-solid); z-index: 121; }
+            .sidebar-nav { flex: none; overflow: visible; }
         }
 
         /* ═══════════════════════════════════════════
@@ -1917,33 +2055,52 @@
             color: var(--text-secondary);
             line-height: 1.45;
         }
+        @media (width < 1024px) {
+            .bitacora-drawer { height: 100dvh; overflow-wrap: anywhere; }
+            .bitacora-header, .bitacora-scroll { padding: var(--nexa-panel-padding); }
+            .bitacora-close, .bitacora-chip {
+                min-width: var(--nexa-control-min-height); min-height: var(--nexa-control-min-height);
+            }
+            .bitacora-alcance, .bitacora-filtros { gap: var(--nexa-action-gap); }
+        }
     </style>
 
     <th:block layout:fragment="head-extra"></th:block>
 </head>
 
-<body x-data="{ sidebarCollapsed: false, mobileMenuOpen: false, userMenuOpen: false, bitacoraOpen: false }"
-      @keydown.escape.window="bitacoraOpen = false">
+<body x-data="{
+          sidebarCollapsed: false, mobileMenuOpen: false, userMenuOpen: false, bitacoraOpen: false,
+          accesosMoviles: false,
+          cerrarMenuMovil() {
+              this.userMenuOpen = false;
+              this.mobileMenuOpen = false;
+              this.$nextTick(() => document.querySelector(nexaVistaCompacta() ? '#nx-menu' : '.mobile-menu-btn')?.focus({ preventScroll: true }));
+          },
+          abrirBitacora() {
+              this.bitacoraOpen = true;
+              this.$nextTick(() => window.cargarBitacoraPanel?.());
+          }
+      }"
+      @keydown.escape.window="bitacoraOpen = false; if (mobileMenuOpen) cerrarMenuMovil()"
+      @resize.window="if (mobileMenuOpen && window.matchMedia('(width > 1024px)').matches) cerrarMenuMovil()">
 
-    <div class="sidebar-overlay" :class="{ 'show': mobileMenuOpen }" @click="mobileMenuOpen = false"></div>
+    <div class="sidebar-overlay" :class="{ 'show': mobileMenuOpen }" @click="cerrarMenuMovil()"></div>
 
     <th:block th:replace="~{layout/aside :: aside}" />
     <th:block th:replace="~{classroom/espera :: navegacion}"></th:block>
-    <template id="ag-espera">
-        <div class="cr-esqueleto" role="status" aria-label="Cargando agenda">
-            <i class="cr-sk-bloque"></i>
-            <div class="cr-sk-caja">
-                <i class="cr-sk-titulo"></i>
-                <i class="cr-sk-bloque" th:each="n : ${#numbers.sequence(1,6)}"></i>
-            </div>
-        </div>
-    </template>
+    <th:block th:replace="~{inicio/espera :: navegacion}"></th:block>
+    <th:block th:replace="~{layout/espera-vistas :: navegacion}"></th:block>
+    <th:block th:replace="~{layout/adaptable :: estilos}"></th:block>
+    <th:block th:replace="~{classroom/espera :: clase}"></th:block>
 
-    <div class="main-wrapper">
+    <div class="main-wrapper" x-ref="contenidoPrincipal">
         <th:block th:replace="~{layout/header :: header}" />
-        <main class="content-area" layout:fragment="content"></main>
+        <div class="content-area" hx-history-elt>
+            <main layout:fragment="content"></main>
+        </div>
     </div>
 
+    <th:block th:replace="~{layout/navegacion-movil :: barra}" />
     <th:block th:replace="~{layout/toast :: toast}" />
 
     <div id="modal-container" class="modal-overlay"></div>

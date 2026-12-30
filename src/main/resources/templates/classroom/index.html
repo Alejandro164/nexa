@@ -16,7 +16,7 @@
     <h2 id="topbar-page-title" hx-swap-oob="true">🎓 Classroom</h2>
     <p id="topbar-page-subtitle" hx-swap-oob="true">Tus clases: anuncios, tareas y materiales en un solo lugar</p>
     <main layout:fragment="content" hx-history="false">
-        <th:block th:replace="~{classroom/espera :: clase}"></th:block>
+        <th:block th:replace="~{layout/espera-vistas :: inicial('cr-espera-clases')}"></th:block>
         <style>
             .cr-head {
                 display: flex;
@@ -190,9 +190,23 @@
                 max-width: 440px;
                 font-size: 0.88rem;
             }
+            @media (width < 1024px) {
+                .cr-head { flex-wrap: wrap; gap: var(--nexa-action-gap); margin-bottom: var(--nexa-section-gap); }
+                .cr-grid {
+                    grid-template-columns: repeat(auto-fill, minmax(min(100%, 270px), 1fr));
+                    gap: var(--nexa-section-gap);
+                }
+                .cr-card { min-width: 0; overflow-wrap: anywhere; }
+                .cr-card :is(.cr-card-banner,.cr-card-body,.cr-card-foot) { padding-inline: var(--nexa-panel-padding); }
+                .cr-card-banner h4 { display: block; overflow: visible; }
+                .cr-card-banner p, .cr-proxima span:first-child { white-space: normal; }
+                .cr-card-tag { position: static; display: inline-block; margin-top: .5rem; }
+                .cr-proxima, .cr-card-foot { flex-wrap: wrap; }
+                .cr-empty { padding: var(--nexa-section-gap); }
+            }
         </style>
 
-        <div class="cr-head">
+        <div data-nexa-adaptable class="cr-head">
             <h3>Mis clases</h3>
             <span th:if="${!tarjetas.empty}" th:text="${tarjetas.size() == 1 ? '1 clase' : tarjetas.size() + ' clases'}">3 clases</span>
         </div>
@@ -211,8 +225,8 @@
 
         <div th:unless="${tarjetas.empty}" class="cr-grid">
             <a th:each="t : ${tarjetas}" class="cr-card" data-espera="cr-espera-clase"
-               th:href="@{/classroom/{id}(id=${t.clase.id},tab='tablon')}"
-               th:hx-get="@{/classroom/{id}(id=${t.clase.id},tab='tablon')}"
+               th:href="@{/classroom/{id}(id=${t.clase.id})}"
+               th:hx-get="@{/classroom/{id}(id=${t.clase.id})}"
                hx-target=".content-area" hx-swap="innerHTML" hx-push-url="true"
                th:style="${t.clase.materia.color != null and t.clase.materia.color.matches('^#[0-9a-fA-F]{6}$')} ? '--clase-color: ' + ${t.clase.materia.color} : null">
                 <div class="cr-card-banner">

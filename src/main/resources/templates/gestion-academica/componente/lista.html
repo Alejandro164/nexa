@@ -18,7 +18,7 @@
         <th:block th:if="${nivelId != null and materiaId != null and periodoActivo != null}">
             <div th:if="${error}" class="form-alert-error" style="margin: 1rem 1.5rem 0;" th:text="${error}"></div>
             <div class="table-container">
-                <table class="table">
+                <table class="table" data-fichas-tablet data-fichas-resumen>
                     <thead>
                         <tr>
                             <th th:text="${nombreRubro != null ? nombreRubro : vista.etiqueta}">Rubro</th>
@@ -69,18 +69,18 @@
                                             th:attr="hx-get=${vista.evalUrl} + '?nivelId=' + ${nivelId} + '&materiaId=' + ${materiaId} + '&' + ${vista.evalParam} + '=' + ${r.id}"
                                             hx-target="#ga-rubro-modal" hx-swap="innerHTML" hx-sync="#ga-rubro-modal:replace"
                                             hx-on::after-request="abrirModalRubroAcademico(event)"
-                                            title="Evaluar" th:aria-label="|Evaluar ${r.titulo}|">📝</button>
+                                            data-accion-movil="Evaluar" title="Evaluar" th:aria-label="|Evaluar ${r.titulo}|">📝</button>
                                     <button type="button" class="btn-xs btn-ghost" aria-haspopup="dialog"
                                             th:attr="hx-get=${vista.formUrl} + '/form/' + ${r.id} + '?nivelId=' + ${nivelId} + '&materiaId=' + ${materiaId}"
                                             hx-target="#ga-rubro-modal" hx-swap="innerHTML" hx-sync="#ga-rubro-modal:replace"
                                             hx-on::after-request="abrirModalRubroAcademico(event)"
-                                            title="Editar" th:aria-label="|Editar ${r.titulo}|">✏️</button>
+                                            data-accion-movil="Editar" title="Editar" th:aria-label="|Editar ${r.titulo}|">✏️</button>
                                     <button type="button" class="btn-xs btn-danger-ghost" aria-haspopup="dialog"
                                             onclick="abrirConfirmacionRubroAcademico(this)"
                                             th:attr="data-delete-url=${vista.formUrl} + '/' + ${r.id} + '?nivelId=' + ${nivelId} + '&materiaId=' + ${materiaId},
                                                      data-delete-target=${vista.panelId},
                                                      data-delete-nombre=${r.titulo}"
-                                            title="Eliminar" th:aria-label="|Eliminar ${r.titulo}|">🗑️</button>
+                                            data-accion-movil="Eliminar" title="Eliminar" th:aria-label="|Eliminar ${r.titulo}|">🗑️</button>
                                 </div>
                             </td>
                         </tr>
